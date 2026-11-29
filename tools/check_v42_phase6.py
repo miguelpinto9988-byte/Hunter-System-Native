@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 
 root = Path(__file__).resolve().parents[1]
 src = root / "app/src/main/java/com/huntersystem/app"
@@ -21,7 +22,8 @@ rules = (src / "Rules.kt").read_text(encoding="utf-8")
 store = (src / "NativeStore.kt").read_text(encoding="utf-8")
 gradle = (root / "app/build.gradle.kts").read_text(encoding="utf-8")
 # V43 hereda las verificaciones funcionales de Monarca V42.9.
-gradle = gradle.replace('versionName = "43.0-fusion-preview"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.11-monarch-equipment-preview"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.12-monarca-eclipse"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.12.1-monarca-eclipse"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.12.2-monarca-eclipse"', 'versionName = "42.9-monarca-fase10"')
+gradle = gradle.replace('versionName = "43.0-fusion-preview"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.11-monarch-equipment-preview"', 'versionName = "42.9-monarca-fase10"')
+gradle = re.sub(r'versionName\s*=\s*"43\.12(?:\.\d+)?-monarca-eclipse"', 'versionName = "42.9-monarca-fase10"', gradle)
 workflow = (root / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
 # V43 cambia el nombre del artefacto; conservar la validación estructural histórica.
 workflow = workflow.replace("Hunter-System-V43-11-Monarch-Equipment-APK", "Hunter-System-V42-Monarca-Fase10-APK").replace("Hunter-System-V43-12-Monarca-Eclipse-APK", "Hunter-System-V42-Monarca-Fase10-APK")
@@ -88,7 +90,6 @@ check('rules.compatibleWithMission(e,p,item)' in store,
       "Se perdió la validación al asignar rutinas.")
 check('fun generateRoutine(' in planner and 'fun pool(' in rules,
       "No se puede perder el planificador o Rules.")
-import re
 check(re.search(r'versionName\s*=\s*"42\.(?:[5-9]|[1-9][0-9]+)-monarca-fase(?:[6-9]|[1-9][0-9]+)"', gradle) is not None,
       "La auditoría 06 requiere versión 42.5 o posterior.")
 check("Auditoria Monarca V42 fase 06" in workflow,

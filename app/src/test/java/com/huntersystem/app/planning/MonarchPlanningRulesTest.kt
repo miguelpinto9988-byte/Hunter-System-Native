@@ -73,6 +73,21 @@ class MonarchPlanningRulesTest {
         val result = DailyMissionPlanner.plan(date, profile(), FakeRepo(rows), emptyList())
         assertEquals(listOf("safe"), result.ids)
     }
+    @Test fun declaredModesAndMachinesCompeteInOnePoolWithoutQuotas() {
+        val rows = listOf(activity("body",gear=setOf("body")),activity("db1",gear=setOf("db")),
+            activity("db2",gear=setOf("db")),activity("cable",gear=setOf("gym","cable")),
+            activity("smith",gear=setOf("gym","smith")))
+        val repo=FakeRepo(rows)
+        val mixed=profile(equipment=setOf("db","body","gym","cable"))
+        val selection=DailyMissionPlanner.plan(date,mixed,repo,emptyList()).ids
+        assertEquals(setOf("body","db1","db2","cable"),selection.toSet())
+        val priority=mapOf("db1" to 2000,"db2" to 1500)
+        val two=DailyMissionPlanner.plan(date,mixed.copy(dailyLimit=2),repo,emptyList(),
+            historicalPriority=priority).ids
+        assertEquals(setOf("db1","db2"),two.toSet())
+        assertEquals(setOf("body","cable"),DailyMissionPlanner.plan(date,
+            mixed.copy(equipment=mixed.equipment-"db"),repo,emptyList()).ids.toSet())
+    }
     @Test fun unknownGoalAndNegationHaveNoPositiveAffinity() {
         assertFalse(PersonalGoalInterpreter.interpret("Me gusta el ajedrez").recognized)
         assertFalse(PersonalGoalInterpreter.interpret("No quiero correr").recognized)

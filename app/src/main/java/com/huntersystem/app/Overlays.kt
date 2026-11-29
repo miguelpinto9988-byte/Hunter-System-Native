@@ -65,14 +65,18 @@ import kotlin.math.*
    val log=ui.store.logs.optJSONObject(date)
    Heading("Confirmar misión",size=30)
    HNotice("Se registrará esta sesión como completada. Comprueba que marcaste únicamente las actividades realizadas y consignaste el esfuerzo.")
-   HText("Fecha: $date · RPE: "+(if(overlay.data.i("rpe") in 1..10)
+   HText("Fecha: $date · RPE global: "+(if(overlay.data.i("rpe") in 1..10)
      overlay.data.i("rpe").toString()+"/10" else "sin registrar"),size=16)
+   val rated=overlay.data.o(MonarchLegacyHistory.CATEGORY_EFFORTS).entries().count { (_,value) ->
+       ((value as? Number)?.toInt() ?: 0) in 1..10
+   }
+   if(rated>0)HText("Valoraciones por categoría: $rated",size=16)
    HButton("VOLVER AL REGISTRO",Modifier.fillMaxWidth()){ui.back()}
    HButton("CONFIRMAR Y GUARDAR",Modifier.fillMaxWidth(),primary=true,
      enabled=date==today() && log!=null && !log.b("complete") && !log.b("pain")) {
        ui.attempt {
          val s=ui.store
-         s.feedback(date,overlay.data.i("rpe"),overlay.data.s("notes"))
+         s.feedback(date,overlay.data.i("rpe"),overlay.data.s("notes"),overlay.data.optJSONObject(MonarchLegacyHistory.CATEGORY_EFFORTS))
          val current=s.logs.optJSONObject(date) ?: error("No se encontró el registro")
          current.put("fatigue",overlay.data.b("fatigue"))
          s.save()
@@ -144,23 +148,117 @@ import kotlin.math.*
   size=15,color=LocalHunter.current.muted)
  HNotice("Confirma únicamente lo que hayas realizado. Marcar la misión no añade series ni cantidades a este registro.")
  for((i,x)in l.a("items").objects().withIndex()){val e=s.catalog.byId[x.s("id")]?:continue;HPanel(padding=15){Heading(e.name,size=27);if(x.b("archived"))HNotice(x.s("archiveReason"));HText("${x.i("sets")} × ${x.i("target")} ${if(e.unit=="sec")"s" else "repeticiones"}${if(e.sides)" por lado" else ""}",size=15);for(si in 0 until x.i("sets")){val actual=x.a("actual").optJSONObject(si);Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){HText("${if(actual?.b("done")==true)"✓" else "○"} Serie ${si+1}",Modifier.weight(1f),size=17);HText(if(actual?.b("done")==true)"${actual.n("value")} ${if(e.unit=="sec")"s" else "rep"} · ${actual.n("kg")} kg" else "Pendiente",size=15,color=LocalHunter.current.muted);if(!closed&&!x.b("archived"))HButton("Registrar"){ui.open("series",obj("date" to date,"itemIndex" to i,"setIndex" to si))}}}}}
- if(!closed){HSelect("Esfuerzo percibido · RPE (opcional)",rpe,listOf("0" to "Seleccionar esfuerzo")+(1..10).map{it.toString() to "$it / 10"}){rpe=it};HInput(notes,{notes=it},"Notas del día",multiline=true);HCheck("He sentido fatiga",fatigue){fatigue=!fatigue};HButton("Guardar registro parcial",Modifier.fillMaxWidth()){ui.attempt{s.feedback(date,rpe.toIntOrNull()?:0,notes);l.put("fatigue",fatigue);s.save();ui.message("Registro parcial guardado")}};HButton("Completar sesión",Modifier.fillMaxWidth(),primary=true){
+ if(!closed){
+  val choices=listOf("0" to "Sin valorar")+(1..10).map{it.toString() to "$it / 10"}
+  val planCategories=l.a("items").objects().filterNot{it.b("archived")}.mapNotNull{
+   s.catalog.classification(it.s("id"))?.category
+  }.distinct()
+  val mixed=planCategories.size>1
+  val categories=MonarchLegacyHistory.categoriesWithWork(l,s.catalog)
+  val ratings=remember(date){mutableStateMapOf<String,String>().apply{
+   for((code,score)in l.o(MonarchLegacyHistory.CATEGORY_EFFORTS).entries())put(code,score.toString())
+  }}
+  fun categoryRatings():JSONObject?=if(!mixed)null else JSONObject().apply{
+   for(category in categories)put(category.code,ratings[category.code]?.toIntOrNull()?:0)
+  }
+  HSelect(if(mixed)"Esfuerzo global (opcional)" else "Esfuerzo percibido · RPE (opcional)",rpe,choices){rpe=it}
+  if(mixed&&categories.isNotEmpty()){
+   HText("Puedes valorar cada categoría por separado (opcional). El esfuerzo global no se les asigna.",size=15,color=LocalHunter.current.muted)
+   for(category in categories){
+    val label=when(category.code){
+     "tren_superior"->"Tren superior";"tren_central"->"Tren central";"tren_inferior"->"Tren inferior"
+     "movilidad"->"Movilidad";else->"Cardio"
+    }
+    HSelect("Esfuerzo · $label",ratings[category.code]?:"0",choices){ratings[category.code]=it}
+   }
+  }
+  HInput(notes,{notes=it},"Notas del día",multiline=true)
+  HCheck("He sentido fatiga",fatigue){fatigue=!fatigue}
+  HButton("Guardar registro parcial",Modifier.fillMaxWidth()){ui.attempt{
+   s.feedback(date,rpe.toIntOrNull()?:0,notes,categoryRatings());l.put("fatigue",fatigue);s.save()
+   ui.message("Registro parcial guardado")
+  }}
+  HButton("Completar sesión",Modifier.fillMaxWidth(),primary=true){
    ui.open("confirm-finish",obj(
      "date" to date,
      "rpe" to (rpe.toIntOrNull()?:0),
      "notes" to notes.take(3000),
-     "fatigue" to fatigue
+     "fatigue" to fatigue,
+     MonarchLegacyHistory.CATEGORY_EFFORTS to categoryRatings()
    ))
- };HButton("Detener por molestias",Modifier.fillMaxWidth()){ui.open("pain",obj("date" to date))}}else HNotice(if(l.b("complete"))"✓ Sesión completada. Los registros se conservan." else "Sesión detenida por molestias.")
+  }
+  HButton("Detener por molestias",Modifier.fillMaxWidth()){ui.open("pain",obj("date" to date))}
+ }else HNotice(if(l.b("complete"))"✓ Sesión completada. Los registros se conservan." else "Sesión detenida por molestias.")
+
 }
-@Composable fun SeriesEditor(ui:NativeUi,data:JSONObject){val s=ui.store;val date=data.s("date",today());val l=s.logs.optJSONObject(date)?:return;val itemIndex=data.i("itemIndex");val setIndex=data.i("setIndex");val x=l.a("items").optJSONObject(itemIndex)?:return;val e=s.catalog.byId[x.s("id")]?:return;val a=x.a("actual").optJSONObject(setIndex)?:JSONObject();var amount by remember{mutableStateOf(a.n("value",x.n("target")).let{if(it%1==0.0)it.toInt().toString() else it.toString()})};var load by remember{mutableStateOf(a.n("kg").toString())}
+@Composable fun SeriesEditor(ui:NativeUi,data:JSONObject){
+ val s=ui.store
+ val date=data.s("date",today())
+ val l=s.logs.optJSONObject(date)?:return
+ val itemIndex=data.i("itemIndex")
+ val setIndex=data.i("setIndex")
+ val x=l.a("items").optJSONObject(itemIndex)?:return
+ val e=s.catalog.byId[x.s("id")]?:return
+ val a=x.a("actual").optJSONObject(setIndex)?:JSONObject()
+ fun number(value:Double)=if(value % 1.0==0.0)value.toInt().toString() else value.toString()
+ fun parse(value:String)=value.trim().replace(',','.').toDouble()
+ var amount by remember(date,itemIndex,setIndex){mutableStateOf(number(a.n("value",x.n("target"))))}
+ var load by remember(date,itemIndex,setIndex){mutableStateOf(a.n("kg").takeIf{it>0}?.let(::number).orEmpty())}
+ val loadUnit=NativeLoadReferences.unit(e)
+ var machine by remember(date,itemIndex,setIndex){mutableStateOf(
+  NativeLoadReferences.recordedEquipment(a)?:NativeLoadReferences.rememberedEquipment(x))}
+ var nextWeight by remember(date,itemIndex,setIndex){mutableStateOf(NativeLoadReferences.recordedStep(a)?.let(::number).orEmpty())}
+ var loadEdited by remember(date,itemIndex,setIndex){mutableStateOf(false)}
+ val revision=s.revision.intValue
+ val efforts=remember(s,revision){if(loadUnit==null)emptyList() else MonarchProgressRepository(s).efforts()}
+ val reference=remember(date,itemIndex,setIndex,machine,revision) {
+  if(loadUnit==null) null else {
+   val p=s.adjusted()
+   NativeLoadReferences.review(s.logs,date,x,e,machine,efforts,
+    s.catalog.classification(e.id)?.category,
+    s.rules.active(p)||s.rules.gate(p).reduced||p.i("age")<18||l.b("fatigue")||
+    l.b("pain")||l.b("interrupted")||!s.rules.compatibleWithMission(e,p,x),
+    NativeLoadReferences.declaredDumbbellWeights(p))
+  }
+ }
  Heading(e.name,size=32);Eyebrow("SERIE ${setIndex+1} DE ${x.i("sets")}")
  HText(CompanionDialogue.message(s.profile,LocalVisualTier.current,DialogueContext(
   DialogueMoment.SERIES,group=e.type,exercise=e.name,set=setIndex+1,sets=x.i("sets"))),
   size=15,color=LocalHunter.current.muted)
- HInput(amount,{amount=it},if(x.s("unit",e.unit)=="sec")"Segundos realizados" else "Repeticiones realizadas",number=true);if(e.sides)HText("Indica la cantidad por lado.",size=16,color=LocalHunter.current.muted);if(e.recordsExternalLoad)HInput(load,{load=it},"Carga utilizada · kg",number=true)
- HButton("Confirmar serie realizada",Modifier.fillMaxWidth(),primary=true){ui.attempt{s.confirmSet(date,itemIndex,setIndex,amount.replace(',','.').toDouble(),load.replace(',','.').toDouble());ui.back()}}
- if(a.b("done"))HButton("Desmarcar esta serie",Modifier.fillMaxWidth()){ui.attempt{s.confirmSet(date,itemIndex,setIndex,amount.replace(',','.').toDouble(),load.replace(',','.').toDouble(),false);ui.back()}}
+ HInput(amount,{amount=it},if(x.s("unit",e.unit)=="sec")"Segundos realizados" else "Repeticiones realizadas",number=true)
+ if(e.sides)HText("Indica la cantidad por lado.",size=16,color=LocalHunter.current.muted)
+ if(e.recordsExternalLoad){
+  if(loadUnit==LoadContextUnit.GYM){
+   HInput(machine,{machine=it.take(48);nextWeight="";loadEdited=false},"Máquina o equipo utilizado (opcional)")
+   HText("Usa el mismo nombre para el mismo equipo. Si se deja vacío, el peso se registra sin usarlo para progresión.",
+    size=15,color=LocalHunter.current.muted)
+  }
+  HInput(load,{load=it;loadEdited=true},when(loadUnit){
+   LoadContextUnit.DUMBBELL->"Carga utilizada · kg por mancuerna"
+   LoadContextUnit.GYM->"Carga utilizada · kg indicados en el equipo"
+   null->"Carga utilizada · kg"
+  },number=true)
+  reference?.rememberedKg?.let { kg ->
+   HButton("Usar última carga confirmada · ${number(kg)} kg",Modifier.fillMaxWidth()) { load=number(kg);loadEdited=true }
+  }
+  reference?.candidateKg?.let { kg ->
+   HNotice("Hay un siguiente peso disponible: ${number(kg)} kg. Es solo una referencia; no se aplica a la serie ni al plan.")
+  }
+  if(loadUnit==LoadContextUnit.GYM&&machine.isNotBlank()){
+   HInput(nextWeight,{nextWeight=it},"Otro peso disponible que conoces · kg (opcional)",number=true)
+   HText("El peso disponible no se guarda como carga utilizada.",size=14,color=LocalHunter.current.muted)
+  }
+ }
+ HButton("Confirmar serie realizada",Modifier.fillMaxWidth(),primary=true){ui.attempt{
+  s.confirmSet(date,itemIndex,setIndex,parse(amount),if(load.isBlank())0.0 else parse(load),
+   loadEquipment=machine.takeIf{loadUnit!=null&&(loadEdited||NativeLoadReferences.recordedContext(a,e,machine))},
+   nextAvailableKg=nextWeight.takeIf{it.isNotBlank()}?.let(::parse))
+  ui.back()
+ }}
+ if(a.b("done"))HButton("Desmarcar esta serie",Modifier.fillMaxWidth()){ui.attempt{
+  s.confirmSet(date,itemIndex,setIndex,parse(amount),if(load.isBlank())0.0 else parse(load),false)
+  ui.back()
+ }}
 }
 @Composable fun RoutineDetail(ui:NativeUi,id:String){val s=ui.store;val r=ui.routine(id)?:return;Eyebrow(r.s("category"));Heading(r.s("name"),size=35);HText(r.s("description"),size=17,color=LocalHunter.current.muted);HText("≈ ${s.planner.minutes(r,s.adjusted())} min · ${r.a("items").length()} ejercicios",size=16);val phase=if(r.b("unifiedPlanning")) null else s.planner.phase(r.a("items").objects(),s.adjusted());if(phase!=null)HPanel(onClick={ui.open("exercise",obj("id" to phase.id))},padding=15){HText("Calentamiento progresivo · ${phase.name}",bold=true);HText("${s.planner.phaseSeconds(s.adjusted())} s",size=15)}
  for(x in r.a("items").objects()){val e=s.catalog.byId[x.s("id")]?:continue;HPanel(onClick={ui.open("exercise",obj("id" to e.id))},padding=16){Heading(e.name,size=26);HText("${x.i("sets")} × ${x.i("target")} ${if(x.s("unit",e.unit)=="sec")"segundos" else "repeticiones"}${if(e.sides)" por lado" else ""} · ${x.i("rest",s.planner.rest(s.adjusted()))} s descanso  ↗",size=16,color=LocalHunter.current.muted)}}

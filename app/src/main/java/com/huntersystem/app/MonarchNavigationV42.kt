@@ -45,14 +45,15 @@ object MonarchNavigation {
  * La barra que aparece dentro del arte es decorativa, no un porcentaje falso.
  */
 @Composable
-fun MonarchBootScreen(error:String?,retry:()->Unit){
+fun MonarchBootScreen(error:String?,animate:Boolean=true,retry:()->Unit){
     Box(Modifier.fillMaxSize().background(Color(0xFF06091A))){
         HunterAnimatedBootArtwork(
             Modifier.fillMaxSize().semantics {
                 contentDescription = "Hunter System, Sistema Monarca. " +
                     if(error == null) "Preparando datos locales" else "Error al iniciar"
                 if(error == null) progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
-            }
+            },
+            animate=animate
         )
         if(error != null) {
             Column(

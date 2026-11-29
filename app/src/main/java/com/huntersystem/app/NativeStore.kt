@@ -191,11 +191,21 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   save()
  }
  fun toggleTask(date:String,index:Int){val l=log(date);require(!l.b("complete")&&!l.b("pain"));val x=l.a("missionTasks").getJSONObject(index);x.put("done",!x.b("done"));save()}
- fun confirmSet(date:String,itemIndex:Int,setIndex:Int,value:Double,kg:Double,done:Boolean=true){val l=log(date);require(!l.b("complete")&&!l.b("pain")){"La sesión está cerrada"};val x=l.a("items").getJSONObject(itemIndex);require(!x.b("archived")){x.s("archiveReason")};val e=catalog.byId[x.s("id")]?:error("Ejercicio desconocido");require(rules.compatibleWithMission(e,adjusted(),x)){"Revisa la compatibilidad del ejercicio en Perfil"};require(value.isFinite()&&value>0&&value<=if(x.s("unit",e.unit)=="sec")3600 else 300);require(kg.isFinite()&&kg in 0.0..200.0);val actual=x.a("actual");require(setIndex in 0 until x.i("sets"));actual.put(setIndex,obj("done" to done,"value" to value,"kg" to if(e.recordsExternalLoad)kg else 0));x.put("actual",actual);if(done&&x.s("progressStatus")=="SKIPPED")x.put("progressStatus","PENDING");save()}
- fun feedback(date:String,rpe:Int,notes:String){
+ fun confirmSet(date:String,itemIndex:Int,setIndex:Int,value:Double,kg:Double,done:Boolean=true,loadEquipment:String?=null,nextAvailableKg:Double?=null){val l=log(date);require(!l.b("complete")&&!l.b("pain")){"La sesión está cerrada"};val x=l.a("items").getJSONObject(itemIndex);require(!x.b("archived")){x.s("archiveReason")};val e=catalog.byId[x.s("id")]?:error("Ejercicio desconocido");require(rules.compatibleWithMission(e,adjusted(),x)){"Revisa la compatibilidad del ejercicio en Perfil"};require(value.isFinite()&&value>0&&value<=if(x.s("unit",e.unit)=="sec")3600 else 300);require(kg.isFinite()&&kg in 0.0..200.0);val actual=x.a("actual");require(setIndex in 0 until x.i("sets"));val record=obj("done" to done,"value" to value,"kg" to if(e.recordsExternalLoad)kg else 0);NativeLoadReferences.record(record,e,loadEquipment,nextAvailableKg);actual.put(setIndex,record);x.put("actual",actual);if(done&&x.s("progressStatus")=="SKIPPED")x.put("progressStatus","PENDING");save()}
+ fun feedback(date:String,rpe:Int,notes:String,categoryRatings:JSONObject?=null){
   require(rpe in 0..10)
   val l=log(date)
   l.put("notes",notes.take(3000))
+  if(categoryRatings!=null){
+   val allowed=MonarchLegacyHistory.categoriesWithWork(l,catalog)
+   val ratings=JSONObject()
+   for(category in allowed){
+    val value=categoryRatings.n(category.code)
+    if(value in 1.0..10.0&&value==value.toInt().toDouble())ratings.put(category.code,value.toInt())
+   }
+   if(ratings.length()==0)l.remove(MonarchLegacyHistory.CATEGORY_EFFORTS)
+   else l.put(MonarchLegacyHistory.CATEGORY_EFFORTS,ratings)
+  }
   if(rpe==0){
    l.remove("rpe")
    l.remove("globalRpe")

@@ -2,9 +2,15 @@ import java.net.URI
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }
 android {
  namespace = "com.huntersystem.app"; compileSdk = 36
- defaultConfig { applicationId = "com.huntersystem.app"; minSdk = 26; targetSdk = 35; versionCode = 134; versionName = "43.12.2-monarca-eclipse"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
+ defaultConfig { applicationId = "com.huntersystem.app"; minSdk = 26; targetSdk = 35; versionCode = 135; versionName = "43.12.3-monarca-eclipse"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; manifestPlaceholders["hunterLauncherLabel"] = "Hunter System" }
  signingConfigs { create("release") { val path = System.getenv("HUNTER_KEYSTORE"); if (path != null) { storeFile = file(path); storePassword = System.getenv("HUNTER_STORE_PASSWORD"); keyAlias = "hunter-system-release"; keyPassword = System.getenv("HUNTER_STORE_PASSWORD"); storeType = "PKCS12" } } }
- buildTypes { getByName("release") { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("release") } }
+ buildTypes {
+  getByName("debug") { if (providers.gradleProperty("monarcaParallelQa").orNull == "true") {
+   applicationIdSuffix = ".progressqa"
+   versionNameSuffix = "-progress-qa"
+   manifestPlaceholders["hunterLauncherLabel"] = "Monarca Eclipse QA"
+  } }
+  getByName("release") { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("release") } }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget = "17" }
  buildFeatures { compose = true }

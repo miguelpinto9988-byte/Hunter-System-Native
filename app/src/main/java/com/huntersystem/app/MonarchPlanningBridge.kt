@@ -143,7 +143,11 @@ object MonarchProfileAdapter {
         val declared = buildSet {
             if(p.b("bodyAvailable",true))add("body")
             val gear = p.s("equipment", "body")
-            if (p.b("dumbbellsAvailable", gear in listOf("db", "gym"))) add("db")
+            // An explicit new inventory must have a usable weight. Older profiles
+            // without that field retain their existing eligibility and history.
+            if (p.b("dumbbellsAvailable", gear in listOf("db", "gym")) &&
+                (!p.has("dumbbellWeightsKg") || NativeLoadReferences.declaredDumbbellWeights(p).isNotEmpty()))
+                add("db")
             if (gear == "gym") add("gym")
             addAll(p.a("materials46").strings())
             val gym=p.a("gymEquipment23").strings()

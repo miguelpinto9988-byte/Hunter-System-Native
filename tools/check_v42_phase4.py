@@ -2,6 +2,7 @@
 """Auditoría de integración Hunter System V42.3, Fase 04 Dashboard Monarca."""
 from __future__ import annotations
 from pathlib import Path
+import re
 import json
 
 root = Path(__file__).resolve().parents[1]
@@ -19,7 +20,8 @@ pilot = (src / "MonarchV42.kt").read_text(encoding="utf-8")
 store = (src / "NativeStore.kt").read_text(encoding="utf-8")
 gradle = (root / "app/build.gradle.kts").read_text(encoding="utf-8")
 # V43 hereda las verificaciones funcionales de Monarca V42.9.
-gradle = gradle.replace('versionName = "43.0-fusion-preview"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.11-monarch-equipment-preview"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.12-monarca-eclipse"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.12.1-monarca-eclipse"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.12.2-monarca-eclipse"', 'versionName = "42.9-monarca-fase10"')
+gradle = gradle.replace('versionName = "43.0-fusion-preview"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.11-monarch-equipment-preview"', 'versionName = "42.9-monarca-fase10"')
+gradle = re.sub(r'versionName\s*=\s*"43\.12(?:\.\d+)?-monarca-eclipse"', 'versionName = "42.9-monarca-fase10"', gradle)
 workflow = (root / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
 
 catalog = json.loads((assets / "catalog.json").read_text(encoding="utf-8"))
@@ -85,7 +87,6 @@ check("Modifier.clickable(role = Role.Button)" in dashboard,
 check("fun stats():JSONObject" in store and
       "fun fraction(l:JSONObject?)" in store,
       "No debe perderse el dominio de estadísticas y misiones")
-import re
 version_match = re.search(r'versionName\s*=\s*"42\.(\d+)-monarca-fase\d+"', gradle)
 check(version_match is not None and int(version_match.group(1)) >= 3,
       "La fase 04 requiere versión 42.3 o posterior")

@@ -49,6 +49,30 @@ class MonarchPlanningPersistenceTest {
         val restored = NativeStore(context)
         assertTrue(restored.state.o("monarcaPlanningV2").a("efforts").length() == 2)
     }
+    @Test fun explicitMixedEffortSurvivesReopenWithoutChangingLegacyGlobalEffort() {
+        val store=NativeStore(context)
+        val id=store.catalog.byId.keys.first()
+        val rated=LocalDate.now().toString()
+        val old=date.toString()
+        val upper=Category.UPPER.code
+        val lower=Category.LOWER.code
+        fun item(code:String)=obj("id" to id,"typeId" to "$code/fixture",
+            "sets" to 1,"target" to 10,"actual" to arr(listOf(obj("done" to true,"value" to 10,"kg" to 0))))
+        store.state.put("logs",obj(
+            old to obj("complete" to true,"rpe" to 6,"items" to arr(listOf(item(upper)))),
+            rated to obj("complete" to true,"items" to arr(listOf(item(upper),item(lower))))))
+        store.state.put("unknownLegacyField",obj("retained" to true))
+        store.feedback(rated,5,"mixta",obj(upper to 2,lower to 8,Category.CARDIO.code to 9))
+        val restored=NativeStore(context)
+        assertTrue(restored.state.o("unknownLegacyField").b("retained"))
+        val history=MonarchProgressRepository(restored).efforts()
+        val earlier=history.single { it.date==date }
+        assertNull(earlier.category)
+        assertEquals(6,earlier.rpe)
+        val new=history.filter { it.date.toString()==rated }.associate { it.category to it.rpe }
+        assertEquals(mapOf(null to 5,Category.UPPER to 2,Category.LOWER to 8),new)
+        assertEquals(2,restored.logs.o(rated).a("items").length())
+    }
     @Test fun volumesUseTheirOriginalUnitsAndRetainPreviousBlocks() {
         val store = NativeStore(context)
         val reps = ActivityMetadata("synthetic-reps", Category.UPPER,

@@ -24,6 +24,14 @@ object MonarchLegacyHistory {
                 item.b("selfReported") || (item.i("sets") > 0 &&
                     item.a("actual").objects().count { it.b("done") } >= item.i("sets")))
 
+    internal const val CATEGORY_EFFORTS = "categoryEffortV41"
+
+    internal fun categoriesWithWork(log: JSONObject, catalog: Catalog): List<Category> =
+        log.a("items").objects().filter {
+            !it.b("archived") && it.s("progressStatus") != "SKIPPED" &&
+                (completed(it) || it.a("actual").objects().any { a -> a.b("done") })
+        }.mapNotNull { categoryOf(it, catalog) }.distinct().sortedBy { it.ordinal }
+
     private fun interrupted(log: JSONObject): Boolean =
         log.b("interrupted") || log.b("pain") || log.b("fatigue")
 
@@ -82,6 +90,18 @@ object MonarchLegacyHistory {
                 val participated = if (catalog == null) completedItems.isNotEmpty()
                     else completedItems.any { categoryOf(it, catalog) == category }
                 result += EffortObservation(date, category, rpe, participated, interrupted(log))
+            }
+            val byCategory = log.o(CATEGORY_EFFORTS)
+            for (rated in Category.values()) {
+                val rating = byCategory.i(rated.code)
+                if (rating !in 1..10 || catalog == null) continue
+                val relevant = log.a("items").objects().filter {
+                    !it.b("archived") && it.s("progressStatus") != "SKIPPED" && categoryOf(it,catalog) == rated
+                }
+                if (relevant.none { completed(it) || it.a("actual").objects().any { a -> a.b("done") } }) continue
+                result.removeAll { it.date == date && it.category == rated }
+                result += EffortObservation(date, rated, rating,
+                    log.b("complete") && relevant.any(::completed), interrupted(log) || relevant.any { it.b("interrupted") })
             }
             val globalRpe = if (log.has("globalRpe")) log.i("globalRpe") else if (category == null) rpe else 0
             if (globalRpe in 1..10) {

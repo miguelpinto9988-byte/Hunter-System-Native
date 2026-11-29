@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Protege el flujo de perfil independiente tras splash y al guardar."""
+import re
 from pathlib import Path
 
 root=Path(__file__).resolve().parents[1]
@@ -11,7 +12,7 @@ prototype=(src/"ComposeProfile.kt").read_text(encoding="utf-8")
 nav=(src/"MonarchNavigationV42.kt").read_text(encoding="utf-8")
 store=(src/"NativeStore.kt").read_text(encoding="utf-8")
 checks={
- "onboarding tras carga":'MonarchBootScreen(error)' in main and
+ "onboarding tras carga":re.search(r"MonarchBootScreen\(error[,) ]", main) is not None and
      'profileStandalone -> ProfileScreen(ui)' in main and
      'profileEditorOpen by mutableStateOf(store.profile==null)' in screens,
  "edicion desde avatar":'ui.go("profile")' in screens and

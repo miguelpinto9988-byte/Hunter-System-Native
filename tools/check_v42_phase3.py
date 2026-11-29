@@ -23,7 +23,8 @@ styles = read("app/src/main/res/values/styles.xml")
 splash = read("app/src/main/res/values-v31/styles.xml")
 gradle = read("app/build.gradle.kts")
 # V43 hereda las verificaciones funcionales de Monarca V42.9.
-gradle = gradle.replace('versionName = "43.0-fusion-preview"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.11-monarch-equipment-preview"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.12-monarca-eclipse"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.12.1-monarca-eclipse"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.12.2-monarca-eclipse"', 'versionName = "42.9-monarca-fase10"')
+gradle = gradle.replace('versionName = "43.0-fusion-preview"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.11-monarch-equipment-preview"', 'versionName = "42.9-monarca-fase10"')
+gradle = re.sub(r'versionName\s*=\s*"43\.12(?:\.\d+)?-monarca-eclipse"', 'versionName = "42.9-monarca-fase10"', gradle)
 manifest = read("app/src/main/AndroidManifest.xml")
 workflow = read(".github/workflows/android-apk.yml")
 catalog = json.loads((assets / "catalog.json").read_text(encoding="utf-8"))
@@ -53,7 +54,7 @@ check("ModalNavigationDrawer(" not in main and not (src/"HunterSideMenu.kt").exi
       "El menú lateral ya no forma parte de la aplicación")
 check("MonarchBottomNavigation(ui)" in main and "!tablet" not in main,
       "La navegación inferior debe estar disponible también en tabletas")
-check("MonarchBootScreen(error)" in main, "No se sustituyó carga inicial")
+check(re.search(r"MonarchBootScreen\(error[,) ]", main) is not None, "No se sustituyó carga inicial")
 check("MonarchRecoveryScreen(ui,store.readError!!)" in main,
       "No hay recuperación de guardados corruptos")
 check("rememberSaveable(ui.tab,ui.library,saver=ScrollState.Saver)" in screens,

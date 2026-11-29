@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Hunter System V42.9 Fase 10: auditoría de movimiento accesible y funcionalidad offline."""
+import re
 from pathlib import Path
 import json
 
@@ -16,7 +17,8 @@ profile=read("Profile.kt")
 main=read("MainActivity.kt")
 gradle=(root/"app/build.gradle.kts").read_text(encoding="utf-8")
 # V43 hereda las verificaciones funcionales de Monarca V42.9.
-gradle = gradle.replace('versionName = "43.0-fusion-preview"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.11-monarch-equipment-preview"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.12-monarca-eclipse"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.12.1-monarca-eclipse"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.12.2-monarca-eclipse"', 'versionName = "42.9-monarca-fase10"')
+gradle = gradle.replace('versionName = "43.0-fusion-preview"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.11-monarch-equipment-preview"', 'versionName = "42.9-monarca-fase10"')
+gradle = re.sub(r'versionName\s*=\s*"43\.12(?:\.\d+)?-monarca-eclipse"', 'versionName = "42.9-monarca-fase10"', gradle)
 workflow=(root/".github/workflows/android-apk.yml").read_text(encoding="utf-8")
 # V43 cambia el nombre del artefacto; conservar la validación estructural histórica.
 workflow = workflow.replace("Hunter-System-V43-11-Monarch-Equipment-APK", "Hunter-System-V42-Monarca-Fase10-APK").replace("Hunter-System-V43-12-Monarca-Eclipse-APK", "Hunter-System-V42-Monarca-Fase10-APK")
@@ -36,7 +38,7 @@ checks=[
     ("filtros con efecto pulsación","chip-press" in design),
     ("barra progreso accesible","progressBarRangeInfo" in design),
     ("transición de rutas reducible","EnterTransition.None togetherWith ExitTransition.None" in nav),
-    ("pulso splash desactivable","LocalMonarchMotion.current.reduced" in read("HunterAnimatedBootArtwork.kt") and "if (!reducedMotion)" in read("HunterAnimatedBootArtwork.kt")),
+    ("pulso splash desactivable","LocalMonarchMotion.current.reduced" in read("HunterAnimatedBootArtwork.kt") and re.search(r"if \(!reducedMotion(?:\)| && )", read("HunterAnimatedBootArtwork.kt")) is not None),
     ("movimiento acompañante suspendido","LocalMonarchMotion.current.reduced || amplitude==0f" in companion),
     ("estadísticas respetan duración", "motion.spec(480)" in stats and "motion.spec(340)" in stats),
     ("microinteracciones sin nuevas conexiones de red",not any("java.net." in src for src in [motion,design,nav,companion])),

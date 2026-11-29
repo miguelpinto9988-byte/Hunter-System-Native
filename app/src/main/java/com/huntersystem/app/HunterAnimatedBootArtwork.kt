@@ -14,16 +14,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Arte y movimiento de arranque de Hunter System.
@@ -32,31 +35,35 @@ import kotlin.math.sin
  * Adaptado a preferencias de movimiento reducido.
  */
 @Composable
-fun HunterAnimatedBootArtwork(modifier: Modifier = Modifier) {
+fun HunterAnimatedBootArtwork(modifier: Modifier = Modifier, animate: Boolean = true) {
     val context = LocalContext.current
-    val reducedMotion = LocalMonarchMotion.current.reduced
-    val image = remember(context) {
-        runCatching {
-            context.assets.open("monarch_splash_background.webp").use { stream ->
-                BitmapFactory.decodeStream(stream)?.asImageBitmap()
-            }
-        }.getOrNull()
+    val reducedMotion = LocalMonarchMotion.current.reduced || !animate
+    val image by produceState<ImageBitmap?>(null, context) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                context.assets.open("monarch_splash_background.webp").use { stream ->
+                    BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                }
+            }.getOrNull()
+        }
     }
-    val transition = rememberInfiniteTransition(label = "hunter-splash-ambient")
-    val pulse by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(6100, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "hunter-splash-breathing"
-    )
-    val motion = if (reducedMotion) 0f else pulse
+    val motion = if (reducedMotion || image == null) 0f else {
+        val transition = rememberInfiniteTransition(label = "hunter-splash-ambient")
+        val pulse by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(6100, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "hunter-splash-breathing"
+        )
+        pulse
+    }
     Box(modifier.background(Color(0xFF06091A))) {
-        if (image != null) {
+        image?.let { bitmap ->
             Image(
-                bitmap = image,
+                bitmap = bitmap,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().graphicsLayer {
@@ -67,7 +74,7 @@ fun HunterAnimatedBootArtwork(modifier: Modifier = Modifier) {
                 }
             )
         }
-        if (!reducedMotion) {
+        if (!reducedMotion && image != null) {
             Canvas(Modifier.fillMaxSize()) {
                 val unit = size.minDimension
                 drawCircle(
