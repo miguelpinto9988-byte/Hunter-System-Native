@@ -40,14 +40,18 @@ adb install "$base/app/build/outputs/apk/androidTest/debug/app-debug-androidTest
 run_test seed-baseline
 adb shell am force-stop "$pkg"
 adb exec-out run-as "$pkg" cat files/hunter-system-native.json > "$report/before.json"
-python3 - "$report/before.json" <<'PY'
+python3 - "$report/before.json" "$base/app/src/main/assets/catalog.json" <<'PY'
 import datetime,json,sys
 path=sys.argv[1]
 with open(path) as f: state=json.load(f)
 assert state.get("p") or state.get("profile"), sorted(state)
+with open(sys.argv[2]) as f:
+    exercise=next(row for row in json.load(f) if row["id"]=="pushup")
 history=state.setdefault("logs", {})
 history[(datetime.date.today()-datetime.timedelta(days=10)).isoformat()] = {
-    "complete":True,"rpe":6,"items":[],"qaLegacyMarker":"retain-existing-session"}
+    "complete":True,"rpe":6,"qaLegacyMarker":"retain-existing-session",
+    "items":[{"id":exercise["id"],"sets":1,"target":10,
+              "actual":[{"done":True,"value":10,"kg":0}]}]}
 with open(path,"w") as f: json.dump(state,f,ensure_ascii=False)
 PY
 adb shell -T "run-as $pkg sh -c 'cat > files/hunter-system-native.json'" < "$report/before.json"
@@ -62,5 +66,8 @@ key="profile" if "profile" in before else "p"
 assert before[key] and after[key]==before[key], "Profile changed on update"
 for date,entry in before["logs"].items():
     assert after["logs"][date]==entry, f"Saved session changed: {date}"
-print("Existing profile and all legacy session entries retained")
+entry=next(e for e in after["logs"].values() if e.get("qaLegacyMarker")=="retain-existing-session")
+assert entry["rpe"] == 6 and entry["items"][0]["id"]=="pushup"
+assert entry["items"][0]["actual"] == [{"done":True,"value":10,"kg":0}]
+print("Existing profile, legacy workout item, and completed set kept after update")
 PY
