@@ -1,0 +1,54 @@
+name: Monarca V41 - Android device and upgrade QA
+on:
+  push:
+    branches: [qa/v41-native-progress]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 4
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Provision Android SDK and accelerated emulator
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Build tested revision and original V43.12.2
+        run: |
+          set -euo pipefail
+          bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest
+          git worktree add --detach "$RUNNER_TEMP/monarca-base" d8b796394f60615e67d992d4a4987aad341e94d8
+          cd "$RUNNER_TEMP/monarca-base"
+          bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Fresh install and update compatibility on Android 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash tools/test_v41_android_upgrade_ci.sh
+      - name: Collect diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monarca-v41-qa-diagnostics
+          path: |
+            app/build/qa/
+            app/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 5
