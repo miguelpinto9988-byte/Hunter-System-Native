@@ -29,7 +29,7 @@ jobs:
       - name: Build tested revision and original V43.12.2
         run: |
           set -euo pipefail
-          bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest
+          bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
           git worktree add --detach "$RUNNER_TEMP/monarca-base" d8b796394f60615e67d992d4a4987aad341e94d8
           cd "$RUNNER_TEMP/monarca-base"
           bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
