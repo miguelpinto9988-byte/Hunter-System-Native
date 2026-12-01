@@ -34,7 +34,7 @@ adb install "$new_test"
 adb shell cmd connectivity airplane-mode enable
 test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
 adb shell am instrument -w -e class com.huntersystem.app.LoadRecommendationOnDeviceTest "$runner" | tee "$report/load-card-offline.txt"
-grep -Fq 'OK (2 tests)' "$report/load-card-offline.txt"
+grep -Fq 'OK (3 tests)' "$report/load-card-offline.txt"
 run_test fresh-candidate
 adb uninstall "$pkg.test"
 adb uninstall "$pkg"

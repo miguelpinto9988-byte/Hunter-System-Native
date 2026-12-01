@@ -57,4 +57,47 @@ class LoadRecommendationOnDeviceTest {
         compose.onNodeWithText("Referencia registrada: 10 kg por mancuerna").assertIsDisplayed()
         compose.onNodeWithText("Usar 10 kg por mancuerna").assertDoesNotExist()
     }
+
+    @Test fun seriesEditorPrefillsTheWeightWithoutWritingTheWorkout() {
+        val store = NativeStore(compose.activity)
+        val day = LocalDate.now()
+        val profile = obj("name" to "QA Monarca", "age" to 30, "equipment" to "db",
+            "dumbbellsAvailable" to true, "load" to 10, "dumbbellWeightsKg" to arr(listOf(10.0)),
+            "animate" to false)
+        store.state.put("profile", profile)
+        val exercise = store.catalog.automaticExercises.first {
+            NativeLoadReferences.unit(it) == LoadContextUnit.DUMBBELL &&
+                it.raw.a("repRange19").optDouble(1).let { upper -> upper.isFinite() && upper > 0 } &&
+                store.rules.compatibleWithMission(it, store.adjusted(), obj())
+        }
+        val historicSet = obj("done" to true, "value" to 12, "kg" to 10)
+        NativeLoadReferences.record(historicSet, exercise, "", null)
+        val historic = obj("id" to exercise.id, "unit" to "rep", "target" to 12, "sets" to 1,
+            "actual" to arr(listOf(historicSet)))
+        val pending = obj("id" to exercise.id, "unit" to "rep", "target" to 12, "sets" to 1,
+            "actual" to arr(emptyList<Any>()))
+        store.state.put("logs", obj(
+            day.minusDays(2).toString() to obj("complete" to true, "items" to arr(listOf(historic))),
+            day.toString() to obj("items" to arr(listOf(pending)))))
+        store.save()
+        val before = store.export()
+        val file = java.io.File(store.context.filesDir, "hunter-system-native.json")
+        val original = file.readBytes().toList()
+        val ui = NativeUi(store)
+        compose.setContent {
+            HunterTheme(store) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    SeriesEditor(ui, obj("date" to day.toString(), "itemIndex" to 0, "setIndex" to 0))
+                }
+            }
+        }
+        compose.onNodeWithText("Mantén 10 kg por mancuerna").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Usar 10 kg por mancuerna").performScrollTo().performClick()
+        compose.onAllNodes(hasSetTextAction())[1].assertTextContains("10")
+        compose.runOnIdle {
+            assertEquals(0, pending.a("actual").length())
+            assertEquals(before, store.export())
+            assertEquals(original, file.readBytes().toList())
+        }
+    }
 }
