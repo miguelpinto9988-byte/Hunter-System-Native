@@ -35,6 +35,9 @@ adb shell cmd connectivity airplane-mode enable
 test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
 adb shell am instrument -w -e class com.huntersystem.app.LoadRecommendationOnDeviceTest "$runner" | tee "$report/load-card-offline.txt"
 grep -Fq 'OK (3 tests)' "$report/load-card-offline.txt"
+# The end-to-end card test deliberately writes a synthetic profile and workout.
+# Clear only the emulator's isolated QA package before testing first launch.
+test "$(adb shell pm clear "$pkg" | tr -d '\r')" = Success
 run_test fresh-candidate
 adb uninstall "$pkg.test"
 adb uninstall "$pkg"
