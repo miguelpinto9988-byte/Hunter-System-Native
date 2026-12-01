@@ -63,13 +63,14 @@ class LoadRecommendationOnDeviceTest {
         val day = LocalDate.now()
         val profile = obj("name" to "QA Monarca", "age" to 30, "equipment" to "db",
             "dumbbellsAvailable" to true, "load" to 10, "dumbbellWeightsKg" to arr(listOf(10.0)),
-            "animate" to false)
+            "animate" to false, "difficulty" to "advanced")
         store.state.put("profile", profile)
-        val exercise = store.catalog.automaticExercises.first {
-            NativeLoadReferences.unit(it) == LoadContextUnit.DUMBBELL &&
-                it.raw.a("repRange19").optDouble(1).let { upper -> upper.isFinite() && upper > 0 } &&
-                store.rules.compatibleWithMission(it, store.adjusted(), obj())
-        }
+        // This catalog variant has an explicit 6–10 rep range and requires advanced level.
+        val exercise = store.catalog.byId.getValue("goblet-15-19")
+        assertEquals(LoadContextUnit.DUMBBELL, NativeLoadReferences.unit(exercise))
+        assertEquals(10.0, exercise.raw.a("repRange19").optDouble(1), 0.0)
+        val reasons = store.rules.missionReasons(exercise, store.adjusted(), obj())
+        assertEquals("The fixture must allow V41 recommendations: $reasons", emptyList<String>(), reasons)
         val historicSet = obj("done" to true, "value" to 12, "kg" to 10)
         NativeLoadReferences.record(historicSet, exercise, "", null)
         val historic = obj("id" to exercise.id, "unit" to "rep", "target" to 12, "sets" to 1,
