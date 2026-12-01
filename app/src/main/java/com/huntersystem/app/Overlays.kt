@@ -214,7 +214,7 @@ import kotlin.math.*
  val reference=remember(date,itemIndex,setIndex,machine,revision) {
   if(loadUnit==null) null else {
    val p=s.adjusted()
-   NativeLoadReferences.review(s.logs,date,x,e,machine,efforts,
+   NativeLoadReferences.reviewDetailed(s.logs,date,x,e,machine,efforts,
     s.catalog.classification(e.id)?.category,
     s.rules.active(p)||s.rules.gate(p).reduced||p.i("age")<18||l.b("fatigue")||
     l.b("pain")||l.b("interrupted")||!s.rules.compatibleWithMission(e,p,x),
@@ -225,25 +225,38 @@ import kotlin.math.*
  HText(CompanionDialogue.message(s.profile,LocalVisualTier.current,DialogueContext(
   DialogueMoment.SERIES,group=e.type,exercise=e.name,set=setIndex+1,sets=x.i("sets"))),
   size=15,color=LocalHunter.current.muted)
+ if(loadUnit==LoadContextUnit.GYM){
+  HInput(machine,{ text ->
+    val updated=text.take(48)
+    if(NativeLoadReferences.context(e,machine)!=NativeLoadReferences.context(e,updated)){
+     nextWeight=if(NativeLoadReferences.recordedContext(a,e,updated))
+      NativeLoadReferences.recordedStep(a)?.let(::number).orEmpty() else ""
+     load=if(NativeLoadReferences.recordedContext(a,e,updated))
+      a.n("kg").takeIf{it>0}?.let(::number).orEmpty() else ""
+     loadEdited=false
+    }
+    machine=updated
+  },"Máquina o equipo utilizado (opcional)")
+  HText("Usa el mismo nombre para el mismo equipo. Si se deja vacío, el peso se registra sin usarlo para progresión.",
+   size=15,color=LocalHunter.current.muted)
+ }
+ if(loadUnit!=null&&reference!=null){
+  LoadRecommendationCard(reference,loadUnit,canFill=!a.b("done") && !x.b("archived") &&
+   !l.b("complete") && !l.b("pain") && !l.b("interrupted")){
+   load=number(it)
+   loadEdited=true
+   // The optional inventory input must still be greater than the performed load.
+   if(nextWeight.replace(',','.').toDoubleOrNull()?.let{ next -> next<=it }==true)nextWeight=""
+  }
+ }
  HInput(amount,{amount=it},if(x.s("unit",e.unit)=="sec")"Segundos realizados" else "Repeticiones realizadas",number=true)
  if(e.sides)HText("Indica la cantidad por lado.",size=16,color=LocalHunter.current.muted)
  if(e.recordsExternalLoad){
-  if(loadUnit==LoadContextUnit.GYM){
-   HInput(machine,{machine=it.take(48);nextWeight="";loadEdited=false},"Máquina o equipo utilizado (opcional)")
-   HText("Usa el mismo nombre para el mismo equipo. Si se deja vacío, el peso se registra sin usarlo para progresión.",
-    size=15,color=LocalHunter.current.muted)
-  }
   HInput(load,{load=it;loadEdited=true},when(loadUnit){
    LoadContextUnit.DUMBBELL->"Carga utilizada · kg por mancuerna"
    LoadContextUnit.GYM->"Carga utilizada · kg indicados en el equipo"
    null->"Carga utilizada · kg"
   },number=true)
-  reference?.rememberedKg?.let { kg ->
-   HButton("Usar última carga confirmada · ${number(kg)} kg",Modifier.fillMaxWidth()) { load=number(kg);loadEdited=true }
-  }
-  reference?.candidateKg?.let { kg ->
-   HNotice("Hay un siguiente peso disponible: ${number(kg)} kg. Es solo una referencia; no se aplica a la serie ni al plan.")
-  }
   if(loadUnit==LoadContextUnit.GYM&&machine.isNotBlank()){
    HInput(nextWeight,{nextWeight=it},"Otro peso disponible que conoces · kg (opcional)",number=true)
    HText("El peso disponible no se guarda como carga utilizada.",size=14,color=LocalHunter.current.muted)

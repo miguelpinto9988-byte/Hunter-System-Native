@@ -70,8 +70,16 @@ internal object NativeLoadReferences {
         logs: JSONObject, date: String, item: JSONObject, exercise: Exercise, equipment: String,
         effort: List<EffortObservation>, category: Category?, suppress: Boolean,
         declaredDumbbells: List<Double>? = null
-    ): LoadReference {
-        val ctx = context(exercise, equipment) ?: return LoadReference(null, null)
+    ): LoadReference = reviewDetailed(logs, date, item, exercise, equipment, effort, category,
+        suppress, declaredDumbbells).reference
+
+    fun reviewDetailed(
+        logs: JSONObject, date: String, item: JSONObject, exercise: Exercise, equipment: String,
+        effort: List<EffortObservation>, category: Category?, suppress: Boolean,
+        declaredDumbbells: List<Double>? = null
+    ): LoadReview {
+        val ctx = context(exercise, equipment)
+            ?: return LoadReview(LoadReference(null, null), LoadReason.NO_EQUIPMENT)
         val planDate = LocalDate.parse(date)
         val historical = mutableListOf<ConfirmedLoadDay>()
         val inventory = mutableListOf<Double>()
@@ -117,10 +125,21 @@ internal object NativeLoadReferences {
             exercise.raw.o("doseCap46").n("target")).filter { it.isFinite() && it > 0 }.minOrNull()
         val available = if (unit(exercise) == LoadContextUnit.DUMBBELL && declaredDumbbells != null)
             declaredDumbbells else inventory
-        val ref = ConfirmedLoadPolicy.reference(planDate, historical, available, upper,
+        val review = ConfirmedLoadPolicy.review(planDate, historical, available, upper,
             suppress || item.b("noAutoLoad") || item.s("unit", exercise.unit) == "sec")
-        return if (hasCurrent) LoadReference(current,
+        if (!hasCurrent) return review
+        val ref = review.reference
+        val currentReference = LoadReference(current,
             ref.candidateKg.takeIf { current != null && current == ref.rememberedKg })
-        else ref
+        val todayEvidence = logs.optJSONObject(date)?.a("items")?.objects().orEmpty()
+            .filter { it.s("id") == exercise.id && !it.b("archived") }
+            .flatMap { it.a("actual").objects() }
+            .filter { it.b("done") && it.s(CONTEXT) == ctx }
+        val evidence = ConfirmedLoadDay(planDate, todayEvidence.map { it.n("kg") },
+            todayEvidence.map { it.n("value") }, null, false)
+        return if (currentReference == ref && ref.candidateKg != null) review.copy(
+            evidence = listOf(evidence) + review.evidence)
+        else review.copy(reference = currentReference, reason = LoadReason.CURRENT_SESSION,
+            evidence = listOf(evidence) + review.evidence)
     }
 }
