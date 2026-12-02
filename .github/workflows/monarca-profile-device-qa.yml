@@ -2,12 +2,13 @@ name: Monarca Eclipse - Perfil Android dispositivo QA
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/catalogo-v41-20]
     paths:
       - "app/src/main/java/com/huntersystem/app/ComposeProfile.kt"
       - "app/src/main/java/com/huntersystem/app/Profile.kt"
       - "app/src/androidTest/**"
       - "app/build.gradle.kts"
+      - "tools/test_profile_android.sh"
       - ".github/workflows/monarca-profile-device-qa.yml"
 permissions:
   contents: read
