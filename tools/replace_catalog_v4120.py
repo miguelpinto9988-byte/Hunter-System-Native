@@ -9,6 +9,10 @@ def load(f):return json.loads((A/f).read_text(encoding='utf8'))
 def save(path,data):path.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
 def rows():
  with SOURCE.open(encoding='utf-8-sig',newline='') as f:return list(csv.DictReader(f,delimiter=';'))
+def current_catalog_ids_are_exact(ids):
+ """Match the canonical CSV, with no extras, omissions or duplicate IDs."""
+ expected=[r['id'] for r in rows()]
+ return len(expected)==len(set(expected))==1214 and ids==expected
 def setup():
  base=load('catalog.json')
  if not (A/'catalog-update-v41-20.json').exists():

@@ -2,6 +2,7 @@
 import json
 import re
 from pathlib import Path
+from replace_catalog_v4120 import current_catalog_ids_are_exact
 R=Path(__file__).resolve().parents[1]
 def read(path):return (R/path).read_text(encoding="utf8")
 prototype=read("app/src/main/assets/profile-monarca/profile.js")
@@ -68,7 +69,13 @@ checks={
     and 'run.o("counts")' in read(src+"MonarchSpecialMissionUI.kt"),
  "temas conjuntos":'"constellation"' in read(src+"HunterDesignSystem.kt") and '"ice"' in read(src+"HunterDesignSystem.kt"),
  "splash animado":(R/"app/src/main/java/com/huntersystem/app/HunterAnimatedBootArtwork.kt").is_file() and (R/"app/src/main/assets/monarch_splash_background.webp").is_file() and "HunterAnimatedBootArtwork(" in read(src+"MonarchNavigationV42.kt"),
- "catálogo ampliable":'catalog-hunter2000-extra.json' in read(src+"Catalog.kt"),
+ "catálogo único e historial independiente":
+    current_catalog_ids_are_exact([row["id"] for row in json.loads(read("app/src/main/assets/catalog.json"))])
+    and "legacy-history-index.json" in read(src+"Catalog.kt")
+    and 'blockedNewSelection' in read(src+"Catalog.kt")
+    and not any((R/"app/src/main/assets"/old).exists() for old in (
+        "catalog-hunter2000-extra.json", "catalog-sports.json", "performance-exercises.json",
+        "catalog-update-v41-20.json")) ,
  "filtro de catálogo":'validationBlocked' in read(src+"Rules.kt"),
  "artefacto V43":'Hunter-System-V43-12-Monarca-Eclipse-APK' in read(".github/workflows/android-apk.yml"),
  "sin ventana Evolucionar Monarca":all(

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Auditoría estática de navegación y acceso Monarca V42 fase 03."""
 from pathlib import Path
+from replace_catalog_v4120 import current_catalog_ids_are_exact
 import json
 import re
 
@@ -28,8 +29,8 @@ gradle = re.sub(r'versionName\s*=\s*"43\.12(?:\.\d+)?-monarca-eclipse"', 'versio
 manifest = read("app/src/main/AndroidManifest.xml")
 workflow = read(".github/workflows/android-apk.yml")
 catalog = json.loads((assets / "catalog.json").read_text(encoding="utf-8"))
-check(isinstance(catalog,list) and len(catalog) == 1200,
-      "El catálogo de 1200 ejercicios debe conservarse")
+check(isinstance(catalog,list) and current_catalog_ids_are_exact([x["id"] for x in catalog]),
+      "Los IDs activos no coinciden con el CSV V41.20")
 check(len(list(assets.rglob("*.mp4"))) == 0,
       "Quedan clips históricos empaquetados")
 check(not (assets / "exercise_thumbnails").exists(), "No se admiten miniaturas de ejercicios")

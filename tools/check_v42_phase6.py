@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from replace_catalog_v4120 import current_catalog_ids_are_exact
 import re
 
 root = Path(__file__).resolve().parents[1]
@@ -30,8 +31,8 @@ workflow = workflow.replace("Hunter-System-V43-11-Monarch-Equipment-APK", "Hunte
 catalog = json.loads((assets / "catalog.json").read_text(encoding="utf-8"))
 library = json.loads((assets / "routines.json").read_text(encoding="utf-8"))
 
-check(len(catalog) == 1200 and len({x["id"] for x in catalog}) == 1200,
-      "El catálogo debe conservar 1200 IDs únicos.")
+check(current_catalog_ids_are_exact([x["id"] for x in catalog]),
+      "Los IDs activos no coinciden con el CSV V41.20")
 check(len(list(assets.rglob("*.mp4"))) == 0,
       "Quedan clips históricos empaquetados")
 check(not (assets / "exercise_thumbnails").exists()

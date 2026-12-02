@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Auditoria estática del sistema de diseño Hunter System V42, fase 02."""
 from pathlib import Path
+from replace_catalog_v4120 import current_catalog_ids_are_exact
 import json
 
 root = Path(__file__).resolve().parents[1]
@@ -13,7 +14,7 @@ def require(ok, description):
         errors.append(description)
 
 catalog = json.loads((assets / "catalog.json").read_text(encoding="utf-8"))
-require(isinstance(catalog, list) and len(catalog) == 1200, "El catalogo debe conservar 1200 ejercicios")
+require(isinstance(catalog, list) and current_catalog_ids_are_exact([x["id"] for x in catalog]), "Los IDs activos no coinciden con el CSV V41.20")
 require(len(list(assets.rglob("*.mp4"))) == 0, "Quedan clips históricos empaquetados")
 require(not (assets / "exercise_thumbnails").exists(), "Se encontraron miniaturas de ejercicios")
 require(not (assets / "v39-miniatures").exists(), "Se encontraron miniaturas historicas")

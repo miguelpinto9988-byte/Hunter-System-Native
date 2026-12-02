@@ -3,6 +3,7 @@
 import json
 import re
 from pathlib import Path
+from replace_catalog_v4120 import current_catalog_ids_are_exact
 
 ROOT = Path(__file__).resolve().parents[1]
 K = ROOT / "app/src/main/java/com/huntersystem/app"
@@ -29,7 +30,7 @@ def check(value, msg):
         errors.append(msg)
 
 catalog = json.loads((ASSETS / "catalog.json").read_text())
-check(len(catalog) == 1200, "Catálogo de 1200 ejercicios alterado")
+check(current_catalog_ids_are_exact([x["id"] for x in catalog]), "Los IDs activos no coinciden con el CSV V41.20")
 check(len(list(ASSETS.rglob("*.mp4"))) == 0, "Quedan clips históricos empaquetados")
 check(not (ASSETS / "exercise_thumbnails").exists(), "Miniaturas no solicitadas")
 for title in ["IGRIS", "IRON", "TANK", "BERU", "DOKJA KIM"]:

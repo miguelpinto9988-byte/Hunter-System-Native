@@ -2,6 +2,7 @@
 """Auditoría de fase 09: estadísticas reales, evolución y preservación offline."""
 import re
 from pathlib import Path
+from replace_catalog_v4120 import current_catalog_ids_are_exact
 import json
 
 root = Path(__file__).resolve().parents[1]
@@ -25,7 +26,7 @@ def check(test, label):
     if not test:
         errs.append(label)
 
-check(len(exercises) == 1200, "No se conservan 1200 ejercicios")
+check(current_catalog_ids_are_exact([x["id"] for x in exercises]), "Los IDs activos no coinciden con el CSV V41.20")
 check(len(list(assets.rglob("*.mp4"))) == 0, "Quedan clips históricos empaquetados")
 check(not (assets / "exercise_thumbnails").exists(), "Han vuelto miniaturas")
 for label, fragment in [

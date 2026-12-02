@@ -2,6 +2,7 @@
 """Hunter System V42.9 Fase 10: auditoría de movimiento accesible y funcionalidad offline."""
 import re
 from pathlib import Path
+from replace_catalog_v4120 import current_catalog_ids_are_exact
 import json
 
 root=Path(__file__).resolve().parents[1]
@@ -48,7 +49,7 @@ checks=[
 ]
 for label,predicate in checks: require(predicate,label)
 catalog=json.loads((assets/"catalog.json").read_text(encoding="utf-8"))
-require(len(catalog)==1200,"Se modificó catálogo 1200")
+require(current_catalog_ids_are_exact([x["id"] for x in catalog]),"Los IDs activos no coinciden con el CSV V41.20")
 require(len(list(assets.rglob("*.mp4")))==0,"Quedan clips históricos empaquetados")
 require(not (assets/"exercise_thumbnails").exists(),"Se recuperaron miniaturas eliminadas")
 print(json.dumps({"version":"42.9-monarca-fase10","checks":len(checks)+3,"status":"OK" if not errors else "ERROR","errors":errors},indent=2,ensure_ascii=False))

@@ -2,6 +2,7 @@
 """Auditoría de integración Hunter System V42.3, Fase 04 Dashboard Monarca."""
 from __future__ import annotations
 from pathlib import Path
+from replace_catalog_v4120 import current_catalog_ids_are_exact
 import re
 import json
 
@@ -25,8 +26,8 @@ gradle = re.sub(r'versionName\s*=\s*"43\.12(?:\.\d+)?-monarca-eclipse"', 'versio
 workflow = (root / ".github/workflows/android-apk.yml").read_text(encoding="utf-8")
 
 catalog = json.loads((assets / "catalog.json").read_text(encoding="utf-8"))
-check(isinstance(catalog, list) and len(catalog) == 1200,
-      "La colección de 1200 ejercicios no debe cambiar")
+check(isinstance(catalog, list) and current_catalog_ids_are_exact([x["id"] for x in catalog]),
+      "Los IDs activos no coinciden con el CSV V41.20")
 check(len(list(assets.rglob("*.mp4"))) == 0,
       "Quedan clips históricos empaquetados")
 check(all(not (assets / folder).exists() for folder in

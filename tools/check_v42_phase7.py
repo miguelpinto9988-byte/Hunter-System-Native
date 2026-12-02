@@ -2,6 +2,7 @@
 """Comprobación estática de integración V42 fase 07 (no sustituye QA físico)."""
 import json, re
 from pathlib import Path
+from replace_catalog_v4120 import current_catalog_ids_are_exact
 R=Path(__file__).resolve().parents[1]
 K=R/"app/src/main/java/com/huntersystem/app"
 stage=(K/"MonarchExerciseV42.kt").read_text()
@@ -16,7 +17,7 @@ catalog=json.loads((R/"app/src/main/assets/catalog.json").read_text())
 errors=[]
 def verify(ok,msg):
     if not ok: errors.append(msg)
-verify(len(catalog)==1200,"Catálogo no contiene 1200 ejercicios")
+verify(current_catalog_ids_are_exact([x["id"] for x in catalog]),"Los IDs activos no coinciden con el CSV V41.20")
 verify(len(list((R/"app/src/main/assets").rglob("*.mp4")))==0,"Quedan clips históricos empaquetados")
 verify("fun MonarchExerciseStage(" in stage,"Falta escenario nuevo")
 verify('Eyebrow("DEMOSTRACIÓN")' in stage,"La ficha debe identificar la demostración")

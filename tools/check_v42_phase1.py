@@ -2,6 +2,7 @@
 """Verificación de integridad Hunter System V42 / Monarca fase 01."""
 import json
 from pathlib import Path
+from replace_catalog_v4120 import current_catalog_ids_are_exact
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "app/src/main/java/com/huntersystem/app"
@@ -19,7 +20,7 @@ except (OSError, ValueError) as exc:
     errors.append("Catálogo inválido: " + str(exc))
 
 exercise_ids = [row.get("id") for row in catalog] if isinstance(catalog, list) else []
-check(len(exercise_ids) == 1200, "Se esperaban 1200 ejercicios")
+check(current_catalog_ids_are_exact(exercise_ids), "Los IDs activos no coinciden con el CSV V41.20")
 check(len(set(exercise_ids)) == len(exercise_ids), "Identificadores de ejercicio duplicados")
 videos = list(ASSETS.rglob("*.mp4"))
 check(len(videos) == 0, "Quedan clips históricos empaquetados")
