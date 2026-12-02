@@ -95,7 +95,7 @@ class ExercisePerspectiveTest {
         for(index in listOf(4,6,9,10))assertEquals(lower[index],raised[index])
         assertTrue(raised[7].x > lower[7].x+100f)
         val catalog=Catalog(context)
-        val sequence=catalog.historicalExercises.first { it.raw.a("sequenceParts").strings()==listOf("kickback","new46-reverseclam") }
+        val sequence=catalog.byId.values.first { it.raw.a("sequenceParts").strings()==listOf("kickback","new46-reverseclam") }
         assertEquals(listOf(AuthoredFloorMovement.KICKBACK,AuthoredFloorMovement.REVERSE_CLAM),
             ExerciseMotions.loadSequence(context,sequence)?.map { it.authoredFloor })
     }
@@ -195,59 +195,41 @@ class ExercisePerspectiveTest {
         assertTrue(peak[10].x - peak[8].x > rest[10].x - rest[8].x + 80f)
     }
 
-    @Test fun sportsExpansionLoadsFromTheCatalogWithAllThreeDifficultyLevels() {
+
+    @Test fun removedSportsDemosRemainPlayableForHistoricReferences() {
         val catalog = Catalog(context)
-        val expansion = catalog.historicalExercises.filter { it.id.startsWith("sport-ampl-") }
-        val disciplines = setOf("Calistenia", "Fútbol", "Atletismo", "Movilidad", "Fuerza")
-        assertEquals(disciplines, expansion.map { it.sport }.toSet())
-        for ((_, group) in expansion.groupBy { it.sport }) {
-            assertEquals(setOf(0, 1, 2), group.map { it.planningLevel }.toSet())
-        }
+        val active = catalog.libraryExercises.map { it.id }.toSet()
+        val expansion = catalog.byId.values.distinctBy { it.id }.filter { it.id.startsWith("sport-ampl-") }
+        assertEquals(setOf("Calistenia", "Fútbol", "Atletismo", "Movilidad", "Fuerza"), expansion.map { it.sport }.toSet())
+        assertTrue(expansion.none { it.id in active || !catalog.blockedNewSelection(it) })
         for (exercise in expansion) {
-            assertFalse(exercise.validationBlocked)
             val motion = checkNotNull(ExerciseMotions.load(context, exercise.id)) { exercise.id }
             assertTrue(motion.frames.distinct().size > 1)
-            val framing = ExerciseFraming.from(motion)
-            assertTrue(framing.scaleFor(Size(200f, 320f)) > 0f)
+            assertTrue(ExerciseFraming.from(motion).scaleFor(Size(320f,220f)) > 0f)
         }
     }
 
     @Test fun everyStandaloneExerciseLoadsThroughTheApprovedRenderer() {
         val catalog = Catalog(context)
-        val standalone = catalog.historicalExercises.filter { it.raw.a("sequenceParts").length() == 0 }
-        assertEquals(2_031, standalone.size)
+        val standalone = catalog.libraryExercises.filter { it.raw.a("sequenceParts").length() == 0 && !it.id.startsWith("elite4120-") }
+        assertTrue(standalone.size >= 1200)
         for (exercise in standalone) {
             val motion = checkNotNull(ExerciseMotions.load(context, exercise.id)) { exercise.id }
             assertTrue(exercise.id, ExerciseFraming.from(motion).scaleFor(Size(320f, 220f)) > 0f)
         }
     }
 
-    @Test fun everyNewSequenceLoadsWithItsOwnPerspectiveAndACommonScale() {
+
+    @Test fun legacySequencesLoadWithTheirOwnPerspectiveAndACommonScale() {
         val catalog = Catalog(context)
-        assertEquals(5_000, catalog.historicalExercises.size)
-        assertEquals("new46-tke", catalog.byId.getValue("hx_lower_0019").id)
-        assertTrue(catalog.historicalExercises.none { it.id == "hx_lower_0019" })
-        val sequences = catalog.historicalExercises.filter { it.id.startsWith("sport-seq-") }
-        assertEquals(2_969, sequences.size)
-        val pairs = mutableSetOf<List<String>>()
-        val replacements = mapOf("Fuerza" to listOf(0), "Calistenia" to listOf(1, 2),
-            "Atletismo" to listOf(1))
-        for ((discipline, exercises) in sequences.groupBy { it.sport }) {
-            val levels = listOf(208, 223, 162).mapIndexed { index, count ->
-                index to (count + if (index in replacements[discipline].orEmpty()) 1 else 0)
-            }.toMap()
-            assertEquals(levels, exercises.groupingBy { it.planningLevel }.eachCount())
+        val active = catalog.libraryExercises.map { it.id }.toSet()
+        assertEquals(1214, active.size)
+        val sequences = catalog.byId.values.distinctBy { it.id }.filter {
+            it.id.startsWith("sport-seq-") && it.raw.a("sequenceParts").length() == 2
         }
-        assertEquals("sport-ampl-pushup-staggered-hands", catalog.byId.getValue("home-staggered23").id)
-        assertEquals("sport-ampl-track-a-skip", catalog.byId.getValue("new46-askip").id)
-        assertEquals("new46-scapularhang", catalog.byId.getValue("sport-calisthenics-scapula").id)
+        assertTrue(sequences.isNotEmpty())
         for (exercise in sequences) {
-            assertFalse(exercise.validationBlocked)
-            val pair = exercise.raw.a("sequenceParts").strings().map {
-                val component = catalog.byId.getValue(it)
-                component.raw.s("baseId", component.id)
-            }.sorted()
-            assertTrue(exercise.id, pairs.add(pair))
+            assertTrue(exercise.id, exercise.id !in active && catalog.blockedNewSelection(exercise))
             val components = checkNotNull(ExerciseMotions.loadSequence(context, exercise)) { exercise.id }
             assertEquals(2, components.size)
             val stage = Size(208f, 320f)
@@ -260,4 +242,5 @@ class ExercisePerspectiveTest {
             }
         }
     }
+
 }

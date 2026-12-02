@@ -18,6 +18,7 @@ internal fun canRunCardioSession(
     continuous: Boolean = false
 ): Boolean = (if (continuous) exercise.id == "jog" else exercise.id in intervalExerciseIds) &&
     exercise.planningLevel <= level &&
+    (exercise.id != "jog" || "space" in profile.a("materials46").strings()) &&
     !rules.reduced(profile) && adaptation != Adaptation.RECOVER_ONE &&
     adaptation != Adaptation.REDUCE_TWO && rules.compatible(exercise, profile)
 

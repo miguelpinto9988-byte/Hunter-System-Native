@@ -32,33 +32,23 @@ class ExerciseTaxonomyTest {
         assertTrue(includes(CatalogFocus.IMPACT, "squatjump"))
     }
 
-    @Test fun performanceLibraryConsolidatesDuplicatesAndPreservesSavedIds() {
-        val legacyBike = "gym-bike30-ecc30"
-        val displayed = catalog.libraryExercises.mapTo(hashSetOf()) { it.id }
-        val automatic = catalog.automaticExercises.mapTo(hashSetOf()) { it.id }
-        val withdrawn = catalog.originalExercises.filter { catalog.isWithdrawn(it.id) }
-        assertEquals(78, withdrawn.count { it.isBaseVariant })
-        assertEquals(132, withdrawn.size)
-        assertEquals(148, catalog.originalExercises.count { it.id !in displayed })
-        assertEquals(545, catalog.libraryExercises.map { it.oldFamily }.distinct().size)
-        assertTrue(withdrawn.none { it.id in displayed || it.id in automatic })
-        assertTrue(withdrawn.all { catalog.byId.containsKey(it.id) })
-        assertTrue(catalog.isWithdrawn("heelcontrolled"))
-        assertTrue(catalog.isWithdrawn("heel_slow"))
-        assertFalse(catalog.isWithdrawn("ankle"))
-        assertNotNull(catalog.byId[legacyBike])
-        assertFalse(legacyBike in displayed)
-        assertFalse(legacyBike in automatic)
-        assertTrue("gym-bike30" in automatic)
-        assertTrue("pushup_slow" in displayed)
-        assertFalse("seatedpunch" in automatic)
-        assertFalse("plank" in automatic)
-        assertFalse("neck" in automatic)
-        assertTrue("ankle" in automatic)
-        val landing = catalog.byId.getValue("new46-droplanding")
-        assertTrue(CatalogFocus.PREPARATION.includes(landing, null))
-        assertFalse(CatalogFocus.IMPACT.includes(landing, null))
-        assertTrue(CatalogFocus.POWER.includes(catalog.byId.getValue("new46-sprintbrake"), Category.CARDIO))
+
+    @Test fun csvIsTheOnlySelectionLibraryAndRetiredIdsRemainReadable() {
+        val displayed = catalog.libraryExercises.map { it.id }.toSet()
+        val automatic = catalog.automaticExercises.map { it.id }.toSet()
+        assertEquals(1214, displayed.size)
+        assertEquals(36, catalog.libraryExercises.count { it.raw.b("reactivatedV4120") })
+        assertTrue(displayed.containsAll(automatic))
+        for (id in listOf("gym-bike30-ecc30", "performance-outdoor-run", "hx_core_0193", "sport-futbol-sole")) {
+            val exercise = catalog.byId.getValue(id)
+            if (id=="gym-bike30-ecc30") {
+                assertTrue(id in displayed)
+            } else {
+                assertTrue(id !in displayed && catalog.blockedNewSelection(exercise))
+                assertNull(catalog.classification(id))
+            }
+        }
+        assertTrue(catalog.libraryExercises.filter(catalog::technicalOnly).none { it.id in automatic })
     }
 
     @Test fun intervalsUseDeclaredEquipmentAndFitTheTimeWindow() {
@@ -71,7 +61,8 @@ class ExerciseTaxonomyTest {
                 avoidImpact = avoidImpact, cardioIntervals = intervals)
         val outdoors = offers(home, "offline")
         val ids = outdoors.flatMap { it.a("items").objects() }.map { it.s("id") }
-        assertTrue("performance-outdoor-run" in ids)
+        assertTrue("jog" in ids)
+        assertTrue("performance-outdoor-run" !in ids)
         assertTrue("new46-jumpropealt" in ids)
         assertTrue(offers(home, "offline", avoidImpact = true).isEmpty())
         assertTrue(offers(home.copyJson().put("capabilities46", arr(emptyList<String>())), "offline").isEmpty())
@@ -89,20 +80,20 @@ class ExerciseTaxonomyTest {
         }
         assertEquals(Category.MOBILITY, catalog.classification("new46-bentcalfstretch")?.category)
         assertEquals(Category.MOBILITY, catalog.classification("new46-hip9090lift")?.category)
-        assertTrue(catalog.originalExercise("performance-weighted-pullup")!!.recordsExternalLoad)
+        assertTrue(catalog.byId.getValue("performance-weighted-pullup").recordsExternalLoad)
     }
 
     @Test fun calisthenicsProgressionsStayInTheLibraryAndContinuousRunningIsOptIn() {
         val ids = listOf("performance-ring-false-grip", "performance-ring-transition",
             "performance-strict-ring-muscle-up", "performance-advanced-tuck-lever", "performance-one-leg-lever")
-        assertTrue(ids.all { id -> catalog.libraryExercises.any { it.id == id } })
+        assertTrue(ids.all { id -> catalog.originalExercise(id) == null && id in catalog.byId })
         assertTrue(ids.none { id -> catalog.automaticExercises.any { it.id == id } })
         assertEquals(listOf("performance-ring-transition"),
             performanceProgressions.getValue("performance-ring-false-grip").nextIds.toList())
         assertEquals(listOf("performance-advanced-tuck-lever"),
             performanceProgressions.getValue("new46-tucklever").nextIds.toList())
         assertTrue(performanceProgressions.values.flatMap { it.nextIds.toList() }.all {
-            catalog.originalExercise(it) != null
+            catalog.byId[it] != null
         })
         val planner = Planner(catalog, rules)
         val home = profile.copyJson().put("difficulty", "intermediate")
@@ -113,7 +104,7 @@ class ExerciseTaxonomyTest {
         val routine = running(1, home).single()
         val steps = planner.steps(routine, home)
         assertEquals(listOf("preparation", "exercise", "cooldown"), steps.map { it.s("kind") })
-        assertEquals("performance-continuous-run", steps[1].s("id"))
+        assertEquals("jog", steps[1].s("id"))
         assertEquals(420, steps[1].i("seconds"))
         assertEquals(15, planner.minutes(routine, home))
         assertTrue(running(0, home).isEmpty())
@@ -125,25 +116,24 @@ class ExerciseTaxonomyTest {
         val planner = Planner(catalog, rules)
         val dumbbells = profile.copyJson().put("difficulty", "intermediate").put("equipment", "db")
             .put("dumbbellsAvailable", true).put("bench", true).put("step", true)
-        val row = checkNotNull(catalog.originalExercise("performance-db-chest-supported-row"))
-        val step = checkNotNull(catalog.originalExercise("performance-db-step-up"))
-        val deadlift = checkNotNull(catalog.originalExercise("performance-high-handle-trapbar-deadlift"))
-        assertFalse(rules.compatible(row, dumbbells))
+        val row = catalog.byId.getValue("performance-db-chest-supported-row")
+        val step = catalog.byId.getValue("performance-db-step-up")
+        val deadlift = catalog.byId.getValue("performance-high-handle-trapbar-deadlift")
+        assertTrue(rules.materialReasons(row, dumbbells).isNotEmpty())
         dumbbells.put("materials46", arr(listOf("inclinebench")))
-        assertTrue(rules.compatible(row, dumbbells))
-        assertTrue(rules.compatible(step, dumbbells))
-        assertFalse(rules.compatible(step, dumbbells.copyJson().put("step", false)))
-        assertFalse(rules.compatible(row, dumbbells.copyJson().put("dumbbellsAvailable", false)))
-        assertFalse(rules.compatible(deadlift, dumbbells))
+        assertTrue(rules.materialReasons(row, dumbbells).isEmpty())
+        assertTrue(rules.materialReasons(step, dumbbells).isEmpty())
+        assertTrue(rules.materialReasons(step, dumbbells.copyJson().put("step", false)).isNotEmpty())
+        assertTrue(rules.materialReasons(row, dumbbells.copyJson().put("dumbbellsAvailable", false)).isNotEmpty())
+        assertTrue(rules.materialReasons(deadlift, dumbbells).isNotEmpty())
         val gym = profile.copyJson().put("difficulty", "intermediate").put("equipment", "gym")
         gym.put("materials46", arr(listOf("trapbar")))
-        assertFalse(rules.compatible(deadlift, gym))
+        assertTrue(rules.materialReasons(deadlift, gym).isNotEmpty())
         gym.put("materials46", arr(listOf("trapbar", "plate")))
-        assertTrue(rules.compatible(deadlift, gym))
+        assertTrue(rules.materialReasons(deadlift, gym).isEmpty())
         assertTrue(catalog.byId.getValue("hx_lower_0002").raw.b("sourceOnly"))
-        val technical = checkNotNull(MonarchProfileAdapter.from(gym, today))
-        val metadata = checkNotNull(planner.planningSource(gym).byId(deadlift.id))
-        assertTrue(com.huntersystem.app.planning.EligibilityPolicy.compatible(metadata, technical, 2))
+        assertTrue(catalog.blockedNewSelection(deadlift))
+        assertNull(planner.planningSource(gym).byId(deadlift.id))
         gym.put("gymEquipment23", arr(listOf("skierg")))
         fun intervals(p: org.json.JSONObject) =
             planner.generateRoutineOptions("gym", "cardio", 1, 15, "test", p, obj(), today,
@@ -157,7 +147,9 @@ class ExerciseTaxonomyTest {
     }
 
     @Test fun onlyPublishedEssentialMobilityExercisesAreSelectable() {
-        val active = catalog.exercises.groupBy { catalog.classification(it.id)!!.category }
+        val active = catalog.exercises.mapNotNull { exercise ->
+            catalog.classification(exercise.id)?.let { it.category to exercise }
+        }.groupBy({ it.first }, { it.second })
         assertEquals(Category.entries.toSet(), active.keys)
         assertEquals(ExerciseTaxonomy.essentialMobility.keys.filterNot(catalog::isWithdrawn).toSet(),
             active.getValue(Category.MOBILITY).map { it.id }.toSet())
@@ -175,7 +167,13 @@ class ExerciseTaxonomyTest {
 
     @Test fun activeSequencesNeverCombineCategoriesOrUseRetiredMovements() {
         for (exercise in catalog.exercises) {
-            val category = catalog.classification(exercise.id)!!.category
+            val parts = exercise.raw.a("sequenceParts").strings()
+            if (parts.isEmpty()) continue
+            val category = catalog.classification(exercise.id)?.category
+            if (category == null) {
+                assertTrue(exercise !in catalog.automaticExercises)
+                continue
+            }
             for (part in exercise.raw.a("sequenceParts").strings()) {
                 assertEquals(exercise.id, category, catalog.classification(part)?.category)
             }

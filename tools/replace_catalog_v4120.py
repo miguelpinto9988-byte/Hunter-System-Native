@@ -10,7 +10,10 @@ def save(path,data):path.write_text(json.dumps(data,ensure_ascii=False,separator
 def rows():
  with SOURCE.open(encoding='utf-8-sig',newline='') as f:return list(csv.DictReader(f,delimiter=';'))
 def setup():
- base=load('catalog.json'); delta=load('catalog-update-v41-20.json')
+ base=load('catalog.json')
+ if not (A/'catalog-update-v41-20.json').exists():
+  return {x['id']:x for x in base},list(load('legacy-history-index.json').values())
+ delta=load('catalog-update-v41-20.json')
  return {x['id']:x for x in base+delta['exercises']},sum((load(n) for n in ('catalog-sports.json','catalog-hunter2000-extra.json','performance-exercises.json')),[])
 def import_csv():
  current,old=setup(); master=rows(); ids={x['id'] for x in master}
@@ -40,7 +43,7 @@ def import_csv():
  save(A/'catalog.json',result)
  save(A/'legacy-history-index.json',history)
  for name in ('catalog-update-v41-20.json','catalog-sports.json','catalog-hunter2000-extra.json','performance-exercises.json'):
-  (A/name).unlink()
+  (A/name).unlink(missing_ok=True)
 def check(apk=None):
  master=rows(); expected=[r['id'] for r in master]
  def audit(read,names):
@@ -50,6 +53,11 @@ def check(apk=None):
   assert {x['id'] for x in a if x['catalogAssignmentV4120']=='technical'}=={r['id'] for r in master if r['asignacion']=='Consulta técnica'}
   for x,r in zip(a,master):assert (x['name'],x['group'],x['category'],x['baseId'])==(r['ejercicio'],r['grupo_muscular'],r['categoria'],r['id_base']),x['id']
   h=json.loads(read('legacy-history-index.json'));assert not set(expected)&set(h);assert len(h)==3837
+  equipment=json.loads(read('catalog-required-equipment.json'))
+  assert set(equipment)<=set(expected) and equipment['towelrow']==['towel']
+  assert equipment['home-ham-slide23']==['towel']
+  historical_apparatus=json.loads(read('legacy-history-apparatus.json'))
+  assert set(historical_apparatus)<=set(h) and historical_apparatus['hx_cardio_0006']['illustrationType']=='Intervalo compuesto'
   for f in ('catalog-update-v41-20.json','catalog-sports.json','catalog-hunter2000-extra.json','performance-exercises.json'):assert f not in names,f
   print('V41.20: 1214 active CSV IDs, 36 restored; 3837 legacy IDs for records only')
  if apk:

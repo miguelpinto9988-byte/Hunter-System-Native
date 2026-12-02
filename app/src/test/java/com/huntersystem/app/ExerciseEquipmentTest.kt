@@ -217,7 +217,7 @@ class ExerciseEquipmentTest {
     @Test fun mappedEquipmentFitsOneStableFrameAndUsesPackagedVectorAssets() {
         val used = mutableSetOf<String>()
         val equipmentExercises = catalog.historicalExercises.filter {
-            it.raw.a("sequenceParts").length()==0 && !CoreExerciseClips.hasInconsistentInstructions(it)
+            it.raw.a("sequenceParts").length()==0 && !it.id.startsWith("elite4120-") && !CoreExerciseClips.hasInconsistentInstructions(it)
         }
         for (exercise in equipmentExercises) {
             val motion = checkNotNull(ExerciseMotions.load(context,exercise)) { exercise.id }

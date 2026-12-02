@@ -150,7 +150,7 @@ class MonarchSinglePlannerIntegrationTest {
         assertTrue(repo.canRunOptionalRoutine(day, routine))
         assertTrue(repo.canRunOptionalRoutine(day, continuous))
         assertTrue(store.planner.steps(routine, store.adjusted()).any {
-            it.s("id") == "performance-outdoor-run" && it.s("unit") == "sec"
+            it.s("id") == "jog" && it.s("unit") == "sec"
         })
         configured.put("restrictions", obj("noImpact" to true))
         store.saveProfile(configured)

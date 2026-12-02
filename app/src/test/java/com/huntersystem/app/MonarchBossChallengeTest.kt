@@ -128,8 +128,8 @@ class MonarchBossChallengeTest {
 
     @Test fun savedCompoundCountsSurviveAndBothKindsAreExcluded() {
         val repository = MonarchBossChallenges(store)
-        val sequence = store.catalog.historicalExercises.first { it.raw.a("sequenceParts").length() == 2 }
-        val compound = store.catalog.historicalExercises.first {
+        val sequence = store.catalog.byId.values.first { it.raw.a("sequenceParts").length() == 2 }
+        val compound = store.catalog.byId.values.first {
             it.raw.b("compositeSequence") && it.raw.a("sequenceParts").length() == 0
         }
         for (exercise in listOf(sequence, compound)) {
@@ -186,18 +186,10 @@ class MonarchBossChallengeTest {
         assertTrue(paths.all { !androidx.compose.ui.graphics.vector.PathParser().parsePathString(it).toPath().isEmpty })
     }
 
-    @Test fun everyCatalogRecordHasAMovementBadgeIncludingSportsSequences() {
-        val catalog = store.catalog
-        val catalogIcons = catalog.historicalExercises.associateBy({ it.id }, ::monarchExerciseIcon)
-        assertEquals(5_000, catalogIcons.size)
-        assertEquals(MonarchExerciseIcon.entries.toSet() - MonarchExerciseIcon.GENERAL,
-            catalogIcons.values.toSet())
-        val publishedIcons = catalog.libraryExercises.associateBy({ it.id }, ::monarchExerciseIcon)
-        for ((id, canonical) in catalog.byId) {
-            val expected = catalogIcons[canonical.id] ?: publishedIcons.getValue(canonical.id)
-            assertEquals(id, expected, monarchExerciseIcon(canonical))
-        }
 
+    @Test fun everyCatalogRecordHasAMovementBadgeIncludingHistoricalSequences() {
+        val catalog = store.catalog
+        assertEquals(1214, catalog.libraryExercises.map { it.id }.toSet().size)
         val examples = mapOf(
             "march" to MonarchExerciseIcon.WALK,
             "stepup" to MonarchExerciseIcon.STEP,
@@ -212,7 +204,11 @@ class MonarchBossChallengeTest {
             "sport-seq-fuerza-singlebridge-new46-spanishsquat" to MonarchExerciseIcon.BRIDGE,
             "sport-seq-movilidad-neck-skaterreach" to MonarchExerciseIcon.MOBILITY
         )
-        for ((id, expected) in examples) assertEquals(id, expected, catalogIcons.getValue(id))
+        for ((id, expected) in examples) assertEquals(id, expected, monarchExerciseIcon(catalog.byId.getValue(id)))
+        for (exercise in catalog.libraryExercises) {
+            val icon = monarchExerciseIcon(exercise)
+            assertEquals(exercise.id, icon, monarchExerciseIcon(catalog.byId.getValue(exercise.id)))
+        }
     }
 
     @Test(timeout=120000) fun movementBadgeAppearsOnlyInMonarchViews() {

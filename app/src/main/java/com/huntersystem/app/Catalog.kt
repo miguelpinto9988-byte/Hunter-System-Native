@@ -38,9 +38,22 @@ class Exercise(val raw:JSONObject){
 }
 class Catalog(val context:Context?=null,val loader:((String)->String)?=null){
  fun text(path:String)=loader?.invoke(path)?:context!!.assets.open(path).bufferedReader().use{it.readText()}
- val originalExercises=JSONArray(text("catalog.json")).objects().map(::Exercise)
+ private val requiredEquipment=JSONObject(text("catalog-required-equipment.json"))
+ val originalExercises=JSONArray(text("catalog.json")).objects().map { row ->
+  val extra=requiredEquipment.a(row.s("id")).strings()
+  if(extra.isNotEmpty())row.put("materialRequirements",arr((row.a("materialRequirements").strings()+extra).distinct()))
+  Exercise(row)
+ }
  private val originalById=originalExercises.associateBy{it.id}
- private val legacy=JSONObject(text("legacy-history-index.json")).entries().associate { (id,row) -> id to Exercise(row as JSONObject) }
+ private val historyApparatus=JSONObject(text("legacy-history-apparatus.json"))
+ private val legacy=JSONObject(text("legacy-history-index.json")).entries().associate { (id,row) ->
+  val record=row as JSONObject
+  historyApparatus.o(id).entries().forEach { (key,value) -> record.put(key,value) }
+  record.put("historicalRecordOnly",true)
+  if(id.startsWith("performance-") && !record.has("materialRequirements"))
+   record.put("materialRequirements",record.a("materials46"))
+  id to Exercise(record)
+ }
  private val aliases=JSONObject(text("exercise-aliases.json")).entries().associate { (id,row) -> id to (row as String) }
    .filterKeys { it !in originalById }
    .filterValues { it in originalById || it in legacy }
