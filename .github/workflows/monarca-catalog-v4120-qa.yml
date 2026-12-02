@@ -26,19 +26,54 @@ jobs:
           "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
           test -c /dev/kvm
           sudo chmod a+rw /dev/kvm
-      - name: Build tested revision and original V43.12.3
+      - name: Build tested revision and previous release
         run: |
           set -euo pipefail
           bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
           git worktree add --detach "$RUNNER_TEMP/monarca-base" b2d3bb24656a6e72c8cab8edf8abd5e44f757378
           cd "$RUNNER_TEMP/monarca-base"
           bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
-      - name: Full Android unit and regression suite; audit APK
+      - name: Audit the candidate APK catalog
+        id: catalog_audit
+        run: python3 tools/replace_catalog_v4120.py --apk app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
+          key: robolectric-android35-12650502-i7-v1
+      - name: Prepare Android 15 dependency for desktop tests
         run: |
           set -euo pipefail
-          bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:testDebugUnitTest
-          python3 tools/replace_catalog_v4120.py --apk app/build/outputs/apk/debug/app-debug.apk
+          version=15-robolectric-12650502-i7
+          artifact="android-all-instrumented-$version.jar"
+          relative="org/robolectric/android-all-instrumented/$version"
+          local_repo="$HOME/.m2/repository/$relative"
+          mkdir -p "$local_repo"
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          verified() {
+            sha="$(awk 'NR==1 {print $1}' "$2")"
+            [[ "$sha" =~ ^[A-Fa-f0-9]{128}$ ]] &&
+              printf '%s  %s\n' "$sha" "$1" | sha512sum --check --status
+          }
+          if [[ -s "$local_repo/$artifact" && -s "$local_repo/$artifact.sha512" ]] &&
+             verified "$local_repo/$artifact" "$local_repo/$artifact.sha512"; then
+            exit 0
+          fi
+          for repository in https://repo.maven.apache.org/maven2 https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+            url="$repository/$relative/$artifact"
+            if curl -fsSL --connect-timeout 8 --max-time 100 "$url.sha512" -o "$temp/$artifact.sha512" &&
+               curl -fsSL --connect-timeout 8 --max-time 100 "$url" -o "$temp/$artifact" &&
+               verified "$temp/$artifact" "$temp/$artifact.sha512"; then
+              mv "$temp/$artifact" "$temp/$artifact.sha512" "$local_repo/"
+              exit 0
+            fi
+          done
+          echo "::error::Could not download and verify the pinned Robolectric Android 15 dependency"
+          exit 1
+      - name: Full Android unit and regression suite
+        run: bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:testDebugUnitTest
       - name: Fresh install and update compatibility on Android 15
+        if: ${{ !cancelled() && steps.catalog_audit.outcome == 'success' }}
         uses: reactivecircus/android-emulator-runner@v2
         env:
           EXPECTED_MONARCA_VERSION_CODE: '137'
