@@ -88,7 +88,7 @@ internal class ProfileRegistration(private val ui:NativeUi) {
   addAll(additionalMaterials.filter { it.first in profileAllowedMaterials(equipment) })
  }
 
- val capabilityOptions = listOf("landing", "hanging", "strictpull", "supporthold", "overhead", "nordic")
+ val capabilityOptions = (listOf("landing", "hanging", "strictpull", "supporthold", "overhead", "nordic") + catalogV4120SkillKeys)
   .map { id -> id to store.catalog.capabilities.s(id) }
 
  private val initialGear=buildMap {
@@ -97,6 +97,7 @@ internal class ProfileRegistration(private val ui:NativeUi) {
   put("gym",original?.s("equipment")=="gym")
   put("bench",original?.b("bench")==true && "bench" !in original.a("gymEquipment23").strings())
   put("step",original?.b("step")==true)
+  put("moderatePlan",original?.s("intensityPreference","baja") in setOf("moderate","moderada","media"))
   materialOptions.forEach { (id,_) -> put(id,id in original?.a("materials46")?.strings().orEmpty()) }
   capabilityOptions.forEach { (id,_) -> put("cap_$id",id in original?.a("capabilities46")?.strings().orEmpty()) }
   gymOptions.forEach { (id,_) -> put("gym_$id",id in original?.a("gymEquipment23")?.strings().orEmpty()) }
@@ -175,7 +176,7 @@ internal class ProfileRegistration(private val ui:NativeUi) {
   }
   p.put("profileObjective",objective).put("manualGoalGroupNative",true)
   for(key in listOf("minutes","restSeconds","dailyMissions"))p.put(key,value(key).toInt())
-  p.put("intensityPreference",original?.s("intensityPreference","baja")?:"baja")
+  p.put("intensityPreference",if(gear["moderatePlan"]==true)"moderada" else "baja")
   p.put("frequency",week.count { it!=5 }).put("weeklyCategories",arr(week))
   val legacyWeek=(0..6).map { index -> week[(index+6)%7] }
   p.put("weekPlan",arr(legacyWeek.map { when(it){3->"mobility";4->"cardio";5->"rest";else->"train"} }))

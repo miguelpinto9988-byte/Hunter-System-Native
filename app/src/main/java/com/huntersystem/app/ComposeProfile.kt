@@ -481,6 +481,7 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
             ProfileCheck(label, gear.b(id), null) { equipment(id, it) }
         }
     }
+    ProfileCheck("Permitir intensidad moderada en el plan", gear.b("moderatePlan"), null) { equipment("moderatePlan", it) }
     var showCapabilities by rememberSaveable { mutableStateOf(false) }
     ProfileChoice(if (showCapabilities) "Ocultar habilidades" else "Habilidades de entrenamiento",
         Modifier.fillMaxWidth(), icon = "shield") { showCapabilities = !showCapabilities }

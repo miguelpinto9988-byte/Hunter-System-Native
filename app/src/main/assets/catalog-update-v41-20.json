@@ -1,0 +1,574 @@
+{
+  "version": "41.20",
+  "archived": [
+    "seatedhip_pause",
+    "seatedhip_slow",
+    "seatedreach_pause",
+    "seatedreach_slow",
+    "chestopen_short",
+    "chestopen_easy",
+    "fingers_pause",
+    "fingers_slow",
+    "heeltoe_pause",
+    "heeltoe_slow",
+    "shoulder_short",
+    "shoulder_easy",
+    "hipcircle_short",
+    "hipcircle_easy",
+    "elbowmob_pause",
+    "elbowmob_slow",
+    "wristmob_pause",
+    "wristmob_slow",
+    "seatedturn_pause",
+    "seatedturn_slow",
+    "seatedside_pause",
+    "seatedside_slow",
+    "wrist_short",
+    "wrist_easy",
+    "ankle_short",
+    "ankle_easy",
+    "neck_short",
+    "neck_easy",
+    "forearmmob_pause",
+    "forearmmob_slow",
+    "seatedheel_pause",
+    "seatedheel_slow",
+    "toelift_pause",
+    "toelift_slow",
+    "seatedcalf_pause",
+    "seatedcalf_slow"
+  ],
+  "technicalOnly": [
+    "pau-lateralcurl",
+    "pau-curlcombo",
+    "pau-overtriceps",
+    "pau-kickback",
+    "pau-plankup",
+    "pau-armfly",
+    "pau-armcurl",
+    "pau-armworld",
+    "pau-armcircle-b",
+    "pau-armcircle-f",
+    "pau-armupdown",
+    "pau-armraise",
+    "pau-raisecombo",
+    "pau-armsback",
+    "pau-arnold",
+    "pau-altpress",
+    "pau-presscombo",
+    "pau-armpulses",
+    "pau-standingfly",
+    "pau-pushchild"
+  ],
+  "exercises": [
+    {
+      "id": "elite4120-dragonflag-full",
+      "name": "Dragon flag completo",
+      "group": "Abdomen",
+      "category": "Fuerza",
+      "equipment": "body",
+      "level": 2,
+      "unit": "reps",
+      "baseId": "elite4120-dragonflag-full",
+      "variant": "base",
+      "muscles": "Abdomen",
+      "steps": "Sujétate a un banco firmemente anclado por detrás de la cabeza; apoya hombros, no cuello. Eleva tronco y piernas alineados; desciende en bloque dentro de rango controlado. Interrumpe si arqueas la espalda o pierdes el apoyo. Detén la serie si aparece dolor, mareo o pérdida de control.",
+      "instructions": [
+        "Sujétate a un banco firmemente anclado por detrás de la cabeza; apoya hombros, no cuello. Eleva tronco y piernas alineados; desciende en bloque dentro de rango controlado. Interrumpe si arqueas la espalda o pierdes el apoyo. Detén la serie si aparece dolor, mareo o pérdida de control."
+      ],
+      "cue": "Eleva tronco y piernas alineados; desciende en bloque dentro de rango controlado.",
+      "progressionV4120": "Rodillas flexionadas → excéntrico parcial → completo; evita progresar si se pierde la línea.",
+      "materialRequirements": [
+        "bench",
+        "anchor"
+      ],
+      "requiresSupervision": true,
+      "catalogAssignmentV4120": "technical",
+      "progressionTierNative": 2,
+      "recordExternalLoad": false,
+      "planning49": {
+        "id": "elite4120-dragonflag-full",
+        "group": "central",
+        "family": "elite4120-dragonflag-full",
+        "level": 2,
+        "role": "skill",
+        "primary": false,
+        "impact": false,
+        "power": false
+      }
+    },
+    {
+      "id": "elite4120-vsit",
+      "name": "V-sit",
+      "group": "Abdomen",
+      "category": "Fuerza",
+      "equipment": "body",
+      "level": 2,
+      "unit": "sec",
+      "baseId": "elite4120-vsit",
+      "variant": "base",
+      "muscles": "Abdomen",
+      "steps": "Apoya manos en paralelas bajas firmes con brazos extendidos. Eleva piernas juntas desde L-sit, aumentando flexión de cadera sin hundir hombros. Mantén respiración y baja antes de perder el control. Detén la serie si aparece dolor, mareo o pérdida de control.",
+      "instructions": [
+        "Apoya manos en paralelas bajas firmes con brazos extendidos. Eleva piernas juntas desde L-sit, aumentando flexión de cadera sin hundir hombros. Mantén respiración y baja antes de perder el control. Detén la serie si aparece dolor, mareo o pérdida de control."
+      ],
+      "cue": "Eleva piernas juntas desde L-sit, aumentando flexión de cadera sin hundir hombros.",
+      "progressionV4120": "L-sit → compresión asistida → V-sit; aumentar ángulo y segundos de calidad.",
+      "materialRequirements": [
+        "parallels"
+      ],
+      "requiresSupervision": true,
+      "catalogAssignmentV4120": "technical",
+      "progressionTierNative": 2,
+      "recordExternalLoad": false,
+      "planning49": {
+        "id": "elite4120-vsit",
+        "group": "central",
+        "family": "elite4120-vsit",
+        "level": 2,
+        "role": "skill",
+        "primary": false,
+        "impact": false,
+        "power": false
+      }
+    },
+    {
+      "id": "elite4120-weighted-dip",
+      "name": "Fondos en paralelas con lastre",
+      "group": "Brazos",
+      "category": "Fuerza",
+      "equipment": "body",
+      "level": 2,
+      "unit": "reps",
+      "baseId": "elite4120-weighted-dip",
+      "variant": "base",
+      "muscles": "Brazos",
+      "steps": "Comprueba paralelas y cinturón de lastre; empieza en apoyo estable. Flexiona los codos en rango tolerable sin hundir los hombros. Empuja hacia arriba sin balanceo. Detén la serie si aparece dolor, mareo o pérdida de control.",
+      "instructions": [
+        "Comprueba paralelas y cinturón de lastre; empieza en apoyo estable. Flexiona los codos en rango tolerable sin hundir los hombros. Empuja hacia arriba sin balanceo. Detén la serie si aparece dolor, mareo o pérdida de control."
+      ],
+      "cue": "Flexiona los codos en rango tolerable sin hundir los hombros.",
+      "progressionV4120": "Primero domina fondos libres; registra el lastre separado del peso corporal.",
+      "materialRequirements": [
+        "parallels",
+        "weightbelt4120"
+      ],
+      "requiresSupervision": true,
+      "catalogAssignmentV4120": "technical",
+      "progressionTierNative": 2,
+      "recordExternalLoad": true,
+      "planning49": {
+        "id": "elite4120-weighted-dip",
+        "group": "upper",
+        "family": "elite4120-weighted-dip",
+        "level": 2,
+        "role": "skill",
+        "primary": false,
+        "impact": false,
+        "power": false
+      }
+    },
+    {
+      "id": "elite4120-reverse-hyper",
+      "name": "Hiperextensión inversa en máquina",
+      "group": "Cadera",
+      "category": "Fuerza",
+      "equipment": "gym",
+      "level": 1,
+      "unit": "reps",
+      "baseId": "elite4120-reverse-hyper",
+      "variant": "base",
+      "muscles": "Cadera",
+      "steps": "Apoya abdomen y pelvis en el equipo específico; sujeta los agarres. Eleva piernas desde la cadera sin impulso ni hiperextensión lumbar. Baja suavemente, evitando balanceo. Detén la serie si aparece dolor, mareo o pérdida de control.",
+      "instructions": [
+        "Apoya abdomen y pelvis en el equipo específico; sujeta los agarres. Eleva piernas desde la cadera sin impulso ni hiperextensión lumbar. Baja suavemente, evitando balanceo. Detén la serie si aparece dolor, mareo o pérdida de control."
+      ],
+      "cue": "Eleva piernas desde la cadera sin impulso ni hiperextensión lumbar.",
+      "progressionV4120": "Aumenta repeticiones y carga propia de esta máquina, sin comparar con otras máquinas.",
+      "materialRequirements": [
+        "machine",
+        "reversehyper4120"
+      ],
+      "requiresSupervision": false,
+      "catalogAssignmentV4120": "conditional",
+      "progressionTierNative": 1,
+      "recordExternalLoad": false,
+      "planning49": {
+        "id": "elite4120-reverse-hyper",
+        "group": "lower",
+        "family": "elite4120-reverse-hyper",
+        "level": 1,
+        "role": "primary",
+        "primary": true,
+        "impact": false,
+        "power": false
+      },
+      "catalogSkillV4120": "elite4120-reverse-hyper-control",
+      "intensity": "moderate"
+    },
+    {
+      "id": "elite4120-frontlever-advanced",
+      "name": "Front lever agrupado avanzado",
+      "group": "Core",
+      "category": "Fuerza",
+      "equipment": "body",
+      "level": 2,
+      "unit": "sec",
+      "baseId": "elite4120-frontlever-advanced",
+      "variant": "base",
+      "muscles": "Core",
+      "steps": "Desde suspensión activa, eleva caderas hasta aproximar el torso a horizontal. Abre parcialmente la agrupación de rodillas, manteniendo espalda y pelvis estables. Finaliza antes de perder la línea corporal y baja con control. Detén la serie si aparece dolor, mareo o pérdida de control.",
+      "instructions": [
+        "Desde suspensión activa, eleva caderas hasta aproximar el torso a horizontal. Abre parcialmente la agrupación de rodillas, manteniendo espalda y pelvis estables. Finaliza antes de perder la línea corporal y baja con control. Detén la serie si aparece dolor, mareo o pérdida de control."
+      ],
+      "cue": "Abre parcialmente la agrupación de rodillas, manteniendo espalda y pelvis estables.",
+      "progressionV4120": "Agrupado → agrupado avanzado → una pierna → abierto → completo; prioriza segundos de calidad.",
+      "materialRequirements": [
+        "pullbar"
+      ],
+      "requiresSupervision": true,
+      "catalogAssignmentV4120": "technical",
+      "progressionTierNative": 2,
+      "recordExternalLoad": false,
+      "planning49": {
+        "id": "elite4120-frontlever-advanced",
+        "group": "central",
+        "family": "elite4120-frontlever-advanced",
+        "level": 2,
+        "role": "skill",
+        "primary": false,
+        "impact": false,
+        "power": false
+      }
+    },
+    {
+      "id": "elite4120-weighted-pullup",
+      "name": "Dominada con lastre",
+      "group": "Espalda",
+      "category": "Fuerza",
+      "equipment": "body",
+      "level": 2,
+      "unit": "reps",
+      "baseId": "elite4120-weighted-pullup",
+      "variant": "base",
+      "muscles": "Espalda",
+      "steps": "Asegura el lastre con cinturón específico y comienza desde suspensión controlada. Tracciona sin impulso hasta superar la barra con el mentón sin extender el cuello. Desciende con control sin dejar caer el cuerpo. Detén la serie si aparece dolor, mareo o pérdida de control.",
+      "instructions": [
+        "Asegura el lastre con cinturón específico y comienza desde suspensión controlada. Tracciona sin impulso hasta superar la barra con el mentón sin extender el cuello. Desciende con control sin dejar caer el cuerpo. Detén la serie si aparece dolor, mareo o pérdida de control."
+      ],
+      "cue": "Tracciona sin impulso hasta superar la barra con el mentón sin extender el cuello.",
+      "progressionV4120": "Domina dominadas estrictas; aumenta carga externa en pequeños escalones solo tras confirmar técnica y series.",
+      "materialRequirements": [
+        "pullbar",
+        "weightbelt4120"
+      ],
+      "requiresSupervision": true,
+      "catalogAssignmentV4120": "technical",
+      "progressionTierNative": 2,
+      "recordExternalLoad": true,
+      "planning49": {
+        "id": "elite4120-weighted-pullup",
+        "group": "upper",
+        "family": "elite4120-weighted-pullup",
+        "level": 2,
+        "role": "skill",
+        "primary": false,
+        "impact": false,
+        "power": false
+      }
+    },
+    {
+      "id": "elite4120-archer-pullup",
+      "name": "Dominada de arquero",
+      "group": "Espalda",
+      "category": "Fuerza",
+      "equipment": "body",
+      "level": 2,
+      "unit": "reps",
+      "baseId": "elite4120-archer-pullup",
+      "variant": "base",
+      "muscles": "Espalda",
+      "steps": "Usa agarre amplio cómodo en barra estable. Tracciona hacia un lado dejando el otro brazo más extendido, sin girar el tronco. Baja con control y alterna lados. Detén la serie si aparece dolor, mareo o pérdida de control.",
+      "instructions": [
+        "Usa agarre amplio cómodo en barra estable. Tracciona hacia un lado dejando el otro brazo más extendido, sin girar el tronco. Baja con control y alterna lados. Detén la serie si aparece dolor, mareo o pérdida de control."
+      ],
+      "cue": "Tracciona hacia un lado dejando el otro brazo más extendido, sin girar el tronco.",
+      "progressionV4120": "Aumenta control unilateral antes de reducir asistencia.",
+      "materialRequirements": [
+        "pullbar"
+      ],
+      "requiresSupervision": true,
+      "catalogAssignmentV4120": "technical",
+      "progressionTierNative": 2,
+      "recordExternalLoad": false,
+      "planning49": {
+        "id": "elite4120-archer-pullup",
+        "group": "upper",
+        "family": "elite4120-archer-pullup",
+        "level": 2,
+        "role": "skill",
+        "primary": false,
+        "impact": false,
+        "power": false
+      }
+    },
+    {
+      "id": "elite4120-muscle-up",
+      "name": "Muscle-up estricto en barra",
+      "group": "Espalda",
+      "category": "Fuerza",
+      "equipment": "body",
+      "level": 2,
+      "unit": "reps",
+      "baseId": "elite4120-muscle-up",
+      "variant": "base",
+      "muscles": "Espalda",
+      "steps": "Practica con supervisión en barra alta estable y espacio libre. Realiza tracción alta estricta y transición simétrica del torso sobre la barra. Termina en apoyo estable y desciende controlando la transición. Detén la serie si aparece dolor, mareo o pérdida de control.",
+      "instructions": [
+        "Practica con supervisión en barra alta estable y espacio libre. Realiza tracción alta estricta y transición simétrica del torso sobre la barra. Termina en apoyo estable y desciende controlando la transición. Detén la serie si aparece dolor, mareo o pérdida de control."
+      ],
+      "cue": "Realiza tracción alta estricta y transición simétrica del torso sobre la barra.",
+      "progressionV4120": "Requiere tracción alta, transición asistida y fondos sobre barra; no usar impulso para desbloquear.",
+      "materialRequirements": [
+        "pullbar"
+      ],
+      "requiresSupervision": true,
+      "catalogAssignmentV4120": "technical",
+      "progressionTierNative": 2,
+      "recordExternalLoad": false,
+      "planning49": {
+        "id": "elite4120-muscle-up",
+        "group": "upper",
+        "family": "elite4120-muscle-up",
+        "level": 2,
+        "role": "skill",
+        "primary": false,
+        "impact": false,
+        "power": false
+      }
+    },
+    {
+      "id": "elite4120-seal-row",
+      "name": "Remo Seal con mancuernas",
+      "group": "Espalda",
+      "category": "Fuerza",
+      "equipment": "db",
+      "level": 1,
+      "unit": "reps",
+      "baseId": "elite4120-seal-row",
+      "variant": "base",
+      "muscles": "Espalda",
+      "steps": "Utiliza un banco horizontal elevado y diseñado para dejar espacio seguro a las mancuernas. Con pecho apoyado y cuello neutro, lleva los codos hacia atrás sin levantar el torso. Baja ambas mancuernas de forma controlada. Detén la serie si aparece dolor, mareo o pérdida de control.",
+      "instructions": [
+        "Utiliza un banco horizontal elevado y diseñado para dejar espacio seguro a las mancuernas. Con pecho apoyado y cuello neutro, lleva los codos hacia atrás sin levantar el torso. Baja ambas mancuernas de forma controlada. Detén la serie si aparece dolor, mareo o pérdida de control."
+      ],
+      "cue": "Con pecho apoyado y cuello neutro, lleva los codos hacia atrás sin levantar el torso.",
+      "progressionV4120": "Aumenta repeticiones dentro del rango y luego el peso por mancuerna.",
+      "materialRequirements": [
+        "db",
+        "bench",
+        "sealbench4120"
+      ],
+      "requiresSupervision": false,
+      "catalogAssignmentV4120": "conditional",
+      "progressionTierNative": 1,
+      "recordExternalLoad": false,
+      "planning49": {
+        "id": "elite4120-seal-row",
+        "group": "upper",
+        "family": "elite4120-seal-row",
+        "level": 1,
+        "role": "primary",
+        "primary": true,
+        "impact": false,
+        "power": false
+      },
+      "catalogSkillV4120": "elite4120-seal-row-control",
+      "intensity": "moderate"
+    },
+    {
+      "id": "elite4120-tuck-planche",
+      "name": "Tuck planche",
+      "group": "Hombros",
+      "category": "Fuerza",
+      "equipment": "body",
+      "level": 2,
+      "unit": "sec",
+      "baseId": "elite4120-tuck-planche",
+      "variant": "base",
+      "muscles": "Hombros",
+      "steps": "Usa paralelas bajas estables y una superficie libre. Inclina hombros hacia delante con codos extendidos y escápulas activas; recoge rodillas y despega pies solo si controlas. Baja antes de perder el apoyo o sentir dolor en muñecas. Detén la serie si aparece dolor, mareo o pérdida de control.",
+      "instructions": [
+        "Usa paralelas bajas estables y una superficie libre. Inclina hombros hacia delante con codos extendidos y escápulas activas; recoge rodillas y despega pies solo si controlas. Baja antes de perder el apoyo o sentir dolor en muñecas. Detén la serie si aparece dolor, mareo o pérdida de control."
+      ],
+      "cue": "Inclina hombros hacia delante con codos extendidos y escápulas activas; recoge rodillas y despega pies solo si controlas.",
+      "progressionV4120": "Inclinarse con pies apoyados → tuck asistido → tuck libre; progresar por segundos de control.",
+      "materialRequirements": [
+        "parallels"
+      ],
+      "requiresSupervision": true,
+      "catalogAssignmentV4120": "technical",
+      "progressionTierNative": 2,
+      "recordExternalLoad": false,
+      "planning49": {
+        "id": "elite4120-tuck-planche",
+        "group": "upper",
+        "family": "elite4120-tuck-planche",
+        "level": 2,
+        "role": "skill",
+        "primary": false,
+        "impact": false,
+        "power": false
+      }
+    },
+    {
+      "id": "elite4120-ring-pushup",
+      "name": "Flexiones en anillas",
+      "group": "Pecho",
+      "category": "Fuerza",
+      "equipment": "body",
+      "level": 2,
+      "unit": "reps",
+      "baseId": "elite4120-ring-pushup",
+      "variant": "base",
+      "muscles": "Pecho",
+      "steps": "Ajusta ambas anillas a igual altura con anclaje estable y pies firmes. Mantén cuerpo alineado y baja con control, sin separar excesivamente los codos. Empuja manteniendo anillas estables. Detén la serie si aparece dolor, mareo o pérdida de control.",
+      "instructions": [
+        "Ajusta ambas anillas a igual altura con anclaje estable y pies firmes. Mantén cuerpo alineado y baja con control, sin separar excesivamente los codos. Empuja manteniendo anillas estables. Detén la serie si aparece dolor, mareo o pérdida de control."
+      ],
+      "cue": "Mantén cuerpo alineado y baja con control, sin separar excesivamente los codos.",
+      "progressionV4120": "Comienza con anillas altas; reduce gradualmente la altura antes de añadir lastre.",
+      "materialRequirements": [
+        "rings",
+        "anchor"
+      ],
+      "requiresSupervision": false,
+      "catalogAssignmentV4120": "conditional",
+      "progressionTierNative": 2,
+      "recordExternalLoad": false,
+      "planning49": {
+        "id": "elite4120-ring-pushup",
+        "group": "upper",
+        "family": "elite4120-ring-pushup",
+        "level": 2,
+        "role": "primary",
+        "primary": true,
+        "impact": false,
+        "power": false
+      },
+      "catalogSkillV4120": "elite4120-ring-pushup-control",
+      "intensity": "moderate"
+    },
+    {
+      "id": "elite4120-ghr",
+      "name": "Glute Ham Raise",
+      "group": "Piernas",
+      "category": "Fuerza",
+      "equipment": "gym",
+      "level": 2,
+      "unit": "reps",
+      "baseId": "elite4120-ghr",
+      "variant": "base",
+      "muscles": "Piernas",
+      "steps": "Ajusta la máquina GHD con pies fijados y rodillas apoyadas de manera cómoda. Desde posición extendida controlada, flexiona las rodillas y eleva el tronco manteniendo caderas estables. Desciende lentamente sin arquear la zona lumbar. Detén la serie si aparece dolor, mareo o pérdida de control.",
+      "instructions": [
+        "Ajusta la máquina GHD con pies fijados y rodillas apoyadas de manera cómoda. Desde posición extendida controlada, flexiona las rodillas y eleva el tronco manteniendo caderas estables. Desciende lentamente sin arquear la zona lumbar. Detén la serie si aparece dolor, mareo o pérdida de control."
+      ],
+      "cue": "Desde posición extendida controlada, flexiona las rodillas y eleva el tronco manteniendo caderas estables.",
+      "progressionV4120": "Reduce asistencia y amplía rango tolerable; carga externa solo si se domina el movimiento.",
+      "materialRequirements": [
+        "machine",
+        "ghd4120"
+      ],
+      "requiresSupervision": false,
+      "catalogAssignmentV4120": "conditional",
+      "progressionTierNative": 2,
+      "recordExternalLoad": false,
+      "planning49": {
+        "id": "elite4120-ghr",
+        "group": "lower",
+        "family": "elite4120-ghr",
+        "level": 2,
+        "role": "primary",
+        "primary": true,
+        "impact": false,
+        "power": false
+      },
+      "catalogSkillV4120": "elite4120-ghr-control",
+      "intensity": "moderate"
+    },
+    {
+      "id": "elite4120-trap-deadlift",
+      "name": "Peso muerto con barra hexagonal",
+      "group": "Piernas",
+      "category": "Fuerza",
+      "equipment": "gym",
+      "level": 1,
+      "unit": "reps",
+      "baseId": "elite4120-trap-deadlift",
+      "variant": "base",
+      "muscles": "Piernas",
+      "steps": "Colócate centrado dentro de la barra hexagonal, con agarre simétrico. Flexiona caderas y rodillas manteniendo tronco estable; empuja el suelo y termina erguido. Baja la barra controlando la bisagra sin hiperextender la espalda. Detén la serie si aparece dolor, mareo o pérdida de control.",
+      "instructions": [
+        "Colócate centrado dentro de la barra hexagonal, con agarre simétrico. Flexiona caderas y rodillas manteniendo tronco estable; empuja el suelo y termina erguido. Baja la barra controlando la bisagra sin hiperextender la espalda. Detén la serie si aparece dolor, mareo o pérdida de control."
+      ],
+      "cue": "Flexiona caderas y rodillas manteniendo tronco estable; empuja el suelo y termina erguido.",
+      "progressionV4120": "Registra carga total utilizada; aumenta tras completar el rango con control.",
+      "materialRequirements": [
+        "barbell",
+        "trapbar4120"
+      ],
+      "requiresSupervision": false,
+      "catalogAssignmentV4120": "conditional",
+      "progressionTierNative": 1,
+      "recordExternalLoad": false,
+      "planning49": {
+        "id": "elite4120-trap-deadlift",
+        "group": "lower",
+        "family": "elite4120-trap-deadlift",
+        "level": 1,
+        "role": "primary",
+        "primary": true,
+        "impact": false,
+        "power": false
+      },
+      "catalogSkillV4120": "elite4120-trap-deadlift-control",
+      "intensity": "moderate"
+    },
+    {
+      "id": "elite4120-pistol",
+      "name": "Sentadilla pistol libre",
+      "group": "Piernas",
+      "category": "Fuerza",
+      "equipment": "body",
+      "level": 2,
+      "unit": "reps",
+      "baseId": "elite4120-pistol",
+      "variant": "base",
+      "muscles": "Piernas",
+      "steps": "De pie sobre una pierna, extiende la otra al frente. Desciende hasta rango controlable manteniendo talón apoyado y rodilla alineada con el pie. Sube sin impulso y alterna lados; usa apoyo si pierdes control. Detén la serie si aparece dolor, mareo o pérdida de control.",
+      "instructions": [
+        "De pie sobre una pierna, extiende la otra al frente. Desciende hasta rango controlable manteniendo talón apoyado y rodilla alineada con el pie. Sube sin impulso y alterna lados; usa apoyo si pierdes control. Detén la serie si aparece dolor, mareo o pérdida de control."
+      ],
+      "cue": "Desciende hasta rango controlable manteniendo talón apoyado y rodilla alineada con el pie.",
+      "progressionV4120": "Pistol asistida o a banco → libre; aumenta profundidad y control antes de añadir peso.",
+      "materialRequirements": [],
+      "requiresSupervision": false,
+      "catalogAssignmentV4120": "conditional",
+      "progressionTierNative": 2,
+      "recordExternalLoad": false,
+      "planning49": {
+        "id": "elite4120-pistol",
+        "group": "lower",
+        "family": "elite4120-pistol",
+        "level": 2,
+        "role": "primary",
+        "primary": true,
+        "impact": false,
+        "power": false
+      },
+      "catalogSkillV4120": "elite4120-pistol-control",
+      "intensity": "moderate"
+    }
+  ]
+}

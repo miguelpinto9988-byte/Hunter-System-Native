@@ -16,12 +16,17 @@ private val materialGroups=listOf(
 )
 private val specializedTools=setOf("trapbar","safetybar","landmine","rack","lightlever","romanchair","sled","strap","battlerope","harness","rope")
 private val weightsTools=setOf("kb","plate","weightbelt","inclinebench","medball","slamball","throwwall")
+internal val catalogV4120SkillKeys=listOf(
+ "elite4120-ring-pushup-control","elite4120-pistol-control","elite4120-seal-row-control",
+ "elite4120-reverse-hyper-control","elite4120-ghr-control","elite4120-trap-deadlift-control"
+)
+private val v4120GymMaterial=setOf("reversehyper4120","ghd4120","trapbar4120")
 internal fun profileAllowedMaterials(equipment:String):Set<String>{
- val all=materialGroups.flatMap{it.ids}.toSet()
+ val all=materialGroups.flatMap{it.ids}.toSet()+v4120GymMaterial+setOf("sealbench4120","weightbelt4120")
  return when(equipment){
   "gym"->all
-  "db"->all-specializedTools
-  else->all-specializedTools-weightsTools
+  "db"->all-specializedTools-v4120GymMaterial
+  else->all-specializedTools-weightsTools-v4120GymMaterial-"sealbench4120"
  }
 }
 
@@ -50,11 +55,11 @@ private val capabilityGroups=listOf(
  MaterialGroup("Técnicas avanzadas",listOf("ballistichinge","turkish","olympic","neuralguidance"))
 )
 internal fun profileAllowedCapabilities(equipment:String):Set<String>{
- val all=capabilityGroups.flatMap{it.ids}.toSet()
+ val all=capabilityGroups.flatMap{it.ids}.toSet()+catalogV4120SkillKeys
  return when(equipment){
   "gym"->all
-  "db"->all-"olympic"
-  else->all-setOf("overhead","ballistichinge","turkish","olympic")
+  "db"->all-"olympic"-catalogV4120SkillKeys.drop(3).toSet()
+  else->all-setOf("overhead","ballistichinge","turkish","olympic")-catalogV4120SkillKeys.drop(2).toSet()
  }
 }
 /**
@@ -190,6 +195,19 @@ internal fun profileLegacySelections(equipment:String,values:Map<String,String>)
    size=13,color=LocalHunter.current.muted
   )
   for(option in skills)ProfileCompactCheck(values,option)
+  val specific=catalog.originalEquipmentOptions.filter{(id,_)->
+   id in profileAllowedMaterials(equipment)&&id in (v4120GymMaterial+setOf("sealbench4120","weightbelt4120","rings","parallels","anchor"))
+  }
+  val advanced=catalogV4120SkillKeys.filter{it in profileAllowedCapabilities(equipment)&&catalog.capabilities.has(it)}
+  if(specific.isNotEmpty()||advanced.isNotEmpty()){
+   val panel="profile-v4120"
+   HButton("Ejercicios V41.20 · equipo y técnica",Modifier.fillMaxWidth()){expanded[panel]=expanded[panel]!=true}
+   if(expanded[panel]==true) {
+    for((id,label) in specific)ProfileCompactCheck(values,ProfileCompactOption(label,listOf("materials46|$id")))
+    if(equipment=="gym")ProfileCompactCheck(values,ProfileCompactOption("Banco estable disponible",listOf("gym_bench")))
+    for(id in advanced)ProfileCompactCheck(values,ProfileCompactOption(catalog.capabilities.s(id),listOf("capabilities46|$id")))
+   }
+  }
   if(legacy.isNotEmpty()){
    HText(
     "${legacy.size} opciones específicas de una configuración anterior siguen guardadas. " +

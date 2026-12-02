@@ -49,7 +49,7 @@ adb install "$base/app/build/outputs/apk/androidTest/debug/app-debug-androidTest
 run_test seed-baseline
 adb shell am force-stop "$pkg"
 adb exec-out run-as "$pkg" cat files/hunter-system-native.json > "$report/before.json"
-python3 - "$report/before.json" "$base/app/src/main/assets/catalog.json" <<'PY'
+python3 - "$report/before.json" "$base/app/src/main/assets/catalog.json" "${EXPECTED_MONARCA_VERSION_CODE:-135}" <<'PY'
 import datetime,json,sys
 path=sys.argv[1]
 with open(path) as f: state=json.load(f)
@@ -61,11 +61,16 @@ history[(datetime.date.today()-datetime.timedelta(days=10)).isoformat()] = {
     "complete":True,"rpe":6,"qaLegacyMarker":"retain-existing-session",
     "items":[{"id":exercise["id"],"sets":1,"target":10,
               "actual":[{"done":True,"value":10,"kg":0}]}]}
+if len(sys.argv)>3 and sys.argv[3]=="136":
+    archive_date=(datetime.date.today()-datetime.timedelta(days=12)).isoformat()
+    history[archive_date]={"complete":True,"qaLegacyMarker":"retain-archived-catalog-entry",
+        "items":[{"id":"chestopen_short","sets":1,"target":20,"unit":"sec",
+                  "actual":[{"done":True,"value":20,"kg":0}]}]}
 with open(path,"w") as f: json.dump(state,f,ensure_ascii=False)
 PY
 adb shell -T "run-as $pkg sh -c 'cat > files/hunter-system-native.json'" < "$report/before.json"
 adb install -r "$new_apk"
-adb shell dumpsys package "$pkg" | grep 'versionCode=135'
+adb shell dumpsys package "$pkg" | grep -E "versionCode=${EXPECTED_MONARCA_VERSION_CODE:-135}([[:space:]]|$)"
 enter_existing
 adb exec-out run-as "$pkg" cat files/hunter-system-native.json > "$report/after.json"
 python3 - "$report/before.json" "$report/after.json" <<'PY'

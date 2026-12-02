@@ -1,0 +1,69 @@
+name: Monarca - Catálogo V41.20 QA
+on:
+  push:
+    branches: [feature/catalogo-v41-20]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 12
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Provision Android SDK and accelerated emulator
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Build tested revision and original V43.12.3
+        run: |
+          set -euo pipefail
+          bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
+          git worktree add --detach "$RUNNER_TEMP/monarca-base" 557d9647830ef83cf04225a018b473d06edf043b
+          cd "$RUNNER_TEMP/monarca-base"
+          bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Full Android unit and regression suite; audit APK
+        run: |
+          set -euo pipefail
+          bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:testDebugUnitTest
+          python3 tools/check_hunter2000_complete.py --apk app/build/outputs/apk/debug/app-debug.apk
+      - name: Fresh install and update compatibility on Android 15
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          EXPECTED_MONARCA_VERSION_CODE: '136'
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash tools/test_load_card_android_ci.sh
+      - name: Package the verified parallel APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Monarca-Eclipse-Catalogo-V4120-QA.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Monarca-Eclipse-Catalogo-V4120-QA
+          path: app/build/outputs/apk/debug/Monarca-Eclipse-Catalogo-V4120-QA.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Collect diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monarca-catalog-v4120-qa-diagnostics
+          path: |
+            app/build/qa/
+            app/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 5

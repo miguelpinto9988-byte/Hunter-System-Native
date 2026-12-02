@@ -39,10 +39,19 @@ class Rules(val catalog:Catalog){
   val hasCardio="cardio" in gym || e.cardioEquipment?.let { it in gym }==true
   if(p.has("bodyAvailable")&&"cardio" in e.gymRequirements&&!hasCardio)out+="Falta la máquina de cardio correspondiente"
   if(!p.b("bodyAvailable",true)&&e.equipment=="body"&&req?.strings().orEmpty().all { it=="body" })out+="Peso corporal desactivado en Perfil"
-  if(req==null)out+="Requisitos de material no disponibles" else for(k in req.strings())if(when(k){"db"->!p.b("dumbbellsAvailable",gear in listOf("db","gym"));"gym"->gear!="gym";"cardio"->!hasCardio;"bench"->!p.b("bench")&&k !in gym;"step"->!p.b("step");"towel"->k !in mats;else->if(e.hunter2000||e.sport.isNotBlank())k !in mats&&k !in gym else gear!="gym"||k !in gym})out+="Falta material: "+(if(k!="towel"&&e.sport.isBlank()&&!e.hunter2000)k else catalog.materials.s(k,k))
+  if(req==null)out+="Requisitos de material no disponibles" else for(k in req.strings())if(when(k){"db"->!p.b("dumbbellsAvailable",gear in listOf("db","gym"));"gym"->gear!="gym";"cardio"->!hasCardio;"bench"->!p.b("bench")&&k !in gym;"step"->!p.b("step");"towel"->k !in mats;else->if(e.hunter2000||e.sport.isNotBlank()||raw.has("catalogAssignmentV4120"))k !in mats&&k !in gym else gear!="gym"||k !in gym})out+="Falta material: "+(if(k!="towel"&&e.sport.isBlank()&&!e.hunter2000)k else catalog.materials.s(k,k))
   if(e.gym&&gear!="gym"||e.equipment=="gym"&&gear!="gym"||e.equipment=="db"&&!p.b("dumbbellsAvailable",gear in listOf("db","gym")))out+="Equipo no configurado"
   if(raw.i("progressionTierNative")>maxPlanningLevel&&!mode(p).reduced&&!catalog.editorial.o("goalPlans").o(p.s("finalTarget")).b("gentle"))out+="Nivel superior al seleccionado"
   if(e.planningLevel>maxPlanningLevel)out+="Nivel de planificación superior al seleccionado"
+  if(raw.s("catalogAssignmentV4120")=="conditional"){
+   val skill=raw.s("catalogSkillV4120")
+   if(skill.isBlank()||skill !in caps)out+="Confirma primero la técnica en Perfil"
+   if(p.i("age")<18||reduced(p)||p.o("restrictions").length()>0||
+      p.s("intensityPreference","baja") in setOf("low","baja"))out+="No se recomienda en modo conservador"
+   if(e.equipment=="body"&&!p.b("bodyAvailable",true))out+="Peso corporal desactivado en Perfil"
+   if("db" in e.equipmentKeys&&NativeLoadReferences.declaredDumbbellWeights(p).isEmpty())
+    out+="Falta declarar el peso de las mancuernas disponibles"
+  }
   if(raw.b("pack46")&&raw.has("materials46")){
    if(raw.i("level")>maxPlanningLevel)out+="Nivel superior al seleccionado"
    for(k in raw.a("materials46").strings()){
@@ -72,7 +81,7 @@ class Rules(val catalog:Catalog){
   reject((r.b("noWrist")||"wrist" in affected)&&(hand||floorHand),"Evitar apoyo en manos");reject("knee" in affected&&floor&&knee,"Rodilla en apoyo")
   return out
  }
- fun reasons(e:Exercise,p:JSONObject,maxPlanningLevel:Int=level(p)):List<String>{if(e.validationBlocked)return listOf("Pendiente de validación biomecánica y de requisitos; excluido de los generadores.");val g=gate(p);if(!g.ok)return listOf(g.reason);val risk=injuries(p).isNotEmpty()||p.b("limits")||p.o("health").b("special")||p.o("health").s("pain") in listOf("mild","moderate","strong");return (groupReasons(e,p)+materialReasons(e,p,maxPlanningLevel)+clinicalReasons(e,p,risk)).distinct()}
+ fun reasons(e:Exercise,p:JSONObject,maxPlanningLevel:Int=level(p)):List<String>{if(catalog.blockedNewSelection(e))return listOf("Solo para consulta; no se incluye en sesiones nuevas.");if(e.validationBlocked)return listOf("Pendiente de validación biomecánica y de requisitos; excluido de los generadores.");val g=gate(p);if(!g.ok)return listOf(g.reason);val risk=injuries(p).isNotEmpty()||p.b("limits")||p.o("health").b("special")||p.o("health").s("pain") in listOf("mild","moderate","strong");return (groupReasons(e,p)+materialReasons(e,p,maxPlanningLevel)+clinicalReasons(e,p,risk)).distinct()}
  fun compatible(e:Exercise,p:JSONObject,maxPlanningLevel:Int=level(p))=reasons(e,p,maxPlanningLevel).isEmpty()
  fun missionReasons(e:Exercise,p:JSONObject,item:JSONObject):List<String> {
   val plannedLevel=level(p)+1

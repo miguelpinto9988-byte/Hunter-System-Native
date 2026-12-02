@@ -56,15 +56,23 @@ class Exercise(val raw:JSONObject){
   else->null
  }
 }
-class Catalog(val context:Context?=null,val loader:((String)->String)?=null){
+class Catalog(val context:Context?=null,private val loadCatalogUpdate:Boolean=context!=null,val loader:((String)->String)?=null){
  fun text(path:String)=loader?.invoke(path)?:context!!.assets.open(path).bufferedReader().use{it.readText()}
  val originalExercises=JSONArray(text("catalog.json")).objects().map(::Exercise)
  private val performanceExercises=JSONArray(text("performance-exercises.json")).objects().map(::Exercise)
- private val baseInventory=originalExercises+performanceExercises
+ private val catalogUpdate=if(loadCatalogUpdate) JSONObject(text("catalog-update-v41-20.json")) else JSONObject()
+ internal val archivedV4120=catalogUpdate.a("archived").strings().toSet()
+ private val consultationV4120=catalogUpdate.a("technicalOnly").strings().toSet()
+ private val addedV4120=catalogUpdate.a("exercises").objects().map(::Exercise)
+ private val baseInventory=originalExercises+performanceExercises+addedV4120
  private val originalById=baseInventory.associateBy{it.id}
  internal fun originalExercise(id:String)=originalById[id]
+ internal fun technicalOnly(e:Exercise)=e.id in consultationV4120||e.raw.s("catalogAssignmentV4120")=="technical"
+ internal fun archivedInUpdate(id:String)=id in archivedV4120||byId[id]?.id in archivedV4120
+ internal fun blockedNewSelection(e:Exercise)=archivedInUpdate(e.id)||technicalOnly(e)||
+  e.raw.a("sequenceParts").strings().any { archivedInUpdate(it)||byId[it]?.let(::technicalOnly)==true }
  internal val libraryExercises=baseInventory.filterNot {
-  it.oldFamily in withdrawnExerciseFamilies || it.isRedundantCardioVariant
+  it.id in archivedV4120 || it.oldFamily in withdrawnExerciseFamilies || it.isRedundantCardioVariant
  }
  val expansionExercises=runCatching{JSONArray(text("catalog-hunter2000-extra.json")).objects().map(::Exercise)}.getOrElse{emptyList()}
  // Inventario histórico consultable; no interviene en la selección automática.
@@ -83,20 +91,24 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null){
  fun matchesExercise(exercise:Exercise,normalizedQuery:String)=
   normalizedQuery in normalize(exercise.name)||
    namesByExercise[exercise.id].orEmpty().any{normalizedQuery in it}
- internal val historicalExercises=sourceExercises.filterNot{it.id in aliases||it in performanceExercises}
+ internal val historicalExercises=sourceExercises.filterNot{it.id in aliases||it in performanceExercises||it in addedV4120}
  val byId=sourceById+aliases.mapValues{(_,canonical)->sourceById.getValue(canonical)}
- private val classifications=(historicalExercises+performanceExercises).mapNotNull{exercise->
+ private val classifications=(historicalExercises+performanceExercises+addedV4120).mapNotNull{exercise->
   ExerciseTaxonomy.classify(exercise,byId::get)?.let{exercise.id to it}
  }.toMap()
  val exercises=libraryExercises.filter{it.id in classifications}
  internal val automaticExercises=exercises.filter { exercise ->
   val category=classifications.getValue(exercise.id).category
-  !exercise.raw.b("requiresSupervision") && (category==Category.MOBILITY || exercise.isMainTraining(category))
+  !technicalOnly(exercise) && !exercise.raw.b("requiresSupervision") &&
+   exercise.raw.a("sequenceParts").strings().none { part ->
+    isWithdrawn(part) || byId[part]?.let(::technicalOnly)==true
+   } && (category==Category.MOBILITY || exercise.isMainTraining(category))
  }
  private val automaticExerciseIds=automaticExercises.mapTo(hashSetOf()){it.id}
  private fun isTrainingExercise(id:String)=byId[id]?.id?.let(automaticExerciseIds::contains)==true
  internal fun isWithdrawn(id:String)=
-  originalById[id]?.oldFamily in withdrawnExerciseFamilies || byId[id]?.oldFamily in withdrawnExerciseFamilies
+  archivedInUpdate(id) ||
+   originalById[id]?.oldFamily in withdrawnExerciseFamilies || byId[id]?.oldFamily in withdrawnExerciseFamilies
  internal fun classification(id:String)=byId[id]?.id?.let(classifications::get)
  val materials=JSONObject(text("materials.json"));val capabilities=JSONObject(text("capabilities.json"))
  val routines=JSONArray(text("routines.json")).objects().filter{routine->
@@ -113,6 +125,15 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null){
  internal val originalEquipmentOptions by lazy {
   libraryExercises.flatMap{it.equipmentKeys}.distinct()
    .map{it to equipmentLabel(it)}.sortedBy{normalize(it.second)}
+ }
+ init {
+  if(loadCatalogUpdate) {
+   val originalIds=originalExercises.mapTo(hashSetOf()){it.id}
+   require(catalogUpdate.s("version")=="41.20")
+   require(archivedV4120.size==36 && archivedV4120.all(originalIds::contains))
+   require(consultationV4120.size==20 && consultationV4120.all(originalIds::contains))
+   require(addedV4120.size==14 && addedV4120.all { it.id !in originalIds })
+  }
  }
  init{require(originalExercises.size==1200&&originalExercises.map{it.id}.toSet().size==1200);require(expansionExercises.isEmpty()||expansionExercises.size==800);require(sourceById.size==sourceExercises.size);require(aliases.all{(id,target)->id in sourceById&&target in sourceById&&target !in aliases})}
 }

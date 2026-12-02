@@ -116,10 +116,10 @@ import kotlin.math.*
 @Composable fun ExerciseDetail(ui:NativeUi,id:String,originalCatalog:Boolean=false,historicalInventory:Boolean=false){val s=ui.store;val e=(if(historicalInventory)s.catalog.historicalInventoryExercise(id) else if(originalCatalog)s.catalog.originalExercise(id) else s.catalog.byId[id])?:return;val c=LocalHunter.current;var mirror by remember(id){mutableStateOf(false)}
  var play by remember(id){mutableStateOf(true)}
  Eyebrow(listOf(e.group,e.category,e.sport).filter{it.isNotBlank()}.joinToString(" · "));Heading(e.name,size=35);HText("${if(e.unit=="sec")"Por tiempo" else "Por repeticiones"}${if(e.sides)" · Cantidad por lado" else ""} · ${if(e.impact)"Con impacto" else "Sin impacto marcado"}",size=16,color=c.muted)
- val archived = historicalInventory && s.catalog.exercises.none { it.id == e.id }
+ val archived = s.catalog.archivedInUpdate(e.id) || (historicalInventory && s.catalog.exercises.none { it.id == e.id })
  if(archived) HNotice("Ficha histórica de consulta. No forma parte de la biblioteca activa ni de las selecciones automáticas.")
  val reviewing = CoreExerciseClips.hasInconsistentInstructions(e)
- if(!reviewing) Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+ if(!reviewing && !e.raw.has("catalogAssignmentV4120")) Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
   HButton(if(play)"Pausar demostración" else "Reanudar demostración"){play=!play}
   HButton(if(mirror)"⇄ ESPEJO ✓" else "⇄ ESPEJO"){mirror=!mirror}
  }
@@ -137,7 +137,8 @@ import kotlin.math.*
    }
   }
  }
- if(e.raw.b("requiresSupervision"))HNotice("Practica esta habilidad con supervisión técnica.")
+ e.raw.s("progressionV4120").takeIf{it.isNotBlank()}?.let{ HPanel(decor=false,padding=16){Heading("Progresión técnica",size=25);HText(it,size=17)} }
+ if(s.catalog.technicalOnly(e) || e.raw.b("requiresSupervision"))HNotice("Practica esta habilidad con supervisión técnica.")
  if(e.sides)HNotice("Realiza la cantidad indicada en cada lado. El registro especifica si corresponde a un lado o a ambos.")
  if(s.profile!=null){val reasons=s.rules.reasons(e,s.adjusted());HPanel(decor=false,padding=16){Heading("Compatibilidad con tu perfil",size=26);HText(if(reasons.isEmpty())"Incluido por los filtros del perfil actual" else reasons.joinToString("\n"){"· $it"},size=16)}}
 }

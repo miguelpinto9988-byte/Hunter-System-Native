@@ -94,7 +94,9 @@ object MonarchMissionCatalog {
  fun equipmentReady(store:NativeStore,exerciseId:String):Boolean {
   if(store.catalog.classification(exerciseId)==null)return false
   val e=store.catalog.byId[exerciseId]?:return false
-  if(e.raw.b("sourceExpansion2k")||e.raw.b("sourceOnly"))return false
+  if(e.raw.b("sourceExpansion2k")||e.raw.b("sourceOnly")||store.catalog.blockedNewSelection(e))return false
+  // Las misiones especiales usan metas semanales fijas, no la dosificación controlada.
+  if(e.raw.s("catalogAssignmentV4120")=="conditional")return false
   val p=store.profile?:JSONObject()
   val gear=p.s("equipment","body")
   val gym=p.a("gymEquipment23").strings().toSet()
