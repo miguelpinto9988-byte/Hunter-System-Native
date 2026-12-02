@@ -88,7 +88,7 @@
       "recordExternalLoad": false,
       "planning49": {
         "id": "elite4120-dragonflag-full",
-        "group": "central",
+        "group": "core",
         "family": "elite4120-dragonflag-full",
         "level": 2,
         "role": "skill",
@@ -123,7 +123,7 @@
       "recordExternalLoad": false,
       "planning49": {
         "id": "elite4120-vsit",
-        "group": "central",
+        "group": "core",
         "family": "elite4120-vsit",
         "level": 2,
         "role": "skill",
@@ -232,7 +232,7 @@
       "recordExternalLoad": false,
       "planning49": {
         "id": "elite4120-frontlever-advanced",
-        "group": "central",
+        "group": "core",
         "family": "elite4120-frontlever-advanced",
         "level": 2,
         "role": "skill",
