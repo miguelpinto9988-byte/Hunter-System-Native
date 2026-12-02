@@ -10,13 +10,13 @@ import java.time.LocalDate
 internal val continuousGymCardio = setOf("gym-row-erg23", "gym-bike30", "gym-airbike30", "gym-skierg30")
 
 private val intervalExerciseIds = listOf(
-    "performance-outdoor-run", "new46-jumpropealt", "new46-jumpropeside"
+    "jog", "new46-jumpropealt", "new46-jumpropeside"
 ) + continuousGymCardio
 
 internal fun canRunCardioSession(
     exercise: Exercise, rules: Rules, profile: JSONObject, level: Int, adaptation: Adaptation,
     continuous: Boolean = false
-): Boolean = (if (continuous) exercise.id == "performance-continuous-run" else exercise.id in intervalExerciseIds) &&
+): Boolean = (if (continuous) exercise.id == "jog" else exercise.id in intervalExerciseIds) &&
     exercise.planningLevel <= level &&
     !rules.reduced(profile) && adaptation != Adaptation.RECOVER_ONE &&
     adaptation != Adaptation.REDUCE_TWO && rules.compatible(exercise, profile)
@@ -42,7 +42,7 @@ internal fun guidedCardioRoutines(
     )
     val warmup = if (duration >= 15) 300 else 240
     val cooldown = 180
-    val candidates = if (continuous) listOf("performance-continuous-run") else intervalExerciseIds
+    val candidates = if (continuous) listOf("jog") else intervalExerciseIds
     return candidates.mapNotNull(catalog::originalExercise)
         .filter { exercise ->
             exercise.gym == (mode == "gym") &&
@@ -83,7 +83,7 @@ internal fun guidedCardioRoutines(
             val format = if (continuous) "continuo" else "intervalos"
             val routine = obj(
                 "id" to "monarca-routine-" + ProfileSignature.stable("$format|$date|$duration|$level", id),
-                "name" to if (continuous) exercise.name else "Intervalos · ${exercise.name}",
+                "name" to if (continuous) "Carrera continua · ${exercise.name}" else "Intervalos · ${exercise.name}",
                 "description" to if (continuous)
                     "${work / 60} min de carrera a ritmo conversacional. Si pierdes el ritmo, alterna con caminata."
                 else "$rounds tramos de $work s con $recovery s de recuperación. " +

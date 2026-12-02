@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Import the owner's complete CSV as the sole current catalog, retaining record lookups only."""
+import argparse,csv,hashlib,json
+from pathlib import Path
+P=Path(__file__).resolve().parents[1]
+A=P/'app/src/main/assets'
+SOURCE=P/'tools/data/HunterSystem_V41.20_Catalogo_Completo.csv'
+def load(f):return json.loads((A/f).read_text(encoding='utf8'))
+def save(path,data):path.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
+def rows():
+ with SOURCE.open(encoding='utf-8-sig',newline='') as f:return list(csv.DictReader(f,delimiter=';'))
+def setup():
+ base=load('catalog.json'); delta=load('catalog-update-v41-20.json')
+ return {x['id']:x for x in base+delta['exercises']},sum((load(n) for n in ('catalog-sports.json','catalog-hunter2000-extra.json','performance-exercises.json')),[])
+def import_csv():
+ current,old=setup(); master=rows(); ids={x['id'] for x in master}
+ assert ids==set(current) and len(ids)==len(master)==1214
+ level={'Básico':0,'Intermedio':1,'Avanzado':2}
+ equipment={'Peso corporal':'body','Equipamiento de gimnasio':'gym','Mancuernas':'db'}
+ group={'Tren central':'core','Tren superior':'upper','Tren inferior':'lower','Movilidad':'mobility','Cardio':'cardio'}
+ variant={'Base':'base','Pausa':'pause','Controlada':'controlled','Lenta':'slow','Corta':'short','Fácil':'easy'}
+ result=[]
+ for r in master:
+  x=dict(current[r['id']])
+  keys=[k.strip() for k in r['codigos_materiales'].split(',') if k.strip()]
+  x.update(name=r['ejercicio'],group=r['grupo_muscular'],category=r['categoria'],equipment=equipment[r['equipo_base']],baseId=r['id_base'],
+           level=level[r['nivel']],unit='sec' if r['unidad']=='Segundos' else 'reps',variant=variant[r['variante']],
+           steps=r['tecnica'],cue=r['indicacion'],materialRequirements=keys,catalogSource='V41.20',
+           catalogAssignmentV4120={'Consulta técnica':'technical','Automática condicionada':'conditional'}.get(r['asignacion'],'filtered'))
+  x['planning49']={**x.get('planning49',{}),'group':group[r['zona_planificacion']],'level':level[r['nivel']]}
+  x['catalogMuscles']=r['musculos']
+  if r['progresion_v41_20']:x['catalogProgression']=r['progresion_v41_20']
+  if r['estado']=='Archivado':x['reactivatedV4120']=True
+  # Keep richer existing structure when it supplies more than the flat CSV.
+  result.append(x)
+ # Minimal metadata for already recorded exercise IDs, never an exercise source or discovery surface.
+ fields=('id','name','category','group','unit','equipment','sides','baseId','planning49','recordExternalLoad','sport','sequenceParts','sequenceLabels','compositeSequence','motionReference')
+ history={x['id']:{k:x[k] for k in fields if k in x} for x in old if x['id'] not in ids}
+ assert len(history)==len(old)
+ save(A/'catalog.json',result)
+ save(A/'legacy-history-index.json',history)
+ for name in ('catalog-update-v41-20.json','catalog-sports.json','catalog-hunter2000-extra.json','performance-exercises.json'):
+  (A/name).unlink()
+def check(apk=None):
+ master=rows(); expected=[r['id'] for r in master]
+ def audit(read,names):
+  a=json.loads(read('catalog.json'));assert [x['id'] for x in a]==expected
+  assert len(expected)==len(set(expected))==1214
+  assert {x['id'] for x in a if x.get('reactivatedV4120')}=={r['id'] for r in master if r['estado']=='Archivado'}
+  assert {x['id'] for x in a if x['catalogAssignmentV4120']=='technical'}=={r['id'] for r in master if r['asignacion']=='Consulta técnica'}
+  for x,r in zip(a,master):assert (x['name'],x['group'],x['category'],x['baseId'])==(r['ejercicio'],r['grupo_muscular'],r['categoria'],r['id_base']),x['id']
+  h=json.loads(read('legacy-history-index.json'));assert not set(expected)&set(h);assert len(h)==3837
+  for f in ('catalog-update-v41-20.json','catalog-sports.json','catalog-hunter2000-extra.json','performance-exercises.json'):assert f not in names,f
+  print('V41.20: 1214 active CSV IDs, 36 restored; 3837 legacy IDs for records only')
+ if apk:
+  import zipfile
+  with zipfile.ZipFile(apk) as z:audit(lambda x:z.read('assets/'+x),{x.removeprefix('assets/') for x in z.namelist() if x.startswith('assets/')})
+ else:audit(lambda x:(A/x).read_bytes(),{p.name for p in A.iterdir()})
+if __name__=='__main__':
+ p=argparse.ArgumentParser();p.add_argument('--import',dest='run_import',action='store_true');p.add_argument('--apk');a=p.parse_args()
+ if a.run_import:import_csv()
+ check(a.apk)

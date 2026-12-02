@@ -1,7 +1,7 @@
 name: Monarca - Catálogo V41.20 QA
 on:
   push:
-    branches: [feature/catalogo-v41-20]
+    branches: [feature/catalogo-unico-v4120]
 permissions:
   contents: read
 jobs:
@@ -30,18 +30,18 @@ jobs:
         run: |
           set -euo pipefail
           bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
-          git worktree add --detach "$RUNNER_TEMP/monarca-base" 557d9647830ef83cf04225a018b473d06edf043b
+          git worktree add --detach "$RUNNER_TEMP/monarca-base" b2d3bb24656a6e72c8cab8edf8abd5e44f757378
           cd "$RUNNER_TEMP/monarca-base"
           bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Full Android unit and regression suite; audit APK
         run: |
           set -euo pipefail
           bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:testDebugUnitTest
-          python3 tools/check_hunter2000_complete.py --apk app/build/outputs/apk/debug/app-debug.apk
+          python3 tools/replace_catalog_v4120.py --apk app/build/outputs/apk/debug/app-debug.apk
       - name: Fresh install and update compatibility on Android 15
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          EXPECTED_MONARCA_VERSION_CODE: '136'
+          EXPECTED_MONARCA_VERSION_CODE: '137'
         with:
           api-level: 35
           arch: x86_64

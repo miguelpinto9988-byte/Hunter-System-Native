@@ -172,12 +172,7 @@ fun HomeScreen(ui:NativeUi) {
 fun ExercisesScreen(ui: NativeUi) {
     val store = ui.store
     var query by remember { mutableStateOf("") }
-    var archiveMode by rememberSaveable { mutableStateOf(false) }
-    val archive = remember(store.catalog,query,archiveMode) {
-        if(archiveMode) store.catalog.historicalInventory.filter { normalize(query) in normalize(it.name) } else emptyList()
-    }
-    val activeIds = remember(store.catalog) { store.catalog.exercises.mapTo(hashSetOf()) { it.id } }
-    var focus by rememberSaveable { mutableStateOf(CatalogFocus.DYNAMIC) }
+    var focus by rememberSaveable { mutableStateOf(CatalogFocus.ALL) }
     var category by remember { mutableStateOf("") }
     var group by remember { mutableStateOf("") }
     var difficulty by remember { mutableStateOf("") }
@@ -219,18 +214,14 @@ fun ExercisesScreen(ui: NativeUi) {
         item { Header(ui) }
         item { AcademyTile(ui) }
         item {
-            Eyebrow("ARCHIVO DE ENTRENAMIENTO")
+            Eyebrow("MONARCA ECLIPSE · V41.20")
             Heading("Catálogo de ejercicios")
-            Chips(listOf("active" to "Biblioteca actual", "archive" to "Catálogo 2.000"), if(archiveMode) "archive" else "active") { selected ->
-                archiveMode = selected == "archive"
-                query = ""
-            }
-            if(archiveMode) HText("Inventario histórico de consulta. Las fichas retiradas o pendientes no se incorporan al entrenamiento automático.", size = 14, color = LocalHunter.current.muted)
+            HText("${store.catalog.libraryExercises.size} fichas", size = 14, color = LocalHunter.current.muted)
         }
         item {
             HInput(query, { query = it }, "Buscar ejercicio")
             Spacer(Modifier.height(12.dp))
-            if(!archiveMode) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 CatalogFocus.entries.toList().let { focuses ->
                     for (row in listOf(focuses.take(2)) + focuses.drop(2).chunked(3)) {
                         Chips(row.map { it.name to it.label }, focus.name) { selected ->
@@ -242,23 +233,13 @@ fun ExercisesScreen(ui: NativeUi) {
                 }
             }
         }
-        if(archiveMode) item { HText("${archive.size} de ${store.catalog.historicalInventory.size} fichas históricas", size = 15, color = LocalHunter.current.muted) }
-        if(archiveMode) items(archive, key = { "archive-"+it.id }) { exercise ->
-            HPanel(padding = 18) {
-                Heading(exercise.name, size = 27)
-                if(exercise.id !in activeIds) HText("ARCHIVO · NO INCLUIDO EN LA BIBLIOTECA ACTIVA", size = 13, color = LocalHunter.current.muted)
-                HButton("Ver demostración", Modifier.fillMaxWidth().semantics {
-                    contentDescription = "Abrir ejercicio: ${exercise.name}"
-                }) { ui.open("exercise", obj("id" to exercise.id, "historicalInventory" to true)) }
-            }
-        }
-        if(!archiveMode) item {
+        item {
             HButton(if (showFilters) "Ocultar filtros" else "Mostrar filtros", Modifier.fillMaxWidth()) {
                 showFilters = !showFilters
             }
             HText("${groups.size} ejercicios", size = 15, color = LocalHunter.current.muted)
         }
-        if (!archiveMode && showFilters) item {
+        if (showFilters) item {
             if (focus != CatalogFocus.MOBILITY && focus != CatalogFocus.PREPARATION) {
                 val categories = trainingCategoryLabels.filterKeys { it.code != "mobility" }
                 Chips(listOf("" to "Todas") + categories.map { (key, name) -> key.code to name },
@@ -275,7 +256,7 @@ fun ExercisesScreen(ui: NativeUi) {
                 store.catalog.originalEquipmentOptions, Modifier.fillMaxWidth()) { gear = it }
             HCheck("Aplicar mis restricciones", restricted) { restricted = !restricted }
         }
-        if(!archiveMode) items(groups, key = { it.first().oldFamily }) { groupExercises ->
+        items(groups, key = { it.first().oldFamily }) { groupExercises ->
             val family = groupExercises.first().oldFamily
             val exercise = groupExercises.firstOrNull { it.isBaseVariant }
                 ?: store.catalog.originalExercise(family) ?: groupExercises.first()

@@ -109,14 +109,8 @@ jobs:
       - name: Comprobar inicio y guardado de perfil independiente
         run: python3 tools/check_standalone_profile.py
 
-      - name: Comprobar estado de recursos Hunter 2000
-        run: python3 tools/import_hunter2000_assets.py --check
-
-      - name: Comprobar catálogo y ausencia de demostraciones históricas
-        run: python3 tools/check_hunter2000_complete.py
-
-      - name: Crear matriz de revisión de demostraciones
-        run: python3 tools/generate_svg_qa_queue.py --output "$RUNNER_TEMP/hunter-demostraciones-qa-pendiente.csv"
+      - name: Verificar el catálogo único frente al CSV
+        run: python3 tools/replace_catalog_v4120.py
 
       - name: Validar motor de alarmas V43.12
         run: python3 tools/check_hunter_alarms.py
@@ -175,20 +169,11 @@ jobs:
             assert len(compiled_pngs)>=49,('Recursos PNG insuficientes en la APK',len(compiled_pngs))
             assert all(p.stat().st_size>0 for p in png_sources)
             print('49 fuentes PNG Pixel Art; recursos raster Android presentes en APK:',len(compiled_pngs))
-            extra=json.loads(z.read('assets/catalog-hunter2000-extra.json'))
-            assert len(extra)==800 and len({x['id'] for x in extra})==800
+
           PY
 
       - name: Verificar catálogo y demostraciones en la APK firmada
-        run: python3 tools/check_hunter2000_complete.py --apk "$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
-
-      - name: Publicar matriz de QA pendiente (no es certificacion)
-        uses: actions/upload-artifact@v4
-        with:
-          name: Hunter-System-V43-Demostraciones-QA-Pendiente
-          path: ${{ runner.temp }}/hunter-demostraciones-qa-pendiente.csv
-          if-no-files-found: error
-          retention-days: 14
+        run: python3 tools/replace_catalog_v4120.py --apk "$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
 
       - name: Publicar APK instalable
         uses: actions/upload-artifact@v4

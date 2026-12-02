@@ -64,15 +64,11 @@ class ComposeSmokeTest {
    compose.runOnIdle { ui.back() }
   }
  }
- @Test(timeout=60000) fun sequencePreviewCanOpenBothGestures() {
-  val exercise = store.catalog.historicalExercises.first { it.id.startsWith("sport-seq-") && store.catalog.classification(it.id) != null }
-  val labels = exercise.raw.a("sequenceLabels").strings()
-  compose.runOnIdle { ui.open("exercise", obj("id" to exercise.id)) }
-  compose.onNodeWithText("1 de 2 · ${labels[0]}").assertExists()
-  compose.onNodeWithText("Gesto 2").performScrollTo().performClick()
-  compose.onNodeWithText("2 de 2 · ${labels[1]}").assertExists()
-  compose.onNodeWithText("Gesto 1").performScrollTo().performClick()
-  compose.onNodeWithText("1 de 2 · ${labels[0]}").assertExists()
+ @Test(timeout=60000) fun opensTheSingleActiveCatalog(){
+  compose.runOnIdle { ui.go("book") }
+  compose.onNodeWithText("Catálogo de ejercicios").assertExists()
+  compose.onNodeWithText("1214 fichas").assertExists()
+  compose.onNodeWithText("Catálogo 2.000").assertDoesNotExist()
  }
  @Test(timeout=60000) fun firstLaunchProfileCanRender(){
   compose.runOnIdle{store.state.put("profile",JSONObject.NULL);store.save();ui.go("profile")};compose.waitForIdle()
