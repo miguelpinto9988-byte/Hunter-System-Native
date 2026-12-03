@@ -147,6 +147,14 @@
   "gym-pulloverm30-hold30-0.webp",
   "gym-pulloverm30-hold30-1.webp"
  ],
+ "gym-reversedeck30-ecc30": [
+  "gym-reversedeck30-ecc30-0.webp",
+  "gym-reversedeck30-ecc30-1.webp"
+ ],
+ "gym-reversedeck30-hold30": [
+  "gym-reversedeck30-hold30-0.webp",
+  "gym-reversedeck30-hold30-1.webp"
+ ],
  "gym-rope-tricep23-pause23": [
   "gym-rope-tricep23-pause23-0.webp",
   "gym-rope-tricep23-pause23-1.webp"
@@ -154,6 +162,14 @@
  "gym-rope-tricep23-tempo23": [
   "gym-rope-tricep23-tempo23-0.webp",
   "gym-rope-tricep23-tempo23-1.webp"
+ ],
+ "gym-row-under-bb23-pause23": [
+  "gym-row-under-bb23-pause23-0.webp",
+  "gym-row-under-bb23-pause23-1.webp"
+ ],
+ "gym-row-under-bb23-tempo23": [
+  "gym-row-under-bb23-tempo23-0.webp",
+  "gym-row-under-bb23-tempo23-1.webp"
  ],
  "gym-straight-pull23-pause23": [
   "gym-straight-pull23-pause23-0.webp",
