@@ -1,4 +1,16 @@
 {
+ "decline19": [
+  "decline19-0.webp",
+  "decline19-1.webp"
+ ],
+ "front-seated-reference": [
+  "front-seated-reference-0.webp",
+  "front-seated-reference-1.webp"
+ ],
+ "hammer-control18": [
+  "hammer-control18-0.webp",
+  "hammer-control18-1.webp"
+ ],
  "new46-benchprayer": [
   "new46-benchprayer-0.webp",
   "new46-benchprayer-1.webp"
@@ -11,9 +23,33 @@
   "new46-crosscabletri-0.webp",
   "new46-crosscabletri-1.webp"
  ],
+ "new46-faceer": [
+  "new46-faceer-0.webp",
+  "new46-faceer-1.webp"
+ ],
+ "new46-hangingwiper": [
+  "new46-hangingwiper-0.webp",
+  "new46-hangingwiper-1.webp"
+ ],
+ "new46-kneelbandlat": [
+  "new46-kneelbandlat-0.webp",
+  "new46-kneelbandlat-1.webp"
+ ],
+ "new46-meadowsrow": [
+  "new46-meadowsrow-0.webp",
+  "new46-meadowsrow-1.webp"
+ ],
+ "new46-pallofwalk": [
+  "new46-pallofwalk-0.webp",
+  "new46-pallofwalk-1.webp"
+ ],
  "new46-ringsrotation": [
   "new46-ringsrotation-0.webp",
   "new46-ringsrotation-1.webp"
+ ],
+ "new46-rotationalrow": [
+  "new46-rotationalrow-0.webp",
+  "new46-rotationalrow-1.webp"
  ],
  "new46-sleeper": [
   "new46-sleeper-0.webp",
@@ -27,6 +63,10 @@
   "new46-tricepsstretch-0.webp",
   "new46-tricepsstretch-1.webp"
  ],
+ "new46-trxfly": [
+  "new46-trxfly-0.webp",
+  "new46-trxfly-1.webp"
+ ],
  "new46-trxtriceps": [
   "new46-trxtriceps-0.webp",
   "new46-trxtriceps-1.webp"
@@ -38,6 +78,14 @@
  "pau-overtriceps": [
   "pau-overtriceps-0.webp",
   "pau-overtriceps-1.webp"
+ ],
+ "pike19": [
+  "pike19-0.webp",
+  "pike19-1.webp"
+ ],
+ "singlelateral": [
+  "singlelateral-0.webp",
+  "singlelateral-1.webp"
  ],
  "singletricep": [
   "singletricep-0.webp",
