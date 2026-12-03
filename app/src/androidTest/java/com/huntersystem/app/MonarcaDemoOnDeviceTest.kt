@@ -223,6 +223,11 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("incline_pause", expectedAngle = 1)
     }
 
+    @Test
+    fun quadrupedOppositeReachLoadsTheExactControlledCadence() {
+        assertDemoRenders("bird-control18", expectedAngle = 0)
+    }
+
     private fun assertDemoRenders(requestedId: String?, expectedAngle: Int? = null) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()

@@ -275,6 +275,14 @@
   "incline-control18-0.webp",
   "incline-control18-1.webp"
  ],
+ "incline_pause": [
+  "incline_pause-0.webp",
+  "incline_pause-1.webp"
+ ],
+ "incline_slow": [
+  "incline_slow-0.webp",
+  "incline_slow-1.webp"
+ ],
  "inclinebench_pause": [
   "inclinebench_pause-0.webp",
   "inclinebench_pause-1.webp"
@@ -299,6 +307,14 @@
   "kneepush_slow-0.webp",
   "kneepush_slow-1.webp"
  ],
+ "lateral_pause": [
+  "lateral_pause-0.webp",
+  "lateral_pause-1.webp"
+ ],
+ "lateral_slow": [
+  "lateral_slow-0.webp",
+  "lateral_slow-1.webp"
+ ],
  "lyingtricep_pause": [
   "lyingtricep_pause-0.webp",
   "lyingtricep_pause-1.webp"
@@ -310,6 +326,14 @@
  "neutral-control18": [
   "neutral-control18-0.webp",
   "neutral-control18-1.webp"
+ ],
+ "neutral_pause": [
+  "neutral_pause-0.webp",
+  "neutral_pause-1.webp"
+ ],
+ "neutral_slow": [
+  "neutral_slow-0.webp",
+  "neutral_slow-1.webp"
  ],
  "new46-benchprayer": [
   "new46-benchprayer-0.webp",
@@ -426,6 +450,14 @@
  "press_slow": [
   "press_slow-0.webp",
   "press_slow-1.webp"
+ ],
+ "pullover_pause": [
+  "pullover_pause-0.webp",
+  "pullover_pause-1.webp"
+ ],
+ "pullover_slow": [
+  "pullover_slow-0.webp",
+  "pullover_slow-1.webp"
  ],
  "pushup-control19": [
   "pushup-control19-0.webp",

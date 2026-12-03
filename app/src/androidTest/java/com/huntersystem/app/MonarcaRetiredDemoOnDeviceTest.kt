@@ -1,6 +1,7 @@
 package com.huntersystem.app
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -25,7 +26,7 @@ class MonarcaRetiredDemoOnDeviceTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = NativeStore(context)
         val retired = context.assets.open("monarca3d/retired.json").bufferedReader().use { MonarcaDemoPosters.parse(it.readText()) }
-        assertEquals("Expected all reviewed retirement entries", 121, retired.size)
+        assertEquals("Expected all reviewed retirement entries", 129, retired.size)
         val ids = retired.keys.sorted()
         val active = mutableStateOf(ids.first())
         for (id in ids) {
@@ -54,6 +55,51 @@ class MonarcaRetiredDemoOnDeviceTest {
             assertNull(compose.runOnIdle {
                 compose.activity.window.decorView.findViewWithTag<android.webkit.WebView>(MonarcaDemoAssets.VIEW_TAG)
             })
+        }
+    }
+
+    @Test
+    fun inclineVariantsKeepExactPostersInGuidedThumbnailAndReducedMotion() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = NativeStore(context)
+        val variants = listOf("incline_pause", "incline_slow")
+        val exerciseId = mutableStateOf(variants.first())
+        val thumbnail = mutableStateOf(true)
+
+        compose.setContent {
+            HunterTheme(store) {
+                val exercise = store.catalog.byId.getValue(exerciseId.value)
+                if (thumbnail.value) {
+                    GuidedSessionNext(exercise.name, "1 serie", exercise, store.catalog, mirror = false)
+                } else {
+                    val reduced = MonarchMotionSettings(reduced = true, userReduced = true,
+                        systemReduced = false, setReduced = {})
+                    CompositionLocalProvider(LocalMonarchMotion provides reduced) {
+                        MonarchExerciseStage(exercise, store.catalog, mirror = false,
+                            height = 280, onTogglePlayback = {})
+                    }
+                }
+            }
+        }
+        for (useThumbnail in listOf(true, false)) {
+            for (id in variants) {
+                compose.runOnIdle {
+                    thumbnail.value = useThumbnail
+                    exerciseId.value = id
+                }
+                val name = store.catalog.byId.getValue(id).name
+                val start = "Demostración estática: $name. Inicio."
+                val end = "Demostración estática: $name. Punto de control."
+                compose.waitUntil(9_000) {
+                    compose.onAllNodesWithContentDescription(end).fetchSemanticsNodes().isNotEmpty()
+                }
+                compose.onNodeWithContentDescription(start).assertIsDisplayed()
+                compose.onNodeWithContentDescription(end).assertIsDisplayed()
+                compose.onNodeWithContentDescription("Pausar demostración").assertDoesNotExist()
+                assertNull(compose.runOnIdle {
+                    compose.activity.window.decorView.findViewWithTag<android.webkit.WebView>(MonarcaDemoAssets.VIEW_TAG)
+                })
+            }
         }
     }
 }
