@@ -253,6 +253,16 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("stepjackinterval", expectedAngle = 0)
     }
 
+    @Test
+    fun sideStepIntervalsLoadTheExactDemonstration() {
+        assertDemoRenders("sidestepinterval", expectedAngle = 0)
+    }
+
+    @Test
+    fun briskMarchLoadsTheExactDemonstration() {
+        assertDemoRenders("fastmarch", expectedAngle = 0)
+    }
+
     private fun assertDemoRenders(requestedId: String?, expectedAngle: Int? = null) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
