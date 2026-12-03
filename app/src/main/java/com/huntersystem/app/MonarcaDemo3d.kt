@@ -74,7 +74,8 @@ internal object MonarcaDemoAssets {
         "kneepush_pause", "kneepush_slow",
         "gym-crunchc30", "gym-crunchc30-hold30", "gym-crunchc30-ecc30",
         "neutral_pause", "neutral_slow", "pullover_pause", "pullover_slow",
-        "incline_pause", "incline_slow" -> 1
+        "incline_pause", "incline_slow",
+        "heel", "heel_pause", "heel_slow" -> 1
         "home-floor-fly23-pause23", "home-floor-fly23-tempo23" -> 2
         "gym-lat-wide23-pause23", "gym-lat-wide23-tempo23",
         "gym-reversedeck30-hold30", "gym-reversedeck30-ecc30",
