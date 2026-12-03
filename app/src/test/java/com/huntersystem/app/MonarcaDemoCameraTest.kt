@@ -31,7 +31,10 @@ class MonarcaDemoCameraTest {
             "lyingtricep_pause", "lyingtricep_slow",
             "home-hollow-rock23", "home-hollow-rock23-pause23", "home-hollow-rock23-tempo23",
             "home-hollow-tuck23", "home-hollow-tuck23-pause23", "home-hollow-tuck23-tempo23",
-            "home-legraise23", "home-legraise23-pause23", "home-legraise23-tempo23")
+            "home-legraise23", "home-legraise23-pause23", "home-legraise23-tempo23",
+            "reversecrunch", "reversecrunch_pause", "reversecrunch_slow",
+            "benchpress_pause", "benchpress_slow", "press_pause", "press_slow",
+            "kneepush_pause", "kneepush_slow")
         val above = listOf("home-floor-fly23-pause23", "home-floor-fly23-tempo23")
         val rear = listOf("gym-lat-wide23-pause23", "gym-lat-wide23-tempo23",
             "gym-reversedeck30-hold30", "gym-reversedeck30-ecc30",
@@ -43,7 +46,8 @@ class MonarcaDemoCameraTest {
             "home-pikepause30", "home-floor-fly23", "gym-highrow30",
             "rdl", "home-pike-bench23", "curl_pause", "curl_slow",
             "overheadpress_pause", "overheadpress_slow", "lyingtricep", "squeezepress",
-            "seatedlateral_pause", "seatedlateral_slow", "bentrow_pause", "bentrow_slow", "home-hollow-rock23-extra", "unrelated")
+            "seatedlateral_pause", "seatedlateral_slow", "bentrow_pause", "bentrow_slow", "home-hollow-rock23-extra", "benchpress", "press", "kneepush",
+            "closepush_pause", "closepush_slow", "home-pushwide30-hold30", "home-pushwide30-ecc30", "unrelated")
         val rows = (side + above + rear + unchanged).joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
         val entries = MonarcaDemoAssets.parse("{$rows}")
         for ((ids, angle) in listOf(side to 1, above to 2, rear to 3, unchanged to 0)) {

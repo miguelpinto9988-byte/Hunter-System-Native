@@ -148,6 +148,41 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("squeezepress_pause", expectedAngle = 3)
     }
 
+    @Test
+    fun groupedDeadBugUsesTheExactClip() {
+        assertDemoRenders("home-deadbugpress30-ecc30", expectedAngle = 0)
+    }
+
+    @Test
+    fun reverseCrunchShowsThePelvisInProfile() {
+        assertDemoRenders("reversecrunch_pause", expectedAngle = 1)
+    }
+
+    @Test
+    fun dumbbellBenchPressStartsInProfile() {
+        assertDemoRenders("benchpress_pause", expectedAngle = 1)
+    }
+
+    @Test
+    fun dumbbellFloorPressStartsInProfile() {
+        assertDemoRenders("press_pause", expectedAngle = 1)
+    }
+
+    @Test
+    fun kneePushUpShowsItsKneeSupport() {
+        assertDemoRenders("kneepush_pause", expectedAngle = 1)
+    }
+
+    @Test
+    fun closePushUpShowsTheNarrowGrip() {
+        assertDemoRenders("closepush_pause", expectedAngle = 0)
+    }
+
+    @Test
+    fun widePushUpShowsTheWideGrip() {
+        assertDemoRenders("home-pushwide30-hold30", expectedAngle = 0)
+    }
+
     private fun assertDemoRenders(requestedId: String?, expectedAngle: Int? = null) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
