@@ -64,6 +64,9 @@ class MonarcaDemoOnDeviceTest {
         val entry = packaged.getValue(exercise.id)
         val angle = expectedAngle ?: entry.initialAngle
         assertEquals("Catalog entry must use the expected initial camera", angle, entry.initialAngle)
+        // A retired fixture intentionally uses a native storyboard with reduced motion.
+        // Test its camera in normal motion, and its storyboard separately.
+        val reducedForProbe = expectedAngle == null || MonarcaDemoPosters.find(context, exercise.id) == null
         val main = Handler(Looper.getMainLooper())
         val done = CountDownLatch(1)
         val status = AtomicReference("exercise detail was not composed")
@@ -75,7 +78,7 @@ class MonarcaDemoOnDeviceTest {
                     // and accessibility churn on software-rendered emulators.
                     HunterTheme(store) {
                         CompositionLocalProvider(LocalMonarchMotion provides
-                            MonarchMotionSettings(true, true, false, {})) {
+                            MonarchMotionSettings(reducedForProbe, reducedForProbe, false, {})) {
                             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                                 ExerciseDetail(ui, exercise.id)
                             }
