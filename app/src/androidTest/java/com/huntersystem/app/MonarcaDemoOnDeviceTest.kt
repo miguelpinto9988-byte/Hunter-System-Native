@@ -358,6 +358,16 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("neck", expectedAngle = 0)
     }
 
+    @Test
+    fun seatedForearmRotationLoadsTheExactDemonstration() {
+        assertDemoRenders("forearmmob", expectedAngle = 0)
+    }
+
+    @Test
+    fun seatedSideBendLoadsTheExactDemonstration() {
+        assertDemoRenders("seatedside", expectedAngle = 0)
+    }
+
     private fun assertDemoRenders(requestedId: String?, expectedAngle: Int? = null) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
