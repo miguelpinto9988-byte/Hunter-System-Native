@@ -55,13 +55,14 @@ internal object MonarcaDemoAssets {
         }.toMap()
     }
 
-    // Exact IDs only: this model family's opaque wall hides the athlete in the default view.
-    // Add other wall-slide IDs only after checking the side view for their exact packed models.
+    // Exact IDs only: the wall or apparatus obstructs these clips in the default view.
+    // Add other IDs only after checking the alternate view for their exact packed clips.
     private fun preferredInitialAngle(id: String): Int = when (id) {
         "wall", "wall_pause", "wall_slow" -> 1
         "gym-straight-pull23-pause23", "gym-straight-pull23-tempo23",
         "gym-cable-high-row23-pause23", "gym-cable-high-row23-tempo23",
-        "gym-rope-tricep23-pause23", "gym-rope-tricep23-tempo23" -> 1
+        "gym-rope-tricep23-pause23", "gym-rope-tricep23-tempo23",
+        "gym-supportrow30", "gym-supportrow30-hold30", "gym-supportrow30-ecc30" -> 1
         "gym-lat-wide23-pause23", "gym-lat-wide23-tempo23" -> 3
         else -> 0
     }

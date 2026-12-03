@@ -24,7 +24,8 @@ class MonarcaDemoCameraTest {
     @Test fun blockersGetViewPresetsOnlyForExactVariants() {
         val side = listOf("gym-straight-pull23-pause23", "gym-straight-pull23-tempo23",
             "gym-cable-high-row23-pause23", "gym-cable-high-row23-tempo23",
-            "gym-rope-tricep23-pause23", "gym-rope-tricep23-tempo23")
+            "gym-rope-tricep23-pause23", "gym-rope-tricep23-tempo23",
+            "gym-supportrow30", "gym-supportrow30-hold30", "gym-supportrow30-ecc30")
         val rear = listOf("gym-lat-wide23-pause23", "gym-lat-wide23-tempo23")
         val unchanged = listOf("gym-lat-wide23", "gym-rope-tricep23", "gym-cable-high-row23", "unrelated")
         val rows = (side + rear + unchanged).joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }

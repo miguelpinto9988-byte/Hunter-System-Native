@@ -1,7 +1,7 @@
 """Audit the active IDs and all demo asset relationships inside the actual APK."""
 import argparse, hashlib, json, zipfile
 p=argparse.ArgumentParser()
-p.add_argument('apk');p.add_argument('--minimum',type=int,default=343)
+p.add_argument('apk');p.add_argument('--minimum',type=int,default=345)
 p.add_argument('--retired-minimum',type=int,default=0)
 args=p.parse_args()
 with zipfile.ZipFile(args.apk) as z:

@@ -48,6 +48,11 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("gym-rope-tricep23-pause23", expectedAngle = 1)
     }
 
+    @Test
+    fun machineSupportedRowStartsWithItsLinkageAndHandsVisible() {
+        assertDemoRenders("gym-supportrow30-hold30", expectedAngle = 1)
+    }
+
     private fun assertDemoRenders(requestedId: String?, expectedAngle: Int? = null) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
