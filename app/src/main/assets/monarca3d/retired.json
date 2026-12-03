@@ -83,6 +83,14 @@
   "gym-dipassist30-hold30-0.webp",
   "gym-dipassist30-hold30-1.webp"
  ],
+ "gym-highrow30-ecc30": [
+  "gym-highrow30-ecc30-0.webp",
+  "gym-highrow30-ecc30-1.webp"
+ ],
+ "gym-highrow30-hold30": [
+  "gym-highrow30-hold30-0.webp",
+  "gym-highrow30-hold30-1.webp"
+ ],
  "gym-incline-bb23-pause23": [
   "gym-incline-bb23-pause23-0.webp",
   "gym-incline-bb23-pause23-1.webp"
@@ -163,6 +171,14 @@
   "gym-rope-tricep23-tempo23-0.webp",
   "gym-rope-tricep23-tempo23-1.webp"
  ],
+ "gym-row-bb23-pause23": [
+  "gym-row-bb23-pause23-0.webp",
+  "gym-row-bb23-pause23-1.webp"
+ ],
+ "gym-row-bb23-tempo23": [
+  "gym-row-bb23-tempo23-0.webp",
+  "gym-row-bb23-tempo23-1.webp"
+ ],
  "gym-row-under-bb23-pause23": [
   "gym-row-under-bb23-pause23-0.webp",
   "gym-row-under-bb23-pause23-1.webp"
@@ -190,6 +206,22 @@
  "hammer-control18": [
   "hammer-control18-0.webp",
   "hammer-control18-1.webp"
+ ],
+ "home-floor-fly23-pause23": [
+  "home-floor-fly23-pause23-0.webp",
+  "home-floor-fly23-pause23-1.webp"
+ ],
+ "home-floor-fly23-tempo23": [
+  "home-floor-fly23-tempo23-0.webp",
+  "home-floor-fly23-tempo23-1.webp"
+ ],
+ "home-pikepause30-ecc30": [
+  "home-pikepause30-ecc30-0.webp",
+  "home-pikepause30-ecc30-1.webp"
+ ],
+ "home-pikepause30-hold30": [
+  "home-pikepause30-hold30-0.webp",
+  "home-pikepause30-hold30-1.webp"
  ],
  "incline-control18": [
   "incline-control18-0.webp",
