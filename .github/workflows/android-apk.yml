@@ -42,7 +42,7 @@ jobs:
         run: |
           bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --tests 'com.huntersystem.app.MonarcaDemoAssetsTest'
           python3 tools/replace_catalog_v4120.py --apk app/build/outputs/apk/debug/app-debug.apk
-          python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --retired-minimum 37
+          python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --retired-minimum 53
       - name: Abrir una demostración 3D en la ficha real, en modo avión
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -219,7 +219,7 @@ jobs:
         run: |
           APK="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
           python3 tools/replace_catalog_v4120.py --apk "$APK"
-          python3 tools/monarca3d/check_apk.py "$APK" --retired-minimum 37
+          python3 tools/monarca3d/check_apk.py "$APK" --retired-minimum 53
 
       - name: Publicar APK instalable
         uses: actions/upload-artifact@v4
@@ -233,9 +233,11 @@ jobs:
       - name: Recuperar SDK de pruebas de Robolectric
         uses: actions/cache@v4
         with:
-          path: ~/.m2/repository/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
+          path: ${{ runner.temp }}/monarca-robolectric-m2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
           key: ${{ runner.os }}-monarca-robolectric-android-35-i7
 
       - name: Pruebas Kotlin y Compose
+        env:
+          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
         run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest
 

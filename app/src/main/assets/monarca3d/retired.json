@@ -3,6 +3,22 @@
   "bentrow-control18-0.webp",
   "bentrow-control18-1.webp"
  ],
+ "bridge_pause": [
+  "bridge_pause-0.webp",
+  "bridge_pause-1.webp"
+ ],
+ "bridge_slow": [
+  "bridge_slow-0.webp",
+  "bridge_slow-1.webp"
+ ],
+ "calf_pause": [
+  "calf_pause-0.webp",
+  "calf_pause-1.webp"
+ ],
+ "calf_slow": [
+  "calf_slow-0.webp",
+  "calf_slow-1.webp"
+ ],
  "decline19": [
   "decline19-0.webp",
   "decline19-1.webp"
@@ -10,6 +26,54 @@
  "front-seated-reference": [
   "front-seated-reference-0.webp",
   "front-seated-reference-1.webp"
+ ],
+ "frontlift_pause": [
+  "frontlift_pause-0.webp",
+  "frontlift_pause-1.webp"
+ ],
+ "frontlift_slow": [
+  "frontlift_slow-0.webp",
+  "frontlift_slow-1.webp"
+ ],
+ "gym-cable-lateral23-pause23": [
+  "gym-cable-lateral23-pause23-0.webp",
+  "gym-cable-lateral23-pause23-1.webp"
+ ],
+ "gym-cable-lateral23-tempo23": [
+  "gym-cable-lateral23-tempo23-0.webp",
+  "gym-cable-lateral23-tempo23-1.webp"
+ ],
+ "gym-cable-overhead23-pause23": [
+  "gym-cable-overhead23-pause23-0.webp",
+  "gym-cable-overhead23-pause23-1.webp"
+ ],
+ "gym-cable-overhead23-tempo23": [
+  "gym-cable-overhead23-tempo23-0.webp",
+  "gym-cable-overhead23-tempo23-1.webp"
+ ],
+ "gym-landmine-row23-pause23": [
+  "gym-landmine-row23-pause23-0.webp",
+  "gym-landmine-row23-pause23-1.webp"
+ ],
+ "gym-landmine-row23-tempo23": [
+  "gym-landmine-row23-tempo23-0.webp",
+  "gym-landmine-row23-tempo23-1.webp"
+ ],
+ "gym-lat-under23-pause23": [
+  "gym-lat-under23-pause23-0.webp",
+  "gym-lat-under23-pause23-1.webp"
+ ],
+ "gym-lat-under23-tempo23": [
+  "gym-lat-under23-tempo23-0.webp",
+  "gym-lat-under23-tempo23-1.webp"
+ ],
+ "gym-pec-deck23-pause23": [
+  "gym-pec-deck23-pause23-0.webp",
+  "gym-pec-deck23-pause23-1.webp"
+ ],
+ "gym-pec-deck23-tempo23": [
+  "gym-pec-deck23-tempo23-0.webp",
+  "gym-pec-deck23-tempo23-1.webp"
  ],
  "hammer-control18": [
   "hammer-control18-0.webp",

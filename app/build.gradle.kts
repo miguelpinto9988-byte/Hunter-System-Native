@@ -6,7 +6,7 @@ import groovy.json.JsonSlurper
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }
 android {
  namespace = "com.huntersystem.app"; compileSdk = 36; buildToolsVersion = "36.0.0"
- defaultConfig { applicationId = "com.huntersystem.app"; minSdk = 26; targetSdk = 35; versionCode = 143; versionName = "43.12.11-monarca-eclipse"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; manifestPlaceholders["hunterLauncherLabel"] = "Hunter System" }
+ defaultConfig { applicationId = "com.huntersystem.app"; minSdk = 26; targetSdk = 35; versionCode = 144; versionName = "43.12.12-monarca-eclipse"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; manifestPlaceholders["hunterLauncherLabel"] = "Hunter System" }
  signingConfigs { create("release") { val path = System.getenv("HUNTER_KEYSTORE"); if (path != null) { storeFile = file(path); storePassword = System.getenv("HUNTER_STORE_PASSWORD"); keyAlias = "hunter-system-release"; keyPassword = System.getenv("HUNTER_STORE_PASSWORD"); storeType = "PKCS12" } } }
  buildTypes {
   getByName("debug") { if (providers.gradleProperty("monarcaParallelQa").orNull == "true") {
@@ -22,7 +22,8 @@ android {
  testOptions { unitTests.isIncludeAndroidResources = true; unitTests.all { t ->
    t.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
    listOf("http.proxyHost","http.proxyPort","https.proxyHost","https.proxyPort","javax.net.ssl.trustStore").forEach { key -> System.getProperty(key)?.let { t.systemProperty(key,it) } }
-   t.systemProperty("maven.repo.local", rootProject.file("../dev-tools/maven-cache").absolutePath)
+   t.systemProperty("maven.repo.local", providers.environmentVariable("MONARCA_ROBOLECTRIC_MAVEN_REPO").orNull
+      ?: rootProject.file("../dev-tools/maven-cache").absolutePath)
    t.maxHeapSize="1536m"
    t.testLogging {
      exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

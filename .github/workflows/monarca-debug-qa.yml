@@ -47,8 +47,10 @@ jobs:
       - name: Recuperar SDK de pruebas de Robolectric
         uses: actions/cache@v4
         with:
-          path: ~/.m2/repository/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
+          path: ${{ runner.temp }}/monarca-robolectric-m2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
           key: ${{ runner.os }}-monarca-robolectric-android-35-i7
 
       - name: Pruebas locales, Kotlin y Robolectric
+        env:
+          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
         run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest
