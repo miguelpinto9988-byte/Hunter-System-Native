@@ -59,6 +59,8 @@ internal object MonarcaDemoAssets {
     // Add other IDs only after checking the alternate view for their exact packed clips.
     private fun preferredInitialAngle(id: String): Int = when (id) {
         "wall", "wall_pause", "wall_slow" -> 1
+        "standingextend", "standingextend_pause", "standingextend_slow",
+        "standingcore", "standingcore_pause", "standingcore_slow" -> 1
         "gym-straight-pull23-pause23", "gym-straight-pull23-tempo23",
         "gym-cable-high-row23-pause23", "gym-cable-high-row23-tempo23",
         "gym-rope-tricep23-pause23", "gym-rope-tricep23-tempo23",

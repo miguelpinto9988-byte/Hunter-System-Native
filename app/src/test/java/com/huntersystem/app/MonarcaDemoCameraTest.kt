@@ -37,7 +37,9 @@ class MonarcaDemoCameraTest {
             "kneepush_pause", "kneepush_slow",
             "gym-crunchc30", "gym-crunchc30-hold30", "gym-crunchc30-ecc30",
             "neutral_pause", "neutral_slow", "pullover_pause", "pullover_slow",
-            "incline_pause", "incline_slow", "heel", "heel_pause", "heel_slow")
+            "incline_pause", "incline_slow", "heel", "heel_pause", "heel_slow",
+            "standingextend", "standingextend_pause", "standingextend_slow",
+            "standingcore", "standingcore_pause", "standingcore_slow")
         val above = listOf("home-floor-fly23-pause23", "home-floor-fly23-tempo23")
         val rear = listOf("gym-lat-wide23-pause23", "gym-lat-wide23-tempo23",
             "gym-reversedeck30-hold30", "gym-reversedeck30-ecc30",
@@ -51,7 +53,7 @@ class MonarcaDemoCameraTest {
             "overheadpress_pause", "overheadpress_slow", "lyingtricep", "squeezepress",
             "seatedlateral_pause", "seatedlateral_slow", "bentrow_pause", "bentrow_slow", "home-hollow-rock23-extra", "benchpress", "press", "kneepush",
             "closepush_pause", "closepush_slow", "home-pushwide30-hold30", "home-pushwide30-ecc30", "lateral_pause", "lateral_slow",
-            "neutral", "pullover", "incline", "home-reversebird30-ecc30", "unrelated")
+            "neutral", "pullover", "incline", "home-reversebird30-ecc30", "seatedcalf", "seatedheel", "standingextend_extra", "standingcore_extra", "unrelated")
         val rows = (side + above + rear + unchanged).joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
         val entries = MonarcaDemoAssets.parse("{$rows}")
         for ((ids, angle) in listOf(side to 1, above to 2, rear to 3, unchanged to 0)) {
