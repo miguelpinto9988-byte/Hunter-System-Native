@@ -26,7 +26,7 @@ class MonarcaRetiredDemoOnDeviceTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = NativeStore(context)
         val retired = context.assets.open("monarca3d/retired.json").bufferedReader().use { MonarcaDemoPosters.parse(it.readText()) }
-        assertEquals("Expected all reviewed retirement entries", 129, retired.size)
+        assertEquals("Expected all reviewed retirement entries", 133, retired.size)
         val ids = retired.keys.sorted()
         val active = mutableStateOf(ids.first())
         for (id in ids) {
@@ -60,9 +60,28 @@ class MonarcaRetiredDemoOnDeviceTest {
 
     @Test
     fun inclineVariantsKeepExactPostersInGuidedThumbnailAndReducedMotion() {
+        assertExactPostersInGuidedThumbnailAndReducedMotion(listOf("incline_pause", "incline_slow"))
+    }
+
+    @Test
+    fun seatedFlyAndTricepsVariantsKeepTheirExactGuidedAndReducedMotionPosters() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val variants = listOf("seatedfly_pause", "seatedfly_slow", "tricep_pause", "tricep_slow")
+        for (base in listOf("seatedfly", "tricep")) {
+            assertNotNull("Keep the legacy parent of $base", ExerciseMotions.load(context, base))
+        }
+        for (id in variants) {
+            val entry = MonarcaDemoAssets.find(context, id)
+            assertNotNull("Missing exact GLB for $id", entry)
+            assertEquals("Initial view for $id", if (id.startsWith("tricep_")) 1 else 0, entry!!.initialAngle)
+            assertEquals("Missing exact poster pair for $id", 2, MonarcaDemoPosters.find(context, id)?.size)
+        }
+        assertExactPostersInGuidedThumbnailAndReducedMotion(variants)
+    }
+
+    private fun assertExactPostersInGuidedThumbnailAndReducedMotion(variants: List<String>) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = NativeStore(context)
-        val variants = listOf("incline_pause", "incline_slow")
         val exerciseId = mutableStateOf(variants.first())
         val thumbnail = mutableStateOf(true)
 

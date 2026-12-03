@@ -479,6 +479,14 @@
   "reversefly_slow-0.webp",
   "reversefly_slow-1.webp"
  ],
+ "seatedfly_pause": [
+  "seatedfly_pause-0.webp",
+  "seatedfly_pause-1.webp"
+ ],
+ "seatedfly_slow": [
+  "seatedfly_slow-0.webp",
+  "seatedfly_slow-1.webp"
+ ],
  "seatedlateral_pause": [
   "seatedlateral_pause-0.webp",
   "seatedlateral_pause-1.webp"
@@ -506,6 +514,14 @@
  "squeezepress_slow": [
   "squeezepress_slow-0.webp",
   "squeezepress_slow-1.webp"
+ ],
+ "tricep_pause": [
+  "tricep_pause-0.webp",
+  "tricep_pause-1.webp"
+ ],
+ "tricep_slow": [
+  "tricep_slow-0.webp",
+  "tricep_slow-1.webp"
  ],
  "wall_pause": [
   "wall_pause-0.webp",
