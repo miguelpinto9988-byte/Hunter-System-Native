@@ -24,7 +24,9 @@ class MonarcaRetiredDemoOnDeviceTest {
     fun retiredDemosDisplayTwoNativeFramesWithoutLegacyAssetsOrPretendPlayback() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = NativeStore(context)
-        val ids = listOf("new46-cableer90", "singletricep")
+        val retired = context.assets.open("monarca3d/retired.json").bufferedReader().use { MonarcaDemoPosters.parse(it.readText()) }
+        assertEquals("Expected all reviewed retirement entries", 11, retired.size)
+        val ids = retired.keys.sorted()
         val active = mutableStateOf(ids.first())
         for (id in ids) {
             assertNotNull("Replacement GLB index: $id", MonarcaDemoAssets.find(context, id))

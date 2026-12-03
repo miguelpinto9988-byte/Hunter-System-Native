@@ -1,7 +1,7 @@
 """Audit the active IDs and all demo asset relationships inside the actual APK."""
 import argparse, hashlib, json, zipfile
 p=argparse.ArgumentParser()
-p.add_argument('apk');p.add_argument('--minimum',type=int,default=319)
+p.add_argument('apk');p.add_argument('--minimum',type=int,default=324)
 p.add_argument('--retired-minimum',type=int,default=0)
 args=p.parse_args()
 with zipfile.ZipFile(args.apk) as z:
@@ -39,11 +39,16 @@ with zipfile.ZipFile(args.apk) as z:
             buf=z.read(base+'posters/'+poster)
             assert buf[:4]==b'RIFF' and buf[8:12]==b'WEBP' and len(buf)>512
     catalog=json.loads(z.read('assets/catalog.json'))
-    for row in catalog:
-        if row['id'] in retired: continue
-        for eid in (row.get('sequenceParts') or []):
-            assert eid not in retired, ('Retired legacy sequence component',row['id'],eid)
-        assert row.get('motionReference') not in retired, ('Retired legacy alias',row['id'])
+    history = json.loads(z.read('assets/legacy-history-index.json')) if 'assets/legacy-history-index.json' in names else {}
+    aliases = json.loads(z.read('assets/exercise-aliases.json')) if 'assets/exercise-aliases.json' in names else {}
+    assert not (set(retired) & (set(aliases) | set(aliases.values()))), 'Retired legacy alias endpoint'
+    for row in catalog + list(history.values()):
+        eid = row['id']
+        if eid in retired: continue
+        for component in (row.get('sequenceParts') or []):
+            assert component not in retired, ('Retired legacy sequence component', eid, component)
+        for key in ('motionReference', 'baseId'):
+            assert row.get(key) not in retired, ('Retired legacy dependency', eid, key)
     if set(index) != active:
         assert any(x.startswith('assets/demos30/') for x in names), 'No legacy fallback for uncovered entries'
     compressed=sum(x.compress_size for x in z.infolist() if x.filename.startswith(base))
