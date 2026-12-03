@@ -1,4 +1,12 @@
 {
+ "benchpress_pause": [
+  "benchpress_pause-0.webp",
+  "benchpress_pause-1.webp"
+ ],
+ "benchpress_slow": [
+  "benchpress_slow-0.webp",
+  "benchpress_slow-1.webp"
+ ],
  "bentrow-control18": [
   "bentrow-control18-0.webp",
   "bentrow-control18-1.webp"
@@ -26,6 +34,14 @@
  "calf_slow": [
   "calf_slow-0.webp",
   "calf_slow-1.webp"
+ ],
+ "closepush_pause": [
+  "closepush_pause-0.webp",
+  "closepush_pause-1.webp"
+ ],
+ "closepush_slow": [
+  "closepush_slow-0.webp",
+  "closepush_slow-1.webp"
  ],
  "curl_pause": [
   "curl_pause-0.webp",
@@ -247,6 +263,14 @@
   "home-pikepause30-hold30-0.webp",
   "home-pikepause30-hold30-1.webp"
  ],
+ "home-pushwide30-ecc30": [
+  "home-pushwide30-ecc30-0.webp",
+  "home-pushwide30-ecc30-1.webp"
+ ],
+ "home-pushwide30-hold30": [
+  "home-pushwide30-hold30-0.webp",
+  "home-pushwide30-hold30-1.webp"
+ ],
  "incline-control18": [
   "incline-control18-0.webp",
   "incline-control18-1.webp"
@@ -266,6 +290,14 @@
  "kneepush-control18": [
   "kneepush-control18-0.webp",
   "kneepush-control18-1.webp"
+ ],
+ "kneepush_pause": [
+  "kneepush_pause-0.webp",
+  "kneepush_pause-1.webp"
+ ],
+ "kneepush_slow": [
+  "kneepush_slow-0.webp",
+  "kneepush_slow-1.webp"
  ],
  "lyingtricep_pause": [
   "lyingtricep_pause-0.webp",
@@ -386,6 +418,14 @@
  "press-control18": [
   "press-control18-0.webp",
   "press-control18-1.webp"
+ ],
+ "press_pause": [
+  "press_pause-0.webp",
+  "press_pause-1.webp"
+ ],
+ "press_slow": [
+  "press_slow-0.webp",
+  "press_slow-1.webp"
  ],
  "pushup-control19": [
   "pushup-control19-0.webp",

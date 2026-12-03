@@ -183,6 +183,16 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("home-pushwide30-hold30", expectedAngle = 0)
     }
 
+    @Test
+    fun alternatingDeadBugLoadsTheExactControlCadence() {
+        assertDemoRenders("deadbug-control18", expectedAngle = 0)
+    }
+
+    @Test
+    fun anchoredBandDeadBugLoadsTheExactClip() {
+        assertDemoRenders("new46-banddeadbug", expectedAngle = 0)
+    }
+
     private fun assertDemoRenders(requestedId: String?, expectedAngle: Int? = null) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
