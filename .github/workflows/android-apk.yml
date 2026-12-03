@@ -36,6 +36,16 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          IMAGE='system-images;android-35;google_apis;x86_64'
+          IMAGE_DIR="$SDK_ROOT/system-images/android-35/google_apis/x86_64"
+          for attempt in 1 2 3; do
+            if "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$IMAGE" &&
+               [[ -s "$IMAGE_DIR/system.img" && -s "$IMAGE_DIR/package.xml" ]]; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep "$((attempt * 15))"
+          done
           test -c /dev/kvm
           sudo chmod a+rw /dev/kvm
       # Share the emulated SDK cache with the other Android 35 test jobs.
