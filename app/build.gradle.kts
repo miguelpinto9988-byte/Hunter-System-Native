@@ -2,10 +2,11 @@ import java.net.URI
 import java.security.MessageDigest
 import java.security.DigestOutputStream
 import java.util.Locale
+import groovy.json.JsonSlurper
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }
 android {
  namespace = "com.huntersystem.app"; compileSdk = 36; buildToolsVersion = "36.0.0"
- defaultConfig { applicationId = "com.huntersystem.app"; minSdk = 26; targetSdk = 35; versionCode = 139; versionName = "43.12.7-monarca-eclipse"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; manifestPlaceholders["hunterLauncherLabel"] = "Hunter System" }
+ defaultConfig { applicationId = "com.huntersystem.app"; minSdk = 26; targetSdk = 35; versionCode = 140; versionName = "43.12.8-monarca-eclipse"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; manifestPlaceholders["hunterLauncherLabel"] = "Hunter System" }
  signingConfigs { create("release") { val path = System.getenv("HUNTER_KEYSTORE"); if (path != null) { storeFile = file(path); storePassword = System.getenv("HUNTER_STORE_PASSWORD"); keyAlias = "hunter-system-release"; keyPassword = System.getenv("HUNTER_STORE_PASSWORD"); storeType = "PKCS12" } } }
  buildTypes {
   getByName("debug") { if (providers.gradleProperty("monarcaParallelQa").orNull == "true") {
@@ -95,5 +96,24 @@ val unpackMonarcaMedia = tasks.register<Sync>("unpackMonarcaMedia") {
  includeEmptyDirs = false
  duplicatesStrategy = DuplicatesStrategy.FAIL
 }
-android.sourceSets.getByName("main").assets.srcDir(monarcaMediaAssets)
-tasks.named("preBuild") { dependsOn(unpackMonarcaMedia) }
+/* Keep the historical source files recoverable, but don't embed a retired legacy
+   animation in the APK once the exact GLB and native still sequence exist. */
+val baseAppAssets = layout.projectDirectory.dir("src/main/assets")
+val retirementManifest = baseAppAssets.file("monarca3d/retired.json").asFile
+val preparedAppAssets = layout.buildDirectory.dir("generated/assets/monarca3d-filtered")
+val prepareBaseAssets = tasks.register<Sync>("prepareMonarcaBaseAssets") {
+ inputs.file(retirementManifest)
+ from(baseAppAssets)
+ into(preparedAppAssets)
+ includeEmptyDirs = false
+ val retiredIds by lazy { (JsonSlurper().parse(retirementManifest) as Map<*, *>).keys }
+ exclude { spec ->
+  val path = spec.path
+  if (!path.startsWith("demos30/") || !path.endsWith(".json")) false
+  else {
+   path.removePrefix("demos30/").removeSuffix(".json") in retiredIds
+  }
+ }
+}
+android.sourceSets.getByName("main").assets.setSrcDirs(listOf(preparedAppAssets, monarcaMediaAssets))
+tasks.named("preBuild") { dependsOn(unpackMonarcaMedia, prepareBaseAssets) }

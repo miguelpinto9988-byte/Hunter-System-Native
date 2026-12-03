@@ -236,9 +236,10 @@ internal fun MonarchBossExercise(ui:NativeUi,data:JSONObject) {
         if(goal!=null)HText("${goal.count} / ${goal.target} ${goal.unitLabel}",size=17,bold=true)
         return
     }
-    MonarchExerciseStage(exercise,store.catalog,mirror,height=265,play=play)
+    var demoPlayable by remember(exercise.id) { mutableStateOf(false) }
+    MonarchExerciseStage(exercise,store.catalog,mirror,height=265,play=play,onPlaybackAvailable={demoPlayable=it})
     Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
-        HButton(if(play) "Pausar demostración" else "Reanudar demostración"){play=!play}
+        if(demoPlayable) HButton(if(play) "Pausar demostración" else "Reanudar demostración"){play=!play}
         HButton(if(mirror) "Espejo ✓" else "Espejo"){mirror=!mirror}
     }
     HPanel(decor=false,padding=13){

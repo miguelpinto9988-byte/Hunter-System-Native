@@ -1,7 +1,8 @@
 """Audit the active IDs and all demo asset relationships inside the actual APK."""
 import argparse, hashlib, json, zipfile
 p=argparse.ArgumentParser()
-p.add_argument('apk');p.add_argument('--minimum',type=int,default=316)
+p.add_argument('apk');p.add_argument('--minimum',type=int,default=319)
+p.add_argument('--retired-minimum',type=int,default=0)
 args=p.parse_args()
 with zipfile.ZipFile(args.apk) as z:
     base='assets/monarca3d/'
@@ -28,7 +29,22 @@ with zipfile.ZipFile(args.apk) as z:
                 assert 0<=offset<=offset+length<=chunks[obj['pack'][pack]]
             models[f]=clips
         assert models[f].count(row['clip'])==1
+    retired=json.loads(z.read(base+'retired.json')) if base+'retired.json' in names else {}
+    assert set(retired) <= set(index)
+    assert len(retired)>=args.retired_minimum
+    for eid,posters in retired.items():
+        assert f'assets/demos30/{eid}.json' not in names
+        assert posters==[f'{eid}-0.webp',f'{eid}-1.webp']
+        for poster in posters:
+            buf=z.read(base+'posters/'+poster)
+            assert buf[:4]==b'RIFF' and buf[8:12]==b'WEBP' and len(buf)>512
+    catalog=json.loads(z.read('assets/catalog.json'))
+    for row in catalog:
+        if row['id'] in retired: continue
+        for eid in (row.get('sequenceParts') or []):
+            assert eid not in retired, ('Retired legacy sequence component',row['id'],eid)
+        assert row.get('motionReference') not in retired, ('Retired legacy alias',row['id'])
     if set(index) != active:
         assert any(x.startswith('assets/demos30/') for x in names), 'No legacy fallback for uncovered entries'
     compressed=sum(x.compress_size for x in z.infolist() if x.filename.startswith(base))
-print(json.dumps({'active':len(active),'demos3d':len(index),'models':len(models),'assetCompressedBytes':compressed}))
+print(json.dumps({'active':len(active),'demos3d':len(index),'models':len(models),'retiredLegacyDemos':len(retired),'assetCompressedBytes':compressed}))

@@ -119,7 +119,8 @@ internal class MonarchBossChallenges(private val store:NativeStore) {
         val seed=date.toEpochDay() xor (current()?.startedAt?:0L) xor boss.name.hashCode().toLong()
         val individual=source.all().filter { store.catalog.byId[it.id]?.isSingleMonarchMovement()==true }
         return planMonarchBoss(boss,configured,individual,seed) { id ->
-            ExerciseMotions.load(store.context,id)!=null
+            (MonarcaDemoAssets.find(store.context,id)!=null && MonarcaDemoPosters.find(store.context,id)!=null) ||
+                ExerciseMotions.load(store.context,id)!=null
         }
     }
 

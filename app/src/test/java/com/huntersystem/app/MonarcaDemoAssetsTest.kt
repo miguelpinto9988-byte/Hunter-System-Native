@@ -46,6 +46,18 @@ class MonarcaDemoAssetsTest {
         )) assertNull(bad, asset(bad))
     }
 
+    @Test fun posterIndexRequiresTwoDistinctLocalWebPFilesAndExactExerciseId() {
+        val parsed = MonarcaDemoPosters.parse("""
+            {"a":["a-0.webp","a-1.webp"],
+             "duplicate":["a-0.webp","a-0.webp"],
+             "badPath":["../b-0.webp","b-1.webp"],
+             "single":["c-0.webp"],
+             "three":["d-0.webp","d-1.webp","d-2.webp"]}
+        """.trimIndent())
+        assertEquals(mapOf("a" to listOf("a-0.webp", "a-1.webp")), parsed)
+        assertNull(parsed["a-variant"])
+    }
+
     @Test fun parametersAreEncodedByUriBuilder() {
         val e = MonarcaDemoEntry("a.json", "Estiramiento & carga")
         val u = MonarcaDemoAssets.entryUri(e, playing = false, mirror = true)

@@ -34,7 +34,7 @@ class MonarcaDemoOnDeviceTest {
         val requestedId = InstrumentationRegistry.getArguments().getString("monarca_demo_id")
         val exercise = checkNotNull(store.catalog.exercises.firstOrNull {
             (requestedId == null || it.id == requestedId) &&
-                it.id in packaged && ExerciseMotions.loadClips(context, it, store.catalog) == null
+                it.id in packaged && MonarcaDemoPosters.find(context, it.id) == null && ExerciseMotions.loadClips(context, it, store.catalog) == null
         }) { "No matching covered exercise in the active native catalog: $requestedId" }
         val entry = packaged.getValue(exercise.id)
         val main = Handler(Looper.getMainLooper())

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,13 +18,16 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height:Int=340,
                          play:Boolean=true, reset:Int=0, showExerciseName:Boolean=true,
-                         onTogglePlayback:(()->Unit)?=null,thumbnail:Boolean=false,prefer3d:Boolean=true){
+                         onTogglePlayback:(()->Unit)?=null,thumbnail:Boolean=false,prefer3d:Boolean=true,
+                         onPlaybackAvailable:((Boolean)->Unit)?=null){
     val context=LocalContext.current
+    val posters = remember(context, exercise.id) { MonarcaDemoPosters.find(context, exercise.id) }
+    val reduced = LocalMonarchMotion.current.reduced
     val clips = remember(context, catalog, exercise.id) {
         ExerciseMotions.loadClips(context, exercise, catalog)
     }
-    val candidate = remember(context, exercise.id, thumbnail, prefer3d) {
-        if (prefer3d && !thumbnail) MonarcaDemoAssets.find(context, exercise.id) else null
+    val candidate = remember(context, exercise.id, thumbnail, prefer3d, reduced, posters) {
+        if (prefer3d && !thumbnail && !(reduced && posters != null)) MonarcaDemoAssets.find(context, exercise.id) else null
     }
     val failed = remember(exercise.id, candidate) { mutableStateOf(false) }
     val demo3d = candidate?.takeUnless { failed.value || clips != null }
@@ -42,7 +46,10 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
     val c=LocalHunter.current
     val guided=onTogglePlayback!=null||thumbnail
     val frame=if(guided)GuidedSessionFrame else RoundedCornerShape(24.dp)
-    val canPlay=demo3d != null || (parts?.any { !it.staticHold } ?: (motion?.staticHold==false))
+    val storyboard = posters?.takeIf { demo3d == null && clips == null }
+    val canPlay=demo3d != null || (storyboard == null &&
+        (parts?.any { !it.staticHold } ?: (motion?.staticHold==false)))
+    SideEffect { onPlaybackAvailable?.invoke(canPlay && !reduced) }
     val hasPlaybackControl=onTogglePlayback!=null&&canPlay&&!LocalMonarchMotion.current.reduced
     val controlsWidth=if(hasPlaybackControl)56.dp else 0.dp
     Column(Modifier.fillMaxWidth().clip(frame)
@@ -51,7 +58,7 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
         .padding(if(thumbnail)0.dp else if(guided)8.dp else 12.dp),
         verticalArrangement=Arrangement.spacedBy(if(guided)4.dp else 9.dp)){
         if(!guided)Eyebrow("DEMOSTRACIÓN")
-        if(demo3d==null && motion==null && parts==null){
+        if(demo3d==null && storyboard==null && motion==null && parts==null){
             if(!thumbnail) {
                 val message = if (CoreExerciseClips.hasInconsistentInstructions(exercise))
                     "Demostración en revisión. La ficha combina indicaciones de movimientos distintos."
@@ -65,6 +72,8 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
                 if (demo3d != null) {
                     MonarcaDemo3d(demo3d, play && !LocalMonarchMotion.current.reduced, mirror, reset,
                         Modifier.fillMaxSize()) { failed.value = true }
+                } else if (storyboard != null) {
+                    MonarcaDemoStoryboard(storyboard, exercise.name, mirror, thumbnail, Modifier.fillMaxSize())
                 } else if (parts != null && playlist != null && boundary != null) {
                     ExerciseActor(parts[current], Modifier.fillMaxSize(), false, mirror, reset, sequenceFraming,
                         themedStage=guided,controlsWidth=controlsWidth) {
@@ -89,6 +98,8 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
                     HButton("Gesto 2", Modifier.weight(1f)) { playlist.floatValue = boundary }
                 }
             }
+            if (storyboard != null && !thumbnail)
+                HText("Dos posiciones de referencia. Consulta la guía para el recorrido completo.", size=12, color=c.muted)
             val reference = exercise.raw.s("motionReferenceLabel")
             if (!thumbnail && reference.isNotBlank()) HText(reference,size=12,color=c.muted)
             if(!thumbnail && (parts != null || motion?.source in listOf("historical","sport")))
@@ -98,7 +109,11 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
             clips?.getOrNull(current)?.sourceId ?: exercise.id)
         if(!guided) {
             val visible = parts?.getOrNull(current) ?: motion
-            val labels = visible?.let(::equipmentLabels).orEmpty()
+            val labels = visible?.let(::equipmentLabels).orEmpty().ifEmpty {
+                if (posters == null) emptyList() else exercise.equipmentKeys
+                    .filter { it != "gym" || exercise.equipmentKeys.size == 1 }
+                    .map(catalog::equipmentLabel)
+            }
             if(labels.isNotEmpty()) HText("Equipo · ${labels.joinToString(" · ")}",size=13,color=c.muted)
         }
         if(showExerciseName)HText(exercise.name,size=14,color=c.text,maxLines=1)

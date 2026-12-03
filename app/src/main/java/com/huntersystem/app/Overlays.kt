@@ -115,15 +115,16 @@ import kotlin.math.*
  }}}}
 @Composable fun ExerciseDetail(ui:NativeUi,id:String,originalCatalog:Boolean=false){val s=ui.store;val e=(if(originalCatalog)s.catalog.originalExercise(id) else s.catalog.byId[id])?:return;val c=LocalHunter.current;var mirror by remember(id){mutableStateOf(false)}
  var play by remember(id){mutableStateOf(true)}
+ var demoPlayable by remember(id){mutableStateOf(false)}
  Eyebrow(listOf(e.group,e.category,e.sport).filter{it.isNotBlank()}.joinToString(" · "));Heading(e.name,size=35);HText("${if(e.unit=="sec")"Por tiempo" else "Por repeticiones"}${if(e.sides)" · Cantidad por lado" else ""} · ${if(e.impact)"Con impacto" else "Sin impacto marcado"}",size=16,color=c.muted)
  val archived = s.catalog.archivedInUpdate(e.id)
  if(archived) HNotice("Ficha histórica de consulta. No forma parte de la biblioteca activa ni de las selecciones automáticas.")
  val reviewing = CoreExerciseClips.hasInconsistentInstructions(e)
  if(!reviewing && !e.id.startsWith("elite4120-")) Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-  HButton(if(play)"Pausar demostración" else "Reanudar demostración"){play=!play}
+  if(demoPlayable) HButton(if(play)"Pausar demostración" else "Reanudar demostración"){play=!play}
   HButton(if(mirror)"⇄ ESPEJO ✓" else "⇄ ESPEJO"){mirror=!mirror}
  }
- MonarchExerciseStage(e,s.catalog,mirror,height=360,play=play)
+ MonarchExerciseStage(e,s.catalog,mirror,height=360,play=play,onPlaybackAvailable={demoPlayable=it})
  if(reviewing || archived) return
  if(e.raw.a("instructions").length()==0&&e.raw.s("steps").isNotBlank())
   HPanel(decor=false,padding=16){Heading("Ejecución",size=25);HText(e.raw.s("steps"),size=17)}
