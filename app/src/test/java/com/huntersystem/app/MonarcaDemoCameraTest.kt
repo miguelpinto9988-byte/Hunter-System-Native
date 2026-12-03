@@ -26,7 +26,8 @@ class MonarcaDemoCameraTest {
             "gym-cable-high-row23-pause23", "gym-cable-high-row23-tempo23",
             "gym-rope-tricep23-pause23", "gym-rope-tricep23-tempo23",
             "gym-supportrow30", "gym-supportrow30-hold30", "gym-supportrow30-ecc30",
-            "home-pikepause30-hold30", "home-pikepause30-ecc30")
+            "home-pikepause30-hold30", "home-pikepause30-ecc30",
+            "rdl_pause", "rdl_slow", "home-pike-bench23-pause23", "home-pike-bench23-tempo23")
         val above = listOf("home-floor-fly23-pause23", "home-floor-fly23-tempo23")
         val rear = listOf("gym-lat-wide23-pause23", "gym-lat-wide23-tempo23",
             "gym-reversedeck30-hold30", "gym-reversedeck30-ecc30",
@@ -34,7 +35,9 @@ class MonarcaDemoCameraTest {
         val unchanged = listOf("gym-lat-wide23", "gym-rope-tricep23", "gym-cable-high-row23", "gym-reversedeck30",
             "gym-row-under-bb23-pause23", "gym-row-under-bb23-tempo23",
             "gym-row-bb23-pause23", "gym-row-bb23-tempo23",
-            "home-pikepause30", "home-floor-fly23", "gym-highrow30", "unrelated")
+            "home-pikepause30", "home-floor-fly23", "gym-highrow30",
+            "rdl", "home-pike-bench23", "curl_pause", "curl_slow",
+            "overheadpress_pause", "overheadpress_slow", "unrelated")
         val rows = (side + above + rear + unchanged).joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
         val entries = MonarcaDemoAssets.parse("{$rows}")
         for ((ids, angle) in listOf(side to 1, above to 2, rear to 3, unchanged to 0)) {

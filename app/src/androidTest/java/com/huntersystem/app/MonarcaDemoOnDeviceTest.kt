@@ -83,6 +83,31 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("gym-highrow30-hold30", expectedAngle = 3)
     }
 
+    @Test
+    fun bearReachLoadsTheExactNewDemoInOfflineExerciseDetail() {
+        assertDemoRenders("home-bearreach30", expectedAngle = 0)
+    }
+
+    @Test
+    fun dumbbellRomanianDeadliftShowsTheHipHingeInProfile() {
+        assertDemoRenders("rdl_pause", expectedAngle = 1)
+    }
+
+    @Test
+    fun elevatedPikeStartsWithBenchAndSupportVisible() {
+        assertDemoRenders("home-pike-bench23-pause23", expectedAngle = 1)
+    }
+
+    @Test
+    fun dumbbellCurlKeepsBothGripsInFront() {
+        assertDemoRenders("curl_pause", expectedAngle = 0)
+    }
+
+    @Test
+    fun dumbbellOverheadPressKeepsBothWeightsInFrame() {
+        assertDemoRenders("overheadpress_pause", expectedAngle = 0)
+    }
+
     private fun assertDemoRenders(requestedId: String?, expectedAngle: Int? = null) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
