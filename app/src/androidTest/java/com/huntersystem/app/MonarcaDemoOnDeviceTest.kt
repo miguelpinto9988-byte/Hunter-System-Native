@@ -119,6 +119,16 @@ class MonarcaDemoOnDeviceTest {
     }
 
     @Test
+    fun groupedAbdominalExtensionLoadsTheExactClipInProfile() {
+        assertDemoRenders("home-hollow-tuck23-tempo23", expectedAngle = 1)
+    }
+
+    @Test
+    fun lyingLegRaiseLoadsTheExactClipInProfile() {
+        assertDemoRenders("home-legraise23-pause23", expectedAngle = 1)
+    }
+
+    @Test
     fun seatedLateralRaiseKeepsBothArmsVisibleInFront() {
         assertDemoRenders("seatedlateral_pause", expectedAngle = 0)
     }

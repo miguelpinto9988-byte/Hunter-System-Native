@@ -29,7 +29,9 @@ class MonarcaDemoCameraTest {
             "home-pikepause30-hold30", "home-pikepause30-ecc30",
             "rdl_pause", "rdl_slow", "home-pike-bench23-pause23", "home-pike-bench23-tempo23",
             "lyingtricep_pause", "lyingtricep_slow",
-            "home-hollow-rock23", "home-hollow-rock23-pause23", "home-hollow-rock23-tempo23")
+            "home-hollow-rock23", "home-hollow-rock23-pause23", "home-hollow-rock23-tempo23",
+            "home-hollow-tuck23", "home-hollow-tuck23-pause23", "home-hollow-tuck23-tempo23",
+            "home-legraise23", "home-legraise23-pause23", "home-legraise23-tempo23")
         val above = listOf("home-floor-fly23-pause23", "home-floor-fly23-tempo23")
         val rear = listOf("gym-lat-wide23-pause23", "gym-lat-wide23-tempo23",
             "gym-reversedeck30-hold30", "gym-reversedeck30-ecc30",
