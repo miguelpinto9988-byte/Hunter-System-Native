@@ -34,18 +34,18 @@ class MonarcaDemoOnDeviceTest {
     }
 
     @Test
-    fun wallSlowStartsInProfileInsideTheRealExerciseDetail() {
-        assertDemoRenders("wall_slow", expectedAngle = 1)
+    fun wallBaseStartsInProfileInsideTheRealExerciseDetail() {
+        assertDemoRenders("wall", expectedAngle = 1)
     }
 
     @Test
-    fun cableRowStartsWithoutTrappingTheArmBehindTheFrame() {
-        assertDemoRenders("gym-cable-high-row23-tempo23", expectedAngle = 1)
+    fun cableStraightPullStartsWithoutTrappingTheArmBehindTheFrame() {
+        assertDemoRenders("gym-straight-pull23-tempo23", expectedAngle = 1)
     }
 
     @Test
-    fun widePulldownStartsWithBothElbowsVisible() {
-        assertDemoRenders("gym-lat-wide23-pause23", expectedAngle = 3)
+    fun cableRopeStartsWithBothElbowsVisible() {
+        assertDemoRenders("gym-rope-tricep23-pause23", expectedAngle = 1)
     }
 
     private fun assertDemoRenders(requestedId: String?, expectedAngle: Int? = null) {

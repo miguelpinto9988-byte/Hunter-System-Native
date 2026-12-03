@@ -35,6 +35,14 @@
   "frontlift_slow-0.webp",
   "frontlift_slow-1.webp"
  ],
+ "gym-cable-high-row23-pause23": [
+  "gym-cable-high-row23-pause23-0.webp",
+  "gym-cable-high-row23-pause23-1.webp"
+ ],
+ "gym-cable-high-row23-tempo23": [
+  "gym-cable-high-row23-tempo23-0.webp",
+  "gym-cable-high-row23-tempo23-1.webp"
+ ],
  "gym-cable-lateral23-pause23": [
   "gym-cable-lateral23-pause23-0.webp",
   "gym-cable-lateral23-pause23-1.webp"
@@ -82,6 +90,14 @@
  "gym-lat-under23-tempo23": [
   "gym-lat-under23-tempo23-0.webp",
   "gym-lat-under23-tempo23-1.webp"
+ ],
+ "gym-lat-wide23-pause23": [
+  "gym-lat-wide23-pause23-0.webp",
+  "gym-lat-wide23-pause23-1.webp"
+ ],
+ "gym-lat-wide23-tempo23": [
+  "gym-lat-wide23-tempo23-0.webp",
+  "gym-lat-wide23-tempo23-1.webp"
  ],
  "gym-pallof23-pause23": [
   "gym-pallof23-pause23-0.webp",
@@ -254,5 +270,9 @@
  "wall_pause": [
   "wall_pause-0.webp",
   "wall_pause-1.webp"
+ ],
+ "wall_slow": [
+  "wall_slow-0.webp",
+  "wall_slow-1.webp"
  ]
 }

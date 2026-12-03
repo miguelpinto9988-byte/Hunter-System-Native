@@ -13,6 +13,6 @@ test_apk=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb install -r "$apk"
 adb install -r "$test_apk"
 trap 'adb logcat -d > app/build/qa/monarca3d-device.log || true; adb exec-out screencap -p > app/build/qa/monarca3d-device.png || true' EXIT
-probe="${MONARCA_DEMO_TEST_ID:-new46-bandpullapart}"
+probe="${MONARCA_DEMO_TEST_ID:-new46-bandd1}"
 adb shell am instrument -w -r -e monarca_demo_id "$probe" -e class com.huntersystem.app.MonarcaDemoOnDeviceTest,com.huntersystem.app.MonarcaRetiredDemoOnDeviceTest "$device_id.test/androidx.test.runner.AndroidJUnitRunner" | tee app/build/qa/monarca3d-result.txt
 grep -Eq '^OK \(5 tests\)' app/build/qa/monarca3d-result.txt
