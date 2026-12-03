@@ -233,6 +233,16 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("heel_pause", expectedAngle = 1)
     }
 
+    @Test
+    fun contralateralBandBirdDogLoadsTheExactDemonstration() {
+        assertDemoRenders("new46-bandbird", expectedAngle = 0)
+    }
+
+    @Test
+    fun standingWallAbductionLoadsTheExactControlledCadence() {
+        assertDemoRenders("standingabduct-control18", expectedAngle = 0)
+    }
+
     private fun assertDemoRenders(requestedId: String?, expectedAngle: Int? = null) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
