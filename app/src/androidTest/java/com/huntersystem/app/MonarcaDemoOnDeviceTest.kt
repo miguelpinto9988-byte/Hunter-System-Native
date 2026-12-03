@@ -31,9 +31,11 @@ class MonarcaDemoOnDeviceTest {
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
             .use { MonarcaDemoAssets.parse(it.readText()) }
         val store = NativeStore(context)
+        val requestedId = InstrumentationRegistry.getArguments().getString("monarca_demo_id")
         val exercise = checkNotNull(store.catalog.exercises.firstOrNull {
-            it.id in packaged && ExerciseMotions.loadClips(context, it, store.catalog) == null
-        }) { "No covered exercise in the active native catalog" }
+            (requestedId == null || it.id == requestedId) &&
+                it.id in packaged && ExerciseMotions.loadClips(context, it, store.catalog) == null
+        }) { "No matching covered exercise in the active native catalog: $requestedId" }
         val entry = packaged.getValue(exercise.id)
         val main = Handler(Looper.getMainLooper())
         val done = CountDownLatch(1)
