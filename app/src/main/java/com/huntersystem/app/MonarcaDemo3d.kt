@@ -65,6 +65,8 @@ internal object MonarcaDemoAssets {
         "singlecalf", "singlecalf_pause", "singlecalf_slow", "singlecalf-pause19",
         "ankledrive", "new46-bentcalfstretch",
         "wristmob", "wristmob_pause", "wristmob_slow" -> 1
+        "toelift_pause", "toelift_slow",
+        "legextend", "legextend_pause", "legextend_slow" -> 1
         "wall", "wall_pause", "wall_slow" -> 1
         "standingextend", "standingextend_pause", "standingextend_slow",
         "standingcore", "standingcore_pause", "standingcore_slow" -> 1

@@ -368,6 +368,26 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("seatedside", expectedAngle = 0)
     }
 
+    @Test
+    fun seatedWristCirclesLoadExactAnimation() {
+        assertDemoRenders("wrist", expectedAngle = 0)
+    }
+
+    @Test
+    fun seatedToeLiftPauseLoadsExactAnimation() {
+        assertDemoRenders("toelift_pause", expectedAngle = 1)
+    }
+
+    @Test
+    fun seatedThoracicRotationLoadsExactAnimation() {
+        assertDemoRenders("seatedturn", expectedAngle = 0)
+    }
+
+    @Test
+    fun seatedKneeExtensionLoadsExactAnimation() {
+        assertDemoRenders("legextend", expectedAngle = 1)
+    }
+
     private fun assertDemoRenders(requestedId: String?, expectedAngle: Int? = null) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
