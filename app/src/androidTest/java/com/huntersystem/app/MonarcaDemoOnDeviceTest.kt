@@ -53,6 +53,16 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("gym-supportrow30-hold30", expectedAngle = 1)
     }
 
+    @Test
+    fun reverseDeckStartsWithBothGripsVisibleBehindTheTower() {
+        assertDemoRenders("gym-reversedeck30-hold30", expectedAngle = 3)
+    }
+
+    @Test
+    fun underhandBarbellRowKeepsBothHandsInTheFrontView() {
+        assertDemoRenders("gym-row-under-bb23-pause23", expectedAngle = 0)
+    }
+
     private fun assertDemoRenders(requestedId: String?, expectedAngle: Int? = null) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()

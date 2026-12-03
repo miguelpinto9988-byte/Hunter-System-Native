@@ -63,7 +63,8 @@ internal object MonarcaDemoAssets {
         "gym-cable-high-row23-pause23", "gym-cable-high-row23-tempo23",
         "gym-rope-tricep23-pause23", "gym-rope-tricep23-tempo23",
         "gym-supportrow30", "gym-supportrow30-hold30", "gym-supportrow30-ecc30" -> 1
-        "gym-lat-wide23-pause23", "gym-lat-wide23-tempo23" -> 3
+        "gym-lat-wide23-pause23", "gym-lat-wide23-tempo23",
+        "gym-reversedeck30-hold30", "gym-reversedeck30-ecc30" -> 3
         else -> 0
     }
 
