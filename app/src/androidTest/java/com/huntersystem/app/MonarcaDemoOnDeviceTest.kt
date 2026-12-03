@@ -243,6 +243,16 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("standingabduct-control18", expectedAngle = 0)
     }
 
+    @Test
+    fun seatedMarchIntervalLoadsItsExactClip() {
+        assertDemoRenders("seatedmarchinterval", expectedAngle = 0)
+    }
+
+    @Test
+    fun sideStepJackIntervalLoadsItsExactClip() {
+        assertDemoRenders("stepjackinterval", expectedAngle = 0)
+    }
+
     private fun assertDemoRenders(requestedId: String?, expectedAngle: Int? = null) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
