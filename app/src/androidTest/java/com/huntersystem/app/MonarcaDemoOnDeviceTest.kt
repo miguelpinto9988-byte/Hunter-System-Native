@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.webkit.WebView
+import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,16 +29,31 @@ class MonarcaDemoOnDeviceTest {
     // waiting for an accessibility tree to become idle while a GL renderer runs.
     @Test
     fun exactDemoRendersInsideTheRealExerciseDetail() {
+        val requestedId = InstrumentationRegistry.getArguments().getString("monarca_demo_id")
+        assertDemoRenders(requestedId)
+    }
+
+    @Test
+    fun wallPauseStartsInProfileInsideTheRealExerciseDetail() {
+        assertDemoRenders("wall_pause", expectedAngle = 1)
+    }
+
+    private fun assertDemoRenders(requestedId: String?, expectedAngle: Int? = null) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
             .use { MonarcaDemoAssets.parse(it.readText()) }
         val store = NativeStore(context)
-        val requestedId = InstrumentationRegistry.getArguments().getString("monarca_demo_id")
         val exercise = checkNotNull(store.catalog.exercises.firstOrNull {
             (requestedId == null || it.id == requestedId) &&
-                it.id in packaged && MonarcaDemoPosters.find(context, it.id) == null && ExerciseMotions.loadClips(context, it, store.catalog) == null
+                it.id in packaged &&
+                // The original test still requires a GLB-only fixture. The camera regression
+                // must test its exact ID even while the legacy safety fallback is retained.
+                (expectedAngle != null || (MonarcaDemoPosters.find(context, it.id) == null &&
+                    ExerciseMotions.loadClips(context, it, store.catalog) == null))
         }) { "No matching covered exercise in the active native catalog: $requestedId" }
         val entry = packaged.getValue(exercise.id)
+        val angle = expectedAngle ?: entry.initialAngle
+        assertEquals("Catalog entry must use the expected initial camera", angle, entry.initialAngle)
         val main = Handler(Looper.getMainLooper())
         val done = CountDownLatch(1)
         val status = AtomicReference("exercise detail was not composed")
@@ -70,11 +87,15 @@ class MonarcaDemoOnDeviceTest {
                                   return document.title === 'monarca-ready' &&
                                     query.get('file') === ${org.json.JSONObject.quote(entry.file)} &&
                                     query.get('clip') === ${org.json.JSONObject.quote(entry.clip)} &&
+                                    query.get('angle') === '${angle}' &&
                                     canvas != null && canvas.width > 0 && canvas.height > 0;
                                 })()
                                 """.trimIndent()
                             ) { value ->
-                                status.set(if (value == "true") "rendered" else "viewer probe returned $value")
+                                if (value == "true") {
+                                    Log.i("MonarcaDemoOnDeviceTest", "Rendered ${exercise.id}, model=${entry.file}, angle=$angle")
+                                }
+                                status.set(if (value == "true") "rendered" else "viewer probe returned $value (expected angle $angle)")
                                 done.countDown()
                             }
                         } else if (SystemClock.elapsedRealtime() - start < 25_000) {

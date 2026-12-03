@@ -23,7 +23,9 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.util.WeakHashMap
 
-internal data class MonarcaDemoEntry(val file: String, val clip: String)
+internal data class MonarcaDemoEntry(val file: String, val clip: String, val initialAngle: Int = 0) {
+    init { require(initialAngle in 0..3) }
+}
 
 internal object MonarcaDemoAssets {
     const val VIEW_TAG = "MonarcaDemo3d"
@@ -49,9 +51,22 @@ internal object MonarcaDemoAssets {
             val file = row.optString("file")
             val clip = row.optString("clip")
             if (id.isBlank() || !model.matches(file) || clip.isBlank() || clip.length > 300) null
-            else id to MonarcaDemoEntry(file, clip)
+            else id to MonarcaDemoEntry(file, clip, preferredInitialAngle(id))
         }.toMap()
     }
+
+    // Exact IDs only: this model family's opaque wall hides the athlete in the default view.
+    // Add other wall-slide IDs only after checking the side view for their exact packed models.
+    private fun preferredInitialAngle(id: String): Int = when (id) {
+        "wall", "wall_pause", "wall_slow" -> 1
+        else -> 0
+    }
+
+    fun controls(playing: Boolean, mirror: Boolean, rewind: Boolean): JSONObject =
+        JSONObject().put("playing", playing).put("mirror", mirror).apply {
+            // Rewinding the repetition must not change the orientation the user chose.
+            if (rewind) put("progress", 0)
+        }
 
     fun asset(uri: Uri): String? {
         if (uri.scheme != "https" || uri.encodedAuthority != HOST || uri.fragment != null) return null
@@ -73,7 +88,7 @@ internal object MonarcaDemoAssets {
             .appendQueryParameter("clip", entry.clip)
             .appendQueryParameter("playing", playing.toString())
             .appendQueryParameter("speed", "1")
-            .appendQueryParameter("angle", "0")
+            .appendQueryParameter("angle", entry.initialAngle.toString())
             .appendQueryParameter("mirror", mirror.toString()).build()
 
     fun contentType(path: String): String = when {
@@ -96,9 +111,7 @@ private class LocalDemoView(context: Context) : WebView(context) {
 
     fun pushControls(playing: Boolean, mirror: Boolean, revision: Int) {
         if (!ready) return
-        val json = JSONObject().put("playing", playing).put("speed", 1).put("angle", 0).put("mirror", mirror)
-        if (reset != null && reset != revision) json.put("progress", 0)
-        val next = json.toString()
+        val next = MonarcaDemoAssets.controls(playing, mirror, rewind = reset != null && reset != revision).toString()
         if (lastControls != next) evaluateJavascript("window.monarcaSetControls?.($next)", null)
         lastControls = next
         reset = revision
