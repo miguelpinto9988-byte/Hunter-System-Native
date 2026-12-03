@@ -114,6 +114,11 @@ class MonarcaDemoOnDeviceTest {
     }
 
     @Test
+    fun hollowRockShowsBackContactInProfile() {
+        assertDemoRenders("home-hollow-rock23", expectedAngle = 1)
+    }
+
+    @Test
     fun seatedLateralRaiseKeepsBothArmsVisibleInFront() {
         assertDemoRenders("seatedlateral_pause", expectedAngle = 0)
     }

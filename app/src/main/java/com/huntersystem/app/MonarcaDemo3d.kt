@@ -65,7 +65,8 @@ internal object MonarcaDemoAssets {
         "gym-supportrow30", "gym-supportrow30-hold30", "gym-supportrow30-ecc30",
         "home-pikepause30-hold30", "home-pikepause30-ecc30",
         "rdl_pause", "rdl_slow", "home-pike-bench23-pause23", "home-pike-bench23-tempo23",
-        "lyingtricep_pause", "lyingtricep_slow" -> 1
+        "lyingtricep_pause", "lyingtricep_slow",
+        "home-hollow-rock23", "home-hollow-rock23-pause23", "home-hollow-rock23-tempo23" -> 1
         "home-floor-fly23-pause23", "home-floor-fly23-tempo23" -> 2
         "gym-lat-wide23-pause23", "gym-lat-wide23-tempo23",
         "gym-reversedeck30-hold30", "gym-reversedeck30-ecc30",

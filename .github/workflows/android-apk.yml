@@ -60,7 +60,7 @@ jobs:
         run: |
           bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --tests 'com.huntersystem.app.MonarcaDemoAssetsTest'
           python3 tools/replace_catalog_v4120.py --apk app/build/outputs/apk/debug/app-debug.apk
-          python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --retired-minimum 103
+          python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --retired-minimum 111
       - name: Abrir una demostración 3D en la ficha real, en modo avión
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -237,7 +237,7 @@ jobs:
         run: |
           APK="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
           python3 tools/replace_catalog_v4120.py --apk "$APK"
-          python3 tools/monarca3d/check_apk.py "$APK" --retired-minimum 103
+          python3 tools/monarca3d/check_apk.py "$APK" --retired-minimum 111
 
       - name: Publicar APK instalable
         uses: actions/upload-artifact@v4
