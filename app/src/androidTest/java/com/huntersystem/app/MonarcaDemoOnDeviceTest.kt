@@ -263,6 +263,16 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("fastmarch", expectedAngle = 0)
     }
 
+    @Test
+    fun standingHeelBackShortLoadsTheExactDemonstration() {
+        assertDemoRenders("heelback_short", expectedAngle = 0)
+    }
+
+    @Test
+    fun seatedToeLiftLoadsTheExactDemonstration() {
+        assertDemoRenders("toelift", expectedAngle = 0)
+    }
+
     private fun assertDemoRenders(requestedId: String?, expectedAngle: Int? = null) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
