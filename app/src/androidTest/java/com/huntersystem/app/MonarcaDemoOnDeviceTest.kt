@@ -108,6 +108,31 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("overheadpress_pause", expectedAngle = 0)
     }
 
+    @Test
+    fun bearWalkLoadsTheExactNewDemoInOfflineExerciseDetail() {
+        assertDemoRenders("home-bear-return23", expectedAngle = 0)
+    }
+
+    @Test
+    fun seatedLateralRaiseKeepsBothArmsVisibleInFront() {
+        assertDemoRenders("seatedlateral_pause", expectedAngle = 0)
+    }
+
+    @Test
+    fun bentRowKeepsBothGripsVisibleInFront() {
+        assertDemoRenders("bentrow_pause", expectedAngle = 0)
+    }
+
+    @Test
+    fun lyingTricepsStartsInProfile() {
+        assertDemoRenders("lyingtricep_pause", expectedAngle = 1)
+    }
+
+    @Test
+    fun squeezePressStartsFromTheHeadSide() {
+        assertDemoRenders("squeezepress_pause", expectedAngle = 3)
+    }
+
     private fun assertDemoRenders(requestedId: String?, expectedAngle: Int? = null) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
