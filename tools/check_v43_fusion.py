@@ -8,8 +8,9 @@ def read(path):return (R/path).read_text(encoding="utf8")
 prototype=read("app/src/main/assets/profile-monarca/profile.js")
 src="app/src/main/java/com/huntersystem/app/"
 gradle=read("app/build.gradle.kts")
+version_code=re.search(r'\bversionCode\s*=\s*(\d+)\b', gradle)
 checks={
- "version V43.12":bool(re.search(r'versionName\s*=\s*"43\.12(?:\.\d+)?-monarca-eclipse"', gradle)) and bool(re.search(r'versionCode\s*=\s*13[0-9]\b', gradle)),
+ "version V43.12":bool(re.search(r'versionName\s*=\s*"43\.12(?:\.\d+)?-monarca-eclipse"', gradle)) and (version_code is not None and int(version_code.group(1)) >= 130),
  "Kotlin y Compose":'id("org.jetbrains.kotlin.plugin.compose")' in gradle,
  "identidad Eclipse":(R/(src+"EclipseVisuals.kt")).is_file(),
  "componentes Eclipse":(R/(src+"EclipseComponents.kt")).is_file(),

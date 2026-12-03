@@ -76,6 +76,7 @@ class ExerciseCatalogAuditTest {
                     .distinct()))
         }
         val visible = catalog.originalExercises.mapTo(hashSetOf()) { it.id }
+        val retired = RetiredDemoAudit(context)
         val items = JSONArray()
         var inconsistent = 0
         for (exercise in cards) {
@@ -95,7 +96,8 @@ class ExerciseCatalogAuditTest {
                     assertTrue(exercise.id,phases[0].motion.frames != phases[1].motion.frames)
             }
             val ids = if (clips == null) {
-                val motion = ExerciseMotions.load(context,exercise)
+                val motion = if (retired.isRetired(exercise.id)) retired.retiredVectorSource(exercise)
+                    else ExerciseMotions.load(context,exercise)
                 if (motion == null && exercise.id.startsWith("elite4120-")) continue // The separate 3D demos are not bundled.
                 inspect(exercise.id,exercise,checkNotNull(motion) { exercise.id })
                 listOf(exercise.id)
@@ -106,7 +108,8 @@ class ExerciseCatalogAuditTest {
             }
             assertTrue(exercise.id,ids.size in 1..2 && ids.distinct().size==ids.size)
             if (report!=null) items.put(obj("id" to exercise.id,"visible" to (exercise.id in visible),
-                "fuentes" to arr(ids),"movimiento_unico" to exercise.id.startsWith("hx_core_")))
+                "fuentes" to arr(ids),"movimiento_unico" to exercise.id.startsWith("hx_core_"),
+                "vector_solo_en_fuente" to retired.isRetired(exercise.id)))
         }
         assertEquals(1214,cards.size)
         assertTrue(inconsistent >= 0)

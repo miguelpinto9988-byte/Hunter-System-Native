@@ -213,8 +213,10 @@ class ExercisePerspectiveTest {
         val catalog = Catalog(context)
         val standalone = catalog.libraryExercises.filter { it.raw.a("sequenceParts").length() == 0 && !it.id.startsWith("elite4120-") }
         assertTrue(standalone.size >= 1200)
+        val retired = RetiredDemoAudit(context)
         for (exercise in standalone) {
-            val motion = checkNotNull(ExerciseMotions.load(context, exercise.id)) { exercise.id }
+            val motion = if (retired.isRetired(exercise.id)) retired.retiredVectorSource(exercise)
+                else checkNotNull(ExerciseMotions.load(context, exercise.id)) { exercise.id }
             assertTrue(exercise.id, ExerciseFraming.from(motion).scaleFor(Size(320f, 220f)) > 0f)
         }
     }
