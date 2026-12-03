@@ -34,7 +34,7 @@ class ExerciseEquipmentDisplayTest {
         val id = mutableStateOf("row")
         compose.setContent {
             HunterTheme(store) {
-                MonarchExerciseStage(catalog.byId.getValue(id.value),catalog,mirror=false,play=false,height=300)
+                MonarchExerciseStage(catalog.byId.getValue(id.value),catalog,mirror=false,play=false,height=300,prefer3d=false)
             }
         }
         compose.onNodeWithText("Equipo · Mancuerna · Mesa de apoyo").assertIsDisplayed()

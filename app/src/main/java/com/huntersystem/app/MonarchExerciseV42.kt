@@ -17,13 +17,13 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height:Int=340,
                          play:Boolean=true, reset:Int=0, showExerciseName:Boolean=true,
-                         onTogglePlayback:(()->Unit)?=null,thumbnail:Boolean=false){
+                         onTogglePlayback:(()->Unit)?=null,thumbnail:Boolean=false,prefer3d:Boolean=true){
     val context=LocalContext.current
     val clips = remember(context, catalog, exercise.id) {
         ExerciseMotions.loadClips(context, exercise, catalog)
     }
-    val candidate = remember(context, exercise.id, thumbnail) {
-        if (!thumbnail) MonarcaDemoAssets.find(context, exercise.id) else null
+    val candidate = remember(context, exercise.id, thumbnail, prefer3d) {
+        if (prefer3d && !thumbnail) MonarcaDemoAssets.find(context, exercise.id) else null
     }
     val failed = remember(exercise.id, candidate) { mutableStateOf(false) }
     val demo3d = candidate?.takeUnless { failed.value || clips != null }

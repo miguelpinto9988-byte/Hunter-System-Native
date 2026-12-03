@@ -8,6 +8,7 @@ const safeFile = new RegExp('^'+asset+'$');
 const safeHash = /^[a-f0-9]{64}$/;
 const config = {playing: false, speed: 1, angle: 0, mirror: false};
 let mixer, action, model, camera, controls, clip, origin, radius, presented;
+let requestRender = ()=>{};
 const stage = new THREE.Scene();
 function valid(x,n){return Number.isSafeInteger(x)&&x>=0&&x<=n;}
 async function fetchLocal(path, mode) {
@@ -49,6 +50,7 @@ window.monarcaSetControls = next => {
     action.time=Math.max(0,Math.min(1,next.progress))*(clip.duration-.0001);
     mixer.update(0);
   }
+  requestRender();
 };
 async function initialize(){
   if(!safeFile.test(filename)||!clipName||clipName.length>240)throw new Error('Ficha inválida');
@@ -61,8 +63,8 @@ async function initialize(){
   if(!clip)throw new Error('El clip no coincide');
   model=gltf.scene;stage.add(model);
   mixer=new THREE.AnimationMixer(model);action=mixer.clipAction(clip).setLoop(THREE.LoopRepeat,Infinity).play();
-  const renderer=new THREE.WebGLRenderer({alpha:false,antialias:true,powerPreference:'low-power'});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
+  const renderer=new THREE.WebGLRenderer({alpha:false,antialias:false,powerPreference:'low-power'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));
   renderer.setClearColor(0x171e29);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;
   document.body.append(renderer.domElement);
   renderer.domElement.addEventListener('webglcontextlost',()=>{document.title='monarca-error';presented=false;});
@@ -73,23 +75,44 @@ async function initialize(){
   const rl=new THREE.DirectionalLight(0x8cb9ee,1.25);rl.position.set(-3,1.9,-2);stage.add(rl);
   const floor=new THREE.GridHelper(8,24,0x506579,0x354350);floor.position.y=-.006;stage.add(floor);
   const bounds=new THREE.Box3();
-  for(const fraction of [0,.2,.4,.62,.82]){
+  for(const fraction of [0,.44]){
     action.time=clip.duration*fraction;mixer.update(0);
-    model.updateMatrixWorld(true);bounds.union(new THREE.Box3().setFromObject(model,true));
+    model.updateMatrixWorld(true);bounds.union(new THREE.Box3().setFromObject(model,false));
   }
   if(bounds.isEmpty())throw new Error('Modelo sin malla');
   action.time=0;mixer.update(0);
   model.scale.x=config.mirror?-1:1;
   origin=bounds.getCenter(new THREE.Vector3());
-  const size=bounds.getSize(new THREE.Vector3());bounds.getBoundingSphere(new THREE.Sphere());
-  radius=Math.max(size.y*1.65,size.x*1.65,size.z*1.50,2.0);
+  const size=bounds.getSize(new THREE.Vector3());
+  radius=Math.max(size.y*1.80,size.x*1.78,size.z*1.60,2.15);
   controls.minDistance=radius*.42;controls.maxDistance=radius*3.0;steer(config.angle);
-  const resize=()=>{const w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;if(w&&h){camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);controls.update();renderer.render(stage,camera);}};
-  window.addEventListener('resize',resize);resize();
-  let previous;
-  presented=true;document.title='monarca-ready';
-  function redraw(now){if(!presented)return; const delta=previous?Math.min(.08,(now-previous)/1000):0;previous=now;
-   if(config.playing)mixer.update(delta*config.speed);controls.update();renderer.render(stage,camera);requestAnimationFrame(redraw);}
-  requestAnimationFrame(redraw);
+  let frame=0,last=0,dirty=true;
+  requestRender=()=>{
+    dirty=true;
+    if(presented&&!frame)frame=requestAnimationFrame(render);
+  };
+  function render(now){
+    frame=0;
+    if(!presented)return;
+    if(!dirty&&now-last<32){
+      if(config.playing)frame=requestAnimationFrame(render);
+      return;
+    }
+    const dt=last?Math.min(.10,(now-last)/1000):0;
+    last=now; dirty=false;
+    if(config.playing)mixer.update(dt*config.speed);
+    controls.update();
+    renderer.render(stage,camera);
+    if(config.playing&&!frame)frame=requestAnimationFrame(render);
+  }
+  const resize=()=>{
+    const w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;
+    if(w&&h){camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);requestRender();}
+  };
+  controls.addEventListener('change',requestRender);
+  window.addEventListener('resize',resize);
+  resize();
+  presented=true;render(performance.now());document.title='monarca-ready';
+
 }
-initialize().catch(() => { document.title='monarca-error'; });
+initialize().catch(e => { console.error('Monarca3D: '+String(e)); document.title='monarca-error'; });

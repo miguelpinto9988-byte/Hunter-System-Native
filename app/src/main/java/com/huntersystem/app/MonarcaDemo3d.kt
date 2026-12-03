@@ -2,6 +2,9 @@ package com.huntersystem.app
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
+import android.webkit.ConsoleMessage
+import android.webkit.WebResourceError
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -23,6 +26,8 @@ import java.util.WeakHashMap
 internal data class MonarcaDemoEntry(val file: String, val clip: String)
 
 internal object MonarcaDemoAssets {
+    const val VIEW_TAG = "MonarcaDemo3d"
+    const val READY_TITLE = "monarca-ready"
     const val HOST = "monarca3d.local"
     private val model = Regex("[A-Za-z0-9_-]{1,120}\\.json")
     private val chunk = Regex("[a-f0-9]{64}\\.bin")
@@ -107,8 +112,9 @@ internal fun MonarcaDemo3d(
 ) = key(entry) {
     val state = remember { mutableStateOf(0) }
     LaunchedEffect(entry) {
-        delay(9_000)
+        delay(15_000)
         if (state.value == 0) {
+            Log.w(MonarcaDemoAssets.VIEW_TAG, "viewer timed out: ${entry.file}")
             state.value = -1
             onUnavailable()
         }
@@ -117,6 +123,8 @@ internal fun MonarcaDemo3d(
         modifier = modifier,
         factory = { context ->
             LocalDemoView(context).apply {
+                tag = MonarcaDemoAssets.VIEW_TAG
+                Log.i(MonarcaDemoAssets.VIEW_TAG, "loading ${entry.file}")
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 isFocusable = false
                 settings.apply {
@@ -147,26 +155,48 @@ internal fun MonarcaDemo3d(
                                     "Content-Security-Policy" to "default-src 'none'; script-src 'self'; connect-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"
                                 ), context.assets.open(path))
                         } catch (_: Exception) {
+                            Log.w(MonarcaDemoAssets.VIEW_TAG, "missing bundled asset: $path")
                             blockedDemoResponse(404)
                         }
                     }
 
+                    override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                        if (request.isForMainFrame && state.value == 0) {
+                            Log.w(MonarcaDemoAssets.VIEW_TAG, "page load error: ${error.errorCode}")
+                            state.value = -1
+                            onUnavailable()
+                        }
+                    }
+
                     override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                        Log.w(MonarcaDemoAssets.VIEW_TAG, "renderer exited; crashed=${detail.didCrash()}")
                         state.value = -1
                         onUnavailable()
                         return true
                     }
                 }
                 webChromeClient = object : WebChromeClient() {
+                    override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                        // The bundled viewer emits diagnostic errors without application data.
+                        if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR &&
+                            message.sourceId().startsWith("https://${MonarcaDemoAssets.HOST}/")) {
+                            Log.w(MonarcaDemoAssets.VIEW_TAG, "script line ${message.lineNumber()}: ${message.message().take(280)}")
+                        }
+                        return true
+                    }
+
                     override fun onReceivedTitle(view: WebView, title: String?) {
                         if (state.value < 0 || (state.value == 1 && title != "monarca-error")) return
                         when (title) {
-                            "monarca-ready" -> {
+                            MonarcaDemoAssets.READY_TITLE -> {
+                                if (state.value == 1) return
+                                Log.i(MonarcaDemoAssets.VIEW_TAG, "rendered ${entry.file}")
                                 view.contentDescription = "Demostración 3D lista"
                                 ready = true
                                 state.value = 1
                             }
                             "monarca-error" -> {
+                                Log.w(MonarcaDemoAssets.VIEW_TAG, "viewer reported an error: ${entry.file}")
                                 state.value = -1
                                 onUnavailable()
                             }

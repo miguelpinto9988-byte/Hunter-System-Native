@@ -1,48 +1,90 @@
 package com.huntersystem.app
 
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.webkit.WebView
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.By
-import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class MonarcaDemoOnDeviceTest {
-    // Run on the Android emulator in airplane mode.
+    // Run on Android in airplane mode; inspect the in-process WebView rather than
+    // waiting for an accessibility tree to become idle while a GL renderer runs.
     @Test
     fun exactDemoRendersInsideTheRealExerciseDetail() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val device = UiDevice.getInstance(instrumentation)
-        val context = instrumentation.targetContext
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
             .use { MonarcaDemoAssets.parse(it.readText()) }
         val store = NativeStore(context)
         val exercise = checkNotNull(store.catalog.exercises.firstOrNull {
             it.id in packaged && ExerciseMotions.loadClips(context, it, store.catalog) == null
         }) { "No covered exercise in the active native catalog" }
+        val entry = packaged.getValue(exercise.id)
+        val main = Handler(Looper.getMainLooper())
+        val done = CountDownLatch(1)
+        val status = AtomicReference("exercise detail was not composed")
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val ui = NativeUi(store)
                 activity.setContent {
+                    // Render a genuine first frame, while avoiding constant animation
+                    // and accessibility churn on software-rendered emulators.
                     HunterTheme(store) {
-                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                            ExerciseDetail(ui, exercise.id)
+                        CompositionLocalProvider(LocalMonarchMotion provides
+                            MonarchMotionSettings(true, true, false, {})) {
+                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                                ExerciseDetail(ui, exercise.id)
+                            }
                         }
                     }
                 }
+                val start = SystemClock.elapsedRealtime()
+                val poll = object : Runnable {
+                    override fun run() {
+                        if (done.count == 0L) return
+                        val web = activity.window.decorView.findViewWithTag<WebView>(MonarcaDemoAssets.VIEW_TAG)
+                        status.set("exercise=${exercise.id}, model=${entry.file}, title=${web?.title}, size=${web?.width}x${web?.height}")
+                        if (web?.title == MonarcaDemoAssets.READY_TITLE) {
+                            web.evaluateJavascript(
+                                """
+                                (() => {
+                                  const canvas = document.querySelector('canvas');
+                                  const query = new URLSearchParams(location.search);
+                                  return document.title === 'monarca-ready' &&
+                                    query.get('file') === ${org.json.JSONObject.quote(entry.file)} &&
+                                    query.get('clip') === ${org.json.JSONObject.quote(entry.clip)} &&
+                                    canvas != null && canvas.width > 0 && canvas.height > 0;
+                                })()
+                                """.trimIndent()
+                            ) { value ->
+                                status.set(if (value == "true") "rendered" else "viewer probe returned $value")
+                                done.countDown()
+                            }
+                        } else if (SystemClock.elapsedRealtime() - start < 25_000) {
+                            main.postDelayed(this, 150)
+                        } else done.countDown()
+                    }
+                }
+                main.post(poll)
             }
-            assertNotNull("Actual exercise-detail WebView did not display the packaged 3D clip",
-                device.wait(Until.findObject(By.desc("Demostración 3D lista")), 20_000L))
+            val finished = done.await(28, TimeUnit.SECONDS)
+            assertTrue("Bundled exercise demo did not render (${status.get()})",
+                finished && status.get() == "rendered")
         }
     }
 }
