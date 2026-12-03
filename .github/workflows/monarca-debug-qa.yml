@@ -43,5 +43,12 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+      # Robolectric resolves the emulated Android SDK at test runtime, outside the Gradle cache.
+      - name: Recuperar SDK de pruebas de Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
+          key: ${{ runner.os }}-monarca-robolectric-android-35-i7
+
       - name: Pruebas locales, Kotlin y Robolectric
         run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest

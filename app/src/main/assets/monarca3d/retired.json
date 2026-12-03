@@ -1,4 +1,8 @@
 {
+ "bentrow-control18": [
+  "bentrow-control18-0.webp",
+  "bentrow-control18-1.webp"
+ ],
  "decline19": [
   "decline19-0.webp",
   "decline19-1.webp"
@@ -11,6 +15,22 @@
   "hammer-control18-0.webp",
   "hammer-control18-1.webp"
  ],
+ "incline-control18": [
+  "incline-control18-0.webp",
+  "incline-control18-1.webp"
+ ],
+ "inclinefly": [
+  "inclinefly-0.webp",
+  "inclinefly-1.webp"
+ ],
+ "kneepush-control18": [
+  "kneepush-control18-0.webp",
+  "kneepush-control18-1.webp"
+ ],
+ "neutral-control18": [
+  "neutral-control18-0.webp",
+  "neutral-control18-1.webp"
+ ],
  "new46-benchprayer": [
   "new46-benchprayer-0.webp",
   "new46-benchprayer-1.webp"
@@ -19,6 +39,10 @@
   "new46-cableer90-0.webp",
   "new46-cableer90-1.webp"
  ],
+ "new46-chinup": [
+  "new46-chinup-0.webp",
+  "new46-chinup-1.webp"
+ ],
  "new46-crosscabletri": [
   "new46-crosscabletri-0.webp",
   "new46-crosscabletri-1.webp"
@@ -26,6 +50,14 @@
  "new46-faceer": [
   "new46-faceer-0.webp",
   "new46-faceer-1.webp"
+ ],
+ "new46-hangingknee": [
+  "new46-hangingknee-0.webp",
+  "new46-hangingknee-1.webp"
+ ],
+ "new46-hanginglegs": [
+  "new46-hanginglegs-0.webp",
+  "new46-hanginglegs-1.webp"
  ],
  "new46-hangingwiper": [
   "new46-hangingwiper-0.webp",
@@ -67,9 +99,17 @@
   "new46-trxfly-0.webp",
   "new46-trxfly-1.webp"
  ],
+ "new46-trxhighrow": [
+  "new46-trxhighrow-0.webp",
+  "new46-trxhighrow-1.webp"
+ ],
  "new46-trxtriceps": [
   "new46-trxtriceps-0.webp",
   "new46-trxtriceps-1.webp"
+ ],
+ "overheadpress-control18": [
+  "overheadpress-control18-0.webp",
+  "overheadpress-control18-1.webp"
  ],
  "pau-kickback": [
   "pau-kickback-0.webp",
@@ -79,13 +119,29 @@
   "pau-overtriceps-0.webp",
   "pau-overtriceps-1.webp"
  ],
+ "pau-standingfly": [
+  "pau-standingfly-0.webp",
+  "pau-standingfly-1.webp"
+ ],
  "pike19": [
   "pike19-0.webp",
   "pike19-1.webp"
  ],
+ "press-control18": [
+  "press-control18-0.webp",
+  "press-control18-1.webp"
+ ],
+ "pushup-control19": [
+  "pushup-control19-0.webp",
+  "pushup-control19-1.webp"
+ ],
  "singlelateral": [
   "singlelateral-0.webp",
   "singlelateral-1.webp"
+ ],
+ "singlepress": [
+  "singlepress-0.webp",
+  "singlepress-1.webp"
  ],
  "singletricep": [
   "singletricep-0.webp",
