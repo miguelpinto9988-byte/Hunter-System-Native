@@ -34,8 +34,18 @@ class MonarcaDemoOnDeviceTest {
     }
 
     @Test
-    fun wallPauseStartsInProfileInsideTheRealExerciseDetail() {
-        assertDemoRenders("wall_pause", expectedAngle = 1)
+    fun wallSlowStartsInProfileInsideTheRealExerciseDetail() {
+        assertDemoRenders("wall_slow", expectedAngle = 1)
+    }
+
+    @Test
+    fun cableRowStartsWithoutTrappingTheArmBehindTheFrame() {
+        assertDemoRenders("gym-cable-high-row23-tempo23", expectedAngle = 1)
+    }
+
+    @Test
+    fun widePulldownStartsWithBothElbowsVisible() {
+        assertDemoRenders("gym-lat-wide23-pause23", expectedAngle = 3)
     }
 
     private fun assertDemoRenders(requestedId: String?, expectedAngle: Int? = null) {

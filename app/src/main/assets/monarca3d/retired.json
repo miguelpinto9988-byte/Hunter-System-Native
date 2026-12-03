@@ -231,6 +231,14 @@
   "pushup-control19-0.webp",
   "pushup-control19-1.webp"
  ],
+ "reversefly_pause": [
+  "reversefly_pause-0.webp",
+  "reversefly_pause-1.webp"
+ ],
+ "reversefly_slow": [
+  "reversefly_slow-0.webp",
+  "reversefly_slow-1.webp"
+ ],
  "singlelateral": [
   "singlelateral-0.webp",
   "singlelateral-1.webp"
@@ -242,5 +250,9 @@
  "singletricep": [
   "singletricep-0.webp",
   "singletricep-1.webp"
+ ],
+ "wall_pause": [
+  "wall_pause-0.webp",
+  "wall_pause-1.webp"
  ]
 }

@@ -59,6 +59,10 @@ internal object MonarcaDemoAssets {
     // Add other wall-slide IDs only after checking the side view for their exact packed models.
     private fun preferredInitialAngle(id: String): Int = when (id) {
         "wall", "wall_pause", "wall_slow" -> 1
+        "gym-straight-pull23-pause23", "gym-straight-pull23-tempo23",
+        "gym-cable-high-row23-pause23", "gym-cable-high-row23-tempo23",
+        "gym-rope-tricep23-pause23", "gym-rope-tricep23-tempo23" -> 1
+        "gym-lat-wide23-pause23", "gym-lat-wide23-tempo23" -> 3
         else -> 0
     }
 

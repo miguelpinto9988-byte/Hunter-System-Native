@@ -21,6 +21,19 @@ class MonarcaDemoCameraTest {
         assertEquals(6, entries.size)
     }
 
+    @Test fun blockersGetViewPresetsOnlyForExactVariants() {
+        val side = listOf("gym-straight-pull23-pause23", "gym-straight-pull23-tempo23",
+            "gym-cable-high-row23-pause23", "gym-cable-high-row23-tempo23",
+            "gym-rope-tricep23-pause23", "gym-rope-tricep23-tempo23")
+        val rear = listOf("gym-lat-wide23-pause23", "gym-lat-wide23-tempo23")
+        val unchanged = listOf("gym-lat-wide23", "gym-rope-tricep23", "gym-cable-high-row23", "unrelated")
+        val rows = (side + rear + unchanged).joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
+        val entries = MonarcaDemoAssets.parse("{$rows}")
+        for ((ids, angle) in listOf(side to 1, rear to 3, unchanged to 0)) {
+            for (id in ids) assertEquals(id, angle, entries.getValue(id).initialAngle)
+        }
+    }
+
     @Test fun controlsDoNotOverrideAnOrbitedCamera() {
         val regular = MonarcaDemoAssets.controls(playing = true, mirror = false, rewind = false)
         assertEquals(true, regular.getBoolean("playing"))
