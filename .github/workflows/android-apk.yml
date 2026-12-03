@@ -1,4 +1,4 @@
-# Hunter System V43.12 · demostraciones vectoriales nativas
+# Hunter System V43.12 · demostraciones 3D sin conexión y respaldo nativo
 name: Compilar Hunter System Android APK
 
 on:
@@ -17,7 +17,50 @@ permissions:
   contents: read
 
 jobs:
+  demo3d:
+    name: Validar demostraciones offline en Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar Android 36 y aceleración del emulador
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Compilar y probar los recursos de demostración
+        run: |
+          bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --tests 'com.huntersystem.app.MonarcaDemoAssetsTest'
+          python3 tools/replace_catalog_v4120.py --apk app/build/outputs/apk/debug/app-debug.apk
+          python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk
+      - name: Abrir una demostración 3D en la ficha real, en modo avión
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash tools/monarca3d/test-android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monarca3d-verificacion-offline
+          path: app/build/qa/monarca3d-*
+          if-no-files-found: ignore
+          retention-days: 5
   build:
+    needs: demo3d
     name: APK release firmada
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -173,7 +216,10 @@ jobs:
           PY
 
       - name: Verificar catálogo y demostraciones en la APK firmada
-        run: python3 tools/replace_catalog_v4120.py --apk "$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
+        run: |
+          APK="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
+          python3 tools/replace_catalog_v4120.py --apk "$APK"
+          python3 tools/monarca3d/check_apk.py "$APK"
 
       - name: Publicar APK instalable
         uses: actions/upload-artifact@v4

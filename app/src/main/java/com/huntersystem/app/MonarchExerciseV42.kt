@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
@@ -21,6 +22,11 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
     val clips = remember(context, catalog, exercise.id) {
         ExerciseMotions.loadClips(context, exercise, catalog)
     }
+    val candidate = remember(context, exercise.id, thumbnail) {
+        if (!thumbnail) MonarcaDemoAssets.find(context, exercise.id) else null
+    }
+    val failed = remember(exercise.id, candidate) { mutableStateOf(false) }
+    val demo3d = candidate?.takeUnless { failed.value || clips != null }
     val parts = remember(clips) { clips?.map(ExerciseClip::motion) }
     val motion = remember(context, exercise.id, parts) {
         if (parts == null) ExerciseMotions.load(context, exercise) else null
@@ -36,7 +42,7 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
     val c=LocalHunter.current
     val guided=onTogglePlayback!=null||thumbnail
     val frame=if(guided)GuidedSessionFrame else RoundedCornerShape(24.dp)
-    val canPlay=parts?.any { !it.staticHold } ?: (motion?.staticHold==false)
+    val canPlay=demo3d != null || (parts?.any { !it.staticHold } ?: (motion?.staticHold==false))
     val hasPlaybackControl=onTogglePlayback!=null&&canPlay&&!LocalMonarchMotion.current.reduced
     val controlsWidth=if(hasPlaybackControl)56.dp else 0.dp
     Column(Modifier.fillMaxWidth().clip(frame)
@@ -45,7 +51,7 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
         .padding(if(thumbnail)0.dp else if(guided)8.dp else 12.dp),
         verticalArrangement=Arrangement.spacedBy(if(guided)4.dp else 9.dp)){
         if(!guided)Eyebrow("DEMOSTRACIÓN")
-        if(motion==null && parts==null){
+        if(demo3d==null && motion==null && parts==null){
             if(!thumbnail) {
                 val message = if (CoreExerciseClips.hasInconsistentInstructions(exercise))
                     "Demostración en revisión. La ficha combina indicaciones de movimientos distintos."
@@ -56,7 +62,10 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
             Box(Modifier.fillMaxWidth().height(height.dp)
                 .clip(if(guided)GuidedSessionFrame else RoundedCornerShape(17.dp)).background(c.input),
                 contentAlignment=Alignment.Center){
-                if (parts != null && playlist != null && boundary != null) {
+                if (demo3d != null) {
+                    MonarcaDemo3d(demo3d, play && !LocalMonarchMotion.current.reduced, mirror, reset,
+                        Modifier.fillMaxSize()) { failed.value = true }
+                } else if (parts != null && playlist != null && boundary != null) {
                     ExerciseActor(parts[current], Modifier.fillMaxSize(), false, mirror, reset, sequenceFraming,
                         themedStage=guided,controlsWidth=controlsWidth) {
                         val phase = playlist.floatValue

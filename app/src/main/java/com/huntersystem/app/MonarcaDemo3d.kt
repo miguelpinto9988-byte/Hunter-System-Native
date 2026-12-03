@@ -1,0 +1,189 @@
+package com.huntersystem.app
+
+import android.content.Context
+import android.net.Uri
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.delay
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.util.WeakHashMap
+
+internal data class MonarcaDemoEntry(val file: String, val clip: String)
+
+internal object MonarcaDemoAssets {
+    const val HOST = "monarca3d.local"
+    private val model = Regex("[A-Za-z0-9_-]{1,120}\\.json")
+    private val chunk = Regex("[a-f0-9]{64}\\.bin")
+    private val indexes = WeakHashMap<Context, Map<String, MonarcaDemoEntry>>()
+
+    @Synchronized
+    fun find(context: Context, id: String): MonarcaDemoEntry? {
+        val app = context.applicationContext
+        return indexes.getOrPut(app) {
+            runCatching { app.assets.open("monarca3d/index.json").bufferedReader().use { parse(it.readText()) } }
+                .getOrDefault(emptyMap())
+        }[id]
+    }
+
+    fun parse(text: String): Map<String, MonarcaDemoEntry> {
+        val json = JSONObject(text)
+        return json.keys().asSequence().mapNotNull { id ->
+            val row = json.optJSONObject(id) ?: return@mapNotNull null
+            val file = row.optString("file")
+            val clip = row.optString("clip")
+            if (id.isBlank() || !model.matches(file) || clip.isBlank() || clip.length > 300) null
+            else id to MonarcaDemoEntry(file, clip)
+        }.toMap()
+    }
+
+    fun asset(uri: Uri): String? {
+        if (uri.scheme != "https" || uri.encodedAuthority != HOST || uri.fragment != null) return null
+        val path = uri.encodedPath ?: return null
+        val allowed = when {
+            path == "/viewer.html" -> true
+            uri.encodedQuery != null -> false
+            path == "/viewer.js" -> true
+            path.startsWith("/models/") -> model.matches(path.removePrefix("/models/"))
+            path.startsWith("/chunks/") -> chunk.matches(path.removePrefix("/chunks/"))
+            else -> false
+        }
+        return if (allowed) "monarca3d$path" else null
+    }
+
+    fun entryUri(entry: MonarcaDemoEntry, playing: Boolean, mirror: Boolean): Uri =
+        Uri.Builder().scheme("https").authority(HOST).path("/viewer.html")
+            .appendQueryParameter("file", entry.file)
+            .appendQueryParameter("clip", entry.clip)
+            .appendQueryParameter("playing", playing.toString())
+            .appendQueryParameter("speed", "1")
+            .appendQueryParameter("angle", "0")
+            .appendQueryParameter("mirror", mirror.toString()).build()
+
+    fun contentType(path: String): String = when {
+        path.endsWith(".html") -> "text/html"
+        path.endsWith(".js") -> "text/javascript"
+        path.endsWith(".json") -> "application/json"
+        else -> "application/octet-stream"
+    }
+}
+
+private fun blockedDemoResponse(status: Int): WebResourceResponse = WebResourceResponse(
+    "text/plain", "UTF-8", status, if (status == 404) "Not Found" else "Forbidden",
+    mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(ByteArray(0))
+)
+
+private class LocalDemoView(context: Context) : WebView(context) {
+    var ready = false
+    var reset: Int? = null
+    private var lastControls: String? = null
+
+    fun pushControls(playing: Boolean, mirror: Boolean, revision: Int) {
+        if (!ready) return
+        val json = JSONObject().put("playing", playing).put("speed", 1).put("angle", 0).put("mirror", mirror)
+        if (reset != null && reset != revision) json.put("progress", 0)
+        val next = json.toString()
+        if (lastControls != next) evaluateJavascript("window.monarcaSetControls?.($next)", null)
+        lastControls = next
+        reset = revision
+    }
+}
+
+@Composable
+internal fun MonarcaDemo3d(
+    entry: MonarcaDemoEntry, playing: Boolean, mirror: Boolean, reset: Int,
+    modifier: Modifier = Modifier, onUnavailable: () -> Unit
+) = key(entry) {
+    val state = remember { mutableStateOf(0) }
+    LaunchedEffect(entry) {
+        delay(9_000)
+        if (state.value == 0) {
+            state.value = -1
+            onUnavailable()
+        }
+    }
+    AndroidView(
+        modifier = modifier,
+        factory = { context ->
+            LocalDemoView(context).apply {
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                isFocusable = false
+                settings.apply {
+                    javaScriptEnabled = true
+                    allowFileAccess = false
+                    allowContentAccess = false
+                    domStorageEnabled = false
+                    javaScriptCanOpenWindowsAutomatically = false
+                    setSupportMultipleWindows(false)
+                    mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    mediaPlaybackRequiresUserGesture = true
+                    // CDN requests are never used; the allowlisted origin is intercepted locally.
+                    blockNetworkLoads = true
+                }
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+                        val path = MonarcaDemoAssets.asset(request.url) ?: return blockedDemoResponse(403)
+                        if (request.method != "GET" || request.isForMainFrame != path.endsWith("/viewer.html"))
+                            return blockedDemoResponse(403)
+                        return try {
+                            val type = MonarcaDemoAssets.contentType(path)
+                            WebResourceResponse(type, if (type == "application/octet-stream") null else "UTF-8",
+                                200, "OK", mapOf(
+                                    "Cache-Control" to "no-store",
+                                    "X-Content-Type-Options" to "nosniff",
+                                    "Content-Security-Policy" to "default-src 'none'; script-src 'self'; connect-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; worker-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"
+                                ), context.assets.open(path))
+                        } catch (_: Exception) {
+                            blockedDemoResponse(404)
+                        }
+                    }
+
+                    override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                        state.value = -1
+                        onUnavailable()
+                        return true
+                    }
+                }
+                webChromeClient = object : WebChromeClient() {
+                    override fun onReceivedTitle(view: WebView, title: String?) {
+                        if (state.value < 0 || (state.value == 1 && title != "monarca-error")) return
+                        when (title) {
+                            "monarca-ready" -> {
+                                view.contentDescription = "Demostración 3D lista"
+                                ready = true
+                                state.value = 1
+                            }
+                            "monarca-error" -> {
+                                state.value = -1
+                                onUnavailable()
+                            }
+                        }
+                    }
+                }
+                loadUrl(MonarcaDemoAssets.entryUri(entry, playing, mirror).toString())
+            }
+        },
+        onRelease = { view ->
+            runCatching { view.stopLoading() }
+            view.webChromeClient = null
+            view.webViewClient = WebViewClient()
+            view.destroy()
+        },
+        update = { view ->
+            if (state.value == 1) view.pushControls(playing, mirror, reset)
+        }
+    )
+}

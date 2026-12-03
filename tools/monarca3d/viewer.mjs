@@ -1,0 +1,95 @@
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const q = new URLSearchParams(location.search);
+const filename = q.get('file') || '', clipName = q.get('clip') || '';
+const asset = '[a-z0-9_-]+\\.json';
+const safeFile = new RegExp('^'+asset+'$');
+const safeHash = /^[a-f0-9]{64}$/;
+const config = {playing: false, speed: 1, angle: 0, mirror: false};
+let mixer, action, model, camera, controls, clip, origin, radius, presented;
+const stage = new THREE.Scene();
+function valid(x,n){return Number.isSafeInteger(x)&&x>=0&&x<=n;}
+async function fetchLocal(path, mode) {
+  const x = await fetch(path,{credentials:'omit',redirect:'error'});
+  if(!x.ok) throw new Error('No se encuentra la demostración');
+  return await x[mode]();
+}
+function assemble(data, packs) {
+  const json = new TextEncoder().encode(data.json);
+  if (json.length%4!==0 || json.length>3000000 || !valid(data.bytes,20000000)) throw new Error('Modelo inválido');
+  const all=new Uint8Array(28+json.length+data.bytes), view=new DataView(all.buffer), start=28+json.length;
+  for(const [position,group,offset,bytes] of data.parts){
+    if(!valid(group,1)||!valid(offset,packs[group].length)||!valid(bytes,packs[group].length-offset)||
+       !valid(position,data.bytes)||bytes>data.bytes-position) throw new Error('Segmento inválido');
+    all.set(packs[group].subarray(offset,offset+bytes), start+position);
+  }
+  view.setUint32(0,0x46546c67,true);view.setUint32(4,2,true);view.setUint32(8,all.length,true);
+  view.setUint32(12,json.length,true);view.setUint32(16,0x4e4f534a,true);all.set(json,20);
+  view.setUint32(start-8,data.bytes,true);view.setUint32(start-4,0x004e4942,true);
+  return all.buffer;
+}
+function steer(angle) {
+  if(!controls || !origin || !radius) return;
+  const vectors=[[.12,.22,1],[1,.19,.08],[.12,1,.16],[.10,.21,-1]];
+  const a=vectors[angle]||vectors[0];
+  camera.position.copy(origin).addScaledVector(new THREE.Vector3(...a).normalize(),radius);
+  controls.target.copy(origin);controls.update();
+}
+window.monarcaSetControls = next => {
+  if(!next || typeof next!=='object')return;
+  if(typeof next.playing==='boolean') config.playing=next.playing;
+  if(Number.isFinite(next.speed))config.speed=Math.max(.1,Math.min(2,next.speed));
+  if(typeof next.mirror==='boolean') config.mirror=next.mirror;
+  if(Number.isInteger(next.angle) && next.angle>=0 && next.angle<=3 && next.angle!==config.angle){
+    config.angle=next.angle;steer(config.angle);
+  }
+  if(model)model.scale.x=config.mirror?-1:1;
+  if(action && Number.isFinite(next.progress)) {
+    action.time=Math.max(0,Math.min(1,next.progress))*(clip.duration-.0001);
+    mixer.update(0);
+  }
+};
+async function initialize(){
+  if(!safeFile.test(filename)||!clipName||clipName.length>240)throw new Error('Ficha inválida');
+  const data = await fetchLocal('models/'+filename,'json');
+  if(!Array.isArray(data.pack)||data.pack.length!==2||!data.pack.every(v=>safeHash.test(v)))throw new Error('Paquete inválido');
+  const chunks=await Promise.all(data.pack.map(async key=>new Uint8Array(await fetchLocal('chunks/'+key+'.bin','arrayBuffer'))));
+  const loader=new GLTFLoader();
+  const gltf=await loader.parseAsync(assemble(data,chunks), new URL('./',location).href);
+  clip=gltf.animations.find(a=>a.name===clipName);
+  if(!clip)throw new Error('El clip no coincide');
+  model=gltf.scene;stage.add(model);
+  mixer=new THREE.AnimationMixer(model);action=mixer.clipAction(clip).setLoop(THREE.LoopRepeat,Infinity).play();
+  const renderer=new THREE.WebGLRenderer({alpha:false,antialias:true,powerPreference:'low-power'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
+  renderer.setClearColor(0x171e29);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;
+  document.body.append(renderer.domElement);
+  renderer.domElement.addEventListener('webglcontextlost',()=>{document.title='monarca-error';presented=false;});
+  camera=new THREE.PerspectiveCamera(43,1,.025,45);
+  controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.enablePan=false;
+  stage.add(new THREE.HemisphereLight(0xddeaff,0x526279,2.2));
+  const light=new THREE.DirectionalLight(0xffeee2,2.15);light.position.set(2,4,3);stage.add(light);
+  const rl=new THREE.DirectionalLight(0x8cb9ee,1.25);rl.position.set(-3,1.9,-2);stage.add(rl);
+  const floor=new THREE.GridHelper(8,24,0x506579,0x354350);floor.position.y=-.006;stage.add(floor);
+  const bounds=new THREE.Box3();
+  for(const fraction of [0,.2,.4,.62,.82]){
+    action.time=clip.duration*fraction;mixer.update(0);
+    model.updateMatrixWorld(true);bounds.union(new THREE.Box3().setFromObject(model,true));
+  }
+  if(bounds.isEmpty())throw new Error('Modelo sin malla');
+  action.time=0;mixer.update(0);
+  model.scale.x=config.mirror?-1:1;
+  origin=bounds.getCenter(new THREE.Vector3());
+  const size=bounds.getSize(new THREE.Vector3());bounds.getBoundingSphere(new THREE.Sphere());
+  radius=Math.max(size.y*1.65,size.x*1.65,size.z*1.50,2.0);
+  controls.minDistance=radius*.42;controls.maxDistance=radius*3.0;steer(config.angle);
+  const resize=()=>{const w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;if(w&&h){camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);controls.update();renderer.render(stage,camera);}};
+  window.addEventListener('resize',resize);resize();
+  let previous;
+  presented=true;document.title='monarca-ready';
+  function redraw(now){if(!presented)return; const delta=previous?Math.min(.08,(now-previous)/1000):0;previous=now;
+   if(config.playing)mixer.update(delta*config.speed);controls.update();renderer.render(stage,camera);requestAnimationFrame(redraw);}
+  requestAnimationFrame(redraw);
+}
+initialize().catch(() => { document.title='monarca-error'; });
