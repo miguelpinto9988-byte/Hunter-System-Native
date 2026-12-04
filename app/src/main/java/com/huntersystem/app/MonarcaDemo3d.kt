@@ -58,6 +58,8 @@ internal object MonarcaDemoAssets {
     // Exact IDs only: the wall or apparatus obstructs these clips in the default view.
     // Add other IDs only after checking the alternate view for their exact packed clips.
     private fun preferredInitialAngle(id: String): Int = when (id) {
+        "new46-couchstretch", "new46-splitjump", "home-airplane23", "home-airplane23-pause23", "home-airplane23-tempo23" -> 1
+        "new46-firehydrant" -> 2
         "tandem", "tandem_short", "tandem_easy",
         "wallcalf", "wallcalf_pause", "wallcalf_slow",
         "standingcurl", "standingcurl_pause", "standingcurl_slow",

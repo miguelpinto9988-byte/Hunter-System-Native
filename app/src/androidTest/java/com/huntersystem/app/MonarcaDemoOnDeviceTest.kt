@@ -1052,6 +1052,90 @@ class MonarcaDemoOnDeviceTest {
             })
     }
 
+    @Test
+    fun exactNew46FirehydrantOfflinePhase0() {
+        assertDemoRenders("new46-firehydrant", expectedAngle = 2,
+            expectedMorphPeak = 0.230188679, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactNew46FirehydrantOfflinePhase1() {
+        assertDemoRenders("new46-firehydrant", expectedAngle = 2,
+            expectedMorphPeak = 0.690566038, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactNew46ButterflyOfflinePhase0() {
+        assertDemoRenders("new46-butterfly", expectedAngle = 0,
+            expectedMorphPeak = 0.468531469, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactNew46CouchstretchOfflinePhase0() {
+        assertDemoRenders("new46-couchstretch", expectedAngle = 1,
+            expectedMorphPeak = 0.468965517, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactNew46LungerotationOfflinePhase0() {
+        assertDemoRenders("new46-lungerotation", expectedAngle = 0,
+            expectedMorphPeak = 0.468085106, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactNew46CubanrotationOfflinePhase0() {
+        assertDemoRenders("new46-cubanrotation", expectedAngle = 0,
+            expectedMorphPeak = 0.470588235, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactNew46SplitjumpOfflinePhase0() {
+        assertDemoRenders("new46-splitjump", expectedAngle = 1,
+            expectedMorphPeak = 0.228971963, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactNew46SplitjumpOfflinePhase1() {
+        assertDemoRenders("new46-splitjump", expectedAngle = 1,
+            expectedMorphPeak = 0.247663551, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactNew46SplitjumpOfflinePhase2() {
+        assertDemoRenders("new46-splitjump", expectedAngle = 1,
+            expectedMorphPeak = 0.308411215, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactNew46SplitjumpOfflinePhase3() {
+        assertDemoRenders("new46-splitjump", expectedAngle = 1,
+            expectedMorphPeak = 0.696261682, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactNew46SplitjumpOfflinePhase4() {
+        assertDemoRenders("new46-splitjump", expectedAngle = 1,
+            expectedMorphPeak = 0.775700935, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeAirplane23OfflinePhase0() {
+        assertDemoRenders("home-airplane23", expectedAngle = 1,
+            expectedMorphPeak = 0.478813559, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactHomeAirplane23Pause23OfflinePhase0() {
+        assertDemoRenders("home-airplane23-pause23", expectedAngle = 1,
+            expectedMorphPeak = 0.483108108, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactHomeAirplane23Tempo23OfflinePhase0() {
+        assertDemoRenders("home-airplane23-tempo23", expectedAngle = 1,
+            expectedMorphPeak = 0.415441176, mirrorProbe = true)
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(),
