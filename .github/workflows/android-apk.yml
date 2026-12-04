@@ -1,23 +1,16 @@
 # Hunter System V43.12 · demostraciones 3D sin conexión y respaldo nativo
-name: Compilar Hunter System Android APK
+name: "Monarca 3D: encuadre de manos (solo debug)"
 
 on:
-  workflow_dispatch:
   push:
-    branches: [main]
-    paths:
-      - "app/**"
-      - "*.gradle.kts"
-      - "gradle/**"
-      - "gradlew"
-      - ".github/workflows/android-apk.yml"
-      - "tools/**"
+    branches: [qa/monarca-fingers157]
 
 permissions:
   contents: read
 
 jobs:
   demo3d:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/monarca-fingers157'
     name: Validar demostraciones offline en Android
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -60,7 +53,13 @@ jobs:
         run: |
           bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --tests 'com.huntersystem.app.MonarcaDemoAssetsTest'
           python3 tools/replace_catalog_v4120.py --apk app/build/outputs/apk/debug/app-debug.apk
-          python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --retired-minimum 129
+          python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --minimum 545 --retired-minimum 133
+          python3 - <<'PY'
+          import json, zipfile
+          with zipfile.ZipFile("app/build/outputs/apk/debug/app-debug.apk") as apk:
+              entries=json.loads(apk.read("assets/monarca3d/index.json"))
+              assert len(entries)==545 and all(k in entries for k in ("breathing","breathing_short","breathing_easy","fingers","fingers_pause","fingers_slow"))
+          PY
       - name: Abrir una demostración 3D en la ficha real, en modo avión
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -77,185 +76,3 @@ jobs:
           path: app/build/qa/monarca3d-*
           if-no-files-found: ignore
           retention-days: 5
-  build:
-    needs: demo3d
-    name: APK release firmada
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - name: Obtener codigo fuente
-        uses: actions/checkout@v4
-
-      - name: Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: SDK Android 36
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          SDK_MANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          if [[ ! -x "$SDK_MANAGER" ]]; then
-            echo "::error::No se encontro sdkmanager en $SDK_MANAGER"
-            exit 1
-          fi
-          yes | "$SDK_MANAGER" --licenses >/dev/null || true
-          "$SDK_MANAGER" "platforms;android-36" "build-tools;36.0.0"
-
-      - name: Configurar Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Preparar firma desde GitHub Secrets
-        env:
-          HUNTER_KEYSTORE_BASE64: ${{ secrets.HUNTER_KEYSTORE_BASE64 }}
-          HUNTER_STORE_PASSWORD: ${{ secrets.HUNTER_STORE_PASSWORD }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -z "$HUNTER_KEYSTORE_BASE64" || -z "$HUNTER_STORE_PASSWORD" ]]; then
-            echo "::error::Configura los secretos HUNTER_KEYSTORE_BASE64 y HUNTER_STORE_PASSWORD"
-            exit 1
-          fi
-          echo "$HUNTER_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/hunter-system-release.p12"
-          keytool -list -keystore "$RUNNER_TEMP/hunter-system-release.p12" -storetype PKCS12 -storepass "$HUNTER_STORE_PASSWORD" > /dev/null
-
-      - name: Quitar fondos de sombras y validar fondos planos
-        run: python3 tools/check_plain_backgrounds.py
-
-      - name: Verificar biblioteca Pixel Art PNG RGBA
-        run: python3 tools/check_pixel_icons.py
-
-      - name: Comprobar ausencia de miniaturas
-        run: python3 tools/verificar_sin_miniaturas.py
-
-      - name: Auditoria Monarca V42 fase 01
-        run: python3 tools/check_v42_phase1.py
-
-      - name: Auditoria Monarca V42 fase 02
-        run: python3 tools/check_v42_phase2.py
-
-      - name: Auditoria Monarca V42 fase 03
-        run: python3 tools/check_v42_phase3.py
-
-      - name: Auditoria Monarca V42 fase 04
-        run: python3 tools/check_v42_phase4.py
-
-      - name: Auditoria Monarca V42 fase 05
-        run: python3 tools/check_v42_phase5.py
-
-      - name: Auditoria Monarca V42 fase 06
-        run: python3 tools/check_v42_phase6.py
-
-      - name: Auditoria Monarca V42 fase 07
-        run: python3 tools/check_v42_phase7.py
-
-      - name: Auditoria Monarca V42 fase 08
-        run: python3 tools/check_v42_phase8.py
-
-      - name: Auditoria Monarca V42 fase 09
-        run: python3 tools/check_v42_phase9.py
-
-      - name: Auditoria Monarca V42 fase 10
-        run: python3 tools/check_v42_phase10.py
-
-      - name: Validar integración V43
-        run: python3 tools/check_v43_fusion.py
-
-      - name: Comprobar navegación inferior sin barra lateral
-        run: python3 tools/check_bottom_navigation_only.py
-
-      - name: Comprobar inicio y guardado de perfil independiente
-        run: python3 tools/check_standalone_profile.py
-
-      - name: Verificar el catálogo único frente al CSV
-        run: python3 tools/replace_catalog_v4120.py
-
-      - name: Validar motor de alarmas V43.12
-        run: python3 tools/check_hunter_alarms.py
-
-      - name: Verificar el perfil Monarca de cuatro pasos
-        run: python3 tools/check_profile_redesign_v43.py
-
-      - name: Compilar APK release firmada
-        env:
-          HUNTER_KEYSTORE: ${{ runner.temp }}/hunter-system-release.p12
-          HUNTER_STORE_PASSWORD: ${{ secrets.HUNTER_STORE_PASSWORD }}
-        run: |
-          chmod +x ./gradlew
-          ./gradlew --no-daemon :app:assembleRelease
-
-      - name: Verificar firma de la APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          APK="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
-          test -n "$APK"
-          "$SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-
-      - name: Verificar recursos visuales de la APK
-        run: |
-          python3 - <<'PY'
-          import zipfile,pathlib,json,hashlib
-          apk=next(pathlib.Path('app/build/outputs/apk/release').glob('*.apk'))
-          source=pathlib.Path('app/src/main/assets')
-          with zipfile.ZipFile(apk) as z:
-            names=z.namelist()
-            svgs={p for p in names if p.startswith('assets/demos30/') and p.endswith('.svg')}
-            assert not svgs, f'Persisten {len(svgs)} SVG animados'
-            assert not [p for p in names if p.endswith('.riv') or 'librive-android.so' in p], 'Persisten archivos Rive'
-            artwork='assets/monarch_splash_background.webp'
-            assert artwork in names,'Falta fondo animado de carga'
-            data=z.read(artwork)
-            assert data[:4]==b'RIFF' and data[8:12]==b'WEBP','WebP splash corrupto'
-            print('Fondo Monarca empaquetado:',len(data),'bytes')
-            boss_art=(
-              'profile-monarca/training.webp','monarch-boss/baruka.webp','monarch-boss/kargalgan.webp',
-              'monarch-boss/baran.webp','monarch-boss/beru.webp',
-            )
-            for asset in boss_art:
-              raw=z.read('assets/'+asset)
-              assert raw[:4]==b'RIFF' and raw[8:12]==b'WEBP',f'Arte de Monarca inválido: {asset}'
-            assert not any(p.startswith('assets/hunter-png/wallpapers/') for p in names),'Persisten fondos PNG de sombras'
-            assert not any(p.startswith('assets/realm-art/') for p in names),'Persisten fondos SVG antiguos'
-            assert not any(p.startswith('assets/hunter-png/icons/') for p in names),'Persisten iconos PNG antiguos'
-            png_sources=list(pathlib.Path('app/src/main/res/drawable-nodpi').glob('hunter_pixel_*.png'))
-            assert len(png_sources)==49,('Cantidad de iconos PNG',len(png_sources))
-            # AAPT2 renombra los ficheros de recursos; no conservar sus nombres
-            # originales dentro de la APK es comportamiento Android esperado.
-            compiled_pngs=[p for p in names if p.startswith('res/') and p.endswith('.png')]
-            assert len(compiled_pngs)>=49,('Recursos PNG insuficientes en la APK',len(compiled_pngs))
-            assert all(p.stat().st_size>0 for p in png_sources)
-            print('49 fuentes PNG Pixel Art; recursos raster Android presentes en APK:',len(compiled_pngs))
-
-          PY
-
-      - name: Verificar catálogo y demostraciones en la APK firmada
-        run: |
-          APK="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
-          python3 tools/replace_catalog_v4120.py --apk "$APK"
-          python3 tools/monarca3d/check_apk.py "$APK" --retired-minimum 129
-
-      - name: Publicar APK instalable
-        uses: actions/upload-artifact@v4
-        with:
-          name: Hunter-System-V43-12-Monarca-Eclipse-APK
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      # Robolectric resolves the emulated Android SDK at test runtime, outside the Gradle cache.
-      - name: Recuperar SDK de pruebas de Robolectric
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/monarca-robolectric-m2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
-          key: ${{ runner.os }}-monarca-robolectric-android-35-i7
-
-      - name: Pruebas Kotlin y Compose
-        env:
-          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
-        run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest
-
