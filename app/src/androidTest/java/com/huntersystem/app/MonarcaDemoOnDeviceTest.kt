@@ -1136,6 +1136,164 @@ class MonarcaDemoOnDeviceTest {
             expectedMorphPeak = 0.415441176, mirrorProbe = true)
     }
 
+    @Test
+    fun exactNew46CubanpressOfflinePhase0() {
+        assertDemoRenders("new46-cubanpress", expectedAngle = 0,
+            expectedMorphPeak = 0.479820628, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactNew46CubanpressOfflinePhase1() {
+        assertDemoRenders("new46-cubanpress", expectedAngle = 0,
+            expectedMorphPeak = 0.295964126, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactNew46CubanpressOfflinePhase2() {
+        assertDemoRenders("new46-cubanpress", expectedAngle = 0,
+            expectedMorphPeak = 0.215246637, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactNew46ShouldercarOfflinePhase0() {
+        assertDemoRenders("new46-shouldercar", expectedAngle = 1,
+            expectedMorphPeak = 0.430303030, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactNew46ShouldercarOfflinePhase1() {
+        assertDemoRenders("new46-shouldercar", expectedAngle = 1,
+            expectedMorphPeak = 0.309090909, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactNew46ShouldercarOfflinePhase2() {
+        assertDemoRenders("new46-shouldercar", expectedAngle = 1,
+            expectedMorphPeak = 0.630303030, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactNew46StepdownOfflinePhase0() {
+        assertDemoRenders("new46-stepdown", expectedAngle = 0,
+            expectedMorphPeak = 0.363184080, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactNew46HiphikeOfflinePhase0() {
+        assertDemoRenders("new46-hiphike", expectedAngle = 0,
+            expectedMorphPeak = 0.281105991, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactNew46HiphikeOfflinePhase1() {
+        assertDemoRenders("new46-hiphike", expectedAngle = 0,
+            expectedMorphPeak = 0.677419355, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactHomeFlutter23OfflinePhase0() {
+        assertDemoRenders("home-flutter23", expectedAngle = 1,
+            expectedMorphPeak = 0.248648649, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeFlutter23OfflinePhase1() {
+        assertDemoRenders("home-flutter23", expectedAngle = 1,
+            expectedMorphPeak = 0.686486486, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeFlutter23Pause23OfflinePhase0() {
+        assertDemoRenders("home-flutter23-pause23", expectedAngle = 1,
+            expectedMorphPeak = 0.150819672, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeFlutter23Pause23OfflinePhase1() {
+        assertDemoRenders("home-flutter23-pause23", expectedAngle = 1,
+            expectedMorphPeak = 0.613114754, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeFlutter23Tempo23OfflinePhase0() {
+        assertDemoRenders("home-flutter23-tempo23", expectedAngle = 1,
+            expectedMorphPeak = 0.163701068, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeFlutter23Tempo23OfflinePhase1() {
+        assertDemoRenders("home-flutter23-tempo23", expectedAngle = 1,
+            expectedMorphPeak = 0.622775801, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeScissors23OfflinePhase0() {
+        assertDemoRenders("home-scissors23", expectedAngle = 1,
+            expectedMorphPeak = 0.248648649, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeScissors23OfflinePhase1() {
+        assertDemoRenders("home-scissors23", expectedAngle = 1,
+            expectedMorphPeak = 0.686486486, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeScissors23Pause23OfflinePhase0() {
+        assertDemoRenders("home-scissors23-pause23", expectedAngle = 1,
+            expectedMorphPeak = 0.150819672, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeScissors23Pause23OfflinePhase1() {
+        assertDemoRenders("home-scissors23-pause23", expectedAngle = 1,
+            expectedMorphPeak = 0.613114754, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeScissors23Tempo23OfflinePhase0() {
+        assertDemoRenders("home-scissors23-tempo23", expectedAngle = 1,
+            expectedMorphPeak = 0.163701068, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeScissors23Tempo23OfflinePhase1() {
+        assertDemoRenders("home-scissors23-tempo23", expectedAngle = 1,
+            expectedMorphPeak = 0.622775801, mirrorProbe = false)
+    }
+
+    @Test
+    fun reviewedStepClipsHaveStaticSupportPlatforms() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        for (id in listOf("new46-stepdown", "new46-hiphike")) {
+            val entry = checkNotNull(MonarcaDemoAssets.find(context, id))
+            val descriptor = context.assets.open("monarca3d/models/${entry.file}").bufferedReader()
+                .use { org.json.JSONObject(it.readText()) }
+            val model = org.json.JSONObject(descriptor.getString("json"))
+            val nodes = model.getJSONArray("nodes")
+            val platform = (0 until nodes.length()).filter {
+                nodes.getJSONObject(it).optString("name").startsWith("Escalón")
+            }.toMutableSet()
+            assertEquals("platform and tread for $id", 2, platform.size)
+            assertTrue(platform.all { nodes.getJSONObject(it).has("mesh") })
+            while (true) {
+                val parents = (0 until nodes.length()).filter { id ->
+                    val children = nodes.getJSONObject(id).optJSONArray("children")
+                    children != null && (0 until children.length()).any { children.getInt(it) in platform }
+                }
+                if (!platform.addAll(parents)) break
+            }
+            val animations = model.getJSONArray("animations")
+            val animation = (0 until animations.length()).map { animations.getJSONObject(it) }
+                .single { it.getString("name") == entry.clip }
+            val channels = animation.getJSONArray("channels")
+            assertTrue("The platform and its parents must remain unanimated: $id",
+                (0 until channels.length()).none {
+                    channels.getJSONObject(it).getJSONObject("target").optInt("node", -1) in platform
+                })
+        }
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(),

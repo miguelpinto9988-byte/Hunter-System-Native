@@ -437,6 +437,31 @@ class MonarcaDemoCameraTest {
         }
     }
 
+    @Test fun shoulderAndStepCamerasStayExactAndScoped() {
+        val expected = mapOf(
+            "new46-cubanpress" to 0,
+            "new46-shouldercar" to 1,
+            "new46-stepdown" to 0,
+            "new46-hiphike" to 0,
+            "home-flutter23" to 1,
+            "home-flutter23-pause23" to 1,
+            "home-flutter23-tempo23" to 1,
+            "home-scissors23" to 1,
+            "home-scissors23-pause23" to 1,
+            "home-scissors23-tempo23" to 1,
+            "new46-stepdown-extra" to 0,
+            "new46-shouldercar-random" to 0,
+        )
+        val rows = expected.keys.joinToString(",") { id -> """ "$id":{"file":"same.json","clip":"movement"} """ }
+        val entries = MonarcaDemoAssets.parse("{$rows}")
+        for ((id, angle) in expected) {
+            val entry = entries.getValue(id)
+            assertEquals(id, angle, entry.initialAngle)
+            assertEquals(id, angle.toString(),
+                MonarcaDemoAssets.entryUri(entry, false, false).getQueryParameter("angle"))
+        }
+    }
+
     @Test fun controlsDoNotOverrideAnOrbitedCamera() {
         val regular = MonarcaDemoAssets.controls(playing = true, mirror = false, rewind = false)
         assertEquals(true, regular.getBoolean("playing"))
