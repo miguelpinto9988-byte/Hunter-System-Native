@@ -349,6 +349,39 @@ class MonarcaDemoCameraTest {
         }
     }
 
+    @Test fun bridgeAndFrogPresetsOnlyAffectExactReviewedVariants() {
+        val expected = mapOf(
+            "singlebridge" to 1,
+            "singlebridge_pause" to 1,
+            "singlebridge_slow" to 1,
+            "singlebridge-pause19" to 1,
+            "home-bridge-long23" to 1,
+            "home-bridge-long23-pause23" to 1,
+            "home-bridge-long23-tempo23" to 1,
+            "bridge-control18" to 1,
+            "bridgehold" to 1,
+            "home-bridgemarch30" to 1,
+            "home-bridgemarch30-hold30" to 1,
+            "home-bridgemarch30-ecc30" to 1,
+            "new46-frogrock" to 1,
+            "singlebridge_extra" to 0,
+            "home-bridge-long23-extra" to 0,
+            "bridge" to 0,
+            "bridge_pause" to 0,
+            "home-bridge-walk23" to 0,
+            "home-bridgesqueeze30" to 0,
+            "new46-frogrock_extra" to 0,
+        )
+        val rows = expected.keys.joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
+        val entries = MonarcaDemoAssets.parse("{$rows}")
+        for ((id, angle) in expected) {
+            val entry = entries.getValue(id)
+            assertEquals(id, angle, entry.initialAngle)
+            assertEquals(id, angle.toString(),
+                MonarcaDemoAssets.entryUri(entry, false, false).getQueryParameter("angle"))
+        }
+    }
+
     @Test fun controlsDoNotOverrideAnOrbitedCamera() {
         val regular = MonarcaDemoAssets.controls(playing = true, mirror = false, rewind = false)
         assertEquals(true, regular.getBoolean("playing"))

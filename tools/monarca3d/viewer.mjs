@@ -14,6 +14,9 @@ const detailId=Object.keys(restrictedDetails).find(k=>restrictedDetails[k][0]===
 const lungeObliqueClips = {"zancada-frontal-ritmos-de47a2380424.json": ["Zancada hacia delante", "Zancada hacia delante · con pausa de dos segundos", "Zancada hacia delante · con retorno de tres segundos"], "zancada-frontal-mancuernas-5f54ef75b282.json": ["Zancada al frente con mancuernas", "Zancada al frente con mancuernas · pausa de dos segundos", "Zancada al frente con mancuernas · retorno de tres segundos"], "zancada-posterior-carga-asimetrica-9ba96dc5d23b.json": ["Zancada atrás con mancuerna en un lado", "Zancada atrás con mancuerna en un lado · pausa de dos segundos", "Zancada atrás con mancuerna en un lado · retorno de tres segundos"], "zancada-posterior-dos-mancuernas-7bc75eefd5f9.json": ["Zancada hacia atrás con mancuernas", "Zancada hacia atrás con mancuernas · pausa de control", "Zancada hacia atrás con mancuernas · retorno lento"], "zancada-mancuernas-rack-ed76b7fb5080.json": ["Zancada con mancuernas en posición frontal", "Zancada con mancuernas en posición frontal · con pausa de dos segundos", "Zancada con mancuernas en posición frontal · con retorno de tres segundos"], "zancada-rodilla-equilibrio-7c28ed03a7be.json": ["Zancada atrás y elevación de rodilla"], "sentadilla-zancada-alterna-b64fa9e1d065.json": ["Sentadilla y zancada posterior alternadas", "Sentadilla y zancada posterior alternadas · con pausa de dos segundos", "Sentadilla y zancada posterior alternadas · con retorno de tres segundos"]};
 const lungeOblique = Object.prototype.hasOwnProperty.call(lungeObliqueClips,filename) && lungeObliqueClips[filename].includes(clipName);
 const curtsyDiagonal = filename==="zancada-posterior-cruzada-813e3e6b91eb.json" && ["Zancada cruzada posterior", "Zancada cruzada posterior · con pausa de dos segundos", "Zancada cruzada posterior · con retorno de tres segundos"].includes(clipName);
+const bridgeObliqueClips = {"puente-una-pierna-ritmos-a49d9bda6d3a.json": ["Puente de glúteo a una pierna", "Puente de glúteo a una pierna · pausa de control", "Puente de glúteo a una pierna · retorno lento", "Puente a una pierna con pausa de dos segundos"], "puente-marcha-alterna-f62e2bcc2f4c.json": ["Puente de glúteos con marcha alterna", "Puente de glúteos con marcha alterna · pausa de dos segundos", "Puente de glúteos con marcha alterna · retorno de tres segundos"], "balanceo-rana-06a2dfccb4e8.json": ["Balanceo de aductores en posición rana"]};
+const bridgeOblique = Object.prototype.hasOwnProperty.call(bridgeObliqueClips,filename) && bridgeObliqueClips[filename].includes(clipName);
+const frogSupportOblique = filename==="balanceo-rana-06a2dfccb4e8.json" && clipName==="Balanceo de aductores en posición rana";
 const safeHash = /^[a-f0-9]{64}$/;
 const startupAngle = q.getAll('angle');
 const initialAngle = startupAngle.length === 1 && startupAngle[0].length === 1 && /^[0-3]$/.test(startupAngle[0]) ? Number(startupAngle[0]) : 0;
@@ -80,7 +83,7 @@ function steer(angle) {
     return;
   }
   const vectors=[[.12,.22,1],[1,.19,.08],[.12,1,.16],[.10,.21,-1]];
-  const a=lungeOblique && angle===1?[.78,.18,.76]:curtsyDiagonal && angle===0?[.43,.18,.91]:(vectors[angle]||vectors[0]);
+  const a=bridgeOblique && angle===1?(frogSupportOblique?[.60,.85,.72]:[.85,.34,.64]):lungeOblique && angle===1?[.78,.18,.76]:curtsyDiagonal && angle===0?[.43,.18,.91]:(vectors[angle]||vectors[0]);
   camera.position.copy(origin).addScaledVector(new THREE.Vector3(...a).normalize(),radius);
   controls.target.copy(origin);controls.update();
 }

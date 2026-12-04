@@ -96,6 +96,11 @@ internal object MonarcaDemoAssets {
         "home-rack-lunge23", "home-rack-lunge23-pause23", "home-rack-lunge23-tempo23" -> 1
         "lungeknee" -> 1
         "home-squat-lunge23", "home-squat-lunge23-pause23", "home-squat-lunge23-tempo23" -> 1
+        "singlebridge", "singlebridge_pause", "singlebridge_slow", "singlebridge-pause19" -> 1
+        "home-bridge-long23", "home-bridge-long23-pause23", "home-bridge-long23-tempo23" -> 1
+        "bridge-control18", "bridgehold" -> 1
+        "home-bridgemarch30", "home-bridgemarch30-hold30", "home-bridgemarch30-ecc30" -> 1
+        "new46-frogrock" -> 1
         "wall", "wall_pause", "wall_slow" -> 1
         "standingextend", "standingextend_pause", "standingextend_slow",
         "standingcore", "standingcore_pause", "standingcore_slow" -> 1

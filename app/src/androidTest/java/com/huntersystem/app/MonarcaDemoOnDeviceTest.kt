@@ -824,6 +824,102 @@ class MonarcaDemoOnDeviceTest {
             expectedMorphPeak = 0.817319098, mirrorProbe = false)
     }
 
+    @Test
+    fun singleBridgeVariant0MotionShowsExactOfflinePose() {
+        assertDemoRenders("singlebridge", expectedAngle = 1,
+            expectedMorphPeak = 0.472868217, mirrorProbe = true)
+    }
+
+    @Test
+    fun singleBridgeVariant1MotionShowsExactOfflinePose() {
+        assertDemoRenders("singlebridge_pause", expectedAngle = 1,
+            expectedMorphPeak = 0.477987421, mirrorProbe = true)
+    }
+
+    @Test
+    fun singleBridgeVariant2MotionShowsExactOfflinePose() {
+        assertDemoRenders("singlebridge_slow", expectedAngle = 1,
+            expectedMorphPeak = 0.365269461, mirrorProbe = true)
+    }
+
+    @Test
+    fun singleBridgeVariant3MotionShowsExactOfflinePose() {
+        assertDemoRenders("singlebridge-pause19", expectedAngle = 1,
+            expectedMorphPeak = 0.461928934, mirrorProbe = true)
+    }
+
+    @Test
+    fun longLeverBridgeVariant0MotionShowsExactOfflinePose() {
+        assertDemoRenders("home-bridge-long23", expectedAngle = 1,
+            expectedMorphPeak = 0.472868217, mirrorProbe = false)
+    }
+
+    @Test
+    fun longLeverBridgeVariant1MotionShowsExactOfflinePose() {
+        assertDemoRenders("home-bridge-long23-pause23", expectedAngle = 1,
+            expectedMorphPeak = 0.481481481, mirrorProbe = false)
+    }
+
+    @Test
+    fun longLeverBridgeVariant2MotionShowsExactOfflinePose() {
+        assertDemoRenders("home-bridge-long23-tempo23", expectedAngle = 1,
+            expectedMorphPeak = 0.365269461, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactBridgeHoldVariant0MotionShowsExactOfflinePose() {
+        assertDemoRenders("bridge-control18", expectedAngle = 1,
+            expectedMorphPeak = 0.477832512, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactBridgeHoldVariant1MotionShowsExactOfflinePose() {
+        assertDemoRenders("bridgehold", expectedAngle = 1,
+            expectedMorphPeak = 0.472049689, mirrorProbe = false)
+    }
+
+    @Test
+    fun marchingBridgeVariant0FirstShowsExactOfflinePose() {
+        assertDemoRenders("home-bridgemarch30", expectedAngle = 1,
+            expectedMorphPeak = 0.287833828, mirrorProbe = false)
+    }
+
+    @Test
+    fun marchingBridgeVariant0OtherShowsExactOfflinePose() {
+        assertDemoRenders("home-bridgemarch30", expectedAngle = 1,
+            expectedMorphPeak = 0.593471810, mirrorProbe = false)
+    }
+
+    @Test
+    fun marchingBridgeVariant1FirstShowsExactOfflinePose() {
+        assertDemoRenders("home-bridgemarch30-hold30", expectedAngle = 1,
+            expectedMorphPeak = 0.277899344, mirrorProbe = false)
+    }
+
+    @Test
+    fun marchingBridgeVariant1OtherShowsExactOfflinePose() {
+        assertDemoRenders("home-bridgemarch30-hold30", expectedAngle = 1,
+            expectedMorphPeak = 0.634573304, mirrorProbe = false)
+    }
+
+    @Test
+    fun marchingBridgeVariant2FirstShowsExactOfflinePose() {
+        assertDemoRenders("home-bridgemarch30-ecc30", expectedAngle = 1,
+            expectedMorphPeak = 0.216035635, mirrorProbe = false)
+    }
+
+    @Test
+    fun marchingBridgeVariant2OtherShowsExactOfflinePose() {
+        assertDemoRenders("home-bridgemarch30-ecc30", expectedAngle = 1,
+            expectedMorphPeak = 0.530066815, mirrorProbe = false)
+    }
+
+    @Test
+    fun frogRockVariant0MotionShowsExactOfflinePose() {
+        assertDemoRenders("new46-frogrock", expectedAngle = 1,
+            expectedMorphPeak = 0.472049689, mirrorProbe = false)
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(),
