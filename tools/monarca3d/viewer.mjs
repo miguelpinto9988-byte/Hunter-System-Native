@@ -9,6 +9,8 @@ const handsCloseup = filename === "apertura-cierre-dedos-fb75602b1b79.json" && [
 const pelvisCloseup = filename === "reloj-pelvico-5b2835083637.json" && clipName === "Reloj pélvico tumbado";
 const wristCloseup = filename === "muneca-mancuerna-apoyo-94dfffb81355.json" && ["Flexión de muñeca con antebrazo apoyado", "Extensión de muñeca con antebrazo apoyado"].includes(clipName);
 const wristDeviationCloseup = filename === "desviacion-muneca-palanca-40ce4f44423d.json" && clipName === "Desviación radial y cubital con carga ligera";
+const restrictedDetails = {"new46-doorpec": ["estiramiento-pectoral-marco-16f419ba55ee.json", "Estiramiento pectoral en marco con codo a 90 grados"], "new46-bandplantar": ["flexion-plantar-banda-46a869f9c10b.json", "Flexión plantar sentado contra banda"], "new46-ankleinvert": ["inversion-tobillo-banda-2926e54d8f0c.json", "Inversión de tobillo contra banda"], "new46-ankleevert": ["eversion-tobillo-banda-5f01ec1c13b1.json", "Eversión de tobillo contra banda"]};
+const detailId=Object.keys(restrictedDetails).find(k=>restrictedDetails[k][0]===filename && restrictedDetails[k][1]===clipName);
 const safeHash = /^[a-f0-9]{64}$/;
 const startupAngle = q.getAll('angle');
 const initialAngle = startupAngle.length === 1 && startupAngle[0].length === 1 && /^[0-3]$/.test(startupAngle[0]) ? Number(startupAngle[0]) : 0;
@@ -56,6 +58,21 @@ function steer(angle) {
     controls.target.set(.235,wristDeviationCloseup?.805:.754,.15);
     const fit=Math.max(1,1.10*window.innerHeight/Math.max(1,window.innerWidth));
     camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(.77,.30,wristDeviationCloseup?.57:.68),fit);
+    controls.update();
+    return;
+  }
+  if(detailId==='new46-doorpec' && angle===3) {
+    controls.target.set(.03,1.06,0);
+    const fit=Math.max(1,1.07*window.innerHeight/Math.max(1,window.innerWidth));
+    camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(-.68,.42,3.48),fit);
+    controls.update();
+    return;
+  }
+  if(detailId && detailId!=='new46-doorpec' && angle===2) {
+    const plantar=detailId==='new46-bandplantar';
+    controls.target.set(0,plantar?.38:.34,.65);
+    const fit=Math.max(1,1.08*window.innerHeight/Math.max(1,window.innerWidth));
+    camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(plantar?.63:.08,plantar?.46:.46,plantar?1.15:1.94),fit);
     controls.update();
     return;
   }
@@ -112,7 +129,7 @@ async function initialize(){
   origin=bounds.getCenter(new THREE.Vector3());
   const size=bounds.getSize(new THREE.Vector3());
   radius=Math.max(size.y*1.80,size.x*1.78,size.z*1.60,2.15);
-  controls.minDistance=(handsCloseup || pelvisCloseup || wristCloseup || wristDeviationCloseup)?.38:radius*.42;controls.maxDistance=radius*3.0;steer(config.angle);
+  controls.minDistance=(handsCloseup || pelvisCloseup || wristCloseup || wristDeviationCloseup || detailId)?.38:radius*.42;controls.maxDistance=radius*3.0;steer(config.angle);
   let frame=0,last=0,dirty=true;
   requestRender=()=>{
     dirty=true;

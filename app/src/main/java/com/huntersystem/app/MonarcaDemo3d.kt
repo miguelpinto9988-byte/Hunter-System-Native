@@ -87,6 +87,8 @@ internal object MonarcaDemoAssets {
         "new46-wristcurl", "new46-wristexte" -> 2
         "heeldig", "heelcontrolled" -> 1
         "new46-wristdeviation" -> 2
+        "new46-doorpec" -> 3
+        "new46-bandplantar", "new46-ankleinvert", "new46-ankleevert" -> 2
         "wall", "wall_pause", "wall_slow" -> 1
         "standingextend", "standingextend_pause", "standingextend_slow",
         "standingcore", "standingcore_pause", "standingcore_slow" -> 1

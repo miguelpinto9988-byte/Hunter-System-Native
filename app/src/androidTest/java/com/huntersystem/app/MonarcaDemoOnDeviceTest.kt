@@ -603,8 +603,50 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("heelcontrolled", expectedAngle = 1, expectedMorphPeak = 0.17)
     }
 
+    @Test
+    fun doorwayPectoralShowsOppositeArmSupportWhenMirrored() {
+        assertDemoRenders("new46-doorpec", expectedAngle = 3, expectedMorphPeak = 0.362, mirrorProbe = true)
+    }
+
+    @Test
+    fun plantarBandShowsMotionWithExactScaleTracks() {
+        assertDemoRenders("new46-bandplantar", expectedAngle = 2, expectedMorphPeak = 0.362,
+            mirrorProbe = false, scaleTargets = listOf("Cinta interior", "Cinta exterior"))
+    }
+
+    @Test
+    fun plantarBandMirrorsWithExactScaleTracks() {
+        assertDemoRenders("new46-bandplantar", expectedAngle = 2, expectedMorphPeak = 0.362,
+            mirrorProbe = true, scaleTargets = listOf("Cinta interior", "Cinta exterior"))
+    }
+
+    @Test
+    fun inversionBandShowsMotionWithExactScaleTracks() {
+        assertDemoRenders("new46-ankleinvert", expectedAngle = 2, expectedMorphPeak = 0.349,
+            mirrorProbe = false, scaleTargets = listOf("Tracción elástica"))
+    }
+
+    @Test
+    fun inversionBandMirrorsWithExactScaleTracks() {
+        assertDemoRenders("new46-ankleinvert", expectedAngle = 2, expectedMorphPeak = 0.349,
+            mirrorProbe = true, scaleTargets = listOf("Tracción elástica"))
+    }
+
+    @Test
+    fun eversionBandShowsMotionWithExactScaleTracks() {
+        assertDemoRenders("new46-ankleevert", expectedAngle = 2, expectedMorphPeak = 0.349,
+            mirrorProbe = false, scaleTargets = listOf("Tracción elástica"))
+    }
+
+    @Test
+    fun eversionBandMirrorsWithExactScaleTracks() {
+        assertDemoRenders("new46-ankleevert", expectedAngle = 2, expectedMorphPeak = 0.349,
+            mirrorProbe = true, scaleTargets = listOf("Tracción elástica"))
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
+        scaleTargets: List<String> = emptyList(),
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
@@ -667,13 +709,14 @@ class MonarcaDemoOnDeviceTest {
                                 """.trimIndent()
                             ) { value ->
                                 if (value == "true" && morphProbe != null && expectedMorphPeak != null) {
-                                    web.evaluateJavascript("$morphProbe($expectedMorphPeak, $mirrorProbe)", null)
+                                    val scaleJson = org.json.JSONArray(scaleTargets).toString()
+                                    web.evaluateJavascript("$morphProbe($expectedMorphPeak, $mirrorProbe, $scaleJson)", null)
                                     val probeStart = SystemClock.elapsedRealtime()
                                     fun awaitMorphPixels() {
                                         if (done.count == 0L) return
                                         web.evaluateJavascript("window.__monarcaMorphProbe") { pixels ->
                                             if ((pixels == "null" || pixels.isNullOrBlank()) &&
-                                                SystemClock.elapsedRealtime() - probeStart < 2_500) {
+                                                SystemClock.elapsedRealtime() - probeStart < (if (scaleTargets.isEmpty()) 2_500 else 8_000)) {
                                                 main.postDelayed({ awaitMorphPixels() }, 100)
                                             } else {
                                                 val passed = runCatching { org.json.JSONObject(pixels).optBoolean("passed") }
@@ -700,7 +743,7 @@ class MonarcaDemoOnDeviceTest {
                 }
                 main.post(poll)
             }
-            val finished = done.await(if (expectedMorphPeak == null) 28L else 31L, TimeUnit.SECONDS)
+            val finished = done.await(if (expectedMorphPeak == null) 28L else if (scaleTargets.isEmpty()) 31L else 37L, TimeUnit.SECONDS)
             assertTrue("Bundled exercise demo did not render (${status.get()})",
                 finished && status.get() == "rendered")
         }
