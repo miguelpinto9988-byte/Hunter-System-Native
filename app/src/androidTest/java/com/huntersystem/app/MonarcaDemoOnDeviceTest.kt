@@ -1994,6 +1994,122 @@ class MonarcaDemoOnDeviceTest {
         }
     }
 
+    @Test
+    fun exactGarmentSquatControl18ShowsDescentAndReturn() {
+        assertDemoRenders("squat-control18", expectedAngle = 0, expectedMorphPeak = 0.586309530)
+    }
+
+    @Test
+    fun exactGarmentSquatholdShowsDescentAndReturn() {
+        assertDemoRenders("squathold", expectedAngle = 0, expectedMorphPeak = 0.510489517)
+    }
+
+    @Test
+    fun exactGarmentSquat1519ShowsDescentAndReturn() {
+        assertDemoRenders("squat-15-19", expectedAngle = 0, expectedMorphPeak = 0.303188709)
+    }
+
+    @Test
+    fun exactGarmentHomeSquatpulse30ShowsDescentAndReturn() {
+        assertDemoRenders("home-squatpulse30", expectedAngle = 0, expectedMorphPeak = 0.346432265)
+    }
+
+    @Test
+    fun exactGarmentHomeSquatpulse30Hold30ShowsDescentAndReturn() {
+        assertDemoRenders("home-squatpulse30-hold30", expectedAngle = 0, expectedMorphPeak = 0.264404104)
+    }
+
+    @Test
+    fun exactGarmentHomeSquatpulse30Ecc30ShowsDescentAndReturn() {
+        assertDemoRenders("home-squatpulse30-ecc30", expectedAngle = 0, expectedMorphPeak = 0.293345009)
+    }
+
+    @Test
+    fun squatHemAndBothGarmentChannelsPreserveTheApprovedPackedGeometry() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val entries = listOf("squat", "squat-control18", "squathold", "squat-15-19",
+            "home-squatpulse30", "home-squatpulse30-hold30", "home-squatpulse30-ecc30")
+        val garmentNames = setOf("Polo deportivo", "Buzo deportivo")
+        var reference: Map<String, List<String>>? = null
+        for (id in entries) {
+            val entry = checkNotNull(MonarcaDemoAssets.find(context, id))
+            val descriptor = context.assets.open("monarca3d/models/${entry.file}").bufferedReader()
+                .use { org.json.JSONObject(it.readText()) }
+            val rig = org.json.JSONObject(descriptor.getString("json"))
+            val buffer = java.nio.ByteBuffer.allocate(descriptor.getInt("bytes"))
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            val pack = descriptor.getJSONArray("pack")
+            val chunks = List(pack.length()) {
+                context.assets.open("monarca3d/chunks/${pack.getString(it)}.bin").use { it.readBytes() }
+            }
+            val pieces = descriptor.getJSONArray("parts")
+            for (i in 0 until pieces.length()) {
+                val piece = pieces.getJSONArray(i)
+                buffer.position(piece.getInt(0))
+                buffer.put(chunks[piece.getInt(1)], piece.getInt(2), piece.getInt(3))
+            }
+            fun floats(index: Int, width: Int): List<Float> {
+                val a = rig.getJSONArray("accessors").getJSONObject(index)
+                assertEquals(5126, a.getInt("componentType"))
+                assertEquals(if (width == 1) "SCALAR" else "VEC3", a.getString("type"))
+                val bv = rig.getJSONArray("bufferViews").getJSONObject(a.getInt("bufferView"))
+                val start = a.optInt("byteOffset") + bv.optInt("byteOffset")
+                val stride = bv.optInt("byteStride", width * 4)
+                return List(a.getInt("count") * width) {
+                    buffer.getFloat(start + (it / width) * stride + (it % width) * 4)
+                }
+            }
+            fun fingerprint(index: Int): String {
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                for (f in floats(index, width = 3)) {
+                    val bits = f.toRawBits()
+                    for (shift in 0..24 step 8) digest.update((bits ushr shift).toByte())
+                }
+                return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
+            }
+            val animations = rig.getJSONArray("animations")
+            val clip = (0 until animations.length()).map { animations.getJSONObject(it) }
+                .single { it.getString("name") == entry.clip }
+            val channels = clip.getJSONArray("channels")
+            val geometry = mutableMapOf<String, List<String>>()
+            for (i in 0 until channels.length()) {
+                val channel = channels.getJSONObject(i)
+                val target = channel.getJSONObject("target")
+                if (target.getString("path") != "weights") continue
+                val node = rig.getJSONArray("nodes").getJSONObject(target.getInt("node"))
+                val garment = node.getString("name")
+                assertTrue("unique supported garment in $id: $garment", garment in garmentNames && garment !in geometry)
+                assertEquals("garment stays skinned in $id", 0, node.getInt("skin"))
+                val sampler = clip.getJSONArray("samplers").getJSONObject(channel.getInt("sampler"))
+                assertEquals("LINEAR", sampler.optString("interpolation", "LINEAR"))
+                val time = floats(sampler.getInt("input"), width = 1)
+                val weights = floats(sampler.getInt("output"), width = 1)
+                assertEquals(time.size, weights.size)
+                assertTrue("strict keyframe order for $id / $garment", time.zipWithNext().all { (a, b) -> a < b })
+                assertTrue("first frame/lowered hem/return for $id / $garment",
+                    weights.first() < .06f && weights.max() >= .95f && weights.last() < .06f)
+                val mesh = rig.getJSONArray("meshes").getJSONObject(node.getInt("mesh"))
+                val targets = mesh.getJSONObject("extras").getJSONArray("targetNames")
+                assertEquals(1, targets.length())
+                assertEquals("Caída al descender", targets.getString(0))
+                val primitives = mesh.getJSONArray("primitives")
+                geometry[garment] = (0 until primitives.length()).flatMap { n ->
+                    val primitive = primitives.getJSONObject(n)
+                    val base = primitive.getJSONObject("attributes")
+                    val delta = primitive.getJSONArray("targets").getJSONObject(0)
+                    listOf(base, delta).flatMap { attrs ->
+                        listOf("POSITION", "NORMAL").filter { attrs.has(it) }
+                            .map { axis -> "$axis:${fingerprint(attrs.getInt(axis))}" }
+                    }
+                }
+            }
+            assertEquals("exact two animated garments for $id", garmentNames, geometry.keys)
+            if (reference == null) reference = geometry
+            else assertEquals("base silhouette and hem morph of the approved squat for $id", reference, geometry)
+            Log.i("MonarcaDemoOnDeviceTest", "Packed garment silhouette and animated hem verified for $id")
+        }
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(),

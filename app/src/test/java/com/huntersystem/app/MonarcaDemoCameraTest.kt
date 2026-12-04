@@ -578,6 +578,18 @@ class MonarcaDemoCameraTest {
         }
     }
 
+    @Test fun garmentSquatVariantsUseTheExistingUnrestrictedCamera() {
+        val ids = listOf("squat", "squat-control18", "squathold", "squat-15-19",
+            "home-squatpulse30", "home-squatpulse30-hold30", "home-squatpulse30-ecc30")
+        val rows = ids.joinToString(",") { id -> """ "$id":{"file":"same.json","clip":"movement"} """ }
+        val entries = MonarcaDemoAssets.parse("{$rows}")
+        for (id in ids) {
+            val entry = entries.getValue(id)
+            assertEquals(id, 0, entry.initialAngle)
+            assertEquals(id, "0", MonarcaDemoAssets.entryUri(entry, false, false).getQueryParameter("angle"))
+        }
+    }
+
     @Test fun controlsDoNotOverrideAnOrbitedCamera() {
         val regular = MonarcaDemoAssets.controls(playing = true, mirror = false, rewind = false)
         assertEquals(true, regular.getBoolean("playing"))
