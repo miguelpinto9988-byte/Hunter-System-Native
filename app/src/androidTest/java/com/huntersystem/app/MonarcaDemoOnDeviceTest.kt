@@ -2704,6 +2704,102 @@ class MonarcaDemoOnDeviceTest {
         }
     }
 
+    @Test
+    fun exactGymDeadBb23Tempo23KeepsIndependentBarContactOnNarrowStage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        MonarcaMovingPropAssetAssertions.assertBarbellDeadlift(
+            context, "gym-dead-bb23-tempo23",
+            "1b32ea5acb1b340152b90847bfa70261f43d2b996ad086b60bfe34ca747edf32",
+            "20c289d4f28e0d0e9177442212a9a49228f25c155a3ce0d2e3ff8241a3670a50",
+            "68428d03ce395473a575945bca95eb8d7bc539d919f28ab22ded346571abb271",
+            top = 2.0700000000, expectedDuration = 7.3866666700,
+            holdStart = null,
+            returnStart = 2.2100000000, returnEnd = 5.2100000000,
+        )
+        assertDemoRenders("gym-dead-bb23-tempo23", expectedAngle = 1, expectedMorphPeak = 0.2802346569,
+            narrowStage = true)
+    }
+
+    @Test
+    fun exactGymDeadBb23Pause23KeepsIndependentBarContactOnNarrowStage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        MonarcaMovingPropAssetAssertions.assertBarbellDeadlift(
+            context, "gym-dead-bb23-pause23",
+            "1b32ea5acb1b340152b90847bfa70261f43d2b996ad086b60bfe34ca747edf32",
+            "cf9e40d1f2d02843b74693053e5b1abaf48db10722f6c207266087683966d6b8",
+            "91ac1e826d3172eb2305b0c528b270ad9b926338c35a55caf47593eca1f72f2a",
+            top = 2.5900000000, expectedDuration = 7.4466666700,
+            holdStart = 1.9900000000,
+            returnStart = 3.9900000000, returnEnd = 5.2700000000,
+        )
+        assertDemoRenders("gym-dead-bb23-pause23", expectedAngle = 1, expectedMorphPeak = 0.3478066247,
+            narrowStage = true)
+    }
+
+    @Test
+    fun exactGymDeadBb23KeepsIndependentBarContactOnNarrowStage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        MonarcaMovingPropAssetAssertions.assertBarbellDeadlift(
+            context, "gym-dead-bb23",
+            "1b32ea5acb1b340152b90847bfa70261f43d2b996ad086b60bfe34ca747edf32",
+            "ee664ac2d3649ab8d51a9bd2aee0c5a4d815bd70ed8f6164f93fdb0019bfd20d",
+            "c69e058d1336af395a252ad0f55d004a99c0538afa246340a812bb22f5531255",
+            top = 2.0700000000, expectedDuration = 5.6666666700,
+            holdStart = null,
+            returnStart = 2.2100000000, returnEnd = 3.4900000000,
+        )
+        assertDemoRenders("gym-dead-bb23", expectedAngle = 1, expectedMorphPeak = 0.3652941174,
+            narrowStage = true)
+    }
+
+    @Test
+    fun exactGymSumoBb23Tempo23KeepsIndependentBarContactOnNarrowStage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        MonarcaMovingPropAssetAssertions.assertBarbellDeadlift(
+            context, "gym-sumo-bb23-tempo23",
+            "34d0750ef5d6b1bf6adeb703fd8f8442cb87f27fcd2ae32e5d1cb30b227454f9",
+            "a0e2d6c859c0827d113baa0bcb1b5834d100e9e8f4f136b6d54dd5b619750a79",
+            "6cae27411bed054049d71881c53a3973838c4e8d26729346aac8032bfb876984",
+            top = 2.0700000000, expectedDuration = 7.3866666700,
+            holdStart = null,
+            returnStart = 2.2100000000, returnEnd = 5.2100000000,
+        )
+        assertDemoRenders("gym-sumo-bb23-tempo23", expectedAngle = 1, expectedMorphPeak = 0.2802346569,
+            narrowStage = true)
+    }
+
+    @Test
+    fun exactGymSumoBb23Pause23KeepsIndependentBarContactOnNarrowStage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        MonarcaMovingPropAssetAssertions.assertBarbellDeadlift(
+            context, "gym-sumo-bb23-pause23",
+            "34d0750ef5d6b1bf6adeb703fd8f8442cb87f27fcd2ae32e5d1cb30b227454f9",
+            "3084f875edfba6a7653a89bd09fcf7a2da889dfc24331e5ba14850e6c9bb772e",
+            "1817a3004541d943dcb8d4e5028fa5f9a4c0b87a650b70799b3e39c58f1ba991",
+            top = 2.5900000000, expectedDuration = 7.4466666700,
+            holdStart = 1.9900000000,
+            returnStart = 3.9900000000, returnEnd = 5.2700000000,
+        )
+        assertDemoRenders("gym-sumo-bb23-pause23", expectedAngle = 1, expectedMorphPeak = 0.3478066247,
+            narrowStage = true)
+    }
+
+    @Test
+    fun exactGymSumoBb23KeepsIndependentBarContactOnNarrowStage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        MonarcaMovingPropAssetAssertions.assertBarbellDeadlift(
+            context, "gym-sumo-bb23",
+            "34d0750ef5d6b1bf6adeb703fd8f8442cb87f27fcd2ae32e5d1cb30b227454f9",
+            "a0f34d91286eb7ee6c2740f20df16d481c0b29d3caf68551c1b0e4bba92b2d32",
+            "29d9eaf20ec6d1447f5c66b768a7561bd4b39a680b36e598b2139eb99a569037",
+            top = 2.0700000000, expectedDuration = 5.6666666700,
+            holdStart = null,
+            returnStart = 2.2100000000, returnEnd = 3.4900000000,
+        )
+        assertDemoRenders("gym-sumo-bb23", expectedAngle = 1, expectedMorphPeak = 0.3652941174,
+            narrowStage = true)
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,

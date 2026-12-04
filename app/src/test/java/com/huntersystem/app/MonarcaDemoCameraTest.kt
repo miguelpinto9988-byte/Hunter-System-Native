@@ -700,6 +700,20 @@ class MonarcaDemoCameraTest {
         }
     }
 
+    @Test fun conventionalAndSumoDeadliftCamerasStayExact() {
+        val supported = setOf("gym-dead-bb23-tempo23", "gym-dead-bb23-pause23", "gym-dead-bb23", "gym-sumo-bb23-tempo23", "gym-sumo-bb23-pause23", "gym-sumo-bb23")
+        val unsupported = setOf("gym-dead-bb23-extra", "gym-sumo-bb23-extra", "new46-deficitdeadlift")
+        val rows = (supported + unsupported).joinToString(",") { id ->
+            """ "$id":{"file":"same.json","clip":"movement"} """
+        }
+        for ((id, entry) in MonarcaDemoAssets.parse("{$rows}")) {
+            val expected = if (id in supported) 1 else 0
+            assertEquals(id, expected, entry.initialAngle)
+            assertEquals(id, expected.toString(),
+                MonarcaDemoAssets.entryUri(entry, false, false).getQueryParameter("angle"))
+        }
+    }
+
     @Test fun controlsDoNotOverrideAnOrbitedCamera() {
         val regular = MonarcaDemoAssets.controls(playing = true, mirror = false, rewind = false)
         assertEquals(true, regular.getBoolean("playing"))
