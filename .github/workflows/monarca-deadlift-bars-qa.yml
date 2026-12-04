@@ -1,0 +1,67 @@
+name: "Monarca 3D: prueba aislada de cargas móviles, solo debug"
+on:
+  push:
+    branches: [qa/monarca-deadlift-bars-279-280]
+permissions:
+  contents: read
+jobs:
+  moving-load:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/monarca-deadlift-bars-279-280' && github.repository == 'miguelpinto9988-byte/Hunter-System-Native'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Instalar SDK y emulador de prueba
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/qa/monarca-deadlift-bars-279-280
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          IMAGE='system-images;android-35;google_apis;x86_64'
+          IMAGE_DIR="$SDK_ROOT/system-images/android-35/google_apis/x86_64"
+          for attempt in 1 2 3; do
+            if "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$IMAGE" &&
+               [[ -s "$IMAGE_DIR/system.img" && -s "$IMAGE_DIR/package.xml" ]]; then break; fi
+            [[ "$attempt" != 3 ]] || exit 1
+            sleep "$((attempt * 15))"
+          done
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Construir solo paquetes de prueba y reconstruir GLB de Android
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/qa/monarca-deadlift-bars-279-280
+          bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
+          mkdir -p app/build/qa
+          python3 tools/monarca3d/qa-check-moving-props.py app/build/outputs/apk/debug/app-debug.apk | tee app/build/qa/moving-props-proof.json
+      - name: Verificar las seis demostraciones y las dos barras independientes en Android sin conexión
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash tools/monarca3d/qa-test-moving-android.sh
+      - name: Guardar únicamente las evidencias del diagnóstico
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monarca-deadlift-bars-279-280-proof
+          path: |
+            app/build/qa/moving-props-proof.json
+            app/build/qa/monarca3d-device.log
+            app/build/qa/monarca3d-device.png
+            app/build/qa/monarca3d-result-*.txt
+          if-no-files-found: ignore
+          retention-days: 5
