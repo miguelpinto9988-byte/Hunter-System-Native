@@ -563,6 +563,26 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("new46-quadthoracic", expectedAngle = 0, expectedMorphPeak = 0.43, mirrorProbe = true)
     }
 
+    @Test
+    fun chairThoracicExtensionShowsSupportInProfile() {
+        assertDemoRenders("new46-chairthoracic", expectedAngle = 1, expectedMorphPeak = 0.372)
+    }
+
+    @Test
+    fun supportedWristCurlLoadsDetailAndMotion() {
+        assertDemoRenders("new46-wristcurl", expectedAngle = 2, expectedMorphPeak = 0.372)
+    }
+
+    @Test
+    fun supportedWristExtensionLoadsDetailAndMotion() {
+        assertDemoRenders("new46-wristexte", expectedAngle = 2, expectedMorphPeak = 0.372)
+    }
+
+    @Test
+    fun reverseNordicShowsKneePivotInProfile() {
+        assertDemoRenders("new46-reversenordic", expectedAngle = 1, expectedMorphPeak = 0.325)
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
     ) {

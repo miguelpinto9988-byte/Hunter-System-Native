@@ -83,6 +83,8 @@ internal object MonarcaDemoAssets {
         "curlup", "curlup_pause", "curlup_slow" -> 1
         "thoracic", "thoracic_pause", "thoracic_slow" -> 1
         "new46-pelvicclock", "new46-pelvictilt" -> 1
+        "new46-chairthoracic", "new46-reversenordic" -> 1
+        "new46-wristcurl", "new46-wristexte" -> 2
         "wall", "wall_pause", "wall_slow" -> 1
         "standingextend", "standingextend_pause", "standingextend_slow",
         "standingcore", "standingcore_pause", "standingcore_slow" -> 1

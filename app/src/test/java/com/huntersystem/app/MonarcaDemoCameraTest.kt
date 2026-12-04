@@ -257,6 +257,24 @@ class MonarcaDemoCameraTest {
         for ((id, angle) in expected) assertEquals(id, angle, entries.getValue(id).initialAngle)
     }
 
+    @Test fun exactWristDetailAndSupportedProfileViewsStayScoped() {
+        val expected = mapOf(
+            "new46-chairthoracic" to 1, "new46-reversenordic" to 1,
+            "new46-wristcurl" to 2, "new46-wristexte" to 2,
+            "new46-wristcurl_extra" to 0, "new46-chairthoracic_extra" to 0,
+            "wrist" to 0, "fingers" to 0, "new46-pelvicclock" to 1,
+            "new46-doorpec" to 0
+        )
+        val rows = expected.keys.joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
+        val entries = MonarcaDemoAssets.parse("{$rows}")
+        for ((id, angle) in expected) {
+            val entry = entries.getValue(id)
+            assertEquals(id, angle, entry.initialAngle)
+            assertEquals(id, angle.toString(),
+                MonarcaDemoAssets.entryUri(entry, false, false).getQueryParameter("angle"))
+        }
+    }
+
     @Test fun controlsDoNotOverrideAnOrbitedCamera() {
         val regular = MonarcaDemoAssets.controls(playing = true, mirror = false, rewind = false)
         assertEquals(true, regular.getBoolean("playing"))

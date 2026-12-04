@@ -7,6 +7,7 @@ const asset = '[a-z0-9_-]+\\.json';
 const safeFile = new RegExp('^'+asset+'$');
 const handsCloseup = filename === "apertura-cierre-dedos-fb75602b1b79.json" && ["Apertura y cierre suave de manos", "Apertura y cierre suave de manos · pausa de control", "Apertura y cierre suave de manos · retorno lento"].includes(clipName);
 const pelvisCloseup = filename === "reloj-pelvico-5b2835083637.json" && clipName === "Reloj pélvico tumbado";
+const wristCloseup = filename === "muneca-mancuerna-apoyo-94dfffb81355.json" && ["Flexión de muñeca con antebrazo apoyado", "Extensión de muñeca con antebrazo apoyado"].includes(clipName);
 const safeHash = /^[a-f0-9]{64}$/;
 const startupAngle = q.getAll('angle');
 const initialAngle = startupAngle.length === 1 && startupAngle[0].length === 1 && /^[0-3]$/.test(startupAngle[0]) ? Number(startupAngle[0]) : 0;
@@ -47,6 +48,13 @@ function steer(angle) {
     controls.target.set(0,.22,-.03);
     const fit=Math.max(1,1.05*window.innerHeight/Math.max(1,window.innerWidth));
     camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(1,1.09,.90),fit);
+    controls.update();
+    return;
+  }
+  if(wristCloseup && angle===2) {
+    controls.target.set(.235,.754,.15);
+    const fit=Math.max(1,1.10*window.innerHeight/Math.max(1,window.innerWidth));
+    camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(.77,.30,.68),fit);
     controls.update();
     return;
   }
@@ -103,7 +111,7 @@ async function initialize(){
   origin=bounds.getCenter(new THREE.Vector3());
   const size=bounds.getSize(new THREE.Vector3());
   radius=Math.max(size.y*1.80,size.x*1.78,size.z*1.60,2.15);
-  controls.minDistance=(handsCloseup || pelvisCloseup)?.38:radius*.42;controls.maxDistance=radius*3.0;steer(config.angle);
+  controls.minDistance=(handsCloseup || pelvisCloseup || wristCloseup)?.38:radius*.42;controls.maxDistance=radius*3.0;steer(config.angle);
   let frame=0,last=0,dirty=true;
   requestRender=()=>{
     dirty=true;
