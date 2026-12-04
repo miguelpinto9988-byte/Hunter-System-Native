@@ -493,6 +493,32 @@ class MonarcaDemoCameraTest {
         }
     }
 
+    @Test fun loadedAndTempoCamerasStayExactAndScoped() {
+        val expected = mapOf(
+            "dbcalf" to 1,
+            "dbcalf_pause" to 1,
+            "dbcalf_slow" to 1,
+            "legextend-control18" to 1,
+            "split-control18" to 1,
+            "splitpause" to 1,
+            "split-15-19" to 1,
+            "goblet-15-19" to 0,
+            "goblet-control18" to 0,
+            "goblethold" to 0,
+            "overhead-15-19" to 0,
+            "dbcalf_extra" to 0,
+            "overhead-15-19-random" to 0,
+        )
+        val rows = expected.keys.joinToString(",") { id -> """ "$id":{"file":"same.json","clip":"movement"} """ }
+        val entries = MonarcaDemoAssets.parse("{$rows}")
+        for ((id, angle) in expected) {
+            val entry = entries.getValue(id)
+            assertEquals(id, angle, entry.initialAngle)
+            assertEquals(id, angle.toString(),
+                MonarcaDemoAssets.entryUri(entry, false, false).getQueryParameter("angle"))
+        }
+    }
+
     @Test fun controlsDoNotOverrideAnOrbitedCamera() {
         val regular = MonarcaDemoAssets.controls(playing = true, mirror = false, rewind = false)
         assertEquals(true, regular.getBoolean("playing"))

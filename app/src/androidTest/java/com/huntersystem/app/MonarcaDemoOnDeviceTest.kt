@@ -1487,6 +1487,197 @@ class MonarcaDemoOnDeviceTest {
         }
     }
 
+    @Test
+    fun exactDbcalfOfflinePhase0() {
+        assertDemoRenders("dbcalf", expectedAngle = 1,
+            expectedMorphPeak = 0.462184874, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactDbcalf_pauseOfflinePhase0() {
+        assertDemoRenders("dbcalf_pause", expectedAngle = 1,
+            expectedMorphPeak = 0.570469799, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactDbcalf_slowOfflinePhase0() {
+        assertDemoRenders("dbcalf_slow", expectedAngle = 1,
+            expectedMorphPeak = 0.359477124, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactLegextendControl18OfflinePhase0() {
+        assertDemoRenders("legextend-control18", expectedAngle = 1,
+            expectedMorphPeak = 0.326478149, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactLegextendControl18OfflinePhase1() {
+        assertDemoRenders("legextend-control18", expectedAngle = 1,
+            expectedMorphPeak = 0.825192802, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactSplitControl18OfflinePhase0() {
+        assertDemoRenders("split-control18", expectedAngle = 1,
+            expectedMorphPeak = 0.285000000, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactSplitControl18OfflinePhase1() {
+        assertDemoRenders("split-control18", expectedAngle = 1,
+            expectedMorphPeak = 0.785000000, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactSplitpauseOfflinePhase0() {
+        assertDemoRenders("splitpause", expectedAngle = 1,
+            expectedMorphPeak = 0.257462687, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactSplitpauseOfflinePhase1() {
+        assertDemoRenders("splitpause", expectedAngle = 1,
+            expectedMorphPeak = 0.757462687, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactSplit1519OfflinePhase0() {
+        assertDemoRenders("split-15-19", expectedAngle = 1,
+            expectedMorphPeak = 0.158261803, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactSplit1519OfflinePhase1() {
+        assertDemoRenders("split-15-19", expectedAngle = 1,
+            expectedMorphPeak = 0.855150215, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactSplit1519OfflinePhase2() {
+        assertDemoRenders("split-15-19", expectedAngle = 1,
+            expectedMorphPeak = 0.265826180, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactSplit1519OfflinePhase3() {
+        assertDemoRenders("split-15-19", expectedAngle = 1,
+            expectedMorphPeak = 0.355150215, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactSplit1519OfflinePhase4() {
+        assertDemoRenders("split-15-19", expectedAngle = 1,
+            expectedMorphPeak = 0.765826180, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactSplit1519OfflinePhase5() {
+        assertDemoRenders("split-15-19", expectedAngle = 1,
+            expectedMorphPeak = 0.658261803, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactGoblet1519OfflinePhase0() {
+        assertDemoRenders("goblet-15-19", expectedAngle = 0,
+            expectedMorphPeak = 0.303188709, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactGoblet1519OfflinePhase1() {
+        assertDemoRenders("goblet-15-19", expectedAngle = 0,
+            expectedMorphPeak = 0.527443806, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactGoblet1519OfflinePhase2() {
+        assertDemoRenders("goblet-15-19", expectedAngle = 0,
+            expectedMorphPeak = 0.712493466, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactGobletControl18OfflinePhase0() {
+        assertDemoRenders("goblet-control18", expectedAngle = 0,
+            expectedMorphPeak = 0.586309534, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactGobletholdOfflinePhase0() {
+        assertDemoRenders("goblethold", expectedAngle = 0,
+            expectedMorphPeak = 0.510489521, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactOverhead1519OfflinePhase0() {
+        assertDemoRenders("overhead-15-19", expectedAngle = 0,
+            expectedMorphPeak = 0.313643492, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactOverhead1519OfflinePhase1() {
+        assertDemoRenders("overhead-15-19", expectedAngle = 0,
+            expectedMorphPeak = 0.522216414, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactOverhead1519OfflinePhase2() {
+        assertDemoRenders("overhead-15-19", expectedAngle = 0,
+            expectedMorphPeak = 0.707266074, mirrorProbe = false)
+    }
+
+    @Test
+    fun controlledKneeExtensionAndLoadedDemosKeepExactEquipment() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val instruments = mapOf(
+            "legextend-control18" to ("Silla ·" to 8),
+            "dbcalf" to ("Mancuerna" to 2),
+            "dbcalf_pause" to ("Mancuerna" to 2),
+            "dbcalf_slow" to ("Mancuerna" to 2),
+            "goblet-15-19" to ("Goblet ·" to 5),
+            "goblet-control18" to ("Goblet ·" to 5),
+            "goblethold" to ("Goblet ·" to 5),
+            "overhead-15-19" to ("Mancuerna" to 2),
+        )
+        for ((id, instrument) in instruments) {
+            val entry = checkNotNull(MonarcaDemoAssets.find(context, id))
+            val descriptor = context.assets.open("monarca3d/models/${entry.file}").bufferedReader()
+                .use { org.json.JSONObject(it.readText()) }
+            val gltf = org.json.JSONObject(descriptor.getString("json"))
+            val nodes = gltf.getJSONArray("nodes")
+            val equipment = (0 until nodes.length()).filter {
+                nodes.getJSONObject(it).optString("name").startsWith(instrument.first)
+            }.toSet()
+            assertEquals("exact equipment meshes for $id", instrument.second, equipment.size)
+            val chair = id == "legextend-control18"
+            for (part in equipment) {
+                val node = nodes.getJSONObject(part)
+                val prims = gltf.getJSONArray("meshes").getJSONObject(node.getInt("mesh")).getJSONArray("primitives")
+                assertTrue("packaged weight mesh must follow body skin: $id", chair || node.optInt("skin", -1) == 0)
+                for (i in 0 until prims.length()) {
+                    val flags = prims.getJSONObject(i).getJSONObject("attributes")
+                    assertEquals("equipment JOINTS_0: $id", !chair, flags.has("JOINTS_0"))
+                    assertEquals("equipment WEIGHTS_0: $id", !chair, flags.has("WEIGHTS_0"))
+                }
+            }
+            val permanentlyStill = equipment.toMutableSet()
+            if (chair) {
+                while (true) {
+                    val parents = (0 until nodes.length()).filter { i ->
+                        val children = nodes.getJSONObject(i).optJSONArray("children")
+                        children != null && (0 until children.length()).any { children.getInt(it) in permanentlyStill }
+                    }
+                    if (!permanentlyStill.addAll(parents)) break
+                }
+            }
+            val clips = gltf.getJSONArray("animations")
+            val clip = (0 until clips.length()).map { clips.getJSONObject(it) }.single { it.getString("name") == entry.clip }
+            val channels = clip.getJSONArray("channels")
+            assertTrue("equipment has no independent animation: $id", (0 until channels.length()).none {
+                channels.getJSONObject(it).getJSONObject("target").optInt("node", -1) in permanentlyStill
+            })
+        }
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(),
