@@ -275,6 +275,18 @@ class MonarcaDemoCameraTest {
         }
     }
 
+    @Test fun heelProfilesAndWristLeverDetailOnlyRouteExactIds() {
+        val expected = mapOf(
+            "heeldig" to 1, "heelcontrolled" to 1, "new46-wristdeviation" to 2,
+            "heeldig_extra" to 0, "heelcontrolled_extra" to 0,
+            "new46-wristdeviation_extra" to 0, "new46-wristcurl" to 2,
+            "new46-bandplantar" to 0, "new46-ankleinvert" to 0, "new46-doorpec" to 0
+        )
+        val rows = expected.keys.joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
+        val entries = MonarcaDemoAssets.parse("{$rows}")
+        for ((id, angle) in expected) assertEquals(id, angle, entries.getValue(id).initialAngle)
+    }
+
     @Test fun controlsDoNotOverrideAnOrbitedCamera() {
         val regular = MonarcaDemoAssets.controls(playing = true, mirror = false, rewind = false)
         assertEquals(true, regular.getBoolean("playing"))

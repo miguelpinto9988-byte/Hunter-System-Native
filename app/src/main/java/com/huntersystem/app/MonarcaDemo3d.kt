@@ -85,6 +85,8 @@ internal object MonarcaDemoAssets {
         "new46-pelvicclock", "new46-pelvictilt" -> 1
         "new46-chairthoracic", "new46-reversenordic" -> 1
         "new46-wristcurl", "new46-wristexte" -> 2
+        "heeldig", "heelcontrolled" -> 1
+        "new46-wristdeviation" -> 2
         "wall", "wall_pause", "wall_slow" -> 1
         "standingextend", "standingextend_pause", "standingextend_slow",
         "standingcore", "standingcore_pause", "standingcore_slow" -> 1

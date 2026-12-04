@@ -583,6 +583,26 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("new46-reversenordic", expectedAngle = 1, expectedMorphPeak = 0.325)
     }
 
+    @Test
+    fun wristDeviationTowardThumbLoadsSupportedDetail() {
+        assertDemoRenders("new46-wristdeviation", expectedAngle = 2, expectedMorphPeak = 0.249)
+    }
+
+    @Test
+    fun wristDeviationTowardLittleFingerLoadsSupportedDetail() {
+        assertDemoRenders("new46-wristdeviation", expectedAngle = 2, expectedMorphPeak = 0.697)
+    }
+
+    @Test
+    fun standingHeelTouchShowsFootFloorAndMotion() {
+        assertDemoRenders("heeldig", expectedAngle = 1, expectedMorphPeak = 0.203)
+    }
+
+    @Test
+    fun controlledHeelSlideShowsFloorAndMotion() {
+        assertDemoRenders("heelcontrolled", expectedAngle = 1, expectedMorphPeak = 0.17)
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
     ) {
