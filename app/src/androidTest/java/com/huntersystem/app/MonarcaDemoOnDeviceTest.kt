@@ -1994,9 +1994,52 @@ class MonarcaDemoOnDeviceTest {
         }
     }
 
+    @Test
+    fun garmentQaSquat() {
+        assertDemoRenders("squat", expectedAngle = 0, expectedMorphPeak = 0.5081300813,
+            garmentQaDuration = 4.1000000000)
+    }
+
+    @Test
+    fun garmentQaSquatControl18() {
+        assertDemoRenders("squat-control18", expectedAngle = 0, expectedMorphPeak = 0.5863095305,
+            garmentQaDuration = 5.5999999364)
+    }
+
+    @Test
+    fun garmentQaSquathold() {
+        assertDemoRenders("squathold", expectedAngle = 0, expectedMorphPeak = 0.5104895173,
+            garmentQaDuration = 4.7666666031)
+    }
+
+    @Test
+    fun garmentQaSquat1519() {
+        assertDemoRenders("squat-15-19", expectedAngle = 0, expectedMorphPeak = 0.3031887088,
+            garmentQaDuration = 6.3766666667)
+    }
+
+    @Test
+    fun garmentQaHomeSquatpulse30() {
+        assertDemoRenders("home-squatpulse30", expectedAngle = 0, expectedMorphPeak = 0.3464322647,
+            garmentQaDuration = 6.4466666667)
+    }
+
+    @Test
+    fun garmentQaHomeSquatpulse30Hold30() {
+        assertDemoRenders("home-squatpulse30-hold30", expectedAngle = 0, expectedMorphPeak = 0.2644041042,
+            garmentQaDuration = 8.4466666667)
+    }
+
+    @Test
+    fun garmentQaHomeSquatpulse30Ecc30() {
+        assertDemoRenders("home-squatpulse30-ecc30", expectedAngle = 0, expectedMorphPeak = 0.2933450088,
+            garmentQaDuration = 7.6133333333)
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(),
+        garmentQaDuration: Double? = null,
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
@@ -2017,7 +2060,9 @@ class MonarcaDemoOnDeviceTest {
         // Test its camera in normal motion, and its storyboard separately.
         val reducedForProbe = expectedAngle == null || MonarcaDemoPosters.find(context, exercise.id) == null
         val morphProbe = expectedMorphPeak?.let {
-            InstrumentationRegistry.getInstrumentation().context.assets.open("native-morph-probe.js")
+            InstrumentationRegistry.getInstrumentation().context.assets.open(
+                if (garmentQaDuration == null) "native-morph-probe.js" else "native-garment-ablation.js"
+            )
                 .bufferedReader().use { reader -> reader.readText().trim() }
         }
         val main = Handler(Looper.getMainLooper())
@@ -2060,13 +2105,16 @@ class MonarcaDemoOnDeviceTest {
                             ) { value ->
                                 if (value == "true" && morphProbe != null && expectedMorphPeak != null) {
                                     val scaleJson = org.json.JSONArray(scaleTargets).toString()
-                                    web.evaluateJavascript("$morphProbe($expectedMorphPeak, $mirrorProbe, $scaleJson)", null)
+                                    val expression = if (garmentQaDuration == null) "$morphProbe($expectedMorphPeak, $mirrorProbe, $scaleJson)"
+                                    else "$morphProbe($expectedMorphPeak, $garmentQaDuration)"
+                                    val resultKey = if (garmentQaDuration == null) "window.__monarcaMorphProbe" else "window.__monarcaGarmentResult"
+                                    web.evaluateJavascript(expression, null)
                                     val probeStart = SystemClock.elapsedRealtime()
                                     fun awaitMorphPixels() {
                                         if (done.count == 0L) return
-                                        web.evaluateJavascript("window.__monarcaMorphProbe") { pixels ->
+                                        web.evaluateJavascript(resultKey) { pixels ->
                                             if ((pixels == "null" || pixels.isNullOrBlank()) &&
-                                                SystemClock.elapsedRealtime() - probeStart < (if (scaleTargets.isEmpty()) 2_500 else 8_000)) {
+                                                SystemClock.elapsedRealtime() - probeStart < (if (garmentQaDuration != null) 12_000 else if (scaleTargets.isEmpty()) 2_500 else 8_000)) {
                                                 main.postDelayed({ awaitMorphPixels() }, 100)
                                             } else {
                                                 val passed = runCatching { org.json.JSONObject(pixels).optBoolean("passed") }
@@ -2093,7 +2141,7 @@ class MonarcaDemoOnDeviceTest {
                 }
                 main.post(poll)
             }
-            val finished = done.await(if (expectedMorphPeak == null) 28L else if (scaleTargets.isEmpty()) 31L else 37L, TimeUnit.SECONDS)
+            val finished = done.await(if (garmentQaDuration != null) 42L else if (expectedMorphPeak == null) 28L else if (scaleTargets.isEmpty()) 31L else 37L, TimeUnit.SECONDS)
             assertTrue("Bundled exercise demo did not render (${status.get()})",
                 finished && status.get() == "rendered")
         }
