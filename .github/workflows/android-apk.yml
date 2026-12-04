@@ -1,15 +1,16 @@
 # Hunter System V43.12 · demostraciones 3D sin conexión y respaldo nativo
-name: Compilar Hunter System Android APK
+name: "Monarca 3D: diagnóstico de respiración (solo debug)"
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [qa/monarca-morph144]
 
 permissions:
   contents: read
 
 jobs:
   demo3d:
-    if: github.ref_name != 'main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/monarca-morph144'
     name: Validar demostraciones offline en Android
     runs-on: ubuntu-latest
     timeout-minutes: 45
