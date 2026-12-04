@@ -9,6 +9,10 @@ import androidx.compose.ui.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
@@ -116,15 +120,30 @@ import kotlin.math.*
 @Composable fun ExerciseDetail(ui:NativeUi,id:String,originalCatalog:Boolean=false){val s=ui.store;val e=(if(originalCatalog)s.catalog.originalExercise(id) else s.catalog.byId[id])?:return;val c=LocalHunter.current;var mirror by remember(id){mutableStateOf(false)}
  var play by remember(id){mutableStateOf(true)}
  var demoPlayable by remember(id){mutableStateOf(false)}
+ var finiteFinished by remember(id){mutableStateOf(false)}
+ var replayRevision by remember(id){mutableStateOf(0)}
+ val isFiniteDemo = e.id in monarcaFiniteDemoIds
  Eyebrow(listOf(e.group,e.category,e.sport).filter{it.isNotBlank()}.joinToString(" · "));Heading(e.name,size=35);HText("${if(e.unit=="sec")"Por tiempo" else "Por repeticiones"}${if(e.sides)" · Cantidad por lado" else ""} · ${if(e.impact)"Con impacto" else "Sin impacto marcado"}",size=16,color=c.muted)
  val archived = s.catalog.archivedInUpdate(e.id)
  if(archived) HNotice("Ficha histórica de consulta. No forma parte de la biblioteca activa ni de las selecciones automáticas.")
  val reviewing = CoreExerciseClips.hasInconsistentInstructions(e)
  if(!reviewing && !e.id.startsWith("elite4120-")) Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-  if(demoPlayable) HButton(if(play)"Pausar demostración" else "Reanudar demostración"){play=!play}
+  if(demoPlayable && !finiteFinished) HButton(if(play)"Pausar demostración" else "Reanudar demostración"){play=!play}
   HButton(if(mirror)"⇄ ESPEJO ✓" else "⇄ ESPEJO"){mirror=!mirror}
  }
- MonarchExerciseStage(e,s.catalog,mirror,height=360,play=play,onPlaybackAvailable={demoPlayable=it})
+ if (isFiniteDemo && demoPlayable && !reviewing) HButton("Repetir desde el inicio",
+  Modifier.semantics {
+   testTagsAsResourceId = true
+   contentDescription = "Repetir desde el inicio"
+  }.testTag("monarcaFiniteReplay")
+ ) {
+  finiteFinished = false
+  play = true
+  replayRevision++
+ }
+ MonarchExerciseStage(e,s.catalog,mirror,height=360,play=play,reset=replayRevision,
+  onPlaybackAvailable={demoPlayable=it},
+  onPlaybackCompleted=if(isFiniteDemo) ({ finished: Boolean -> finiteFinished=finished }) else null)
  if(reviewing || archived) return
  if(e.raw.a("instructions").length()==0&&e.raw.s("steps").isNotBlank())
   HPanel(decor=false,padding=16){Heading("Ejecución",size=25);HText(e.raw.s("steps"),size=17)}

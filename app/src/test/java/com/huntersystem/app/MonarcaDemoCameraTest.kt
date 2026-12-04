@@ -631,6 +631,14 @@ class MonarcaDemoCameraTest {
         }
     }
 
+    @Test fun finiteTravelDoesNotOverrideSiblingOrHistoricCameraRoutes() {
+        val reviewed = listOf("home-walking-lunge23", "home-walking-lunge23-pause23", "home-walking-lunge23-tempo23", "squatstep_short", "new46-toewalk", "new46-heelwalk")
+        val others = listOf("squatstep", "squatstep_easy", "home-walking-lunge23-variant", "new46-toewalk-other")
+        val input = (reviewed + others).joinToString(",") { id -> """ "$id":{"file":"travel.json","clip":"test"} """ }
+        val entries = MonarcaDemoAssets.parse("{$input}")
+        for ((id, entry) in entries) assertEquals(id, if (id in reviewed) 1 else 0, entry.initialAngle)
+    }
+
     @Test fun controlsDoNotOverrideAnOrbitedCamera() {
         val regular = MonarcaDemoAssets.controls(playing = true, mirror = false, rewind = false)
         assertEquals(true, regular.getBoolean("playing"))

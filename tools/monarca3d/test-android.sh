@@ -14,5 +14,5 @@ adb install -r "$apk"
 adb install -r "$test_apk"
 trap 'adb logcat -d > app/build/qa/monarca3d-device.log || true; adb exec-out screencap -p > app/build/qa/monarca3d-device.png || true' EXIT
 probe="${MONARCA_DEMO_TEST_ID:-hs379-scapular}"
-adb shell am instrument -w -r -e monarca_demo_id "$probe" -e class com.huntersystem.app.MonarcaDemoOnDeviceTest,com.huntersystem.app.MonarcaRetiredDemoOnDeviceTest "$device_id.test/androidx.test.runner.AndroidJUnitRunner" | tee app/build/qa/monarca3d-result.txt
-grep -Eq '^OK \(341 tests\)' app/build/qa/monarca3d-result.txt
+adb shell am instrument -w -r -e monarca_demo_id "$probe" -e class com.huntersystem.app.MonarcaDemoOnDeviceTest,com.huntersystem.app.MonarcaRetiredDemoOnDeviceTest,com.huntersystem.app.MonarcaFinitePlaybackOnDeviceTest "$device_id.test/androidx.test.runner.AndroidJUnitRunner" | tee app/build/qa/monarca3d-result.txt
+grep -Eq '^OK \(348 tests\)' app/build/qa/monarca3d-result.txt
