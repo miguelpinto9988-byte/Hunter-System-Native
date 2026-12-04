@@ -716,6 +716,114 @@ class MonarcaDemoOnDeviceTest {
             expectedMorphPeak = 0.396396396, mirrorProbe = true)
     }
 
+    @Test
+    fun rearDumbbellVariant0MirrorUsesExactAnimation() {
+        assertDemoRenders("dblunge", expectedAngle = 1,
+            expectedMorphPeak = 0.486187845, mirrorProbe = true)
+    }
+
+    @Test
+    fun rearDumbbellVariant1MirrorUsesExactAnimation() {
+        assertDemoRenders("dblunge_pause", expectedAngle = 1,
+            expectedMorphPeak = 0.488151659, mirrorProbe = true)
+    }
+
+    @Test
+    fun rearDumbbellVariant2MirrorUsesExactAnimation() {
+        assertDemoRenders("dblunge_slow", expectedAngle = 1,
+            expectedMorphPeak = 0.396396396, mirrorProbe = true)
+    }
+
+    @Test
+    fun curtsyVariant0MirrorUsesExactAnimation() {
+        assertDemoRenders("home-curtsy23", expectedAngle = 0,
+            expectedMorphPeak = 0.486187845, mirrorProbe = true)
+    }
+
+    @Test
+    fun curtsyVariant1MirrorUsesExactAnimation() {
+        assertDemoRenders("home-curtsy23-pause23", expectedAngle = 0,
+            expectedMorphPeak = 0.489626556, mirrorProbe = true)
+    }
+
+    @Test
+    fun curtsyVariant2MirrorUsesExactAnimation() {
+        assertDemoRenders("home-curtsy23-tempo23", expectedAngle = 0,
+            expectedMorphPeak = 0.396396396, mirrorProbe = true)
+    }
+
+    @Test
+    fun lateralDumbbellVariant0MirrorUsesExactAnimation() {
+        assertDemoRenders("dbsidelunge", expectedAngle = 0,
+            expectedMorphPeak = 0.486187845, mirrorProbe = true)
+    }
+
+    @Test
+    fun rackVariant0MirrorUsesExactAnimation() {
+        assertDemoRenders("home-rack-lunge23", expectedAngle = 1,
+            expectedMorphPeak = 0.486187845, mirrorProbe = true)
+    }
+
+    @Test
+    fun rackVariant1MirrorUsesExactAnimation() {
+        assertDemoRenders("home-rack-lunge23-pause23", expectedAngle = 1,
+            expectedMorphPeak = 0.489626556, mirrorProbe = true)
+    }
+
+    @Test
+    fun rackVariant2MirrorUsesExactAnimation() {
+        assertDemoRenders("home-rack-lunge23-tempo23", expectedAngle = 1,
+            expectedMorphPeak = 0.396396396, mirrorProbe = true)
+    }
+
+    @Test
+    fun balanceVariant0FirstSideUsesExactAnimation() {
+        assertDemoRenders("lungeknee", expectedAngle = 1,
+            expectedMorphPeak = 0.404255319, mirrorProbe = false)
+    }
+
+    @Test
+    fun balanceVariant0OtherSideUsesExactAnimation() {
+        assertDemoRenders("lungeknee", expectedAngle = 1,
+            expectedMorphPeak = 0.891682785, mirrorProbe = false)
+    }
+
+    @Test
+    fun squatCombinedVariant0FirstSideUsesExactAnimation() {
+        assertDemoRenders("home-squat-lunge23", expectedAngle = 1,
+            expectedMorphPeak = 0.343151694, mirrorProbe = false)
+    }
+
+    @Test
+    fun squatCombinedVariant0OtherSideUsesExactAnimation() {
+        assertDemoRenders("home-squat-lunge23", expectedAngle = 1,
+            expectedMorphPeak = 0.833578792, mirrorProbe = false)
+    }
+
+    @Test
+    fun squatCombinedVariant1FirstSideUsesExactAnimation() {
+        assertDemoRenders("home-squat-lunge23-pause23", expectedAngle = 1,
+            expectedMorphPeak = 0.351468988, mirrorProbe = false)
+    }
+
+    @Test
+    fun squatCombinedVariant1OtherSideUsesExactAnimation() {
+        assertDemoRenders("home-squat-lunge23-pause23", expectedAngle = 1,
+            expectedMorphPeak = 0.844396083, mirrorProbe = false)
+    }
+
+    @Test
+    fun squatCombinedVariant2FirstSideUsesExactAnimation() {
+        assertDemoRenders("home-squat-lunge23-tempo23", expectedAngle = 1,
+            expectedMorphPeak = 0.325029656, mirrorProbe = false)
+    }
+
+    @Test
+    fun squatCombinedVariant2OtherSideUsesExactAnimation() {
+        assertDemoRenders("home-squat-lunge23-tempo23", expectedAngle = 1,
+            expectedMorphPeak = 0.817319098, mirrorProbe = false)
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(),

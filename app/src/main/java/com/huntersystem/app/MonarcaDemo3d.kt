@@ -92,6 +92,10 @@ internal object MonarcaDemoAssets {
         "home-lunge-front23", "home-lunge-front23-pause23", "home-lunge-front23-tempo23" -> 1
         "home-lungefront30", "home-lungefront30-hold30", "home-lungefront30-ecc30" -> 1
         "home-lungeoffset30", "home-lungeoffset30-hold30", "home-lungeoffset30-ecc30" -> 1
+        "dblunge", "dblunge_pause", "dblunge_slow" -> 1
+        "home-rack-lunge23", "home-rack-lunge23-pause23", "home-rack-lunge23-tempo23" -> 1
+        "lungeknee" -> 1
+        "home-squat-lunge23", "home-squat-lunge23-pause23", "home-squat-lunge23-tempo23" -> 1
         "wall", "wall_pause", "wall_slow" -> 1
         "standingextend", "standingextend_pause", "standingextend_slow",
         "standingcore", "standingcore_pause", "standingcore_slow" -> 1
