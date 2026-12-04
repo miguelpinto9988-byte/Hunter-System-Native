@@ -400,7 +400,7 @@ class MonarcaDemoCameraTest {
             "new46-ballhip_extra" to 0,
             "new46-hip9090lift_extra" to 0,
             "new46-frogrock" to 1,
-            "new46-splitjump" to 0,
+            "new46-splitjump" to 1,
             "home-ham-slide23" to 0,
         )
         val rows = expected.keys.joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
