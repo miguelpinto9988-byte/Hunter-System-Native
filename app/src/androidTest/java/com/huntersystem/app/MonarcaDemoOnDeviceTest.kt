@@ -6,6 +6,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.webkit.WebView
+import android.view.InputDevice
+import android.view.MotionEvent
+import androidx.compose.ui.geometry.Rect
 import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
@@ -2355,33 +2358,47 @@ class MonarcaDemoOnDeviceTest {
             finiteQa = Triple(4.1000000000, 0.00, false))
     }
 
-    private fun replayNodes(packageName: String): List<android.view.accessibility.AccessibilityNodeInfo> {
-        val active = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
-        if (active == null || active.packageName?.toString() != packageName) {
-            throw AssertionError("Expected focused exercise detail from $packageName; saw ${active?.packageName}")
-        }
-        return active.findAccessibilityNodeInfosByText("Repetir desde el inicio")
-            .filter { it.isVisibleToUser && it.text?.toString() == "Repetir desde el inicio" }
-    }
-
-    private fun clickNativeReplay(packageName: String) {
-        val until = SystemClock.elapsedRealtime() + 7_000
+    private fun tapNativeReplay(
+        scenario: ActivityScenario<MainActivity>,
+        replayBounds: AtomicReference<Rect?>,
+        requestedId: String?,
+    ) {
+        val target = AtomicReference<Pair<Float, Float>?>()
+        val deadline = SystemClock.elapsedRealtime() + 5_000
         do {
-            val choices = runCatching { replayNodes(packageName) }.getOrDefault(emptyList())
-            for (item in choices) {
-                var action: android.view.accessibility.AccessibilityNodeInfo? = item
-                repeat(5) {
-                    val node = action
-                    if (node != null && node.isClickable && node.performAction(
-                            android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) {
-                        return
-                    }
-                    action = node?.parent
+            scenario.onActivity { activity ->
+                val b = replayBounds.get()
+                val decor = activity.window.decorView
+                val stage = decor.findViewWithTag<WebView>(MonarcaDemoAssets.VIEW_TAG)
+                if (b != null && b.width >= 32f && b.height >= 32f &&
+                    b.center.x in 1f..(decor.width-1f) && b.center.y in 1f..(decor.height-1f) &&
+                    stage?.title == "monarca-ended" && activity.hasWindowFocus()) {
+                    val screen = IntArray(2)
+                    val window = IntArray(2)
+                    decor.getLocationOnScreen(screen)
+                    decor.getLocationInWindow(window)
+                    target.set((b.center.x + screen[0] - window[0]) to (b.center.y + screen[1] - window[1]))
                 }
             }
-            SystemClock.sleep(130)
-        } while (SystemClock.elapsedRealtime() < until)
-        throw AssertionError("Could not activate native 'Repetir desde el inicio' in the focused detail")
+            if (target.get() != null) break
+            SystemClock.sleep(125)
+        } while (SystemClock.elapsedRealtime() < deadline)
+        val (x, y) = checkNotNull(target.get()) {
+            "Replay must be laid out in the focused finite exercise $requestedId before pointer input: ${replayBounds.get()}"
+        }
+        Log.i("MonarcaDemoOnDeviceTest", "ReplayPointer $requestedId x=$x y=$y bounds=${replayBounds.get()}")
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val down = SystemClock.uptimeMillis()
+        fun send(action: Int) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+            try {
+                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                instrumentation.sendPointerSync(event)
+            } finally { event.recycle() }
+        }
+        send(MotionEvent.ACTION_DOWN)
+        SystemClock.sleep(55)
+        send(MotionEvent.ACTION_UP)
     }
 
     private fun assertDemoRenders(
@@ -2417,6 +2434,7 @@ class MonarcaDemoOnDeviceTest {
         val main = Handler(Looper.getMainLooper())
         val done = CountDownLatch(1)
         val status = AtomicReference("exercise detail was not composed")
+        val replayButtonBounds = AtomicReference<Rect?>()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val ui = NativeUi(store)
@@ -2428,7 +2446,8 @@ class MonarcaDemoOnDeviceTest {
                             MonarchMotionSettings(reducedForProbe, reducedForProbe, false, {})) {
                             val width = if (narrowStage) Modifier.widthIn(max = 344.dp) else Modifier
                             Column(width.fillMaxSize().verticalScroll(rememberScrollState())) {
-                                ExerciseDetail(ui, exercise.id)
+                                ExerciseDetail(ui, exercise.id,
+                                    onReplayBoundsQa = if (finiteQa == null) null else ({ b -> replayButtonBounds.set(b) }))
                             }
                         }
                     }
@@ -2520,7 +2539,7 @@ class MonarcaDemoOnDeviceTest {
             if (finiteQa?.third == true) {
                 val clicked = CountDownLatch(1)
                 val uiResult = AtomicReference<String>()
-                clickNativeReplay(context.packageName)
+                tapNativeReplay(scenario, replayButtonBounds, requestedId)
                 scenario.onActivity { activity ->
                     val web = checkNotNull(activity.window.decorView.findViewWithTag<WebView>(MonarcaDemoAssets.VIEW_TAG))
                     val deadline = SystemClock.elapsedRealtime() + 5_000
@@ -2549,7 +2568,7 @@ class MonarcaDemoOnDeviceTest {
                 Log.i("MonarcaDemoOnDeviceTest", "NativeReplay $requestedId: ${uiResult.get()}")
             } else if (finiteQa != null) {
                 assertTrue("The looping exercise must not expose finite replay",
-                    replayNodes(context.packageName).isEmpty())
+                    replayButtonBounds.get() == null)
             }
         }
     }

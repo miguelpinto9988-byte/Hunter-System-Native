@@ -12,6 +12,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.window.*
 import androidx.lifecycle.*
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -113,7 +116,8 @@ import kotlin.math.*
  }}}
  }
  }}}}
-@Composable fun ExerciseDetail(ui:NativeUi,id:String,originalCatalog:Boolean=false){val s=ui.store;val e=(if(originalCatalog)s.catalog.originalExercise(id) else s.catalog.byId[id])?:return;val c=LocalHunter.current;var mirror by remember(id){mutableStateOf(false)}
+@Composable fun ExerciseDetail(ui:NativeUi,id:String,originalCatalog:Boolean=false,
+ onReplayBoundsQa:((Rect)->Unit)?=null){val s=ui.store;val e=(if(originalCatalog)s.catalog.originalExercise(id) else s.catalog.byId[id])?:return;val c=LocalHunter.current;var mirror by remember(id){mutableStateOf(false)}
  var play by remember(id){mutableStateOf(true)}
  var demoPlayable by remember(id){mutableStateOf(false)}
  var finiteFinished by remember(id){mutableStateOf(false)}
@@ -127,7 +131,10 @@ import kotlin.math.*
   if(demoPlayable && !finiteFinished) HButton(if(play)"Pausar demostración" else "Reanudar demostración"){play=!play}
   HButton(if(mirror)"⇄ ESPEJO ✓" else "⇄ ESPEJO"){mirror=!mirror}
  }
- if (isFiniteDemo && demoPlayable && !reviewing) HButton("Repetir desde el inicio") {
+ val replayModifier = if (onReplayBoundsQa == null) Modifier else Modifier.onGloballyPositioned {
+  onReplayBoundsQa(it.boundsInWindow())
+ }
+ if (isFiniteDemo && demoPlayable && !reviewing) HButton("Repetir desde el inicio", replayModifier) {
   finiteFinished = false
   play = true
   replayRevision++
