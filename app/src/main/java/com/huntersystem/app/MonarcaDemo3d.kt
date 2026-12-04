@@ -70,6 +70,9 @@ internal object MonarcaDemoAssets {
         "seatedreach", "seatedreach_pause", "seatedreach_slow",
         "calfstretch", "calfstretch_short", "calfstretch_easy",
         "new46-chinretract", "new46-walltibia" -> 1
+        "new46-seatedhinge", "new46-wristrock",
+        "elbowmob", "elbowmob_pause", "elbowmob_slow",
+        "supinearms", "supinearms_pause", "supinearms_slow" -> 1
         "wall", "wall_pause", "wall_slow" -> 1
         "standingextend", "standingextend_pause", "standingextend_slow",
         "standingcore", "standingcore_pause", "standingcore_slow" -> 1
