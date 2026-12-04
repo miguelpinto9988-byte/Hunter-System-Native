@@ -3,7 +3,7 @@ set -euo pipefail
 [[ "${GITHUB_REF:-}" == 'refs/heads/qa/monarca-replay-189-254-267-268' ]]
 [[ "${GITHUB_EVENT_NAME:-}" == 'push' ]]
 mkdir -p app/build/qa
-adb shell wm size 480x960
+adb shell wm size 344x960
 adb shell wm density 160
 adb shell svc wifi disable
 adb shell svc data disable

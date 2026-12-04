@@ -20,10 +20,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.Rule
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -31,9 +27,6 @@ import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class MonarcaDemoOnDeviceTest {
-    @get:Rule
-    val replayUi = createEmptyComposeRule()
-
 
     // Run on Android in airplane mode; inspect the in-process WebView rather than
     // waiting for an accessibility tree to become idle while a GL renderer runs.
@@ -2322,44 +2315,73 @@ class MonarcaDemoOnDeviceTest {
 
     @Test
     fun travelQaHomeWalkingLunge23() {
-        assertDemoRenders("home-walking-lunge23", expectedAngle = 1, narrowStage = true,
+        assertDemoRenders("home-walking-lunge23", expectedAngle = 1,
             finiteQa = Triple(8.1333333333, 0.54, true))
     }
 
     @Test
     fun travelQaHomeWalkingLunge23Pause23() {
-        assertDemoRenders("home-walking-lunge23-pause23", expectedAngle = 1, narrowStage = true,
+        assertDemoRenders("home-walking-lunge23-pause23", expectedAngle = 1,
             finiteQa = Triple(12.1333333333, 0.54, true))
     }
 
     @Test
     fun travelQaHomeWalkingLunge23Tempo23() {
-        assertDemoRenders("home-walking-lunge23-tempo23", expectedAngle = 1, narrowStage = true,
+        assertDemoRenders("home-walking-lunge23-tempo23", expectedAngle = 1,
             finiteQa = Triple(10.8666666667, 0.54, true))
     }
 
     @Test
     fun travelQaSquatstepShort() {
-        assertDemoRenders("squatstep_short", expectedAngle = 1, narrowStage = true,
+        assertDemoRenders("squatstep_short", expectedAngle = 1,
             finiteQa = Triple(16.0000000000, 0.00, true))
     }
 
     @Test
     fun travelQaNew46Toewalk() {
-        assertDemoRenders("new46-toewalk", expectedAngle = 1, narrowStage = true,
+        assertDemoRenders("new46-toewalk", expectedAngle = 1,
             finiteQa = Triple(5.4666666667, 0.96, true))
     }
 
     @Test
     fun travelQaNew46Heelwalk() {
-        assertDemoRenders("new46-heelwalk", expectedAngle = 1, narrowStage = true,
+        assertDemoRenders("new46-heelwalk", expectedAngle = 1,
             finiteQa = Triple(5.4666666667, 0.96, true))
     }
 
     @Test
     fun travelQaSquat() {
-        assertDemoRenders("squat", expectedAngle = 0, narrowStage = true,
+        assertDemoRenders("squat", expectedAngle = 0,
             finiteQa = Triple(4.1000000000, 0.00, false))
+    }
+
+    private fun replayNodes(packageName: String): List<android.view.accessibility.AccessibilityNodeInfo> {
+        val active = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow
+        if (active == null || active.packageName?.toString() != packageName) {
+            throw AssertionError("Expected focused exercise detail from $packageName; saw ${active?.packageName}")
+        }
+        return active.findAccessibilityNodeInfosByText("Repetir desde el inicio")
+            .filter { it.isVisibleToUser && it.text?.toString() == "Repetir desde el inicio" }
+    }
+
+    private fun clickNativeReplay(packageName: String) {
+        val until = SystemClock.elapsedRealtime() + 7_000
+        do {
+            val choices = runCatching { replayNodes(packageName) }.getOrDefault(emptyList())
+            for (item in choices) {
+                var action: android.view.accessibility.AccessibilityNodeInfo? = item
+                repeat(5) {
+                    val node = action
+                    if (node != null && node.isClickable && node.performAction(
+                            android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) {
+                        return
+                    }
+                    action = node?.parent
+                }
+            }
+            SystemClock.sleep(130)
+        } while (SystemClock.elapsedRealtime() < until)
+        throw AssertionError("Could not activate native 'Repetir desde el inicio' in the focused detail")
     }
 
     private fun assertDemoRenders(
@@ -2411,12 +2433,15 @@ class MonarcaDemoOnDeviceTest {
                         }
                     }
                 }
+                if (finiteQa != null) {
+                    Log.i("MonarcaDemoOnDeviceTest", "Travel host setContent ${exercise.id}, reduced=$reducedForProbe, width=${activity.window.decorView.width}")
+                }
                 val start = SystemClock.elapsedRealtime()
                 val poll = object : Runnable {
                     override fun run() {
                         if (done.count == 0L) return
                         val web = activity.window.decorView.findViewWithTag<WebView>(MonarcaDemoAssets.VIEW_TAG)
-                        status.set("exercise=${exercise.id}, model=${entry.file}, title=${web?.title}, size=${web?.width}x${web?.height}")
+                        status.set("exercise=${exercise.id}, model=${entry.file}, title=${web?.title}, size=${web?.width}x${web?.height}, focused=${activity.hasWindowFocus()}, contentChildren=${activity.findViewById<android.view.ViewGroup>(android.R.id.content)?.childCount}")
                         if (web?.title == MonarcaDemoAssets.READY_TITLE) {
                             web.evaluateJavascript(
                                 """
@@ -2495,7 +2520,7 @@ class MonarcaDemoOnDeviceTest {
             if (finiteQa?.third == true) {
                 val clicked = CountDownLatch(1)
                 val uiResult = AtomicReference<String>()
-                replayUi.onNodeWithText("Repetir desde el inicio").performClick()
+                clickNativeReplay(context.packageName)
                 scenario.onActivity { activity ->
                     val web = checkNotNull(activity.window.decorView.findViewWithTag<WebView>(MonarcaDemoAssets.VIEW_TAG))
                     val deadline = SystemClock.elapsedRealtime() + 5_000
@@ -2523,7 +2548,8 @@ class MonarcaDemoOnDeviceTest {
                         runCatching { org.json.JSONObject(uiResult.get()).optBoolean("passed") }.getOrDefault(false))
                 Log.i("MonarcaDemoOnDeviceTest", "NativeReplay $requestedId: ${uiResult.get()}")
             } else if (finiteQa != null) {
-                replayUi.onNodeWithText("Repetir desde el inicio").assertDoesNotExist()
+                assertTrue("The looping exercise must not expose finite replay",
+                    replayNodes(context.packageName).isEmpty())
             }
         }
     }
