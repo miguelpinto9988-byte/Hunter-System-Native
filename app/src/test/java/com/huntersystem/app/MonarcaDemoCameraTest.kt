@@ -639,6 +639,42 @@ class MonarcaDemoCameraTest {
         for ((id, entry) in entries) assertEquals(id, if (id in reviewed) 1 else 0, entry.initialAngle)
     }
 
+    @Test fun reviewedStepAndSplitPresetsApplyOnlyToExactVariants() {
+        val expected = mapOf(
+            "home-shrimp23" to 1,
+            "home-shrimp23-pause23" to 1,
+            "home-shrimp23-tempo23" to 1,
+            "new46-sissysquat" to 1,
+            "home-step-lateral23" to 1,
+            "home-step-lateral23-pause23" to 1,
+            "home-step-lateral23-tempo23" to 1,
+            "home-step-cross23" to 1,
+            "home-step-cross23-pause23" to 1,
+            "home-step-cross23-tempo23" to 1,
+            "home-splithigh30" to 1,
+            "home-splithigh30-ecc30" to 1,
+            "home-splithigh30-hold30" to 1,
+            "dbsplit_slow" to 1,
+            "dbsplit_pause" to 1,
+            "dbsplit" to 1,
+            "bulgarian" to 1,
+            "home-shrimp23-other" to 0,
+            "home-step-lateral23-other" to 0,
+            "home-step-cross23-other" to 0,
+            "home-splithigh30-other" to 0,
+            "dbsplit_other" to 0,
+            "bulgarian-other" to 0,
+        )
+        val rows = expected.keys.joinToString(",") { id -> """ "$id":{"file":"same.json","clip":"movement"} """ }
+        val entries = MonarcaDemoAssets.parse("{$rows}")
+        for ((id, angle) in expected) {
+            val entry = entries.getValue(id)
+            assertEquals(id, angle, entry.initialAngle)
+            assertEquals(id, angle.toString(),
+                MonarcaDemoAssets.entryUri(entry, false, false).getQueryParameter("angle"))
+        }
+    }
+
     @Test fun controlsDoNotOverrideAnOrbitedCamera() {
         val regular = MonarcaDemoAssets.controls(playing = true, mirror = false, rewind = false)
         assertEquals(true, regular.getBoolean("playing"))

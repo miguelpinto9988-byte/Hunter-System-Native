@@ -2312,6 +2312,246 @@ class MonarcaDemoOnDeviceTest {
             narrowStage = true)
     }
 
+    @Test
+    fun exactHomeShrimp23InitialSideOffline() {
+        assertDemoRenders("home-shrimp23", expectedAngle = 1, expectedMorphPeak = 0.2181818182)
+    }
+
+    @Test
+    fun exactHomeShrimp23OtherAuthoredSideOffline() {
+        assertDemoRenders("home-shrimp23", expectedAngle = 1, expectedMorphPeak = 0.7181818182)
+    }
+
+    @Test
+    fun exactHomeShrimp23Pause23InitialSideOffline() {
+        assertDemoRenders("home-shrimp23-pause23", expectedAngle = 1, expectedMorphPeak = 0.1939102564)
+    }
+
+    @Test
+    fun exactHomeShrimp23Pause23OtherAuthoredSideOffline() {
+        assertDemoRenders("home-shrimp23-pause23", expectedAngle = 1, expectedMorphPeak = 0.6939102564)
+    }
+
+    @Test
+    fun exactHomeShrimp23Tempo23InitialSideOffline() {
+        assertDemoRenders("home-shrimp23-tempo23", expectedAngle = 1, expectedMorphPeak = 0.1477794793)
+    }
+
+    @Test
+    fun exactHomeShrimp23Tempo23OtherAuthoredSideOffline() {
+        assertDemoRenders("home-shrimp23-tempo23", expectedAngle = 1, expectedMorphPeak = 0.6477794793)
+    }
+
+    @Test
+    fun exactNew46SissysquatInitialSideOffline() {
+        assertDemoRenders("new46-sissysquat", expectedAngle = 1, expectedMorphPeak = 0.4282442748)
+    }
+
+    @Test
+    fun exactNew46SissysquatReturnOffline() {
+        assertDemoRenders("new46-sissysquat", expectedAngle = 1, expectedMorphPeak = 0.6366412214)
+    }
+
+    @Test
+    fun exactHomeStepLateral23InitialSideOffline() {
+        assertDemoRenders("home-step-lateral23", expectedAngle = 1, expectedMorphPeak = 0.5011764706)
+    }
+
+    @Test
+    fun exactHomeStepLateral23MirroredSideOffline() {
+        assertDemoRenders("home-step-lateral23", expectedAngle = 1, expectedMorphPeak = 0.5011764706, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactHomeStepLateral23Pause23InitialSideOffline() {
+        assertDemoRenders("home-step-lateral23-pause23", expectedAngle = 1, expectedMorphPeak = 0.4415823365)
+    }
+
+    @Test
+    fun exactHomeStepLateral23Pause23MirroredSideOffline() {
+        assertDemoRenders("home-step-lateral23-pause23", expectedAngle = 1, expectedMorphPeak = 0.4415823365, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactHomeStepLateral23Tempo23InitialSideOffline() {
+        assertDemoRenders("home-step-lateral23-tempo23", expectedAngle = 1, expectedMorphPeak = 0.3704347824)
+    }
+
+    @Test
+    fun exactHomeStepLateral23Tempo23MirroredSideOffline() {
+        assertDemoRenders("home-step-lateral23-tempo23", expectedAngle = 1, expectedMorphPeak = 0.3704347824, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactHomeStepCross23InitialSideOffline() {
+        assertDemoRenders("home-step-cross23", expectedAngle = 1, expectedMorphPeak = 0.5011764706)
+    }
+
+    @Test
+    fun exactHomeStepCross23MirroredSideOffline() {
+        assertDemoRenders("home-step-cross23", expectedAngle = 1, expectedMorphPeak = 0.5011764706, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactHomeStepCross23Pause23InitialSideOffline() {
+        assertDemoRenders("home-step-cross23-pause23", expectedAngle = 1, expectedMorphPeak = 0.4415823365)
+    }
+
+    @Test
+    fun exactHomeStepCross23Pause23MirroredSideOffline() {
+        assertDemoRenders("home-step-cross23-pause23", expectedAngle = 1, expectedMorphPeak = 0.4415823365, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactHomeStepCross23Tempo23InitialSideOffline() {
+        assertDemoRenders("home-step-cross23-tempo23", expectedAngle = 1, expectedMorphPeak = 0.3704347824)
+    }
+
+    @Test
+    fun exactHomeStepCross23Tempo23MirroredSideOffline() {
+        assertDemoRenders("home-step-cross23-tempo23", expectedAngle = 1, expectedMorphPeak = 0.3704347824, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactHomeSplithigh30InitialSideOffline() {
+        assertDemoRenders("home-splithigh30", expectedAngle = 1, expectedMorphPeak = 0.3652941176)
+    }
+
+    @Test
+    fun exactHomeSplithigh30MirroredSideOffline() {
+        assertDemoRenders("home-splithigh30", expectedAngle = 1, expectedMorphPeak = 0.3652941176, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactHomeSplithigh30Ecc30InitialSideOffline() {
+        assertDemoRenders("home-splithigh30-ecc30", expectedAngle = 1, expectedMorphPeak = 0.2802346569)
+    }
+
+    @Test
+    fun exactHomeSplithigh30Ecc30MirroredSideOffline() {
+        assertDemoRenders("home-splithigh30-ecc30", expectedAngle = 1, expectedMorphPeak = 0.2802346569, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactHomeSplithigh30Hold30InitialSideOffline() {
+        assertDemoRenders("home-splithigh30-hold30", expectedAngle = 1, expectedMorphPeak = 0.3478066247)
+    }
+
+    @Test
+    fun exactHomeSplithigh30Hold30MirroredSideOffline() {
+        assertDemoRenders("home-splithigh30-hold30", expectedAngle = 1, expectedMorphPeak = 0.3478066247, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactDbsplitSlowInitialSideOffline() {
+        assertDemoRenders("dbsplit_slow", expectedAngle = 1, expectedMorphPeak = 0.2802346569)
+    }
+
+    @Test
+    fun exactDbsplitSlowMirroredSideOffline() {
+        assertDemoRenders("dbsplit_slow", expectedAngle = 1, expectedMorphPeak = 0.2802346569, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactDbsplitPauseInitialSideOffline() {
+        assertDemoRenders("dbsplit_pause", expectedAngle = 1, expectedMorphPeak = 0.2894999999)
+    }
+
+    @Test
+    fun exactDbsplitPauseMirroredSideOffline() {
+        assertDemoRenders("dbsplit_pause", expectedAngle = 1, expectedMorphPeak = 0.2894999999, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactDbsplitInitialSideOffline() {
+        assertDemoRenders("dbsplit", expectedAngle = 1, expectedMorphPeak = 0.3652941174)
+    }
+
+    @Test
+    fun exactDbsplitMirroredSideOffline() {
+        assertDemoRenders("dbsplit", expectedAngle = 1, expectedMorphPeak = 0.3652941174, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactBulgarianInitialSideOffline() {
+        assertDemoRenders("bulgarian", expectedAngle = 1, expectedMorphPeak = 0.3652941176)
+    }
+
+    @Test
+    fun exactBulgarianMirroredSideOffline() {
+        assertDemoRenders("bulgarian", expectedAngle = 1, expectedMorphPeak = 0.3652941176, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactStepAndSplitSupportsStayStaticAndWeightsFollowRig() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val cases = mapOf(
+            "home-shrimp23" to listOf(Triple("Apoyo fijo", 5, false)),
+            "home-shrimp23-pause23" to listOf(Triple("Apoyo fijo", 5, false)),
+            "home-shrimp23-tempo23" to listOf(Triple("Apoyo fijo", 5, false)),
+            "new46-sissysquat" to listOf(Triple("Apoyo fijo", 3, false)),
+            "home-step-lateral23" to listOf(Triple("Plataforma", 7, false)),
+            "home-step-lateral23-pause23" to listOf(Triple("Plataforma", 7, false)),
+            "home-step-lateral23-tempo23" to listOf(Triple("Plataforma", 7, false)),
+            "home-step-cross23" to listOf(Triple("Plataforma", 7, false)),
+            "home-step-cross23-pause23" to listOf(Triple("Plataforma", 7, false)),
+            "home-step-cross23-tempo23" to listOf(Triple("Plataforma", 7, false)),
+            "home-splithigh30" to listOf(Triple("Plataforma", 7, false), Triple("Mancuerna", 2, true)),
+            "home-splithigh30-ecc30" to listOf(Triple("Plataforma", 7, false), Triple("Mancuerna", 2, true)),
+            "home-splithigh30-hold30" to listOf(Triple("Plataforma", 7, false), Triple("Mancuerna", 2, true)),
+            "dbsplit_slow" to listOf(Triple("Mancuerna", 2, true)),
+            "dbsplit_pause" to listOf(Triple("Mancuerna", 2, true)),
+            "dbsplit" to listOf(Triple("Mancuerna", 2, true)),
+            "bulgarian" to listOf(Triple("Banco", 5, false), Triple("Contrapeso", 5, true)),
+        )
+        for ((id, props) in cases) {
+            val entry = checkNotNull(MonarcaDemoAssets.find(context, id))
+            val descriptor = context.assets.open("monarca3d/models/${entry.file}").bufferedReader()
+                .use { org.json.JSONObject(it.readText()) }
+            val scene = org.json.JSONObject(descriptor.getString("json"))
+            val nodes = scene.getJSONArray("nodes")
+            val meshes = scene.getJSONArray("meshes")
+            val animations = scene.getJSONArray("animations")
+            val clip = (0 until animations.length()).map(animations::getJSONObject)
+                .single { it.getString("name") == entry.clip }
+            val channels = clip.getJSONArray("channels")
+            val targets = (0 until channels.length()).map {
+                channels.getJSONObject(it).getJSONObject("target")
+            }
+            val root = (0 until nodes.length()).single { nodes.getJSONObject(it).optString("name") == "root" }
+            assertTrue("Root translation for $id", targets.any {
+                it.optInt("node", -1) == root && it.optString("path") == "translation"
+            })
+            for ((prefix, count, skinned) in props) {
+                val gear = (0 until nodes.length()).filter {
+                    val node = nodes.getJSONObject(it)
+                    node.has("mesh") && node.optString("name").startsWith(prefix)
+                }.toMutableSet()
+                assertEquals("$id $prefix mesh count", count, gear.size)
+                for (i in gear) {
+                    val node = nodes.getJSONObject(i)
+                    assertEquals("$id $prefix rig attachment", skinned, node.has("skin"))
+                    val primitives = meshes.getJSONObject(node.getInt("mesh")).getJSONArray("primitives")
+                    for (j in 0 until primitives.length()) {
+                        val attrib = primitives.getJSONObject(j).getJSONObject("attributes")
+                        assertEquals("$id $prefix joints", skinned, attrib.has("JOINTS_0"))
+                        assertEquals("$id $prefix weights", skinned, attrib.has("WEIGHTS_0"))
+                    }
+                }
+                if (!skinned) {
+                    while (true) {
+                        val parents = (0 until nodes.length()).filter {
+                            val children = nodes.getJSONObject(it).optJSONArray("children")
+                            children != null && (0 until children.length()).any { j -> children.getInt(j) in gear }
+                        }
+                        if (!gear.addAll(parents)) break
+                    }
+                }
+                assertTrue("$id $prefix has no independent motion", targets.none { it.optInt("node", -1) in gear })
+            }
+        }
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
