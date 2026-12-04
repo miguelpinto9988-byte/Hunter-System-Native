@@ -618,6 +618,19 @@ class MonarcaDemoCameraTest {
         }
     }
 
+    @Test fun independentBarAndDumbbellCamerasAreExactAndScoped() {
+        val ids = listOf("dbsumo", "dbsumo_pause", "dbsumo_slow", "new46-overheadsquat")
+        val other = listOf("dbsumo-extra", "new46-overheadsquat-extra", "new46-spanishsquat")
+        val rows = (ids+other).joinToString(",") { id -> """ "$id":{"file":"same.json","clip":"movement"} """ }
+        val entries = MonarcaDemoAssets.parse("{$rows}")
+        for ((id, entry) in entries) {
+            val angle = if (id in ids) 1 else 0
+            assertEquals(id, angle, entry.initialAngle)
+            assertEquals(id, angle.toString(),
+                MonarcaDemoAssets.entryUri(entry, false, false).getQueryParameter("angle"))
+        }
+    }
+
     @Test fun controlsDoNotOverrideAnOrbitedCamera() {
         val regular = MonarcaDemoAssets.controls(playing = true, mirror = false, rewind = false)
         assertEquals(true, regular.getBoolean("playing"))

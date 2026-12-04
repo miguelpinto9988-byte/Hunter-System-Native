@@ -1,5 +1,7 @@
 package com.huntersystem.app
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.dp
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -2270,9 +2272,49 @@ class MonarcaDemoOnDeviceTest {
         }
     }
 
+    @Test
+    fun exactDbsumoKeepsLoadContactOnNarrowNativeStage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        MonarcaMovingPropAssetAssertions.assertContacts(context, "dbsumo",
+            "d2a2ca29aa2c87d2b257b96c4580e3c648f0abbc27032743225fa68ddbef65f3",
+            "fc548a7f2ffabdfb63e3883ccc0972a794db4a4a49176f9a41a85517eebccb92", bottom = 2.0666666667, expectedDuration = 4.0666666667)
+        assertDemoRenders("dbsumo", expectedAngle = 1, expectedMorphPeak = 0.5081967213,
+            narrowStage = true)
+    }
+
+    @Test
+    fun exactDbsumoPauseKeepsLoadContactOnNarrowNativeStage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        MonarcaMovingPropAssetAssertions.assertContacts(context, "dbsumo_pause",
+            "d2a2ca29aa2c87d2b257b96c4580e3c648f0abbc27032743225fa68ddbef65f3",
+            "7b0b8838f7527b3f9d36b33465d7353b1db01a5fe9f9aca19944a346a78aa8b3", bottom = 3.0666666667, expectedDuration = 5.0666666667)
+        assertDemoRenders("dbsumo_pause", expectedAngle = 1, expectedMorphPeak = 0.6052631579,
+            narrowStage = true)
+    }
+
+    @Test
+    fun exactDbsumoSlowKeepsLoadContactOnNarrowNativeStage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        MonarcaMovingPropAssetAssertions.assertContacts(context, "dbsumo_slow",
+            "d2a2ca29aa2c87d2b257b96c4580e3c648f0abbc27032743225fa68ddbef65f3",
+            "fc548a7f2ffabdfb63e3883ccc0972a794db4a4a49176f9a41a85517eebccb92", bottom = 2.0666666667, expectedDuration = 5.3666666667)
+        assertDemoRenders("dbsumo_slow", expectedAngle = 1, expectedMorphPeak = 0.3850931677,
+            narrowStage = true)
+    }
+
+    @Test
+    fun exactNew46OverheadsquatKeepsLoadContactOnNarrowNativeStage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        MonarcaMovingPropAssetAssertions.assertContacts(context, "new46-overheadsquat",
+            "8937ab553a68aa2d31693e4e35e5e715c14f159be22dd1e9484729eb98e0cb98",
+            "3a33808b7971607543a4ee094c9b175566c7194c55f9d1f1432fccde7b22d69c", bottom = 2.0666666667, expectedDuration = 4.0666666667)
+        assertDemoRenders("new46-overheadsquat", expectedAngle = 1, expectedMorphPeak = 0.5081967213,
+            narrowStage = true)
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
-        scaleTargets: List<String> = emptyList(),
+        scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
@@ -2308,7 +2350,8 @@ class MonarcaDemoOnDeviceTest {
                     HunterTheme(store) {
                         CompositionLocalProvider(LocalMonarchMotion provides
                             MonarchMotionSettings(reducedForProbe, reducedForProbe, false, {})) {
-                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                            val width = if (narrowStage) Modifier.widthIn(max = 344.dp) else Modifier
+                            Column(width.fillMaxSize().verticalScroll(rememberScrollState())) {
                                 ExerciseDetail(ui, exercise.id)
                             }
                         }
@@ -2330,7 +2373,8 @@ class MonarcaDemoOnDeviceTest {
                                     query.get('file') === ${org.json.JSONObject.quote(entry.file)} &&
                                     query.get('clip') === ${org.json.JSONObject.quote(entry.clip)} &&
                                     query.get('angle') === '${angle}' &&
-                                    canvas != null && canvas.width > 0 && canvas.height > 0;
+                                    canvas != null && canvas.width > 0 && canvas.height > 0 &&
+                                    (!${narrowStage} || (canvas.width >= 302 && canvas.width <= 344));
                                 })()
                                 """.trimIndent()
                             ) { value ->
