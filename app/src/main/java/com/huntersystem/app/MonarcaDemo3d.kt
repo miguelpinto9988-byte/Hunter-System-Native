@@ -89,6 +89,9 @@ internal object MonarcaDemoAssets {
         "new46-wristdeviation" -> 2
         "new46-doorpec" -> 3
         "new46-bandplantar", "new46-ankleinvert", "new46-ankleevert" -> 2
+        "home-lunge-front23", "home-lunge-front23-pause23", "home-lunge-front23-tempo23" -> 1
+        "home-lungefront30", "home-lungefront30-hold30", "home-lungefront30-ecc30" -> 1
+        "home-lungeoffset30", "home-lungeoffset30-hold30", "home-lungeoffset30-ecc30" -> 1
         "wall", "wall_pause", "wall_slow" -> 1
         "standingextend", "standingextend_pause", "standingextend_slow",
         "standingcore", "standingcore_pause", "standingcore_slow" -> 1

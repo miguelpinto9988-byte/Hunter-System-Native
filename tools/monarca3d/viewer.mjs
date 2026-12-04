@@ -11,6 +11,8 @@ const wristCloseup = filename === "muneca-mancuerna-apoyo-94dfffb81355.json" && 
 const wristDeviationCloseup = filename === "desviacion-muneca-palanca-40ce4f44423d.json" && clipName === "Desviación radial y cubital con carga ligera";
 const restrictedDetails = {"new46-doorpec": ["estiramiento-pectoral-marco-16f419ba55ee.json", "Estiramiento pectoral en marco con codo a 90 grados"], "new46-bandplantar": ["flexion-plantar-banda-46a869f9c10b.json", "Flexión plantar sentado contra banda"], "new46-ankleinvert": ["inversion-tobillo-banda-2926e54d8f0c.json", "Inversión de tobillo contra banda"], "new46-ankleevert": ["eversion-tobillo-banda-5f01ec1c13b1.json", "Eversión de tobillo contra banda"]};
 const detailId=Object.keys(restrictedDetails).find(k=>restrictedDetails[k][0]===filename && restrictedDetails[k][1]===clipName);
+const lungeObliqueClips = {"zancada-frontal-ritmos-de47a2380424.json": ["Zancada hacia delante", "Zancada hacia delante · con pausa de dos segundos", "Zancada hacia delante · con retorno de tres segundos"], "zancada-frontal-mancuernas-5f54ef75b282.json": ["Zancada al frente con mancuernas", "Zancada al frente con mancuernas · pausa de dos segundos", "Zancada al frente con mancuernas · retorno de tres segundos"], "zancada-posterior-carga-asimetrica-9ba96dc5d23b.json": ["Zancada atrás con mancuerna en un lado", "Zancada atrás con mancuerna en un lado · pausa de dos segundos", "Zancada atrás con mancuerna en un lado · retorno de tres segundos"]};
+const lungeOblique = Object.prototype.hasOwnProperty.call(lungeObliqueClips,filename) && lungeObliqueClips[filename].includes(clipName);
 const safeHash = /^[a-f0-9]{64}$/;
 const startupAngle = q.getAll('angle');
 const initialAngle = startupAngle.length === 1 && startupAngle[0].length === 1 && /^[0-3]$/.test(startupAngle[0]) ? Number(startupAngle[0]) : 0;
@@ -77,7 +79,7 @@ function steer(angle) {
     return;
   }
   const vectors=[[.12,.22,1],[1,.19,.08],[.12,1,.16],[.10,.21,-1]];
-  const a=vectors[angle]||vectors[0];
+  const a=lungeOblique && angle===1?[.78,.18,.76]:(vectors[angle]||vectors[0]);
   camera.position.copy(origin).addScaledVector(new THREE.Vector3(...a).normalize(),radius);
   controls.target.copy(origin);controls.update();
 }

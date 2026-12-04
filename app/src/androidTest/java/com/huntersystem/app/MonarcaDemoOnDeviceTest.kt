@@ -644,6 +644,78 @@ class MonarcaDemoOnDeviceTest {
             mirrorProbe = true, scaleTargets = listOf("Tracción elástica"))
     }
 
+    @Test
+    fun lateralungeLungeVariant0MirrorsExactMotion() {
+        assertDemoRenders("lateralunge", expectedAngle = 0,
+            expectedMorphPeak = 0.486187845, mirrorProbe = true)
+    }
+
+    @Test
+    fun lateralungeLungeVariant1MirrorsExactMotion() {
+        assertDemoRenders("lateralunge_pause", expectedAngle = 0,
+            expectedMorphPeak = 0.488151659, mirrorProbe = true)
+    }
+
+    @Test
+    fun lateralungeLungeVariant2MirrorsExactMotion() {
+        assertDemoRenders("lateralunge_slow", expectedAngle = 0,
+            expectedMorphPeak = 0.396396396, mirrorProbe = true)
+    }
+
+    @Test
+    fun frontLungeVariant0MirrorsExactMotion() {
+        assertDemoRenders("home-lunge-front23", expectedAngle = 1,
+            expectedMorphPeak = 0.486187845, mirrorProbe = true)
+    }
+
+    @Test
+    fun frontLungeVariant1MirrorsExactMotion() {
+        assertDemoRenders("home-lunge-front23-pause23", expectedAngle = 1,
+            expectedMorphPeak = 0.489626556, mirrorProbe = true)
+    }
+
+    @Test
+    fun frontLungeVariant2MirrorsExactMotion() {
+        assertDemoRenders("home-lunge-front23-tempo23", expectedAngle = 1,
+            expectedMorphPeak = 0.396396396, mirrorProbe = true)
+    }
+
+    @Test
+    fun dumbbellLungeVariant0MirrorsExactMotion() {
+        assertDemoRenders("home-lungefront30", expectedAngle = 1,
+            expectedMorphPeak = 0.486187845, mirrorProbe = true)
+    }
+
+    @Test
+    fun dumbbellLungeVariant1MirrorsExactMotion() {
+        assertDemoRenders("home-lungefront30-hold30", expectedAngle = 1,
+            expectedMorphPeak = 0.489626556, mirrorProbe = true)
+    }
+
+    @Test
+    fun dumbbellLungeVariant2MirrorsExactMotion() {
+        assertDemoRenders("home-lungefront30-ecc30", expectedAngle = 1,
+            expectedMorphPeak = 0.396396396, mirrorProbe = true)
+    }
+
+    @Test
+    fun offsetLungeVariant0MirrorsExactMotion() {
+        assertDemoRenders("home-lungeoffset30", expectedAngle = 1,
+            expectedMorphPeak = 0.486187845, mirrorProbe = true)
+    }
+
+    @Test
+    fun offsetLungeVariant1MirrorsExactMotion() {
+        assertDemoRenders("home-lungeoffset30-hold30", expectedAngle = 1,
+            expectedMorphPeak = 0.489626556, mirrorProbe = true)
+    }
+
+    @Test
+    fun offsetLungeVariant2MirrorsExactMotion() {
+        assertDemoRenders("home-lungeoffset30-ecc30", expectedAngle = 1,
+            expectedMorphPeak = 0.396396396, mirrorProbe = true)
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(),
