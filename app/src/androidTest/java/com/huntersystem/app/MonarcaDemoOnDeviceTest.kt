@@ -453,7 +453,24 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("supinearms", expectedAngle = 1)
     }
 
-    private fun assertDemoRenders(requestedId: String?, expectedAngle: Int? = null) {
+    @Test
+    fun breathingRendersActualTorsoMorph() {
+        assertDemoRenders("breathing", expectedAngle = 1, expectedMorphPeak = 0.214024492793)
+    }
+
+    @Test
+    fun breathingShortRendersActualTorsoMorph() {
+        assertDemoRenders("breathing_short", expectedAngle = 1, expectedMorphPeak = 0.114345833627)
+    }
+
+    @Test
+    fun breathingEasyRendersActualTorsoMorph() {
+        assertDemoRenders("breathing_easy", expectedAngle = 1, expectedMorphPeak = 0.215260619829)
+    }
+
+    private fun assertDemoRenders(
+        requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null,
+    ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
             .use { MonarcaDemoAssets.parse(it.readText()) }
@@ -472,6 +489,10 @@ class MonarcaDemoOnDeviceTest {
         // A retired fixture intentionally uses a native storyboard with reduced motion.
         // Test its camera in normal motion, and its storyboard separately.
         val reducedForProbe = expectedAngle == null || MonarcaDemoPosters.find(context, exercise.id) == null
+        val morphProbe = expectedMorphPeak?.let {
+            InstrumentationRegistry.getInstrumentation().context.assets.open("native-morph-probe.js")
+                .bufferedReader().use { reader -> reader.readText().trim() }
+        }
         val main = Handler(Looper.getMainLooper())
         val done = CountDownLatch(1)
         val status = AtomicReference("exercise detail was not composed")
@@ -510,6 +531,27 @@ class MonarcaDemoOnDeviceTest {
                                 })()
                                 """.trimIndent()
                             ) { value ->
+                                if (value == "true" && morphProbe != null && expectedMorphPeak != null) {
+                                    web.evaluateJavascript("$morphProbe($expectedMorphPeak)", null)
+                                    val probeStart = SystemClock.elapsedRealtime()
+                                    fun awaitMorphPixels() {
+                                        if (done.count == 0L) return
+                                        web.evaluateJavascript("window.__monarcaMorphProbe") { pixels ->
+                                            if ((pixels == "null" || pixels.isNullOrBlank()) &&
+                                                SystemClock.elapsedRealtime() - probeStart < 2_500) {
+                                                main.postDelayed({ awaitMorphPixels() }, 100)
+                                            } else {
+                                                val passed = runCatching { org.json.JSONObject(pixels).optBoolean("passed") }
+                                                    .getOrDefault(false)
+                                                status.set(if (passed) "rendered" else "morph pixel probe: $pixels")
+                                                Log.i("MonarcaDemoOnDeviceTest", "Morph ${exercise.id}, model=${entry.file}, angle=$angle: $pixels")
+                                                done.countDown()
+                                            }
+                                        }
+                                    }
+                                    main.postDelayed({ awaitMorphPixels() }, 120)
+                                    return@evaluateJavascript
+                                }
                                 if (value == "true") {
                                     Log.i("MonarcaDemoOnDeviceTest", "Rendered ${exercise.id}, model=${entry.file}, angle=$angle")
                                 }
@@ -523,7 +565,7 @@ class MonarcaDemoOnDeviceTest {
                 }
                 main.post(poll)
             }
-            val finished = done.await(28, TimeUnit.SECONDS)
+            val finished = done.await(if (expectedMorphPeak == null) 28L else 31L, TimeUnit.SECONDS)
             assertTrue("Bundled exercise demo did not render (${status.get()})",
                 finished && status.get() == "rendered")
         }

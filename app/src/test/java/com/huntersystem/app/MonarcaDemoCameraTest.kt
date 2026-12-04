@@ -178,9 +178,9 @@ class MonarcaDemoCameraTest {
             "new46-ballsqueeze" to 0,
             "elbowmob_extra" to 0,
             "supinearms_extra" to 0,
-            "breathing" to 0,
-            "breathing_short" to 0,
-            "breathing_easy" to 0
+            "breathing" to 1,
+            "breathing_short" to 1,
+            "breathing_easy" to 1
         )
         val rows = expected.keys.joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
         val entries = MonarcaDemoAssets.parse("{$rows}")
