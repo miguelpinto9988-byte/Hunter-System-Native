@@ -63,13 +63,11 @@ jobs:
             test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            TEST=com.huntersystem.app.MonarcaFinitePlaybackOnDeviceTest
-            INSTR=com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner
-            adb shell am instrument -w -r -e class "$TEST#twoShortLateralCyclesStopAndReplay" "$INSTR" > app/build/qa/first-result.txt
+            adb shell am instrument -w -r -e class "com.huntersystem.app.MonarcaFinitePlaybackOnDeviceTest#twoShortLateralCyclesStopAndReplay" "com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner" > app/build/qa/first-result.txt
             adb logcat -d > app/build/qa/first-logcat.txt
             adb shell am force-stop com.huntersystem.app.progressqa
             adb logcat -c
-            adb shell am instrument -w -r -e class "$TEST" "$INSTR" > app/build/qa/class-result.txt
+            adb shell am instrument -w -r -e class "com.huntersystem.app.MonarcaFinitePlaybackOnDeviceTest" "com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner" > app/build/qa/class-result.txt
             adb logcat -d > app/build/qa/class-logcat.txt
             grep -Eq '^OK \(1 test\)' app/build/qa/first-result.txt
             grep -Eq '^OK \(7 tests\)' app/build/qa/class-result.txt
