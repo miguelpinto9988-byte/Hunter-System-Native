@@ -23,6 +23,8 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.util.WeakHashMap
 
+internal val monarcaFiniteDemoIds = setOf("home-walking-lunge23", "home-walking-lunge23-pause23", "home-walking-lunge23-tempo23", "squatstep_short", "new46-toewalk", "new46-heelwalk")
+
 internal data class MonarcaDemoEntry(val file: String, val clip: String, val initialAngle: Int = 0) {
     init { require(initialAngle in 0..3) }
 }
@@ -58,6 +60,7 @@ internal object MonarcaDemoAssets {
     // Exact IDs only: the wall or apparatus obstructs these clips in the default view.
     // Add other IDs only after checking the alternate view for their exact packed clips.
     private fun preferredInitialAngle(id: String): Int = when (id) {
+        "home-walking-lunge23", "home-walking-lunge23-pause23", "home-walking-lunge23-tempo23", "squatstep_short", "new46-toewalk", "new46-heelwalk" -> 1
         "dbsumo", "dbsumo_pause", "dbsumo_slow", "new46-overheadsquat" -> 1
         "single-squat19", "elite4120-pistol", "home-pistol-db23", "home-pistol-db23-pause23", "home-pistol-db23-tempo23", "home-pistol-box23", "home-pistol-box23-pause23", "home-pistol-box23-tempo23", "home-skater-squat23", "home-skater-squat23-pause23", "home-skater-squat23-tempo23" -> 1
         "home-cyclistdb30", "home-cyclistdb30-hold30", "home-cyclistdb30-ecc30", "gym-back-bb23", "gym-back-bb23-pause23", "gym-back-bb23-tempo23", "gym-box-bb23", "gym-box-bb23-pause23", "gym-box-bb23-tempo23", "gym-front-bb23", "gym-front-bb23-pause23", "gym-front-bb23-tempo23", "new46-zercher", "new46-deepshift" -> 1
@@ -202,9 +205,10 @@ private class LocalDemoView(context: Context) : WebView(context) {
 @Composable
 internal fun MonarcaDemo3d(
     entry: MonarcaDemoEntry, playing: Boolean, mirror: Boolean, reset: Int,
-    modifier: Modifier = Modifier, onUnavailable: () -> Unit
+    modifier: Modifier = Modifier, onCompletion: ((Boolean) -> Unit)? = null, onUnavailable: () -> Unit
 ) = key(entry) {
     val state = remember { mutableStateOf(0) }
+    val latestCompletion = androidx.compose.runtime.rememberUpdatedState(onCompletion)
     LaunchedEffect(entry) {
         delay(15_000)
         if (state.value == 0) {
@@ -280,9 +284,13 @@ internal fun MonarcaDemo3d(
                     }
 
                     override fun onReceivedTitle(view: WebView, title: String?) {
-                        if (state.value < 0 || (state.value == 1 && title != "monarca-error")) return
+                        if (state.value < 0) return
                         when (title) {
+                            "monarca-ended" -> {
+                                if (state.value == 1) latestCompletion.value?.invoke(true)
+                            }
                             MonarcaDemoAssets.READY_TITLE -> {
+                                latestCompletion.value?.invoke(false)
                                 if (state.value == 1) return
                                 Log.i(MonarcaDemoAssets.VIEW_TAG, "rendered ${entry.file}")
                                 view.contentDescription = "Demostración 3D lista"

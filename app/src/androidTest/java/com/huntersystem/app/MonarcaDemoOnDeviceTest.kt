@@ -20,6 +20,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Rule
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -27,6 +31,10 @@ import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class MonarcaDemoOnDeviceTest {
+    @get:Rule
+    val replayUi = createEmptyComposeRule()
+
+
     // Run on Android in airplane mode; inspect the in-process WebView rather than
     // waiting for an accessibility tree to become idle while a GL renderer runs.
     @Test
@@ -2312,9 +2320,51 @@ class MonarcaDemoOnDeviceTest {
             narrowStage = true)
     }
 
+    @Test
+    fun travelQaHomeWalkingLunge23() {
+        assertDemoRenders("home-walking-lunge23", expectedAngle = 1, narrowStage = true,
+            finiteQa = Triple(8.1333333333, 0.54, true))
+    }
+
+    @Test
+    fun travelQaHomeWalkingLunge23Pause23() {
+        assertDemoRenders("home-walking-lunge23-pause23", expectedAngle = 1, narrowStage = true,
+            finiteQa = Triple(12.1333333333, 0.54, true))
+    }
+
+    @Test
+    fun travelQaHomeWalkingLunge23Tempo23() {
+        assertDemoRenders("home-walking-lunge23-tempo23", expectedAngle = 1, narrowStage = true,
+            finiteQa = Triple(10.8666666667, 0.54, true))
+    }
+
+    @Test
+    fun travelQaSquatstepShort() {
+        assertDemoRenders("squatstep_short", expectedAngle = 1, narrowStage = true,
+            finiteQa = Triple(16.0000000000, 0.00, true))
+    }
+
+    @Test
+    fun travelQaNew46Toewalk() {
+        assertDemoRenders("new46-toewalk", expectedAngle = 1, narrowStage = true,
+            finiteQa = Triple(5.4666666667, 0.96, true))
+    }
+
+    @Test
+    fun travelQaNew46Heelwalk() {
+        assertDemoRenders("new46-heelwalk", expectedAngle = 1, narrowStage = true,
+            finiteQa = Triple(5.4666666667, 0.96, true))
+    }
+
+    @Test
+    fun travelQaSquat() {
+        assertDemoRenders("squat", expectedAngle = 0, narrowStage = true,
+            finiteQa = Triple(4.1000000000, 0.00, false))
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
-        scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
+        scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false, finiteQa: Triple<Double, Double, Boolean>? = null,
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
@@ -2333,9 +2383,13 @@ class MonarcaDemoOnDeviceTest {
         assertEquals("Catalog entry must use the expected initial camera", angle, entry.initialAngle)
         // A retired fixture intentionally uses a native storyboard with reduced motion.
         // Test its camera in normal motion, and its storyboard separately.
-        val reducedForProbe = expectedAngle == null || MonarcaDemoPosters.find(context, exercise.id) == null
+        val reducedForProbe = finiteQa == null && (expectedAngle == null || MonarcaDemoPosters.find(context, exercise.id) == null)
         val morphProbe = expectedMorphPeak?.let {
             InstrumentationRegistry.getInstrumentation().context.assets.open("native-morph-probe.js")
+                .bufferedReader().use { reader -> reader.readText().trim() }
+        }
+        val finiteProbe = finiteQa?.let {
+            InstrumentationRegistry.getInstrumentation().context.assets.open("native-finite-playback.js")
                 .bufferedReader().use { reader -> reader.readText().trim() }
         }
         val main = Handler(Looper.getMainLooper())
@@ -2378,6 +2432,28 @@ class MonarcaDemoOnDeviceTest {
                                 })()
                                 """.trimIndent()
                             ) { value ->
+                                if (value == "true" && finiteProbe != null && finiteQa != null) {
+                                    web.evaluateJavascript(
+                                        "$finiteProbe(${finiteQa.first}, ${finiteQa.second}, ${finiteQa.third})", null)
+                                    val proofStart = SystemClock.elapsedRealtime()
+                                    fun awaitTravel() {
+                                        if (done.count == 0L) return
+                                        web.evaluateJavascript("window.__monarcaTravelResult") { raw ->
+                                            if ((raw == "null" || raw.isNullOrBlank()) &&
+                                                SystemClock.elapsedRealtime() - proofStart < 55_000) {
+                                                main.postDelayed({ awaitTravel() }, 150)
+                                            } else {
+                                                val passed = runCatching { org.json.JSONObject(raw).optBoolean("passed") }
+                                                    .getOrDefault(false)
+                                                status.set(if (passed) "rendered" else "finite route proof: $raw")
+                                                Log.i("MonarcaDemoOnDeviceTest", "Travel ${exercise.id}: $raw")
+                                                done.countDown()
+                                            }
+                                        }
+                                    }
+                                    main.postDelayed({ awaitTravel() }, 150)
+                                    return@evaluateJavascript
+                                }
                                 if (value == "true" && morphProbe != null && expectedMorphPeak != null) {
                                     val scaleJson = org.json.JSONArray(scaleTargets).toString()
                                     web.evaluateJavascript("$morphProbe($expectedMorphPeak, $mirrorProbe, $scaleJson)", null)
@@ -2413,9 +2489,42 @@ class MonarcaDemoOnDeviceTest {
                 }
                 main.post(poll)
             }
-            val finished = done.await(if (expectedMorphPeak == null) 28L else if (scaleTargets.isEmpty()) 31L else 37L, TimeUnit.SECONDS)
+            val finished = done.await(if (finiteQa != null) 85L else if (expectedMorphPeak == null) 28L else if (scaleTargets.isEmpty()) 31L else 37L, TimeUnit.SECONDS)
             assertTrue("Bundled exercise demo did not render (${status.get()})",
                 finished && status.get() == "rendered")
+            if (finiteQa?.third == true) {
+                val clicked = CountDownLatch(1)
+                val uiResult = AtomicReference<String>()
+                replayUi.onNodeWithText("Repetir desde el inicio").performClick()
+                scenario.onActivity { activity ->
+                    val web = checkNotNull(activity.window.decorView.findViewWithTag<WebView>(MonarcaDemoAssets.VIEW_TAG))
+                    val deadline = SystemClock.elapsedRealtime() + 5_000
+                    fun checkReplay() {
+                        web.evaluateJavascript(
+                            """
+                            (() => {
+                              const x=window.__monarcaTravelQa();
+                              return {passed:!x.ended&&x.playing&&x.time<.65&&document.title==='monarca-ready',
+                                      time:x.time,ended:x.ended,root:x.root};
+                            })()
+                            """.trimIndent()
+                        ) { raw ->
+                            if (runCatching { org.json.JSONObject(raw).optBoolean("passed") }.getOrDefault(false) ||
+                                SystemClock.elapsedRealtime() > deadline) {
+                                uiResult.set(raw)
+                                clicked.countDown()
+                            } else main.postDelayed({ checkReplay() }, 130)
+                        }
+                    }
+                    main.post { checkReplay() }
+                }
+                assertTrue("Native Compose replay button did not restart $requestedId: ${uiResult.get()}",
+                    clicked.await(7, TimeUnit.SECONDS) &&
+                        runCatching { org.json.JSONObject(uiResult.get()).optBoolean("passed") }.getOrDefault(false))
+                Log.i("MonarcaDemoOnDeviceTest", "NativeReplay $requestedId: ${uiResult.get()}")
+            } else if (finiteQa != null) {
+                replayUi.onNodeWithText("Repetir desde el inicio").assertDoesNotExist()
+            }
         }
     }
 }

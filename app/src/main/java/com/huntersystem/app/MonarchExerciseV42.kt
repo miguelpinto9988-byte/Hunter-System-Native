@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height:Int=340,
                          play:Boolean=true, reset:Int=0, showExerciseName:Boolean=true,
                          onTogglePlayback:(()->Unit)?=null,thumbnail:Boolean=false,prefer3d:Boolean=true,
+                         onPlaybackCompleted:((Boolean)->Unit)?=null,
                          onPlaybackAvailable:((Boolean)->Unit)?=null){
     val context=LocalContext.current
     val posters = remember(context, exercise.id) { MonarcaDemoPosters.find(context, exercise.id) }
@@ -71,7 +72,7 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
                 contentAlignment=Alignment.Center){
                 if (demo3d != null) {
                     MonarcaDemo3d(demo3d, play && !LocalMonarchMotion.current.reduced, mirror, reset,
-                        Modifier.fillMaxSize()) { failed.value = true }
+                        Modifier.fillMaxSize(), onCompletion = onPlaybackCompleted) { failed.value = true }
                 } else if (storyboard != null) {
                     MonarcaDemoStoryboard(storyboard, exercise.name, mirror, thumbnail, Modifier.fillMaxSize())
                 } else if (parts != null && playlist != null && boundary != null) {
