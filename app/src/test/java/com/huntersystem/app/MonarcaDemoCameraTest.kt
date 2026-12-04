@@ -177,10 +177,7 @@ class MonarcaDemoCameraTest {
             "supinearms_slow" to 1,
             "new46-ballsqueeze" to 0,
             "elbowmob_extra" to 0,
-            "supinearms_extra" to 0,
-            "breathing" to 0,
-            "breathing_short" to 0,
-            "breathing_easy" to 0
+            "supinearms_extra" to 0
         )
         val rows = expected.keys.joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
         val entries = MonarcaDemoAssets.parse("{$rows}")
@@ -205,6 +202,33 @@ class MonarcaDemoCameraTest {
             "wallsit_extra" to 0,
             "kneelingplank_extra" to 0,
             "cat_extra" to 0,
+        )
+        val rows = expected.keys.joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
+        val entries = MonarcaDemoAssets.parse("{$rows}")
+        for ((id, angle) in expected) assertEquals(id, angle, entries.getValue(id).initialAngle)
+    }
+
+    @Test fun exactWallPlankStretchAndBreathingViewsStayScoped() {
+        val expected = mapOf(
+            "wallplank" to 1,
+            "wallplank_short" to 1,
+            "wallplank_easy" to 1,
+            "hamstretch" to 1,
+            "hamstretch_short" to 1,
+            "hamstretch_easy" to 1,
+            "hipflex" to 1,
+            "hipflex_short" to 1,
+            "hipflex_easy" to 1,
+            "breathing" to 1,
+            "breathing_short" to 1,
+            "breathing_easy" to 1,
+            "wallplank_extra" to 0,
+            "hamstretch_extra" to 0,
+            "hipflex_extra" to 0,
+            "breathing_extra" to 0,
+            "hipcircle" to 0,
+            "hipcircle_short" to 0,
+            "hipcircle_easy" to 0,
         )
         val rows = expected.keys.joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
         val entries = MonarcaDemoAssets.parse("{$rows}")

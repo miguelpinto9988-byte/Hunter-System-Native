@@ -76,6 +76,10 @@ internal object MonarcaDemoAssets {
         "wallsit", "wallsit_short", "wallsit_easy" -> 1
         "kneelingplank", "kneelingplank_short", "kneelingplank_easy" -> 1
         "cat", "cat_pause", "cat_slow" -> 1
+        "wallplank", "wallplank_short", "wallplank_easy" -> 1
+        "hamstretch", "hamstretch_short", "hamstretch_easy" -> 1
+        "hipflex", "hipflex_short", "hipflex_easy" -> 1
+        "breathing", "breathing_short", "breathing_easy" -> 1
         "wall", "wall_pause", "wall_slow" -> 1
         "standingextend", "standingextend_pause", "standingextend_slow",
         "standingcore", "standingcore_pause", "standingcore_slow" -> 1
