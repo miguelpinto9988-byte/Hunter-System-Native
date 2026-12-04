@@ -2110,6 +2110,166 @@ class MonarcaDemoOnDeviceTest {
         }
     }
 
+    @Test
+    fun exactSingleSquat19FirstAuthoredSideOffline() {
+        assertDemoRenders("single-squat19", expectedAngle = 1, expectedMorphPeak = 0.2181818182)
+    }
+
+    @Test
+    fun exactSingleSquat19SecondAuthoredSideOffline() {
+        assertDemoRenders("single-squat19", expectedAngle = 1, expectedMorphPeak = 0.7181818182)
+    }
+
+    @Test
+    fun exactElite4120PistolFirstAuthoredSideOffline() {
+        assertDemoRenders("elite4120-pistol", expectedAngle = 1, expectedMorphPeak = 0.2181818182)
+    }
+
+    @Test
+    fun exactElite4120PistolSecondAuthoredSideOffline() {
+        assertDemoRenders("elite4120-pistol", expectedAngle = 1, expectedMorphPeak = 0.7181818182)
+    }
+
+    @Test
+    fun exactHomePistolDb23FirstAuthoredSideOffline() {
+        assertDemoRenders("home-pistol-db23", expectedAngle = 1, expectedMorphPeak = 0.2181818182)
+    }
+
+    @Test
+    fun exactHomePistolDb23SecondAuthoredSideOffline() {
+        assertDemoRenders("home-pistol-db23", expectedAngle = 1, expectedMorphPeak = 0.7181818182)
+    }
+
+    @Test
+    fun exactHomePistolDb23Pause23FirstAuthoredSideOffline() {
+        assertDemoRenders("home-pistol-db23-pause23", expectedAngle = 1, expectedMorphPeak = 0.1538461538)
+    }
+
+    @Test
+    fun exactHomePistolDb23Pause23SecondAuthoredSideOffline() {
+        assertDemoRenders("home-pistol-db23-pause23", expectedAngle = 1, expectedMorphPeak = 0.6538461538)
+    }
+
+    @Test
+    fun exactHomePistolDb23Tempo23FirstAuthoredSideOffline() {
+        assertDemoRenders("home-pistol-db23-tempo23", expectedAngle = 1, expectedMorphPeak = 0.1477794793)
+    }
+
+    @Test
+    fun exactHomePistolDb23Tempo23SecondAuthoredSideOffline() {
+        assertDemoRenders("home-pistol-db23-tempo23", expectedAngle = 1, expectedMorphPeak = 0.6477794793)
+    }
+
+    @Test
+    fun exactHomePistolBox23FirstAuthoredSideOffline() {
+        assertDemoRenders("home-pistol-box23", expectedAngle = 1, expectedMorphPeak = 0.2181818182)
+    }
+
+    @Test
+    fun exactHomePistolBox23SecondAuthoredSideOffline() {
+        assertDemoRenders("home-pistol-box23", expectedAngle = 1, expectedMorphPeak = 0.7181818182)
+    }
+
+    @Test
+    fun exactHomePistolBox23Pause23FirstAuthoredSideOffline() {
+        assertDemoRenders("home-pistol-box23-pause23", expectedAngle = 1, expectedMorphPeak = 0.1538461538)
+    }
+
+    @Test
+    fun exactHomePistolBox23Pause23SecondAuthoredSideOffline() {
+        assertDemoRenders("home-pistol-box23-pause23", expectedAngle = 1, expectedMorphPeak = 0.6538461538)
+    }
+
+    @Test
+    fun exactHomePistolBox23Tempo23FirstAuthoredSideOffline() {
+        assertDemoRenders("home-pistol-box23-tempo23", expectedAngle = 1, expectedMorphPeak = 0.1477794793)
+    }
+
+    @Test
+    fun exactHomePistolBox23Tempo23SecondAuthoredSideOffline() {
+        assertDemoRenders("home-pistol-box23-tempo23", expectedAngle = 1, expectedMorphPeak = 0.6477794793)
+    }
+
+    @Test
+    fun exactHomeSkaterSquat23FirstAuthoredSideOffline() {
+        assertDemoRenders("home-skater-squat23", expectedAngle = 1, expectedMorphPeak = 0.2181818182)
+    }
+
+    @Test
+    fun exactHomeSkaterSquat23SecondAuthoredSideOffline() {
+        assertDemoRenders("home-skater-squat23", expectedAngle = 1, expectedMorphPeak = 0.7181818182)
+    }
+
+    @Test
+    fun exactHomeSkaterSquat23Pause23FirstAuthoredSideOffline() {
+        assertDemoRenders("home-skater-squat23-pause23", expectedAngle = 1, expectedMorphPeak = 0.1538461538)
+    }
+
+    @Test
+    fun exactHomeSkaterSquat23Pause23SecondAuthoredSideOffline() {
+        assertDemoRenders("home-skater-squat23-pause23", expectedAngle = 1, expectedMorphPeak = 0.6538461538)
+    }
+
+    @Test
+    fun exactHomeSkaterSquat23Tempo23FirstAuthoredSideOffline() {
+        assertDemoRenders("home-skater-squat23-tempo23", expectedAngle = 1, expectedMorphPeak = 0.1477794793)
+    }
+
+    @Test
+    fun exactHomeSkaterSquat23Tempo23SecondAuthoredSideOffline() {
+        assertDemoRenders("home-skater-squat23-tempo23", expectedAngle = 1, expectedMorphPeak = 0.6477794793)
+    }
+
+    @Test
+    fun singleLegBenchIsStaticAndCounterweightIsOnlyRigDriven() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val cases = mapOf(
+            "home-pistol-box23" to "Banco",
+            "home-pistol-box23-pause23" to "Banco",
+            "home-pistol-box23-tempo23" to "Banco",
+            "home-pistol-db23" to "Contrapeso",
+            "home-pistol-db23-pause23" to "Contrapeso",
+            "home-pistol-db23-tempo23" to "Contrapeso",
+        )
+        for ((id, prefix) in cases) {
+            val entry = checkNotNull(MonarcaDemoAssets.find(context, id))
+            val descriptor = context.assets.open("monarca3d/models/${entry.file}").bufferedReader()
+                .use { org.json.JSONObject(it.readText()) }
+            val model = org.json.JSONObject(descriptor.getString("json"))
+            val nodes = model.getJSONArray("nodes")
+            val gear = (0 until nodes.length()).filter {
+                nodes.getJSONObject(it).optString("name").startsWith(prefix)
+            }.toMutableSet()
+            assertEquals("five exact equipment meshes for $id", 5, gear.size)
+            val meshes = model.getJSONArray("meshes")
+            for (node in gear.map { nodes.getJSONObject(it) }) {
+                assertEquals("only the counterweight is skinned for $id", prefix == "Contrapeso", node.has("skin"))
+                val primitives = meshes.getJSONObject(node.getInt("mesh")).getJSONArray("primitives")
+                for (i in 0 until primitives.length()) {
+                    val attrs = primitives.getJSONObject(i).getJSONObject("attributes")
+                    assertEquals(prefix == "Contrapeso", attrs.has("JOINTS_0"))
+                    assertEquals(prefix == "Contrapeso", attrs.has("WEIGHTS_0"))
+                }
+            }
+            if (prefix == "Banco") {
+                while (true) {
+                    val parents = (0 until nodes.length()).filter {
+                        val children = nodes.getJSONObject(it).optJSONArray("children")
+                        children != null && (0 until children.length()).any { i -> children.getInt(i) in gear }
+                    }
+                    if (!gear.addAll(parents)) break
+                }
+            }
+            val animations = model.getJSONArray("animations")
+            val clip = (0 until animations.length()).map { animations.getJSONObject(it) }
+                .single { it.getString("name") == entry.clip }
+            val channels = clip.getJSONArray("channels")
+            assertTrue("no independent accessory motion for $id", (0 until channels.length()).none {
+                channels.getJSONObject(it).getJSONObject("target").optInt("node", -1) in gear
+            })
+        }
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(),
