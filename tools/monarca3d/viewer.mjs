@@ -17,6 +17,8 @@ const curtsyDiagonal = filename==="zancada-posterior-cruzada-813e3e6b91eb.json" 
 const bridgeObliqueClips = {"puente-una-pierna-ritmos-a49d9bda6d3a.json": ["Puente de glúteo a una pierna", "Puente de glúteo a una pierna · pausa de control", "Puente de glúteo a una pierna · retorno lento", "Puente a una pierna con pausa de dos segundos"], "puente-marcha-alterna-f62e2bcc2f4c.json": ["Puente de glúteos con marcha alterna", "Puente de glúteos con marcha alterna · pausa de dos segundos", "Puente de glúteos con marcha alterna · retorno de tres segundos"], "balanceo-rana-06a2dfccb4e8.json": ["Balanceo de aductores en posición rana"]};
 const bridgeOblique = Object.prototype.hasOwnProperty.call(bridgeObliqueClips,filename) && bridgeObliqueClips[filename].includes(clipName);
 const frogSupportOblique = filename==="balanceo-rana-06a2dfccb4e8.json" && clipName==="Balanceo de aductores en posición rana";
+const exactPosePresets = {"puente-plantas-juntas-8daadebbe22e.json": [2, [0.65, 0.78, 0.58], ["Puente de glúteos con plantas juntas", "Puente de glúteos con plantas juntas · con pausa de dos segundos", "Puente de glúteos con plantas juntas · con retorno de tres segundos"]], "rotacion-cadera-prona-e5101876990f.json": [2, [0.68, 0.73, -0.61], ["Rotación interna de cadera boca abajo"]], "control-cadera-prona-2099ceb9b88c.json": [2, [0.82, 0.62, -0.56], ["Extensión corta de cadera boca abajo con rodilla flexionada"]], "cadera-balanceo-diagonal-f1ffa4212310.json": [1, [1, 0.51, 0.56], ["Balanceo posterior de cadera en apoyo diagonal"]], "cadera-elevacion-posterior-a200a4e8070b.json": [3, [-0.76, 0.62, -0.83], ["Despegue activo de pierna en posición 90–90"]]};
+const posePreset=Object.prototype.hasOwnProperty.call(exactPosePresets,filename) && exactPosePresets[filename][2].includes(clipName)?exactPosePresets[filename]:null;
 const safeHash = /^[a-f0-9]{64}$/;
 const startupAngle = q.getAll('angle');
 const initialAngle = startupAngle.length === 1 && startupAngle[0].length === 1 && /^[0-3]$/.test(startupAngle[0]) ? Number(startupAngle[0]) : 0;
@@ -83,7 +85,7 @@ function steer(angle) {
     return;
   }
   const vectors=[[.12,.22,1],[1,.19,.08],[.12,1,.16],[.10,.21,-1]];
-  const a=bridgeOblique && angle===1?(frogSupportOblique?[.60,.85,.72]:[.85,.34,.64]):lungeOblique && angle===1?[.78,.18,.76]:curtsyDiagonal && angle===0?[.43,.18,.91]:(vectors[angle]||vectors[0]);
+  const a=posePreset?.[0]===angle?posePreset[1]:bridgeOblique && angle===1?(frogSupportOblique?[.60,.85,.72]:[.85,.34,.64]):lungeOblique && angle===1?[.78,.18,.76]:curtsyDiagonal && angle===0?[.43,.18,.91]:(vectors[angle]||vectors[0]);
   camera.position.copy(origin).addScaledVector(new THREE.Vector3(...a).normalize(),radius);
   controls.target.copy(origin);controls.update();
 }

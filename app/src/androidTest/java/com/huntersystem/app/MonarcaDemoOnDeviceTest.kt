@@ -920,6 +920,138 @@ class MonarcaDemoOnDeviceTest {
             expectedMorphPeak = 0.472049689, mirrorProbe = false)
     }
 
+    @Test
+    fun homeFrog23MotionUsesExactSupportView() {
+        assertDemoRenders("home-frog23", expectedAngle = 2,
+            expectedMorphPeak = 0.465648855, mirrorProbe = false)
+    }
+
+    @Test
+    fun homeFrog23Pause23MotionUsesExactSupportView() {
+        assertDemoRenders("home-frog23-pause23", expectedAngle = 2,
+            expectedMorphPeak = 0.476439791, mirrorProbe = false)
+    }
+
+    @Test
+    fun homeFrog23Tempo23MotionUsesExactSupportView() {
+        assertDemoRenders("home-frog23-tempo23", expectedAngle = 2,
+            expectedMorphPeak = 0.365269461, mirrorProbe = false)
+    }
+
+    @Test
+    fun homeCossack23FirstSideUsesExactSupportView() {
+        assertDemoRenders("home-cossack23", expectedAngle = 0,
+            expectedMorphPeak = 0.225092251, mirrorProbe = false)
+    }
+
+    @Test
+    fun homeCossack23OtherSideUsesExactSupportView() {
+        assertDemoRenders("home-cossack23", expectedAngle = 0,
+            expectedMorphPeak = 0.682656827, mirrorProbe = false)
+    }
+
+    @Test
+    fun homeCossack23Pause23FirstSideUsesExactSupportView() {
+        assertDemoRenders("home-cossack23-pause23", expectedAngle = 0,
+            expectedMorphPeak = 0.232736573, mirrorProbe = false)
+    }
+
+    @Test
+    fun homeCossack23Pause23OtherSideUsesExactSupportView() {
+        assertDemoRenders("home-cossack23-pause23", expectedAngle = 0,
+            expectedMorphPeak = 0.703324808, mirrorProbe = false)
+    }
+
+    @Test
+    fun homeCossack23Tempo23FirstSideUsesExactSupportView() {
+        assertDemoRenders("home-cossack23-tempo23", expectedAngle = 0,
+            expectedMorphPeak = 0.177842566, mirrorProbe = false)
+    }
+
+    @Test
+    fun homeCossack23Tempo23OtherSideUsesExactSupportView() {
+        assertDemoRenders("home-cossack23-tempo23", expectedAngle = 0,
+            expectedMorphPeak = 0.644314869, mirrorProbe = false)
+    }
+
+    @Test
+    fun new46BallhipMotionUsesExactSupportView() {
+        assertDemoRenders("new46-ballhip", expectedAngle = 1,
+            expectedMorphPeak = 0.470198675, mirrorProbe = false)
+    }
+
+    @Test
+    fun new46PronehipirMotionUsesExactSupportView() {
+        assertDemoRenders("new46-pronehipir", expectedAngle = 2,
+            expectedMorphPeak = 0.468965517, mirrorProbe = false)
+    }
+
+    @Test
+    fun new46PronehipcontrolFirstSideUsesExactSupportView() {
+        assertDemoRenders("new46-pronehipcontrol", expectedAngle = 2,
+            expectedMorphPeak = 0.230769231, mirrorProbe = false)
+    }
+
+    @Test
+    fun new46PronehipcontrolOtherSideUsesExactSupportView() {
+        assertDemoRenders("new46-pronehipcontrol", expectedAngle = 2,
+            expectedMorphPeak = 0.692307692, mirrorProbe = false)
+    }
+
+    @Test
+    fun new46HipcarquadFirstSideUsesExactSupportView() {
+        assertDemoRenders("new46-hipcarquad", expectedAngle = 2,
+            expectedMorphPeak = 0.173953488, mirrorProbe = false)
+    }
+
+    @Test
+    fun new46HipcarquadOtherSideUsesExactSupportView() {
+        assertDemoRenders("new46-hipcarquad", expectedAngle = 2,
+            expectedMorphPeak = 0.743720930, mirrorProbe = false)
+    }
+
+    @Test
+    fun new46HipcapsuleMotionUsesExactSupportView() {
+        assertDemoRenders("new46-hipcapsule", expectedAngle = 1,
+            expectedMorphPeak = 0.470588235, mirrorProbe = true)
+    }
+
+    @Test
+    fun new46Hip9090liftMotionUsesExactSupportView() {
+        assertDemoRenders("new46-hip9090lift", expectedAngle = 3,
+            expectedMorphPeak = 0.468531469, mirrorProbe = true)
+    }
+
+    @Test
+    fun swissBallHipBridgeHasAnAnchoredBallInItsBundledAsset() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val entry = checkNotNull(MonarcaDemoAssets.find(context, "new46-ballhip"))
+        val descriptor = context.assets.open("monarca3d/models/${entry.file}").bufferedReader()
+            .use { org.json.JSONObject(it.readText()) }
+        val model = org.json.JSONObject(descriptor.getString("json"))
+        val nodes = model.getJSONArray("nodes")
+        val ball = (0 until nodes.length()).single {
+            nodes.getJSONObject(it).optString("name") == "Pelota suiza · apoyo inestable"
+        }
+        assertTrue(nodes.getJSONObject(ball).has("mesh"))
+        val chain = mutableSetOf(ball)
+        while (true) {
+            val parent = (0 until nodes.length()).singleOrNull { id ->
+                val children = nodes.getJSONObject(id).optJSONArray("children")
+                children != null && (0 until children.length()).any { children.getInt(it) in chain } && id !in chain
+            } ?: break
+            assertTrue(chain.add(parent))
+        }
+        val animations = model.getJSONArray("animations")
+        val animation = (0 until animations.length()).map { animations.getJSONObject(it) }
+            .single { it.getString("name") == entry.clip }
+        val channels = animation.getJSONArray("channels")
+        assertTrue("The ball and its parents must remain unanimated",
+            (0 until channels.length()).none {
+                channels.getJSONObject(it).getJSONObject("target").optInt("node", -1) in chain
+            })
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(),

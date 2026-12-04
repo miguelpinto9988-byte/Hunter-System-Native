@@ -101,6 +101,10 @@ internal object MonarcaDemoAssets {
         "bridge-control18", "bridgehold" -> 1
         "home-bridgemarch30", "home-bridgemarch30-hold30", "home-bridgemarch30-ecc30" -> 1
         "new46-frogrock" -> 1
+        "new46-ballhip", "new46-hipcapsule" -> 1
+        "home-frog23", "home-frog23-pause23", "home-frog23-tempo23" -> 2
+        "new46-pronehipir", "new46-pronehipcontrol", "new46-hipcarquad" -> 2
+        "new46-hip9090lift" -> 3
         "wall", "wall_pause", "wall_slow" -> 1
         "standingextend", "standingextend_pause", "standingextend_slow",
         "standingcore", "standingcore_pause", "standingcore_slow" -> 1
