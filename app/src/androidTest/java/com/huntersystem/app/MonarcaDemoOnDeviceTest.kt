@@ -1678,6 +1678,164 @@ class MonarcaDemoOnDeviceTest {
         }
     }
 
+    @Test
+    fun exactHomeSquatnarrow30OfflinePhase0() {
+        assertDemoRenders("home-squatnarrow30", expectedAngle = 1,
+            expectedMorphPeak = 0.512295094, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeSquatnarrow30Hold30OfflinePhase0() {
+        assertDemoRenders("home-squatnarrow30-hold30", expectedAngle = 1,
+            expectedMorphPeak = 0.508670529, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeSquatnarrow30Ecc30OfflinePhase0() {
+        assertDemoRenders("home-squatnarrow30-ecc30", expectedAngle = 1,
+            expectedMorphPeak = 0.385802476, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactSumoOfflinePhase0() {
+        assertDemoRenders("sumo", expectedAngle = 1,
+            expectedMorphPeak = 0.508196721, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactSumo_pauseOfflinePhase0() {
+        assertDemoRenders("sumo_pause", expectedAngle = 1,
+            expectedMorphPeak = 0.605263158, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactSumo_slowOfflinePhase0() {
+        assertDemoRenders("sumo_slow", expectedAngle = 1,
+            expectedMorphPeak = 0.385093168, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactDoublefrontOfflinePhase0() {
+        assertDemoRenders("doublefront", expectedAngle = 1,
+            expectedMorphPeak = 0.508196721, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactDoublefront_pauseOfflinePhase0() {
+        assertDemoRenders("doublefront_pause", expectedAngle = 1,
+            expectedMorphPeak = 0.605263158, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactDoublefront_slowOfflinePhase0() {
+        assertDemoRenders("doublefront_slow", expectedAngle = 1,
+            expectedMorphPeak = 0.385093168, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactChairOfflinePhase0() {
+        assertDemoRenders("chair", expectedAngle = 1,
+            expectedMorphPeak = 0.500000000, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactChair_pauseOfflinePhase0() {
+        assertDemoRenders("chair_pause", expectedAngle = 1,
+            expectedMorphPeak = 0.598684211, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactChair_slowOfflinePhase0() {
+        assertDemoRenders("chair_slow", expectedAngle = 1,
+            expectedMorphPeak = 0.376543210, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeSquatheels30OfflinePhase0() {
+        assertDemoRenders("home-squatheels30", expectedAngle = 1,
+            expectedMorphPeak = 0.512295094, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeSquatheels30Hold30OfflinePhase0() {
+        assertDemoRenders("home-squatheels30-hold30", expectedAngle = 1,
+            expectedMorphPeak = 0.508670529, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeSquatheels30Ecc30OfflinePhase0() {
+        assertDemoRenders("home-squatheels30-ecc30", expectedAngle = 1,
+            expectedMorphPeak = 0.385802476, mirrorProbe = false)
+    }
+
+    @Test
+    fun squatClipsKeepExactRackChairAndWedgeEquipment() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val ids = listOf(
+            "doublefront", "doublefront_pause", "doublefront_slow",
+            "chair", "chair_pause", "chair_slow",
+            "home-squatheels30", "home-squatheels30-hold30", "home-squatheels30-ecc30",
+        )
+        for (id in ids) {
+            val entry = checkNotNull(MonarcaDemoAssets.find(context, id))
+            val descriptor = context.assets.open("monarca3d/models/${entry.file}").bufferedReader()
+                .use { org.json.JSONObject(it.readText()) }
+            val model = org.json.JSONObject(descriptor.getString("json"))
+            val nodes = model.getJSONArray("nodes")
+            fun indices(prefix: String) = (0 until nodes.length()).filter {
+                nodes.getJSONObject(it).optString("name").startsWith(prefix)
+            }
+            fun axisBounds(index: Int, axis: Int, key: String): List<Double> {
+                val node = nodes.getJSONObject(index)
+                val translate = node.optJSONArray("translation")?.getDouble(axis) ?: 0.0
+                val scale = node.optJSONArray("scale")?.getDouble(axis) ?: 1.0
+                val prims = model.getJSONArray("meshes").getJSONObject(node.getInt("mesh")).getJSONArray("primitives")
+                return (0 until prims.length()).map { i ->
+                    val accessor = prims.getJSONObject(i).getJSONObject("attributes").getInt("POSITION")
+                    translate + scale * model.getJSONArray("accessors").getJSONObject(accessor).getJSONArray(key).getDouble(axis)
+                }
+            }
+            val selected = when {
+                id.startsWith("doublefront") -> indices("Mancuerna").also { weights ->
+                    assertEquals(id, 2, weights.size)
+                    assertTrue(weights.all { nodes.getJSONObject(it).optInt("skin", -1) == 0 })
+                }
+                id.startsWith("chair") -> indices("Silla ").also { chair ->
+                    assertEquals(id, 8, chair.size)
+                    val chairLegs = indices("Silla pata")
+                    assertEquals(id, 4, chairLegs.size)
+                    for (leg in chairLegs) assertEquals(id, 0.0, checkNotNull(axisBounds(leg, 1, "min").minOrNull()), 0.0005)
+                    val back = indices("Silla respaldo").single()
+                    val wall = indices("Pared referencia").single()
+                    assertEquals("chair back meets fixed wall: $id",
+                        checkNotNull(axisBounds(wall, 2, "max").maxOrNull()),
+                        checkNotNull(axisBounds(back, 2, "min").minOrNull()), 0.0005)
+                } + indices("Pared referencia")
+                else -> indices("Cuña firme").also { wedge ->
+                    val block = wedge.single()
+                    assertEquals(id, 0.0, checkNotNull(axisBounds(block, 1, "min").minOrNull()), 0.0005)
+                    assertEquals(id, 0.111138, checkNotNull(axisBounds(block, 1, "max").maxOrNull()), 0.0005)
+                }
+            }
+            val tracked = selected.toMutableSet()
+            if (!id.startsWith("doublefront")) {
+                while (true) {
+                    val parents = (0 until nodes.length()).filter { i ->
+                        val children = nodes.getJSONObject(i).optJSONArray("children")
+                        children != null && (0 until children.length()).any { children.getInt(it) in tracked }
+                    }
+                    if (!tracked.addAll(parents)) break
+                }
+            }
+            val animations = model.getJSONArray("animations")
+            val exact = (0 until animations.length()).map { animations.getJSONObject(it) }.single { it.getString("name") == entry.clip }
+            val chans = exact.getJSONArray("channels")
+            assertTrue("no independent instrument motion: $id", (0 until chans.length()).none {
+                chans.getJSONObject(it).getJSONObject("target").optInt("node", -1) in tracked
+            })
+        }
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(),
