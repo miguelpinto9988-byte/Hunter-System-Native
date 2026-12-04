@@ -2552,6 +2552,158 @@ class MonarcaDemoOnDeviceTest {
         }
     }
 
+    @Test
+    fun exactHomeRdlstagger30Ecc30InitialSideOffline() {
+        assertDemoRenders("home-rdlstagger30-ecc30", expectedAngle = 1, expectedMorphPeak = 0.2802346569)
+    }
+
+    @Test
+    fun exactHomeRdlstagger30Ecc30MirroredSideOffline() {
+        assertDemoRenders("home-rdlstagger30-ecc30", expectedAngle = 1, expectedMorphPeak = 0.2802346569, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactHomeRdlstagger30Hold30InitialSideOffline() {
+        assertDemoRenders("home-rdlstagger30-hold30", expectedAngle = 1, expectedMorphPeak = 0.3478066247)
+    }
+
+    @Test
+    fun exactHomeRdlstagger30Hold30MirroredSideOffline() {
+        assertDemoRenders("home-rdlstagger30-hold30", expectedAngle = 1, expectedMorphPeak = 0.3478066247, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactHomeRdlstagger30InitialSideOffline() {
+        assertDemoRenders("home-rdlstagger30", expectedAngle = 1, expectedMorphPeak = 0.3652941174)
+    }
+
+    @Test
+    fun exactHomeRdlstagger30MirroredSideOffline() {
+        assertDemoRenders("home-rdlstagger30", expectedAngle = 1, expectedMorphPeak = 0.3652941174, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactHomeRdlsuit30Ecc30InitialSideOffline() {
+        assertDemoRenders("home-rdlsuit30-ecc30", expectedAngle = 1, expectedMorphPeak = 0.2802346569)
+    }
+
+    @Test
+    fun exactHomeRdlsuit30Ecc30MirroredSideOffline() {
+        assertDemoRenders("home-rdlsuit30-ecc30", expectedAngle = 1, expectedMorphPeak = 0.2802346569, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactHomeRdlsuit30Hold30InitialSideOffline() {
+        assertDemoRenders("home-rdlsuit30-hold30", expectedAngle = 1, expectedMorphPeak = 0.3478066247)
+    }
+
+    @Test
+    fun exactHomeRdlsuit30Hold30MirroredSideOffline() {
+        assertDemoRenders("home-rdlsuit30-hold30", expectedAngle = 1, expectedMorphPeak = 0.3478066247, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactHomeRdlsuit30InitialSideOffline() {
+        assertDemoRenders("home-rdlsuit30", expectedAngle = 1, expectedMorphPeak = 0.3652941174)
+    }
+
+    @Test
+    fun exactHomeRdlsuit30MirroredSideOffline() {
+        assertDemoRenders("home-rdlsuit30", expectedAngle = 1, expectedMorphPeak = 0.3652941174, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactSuitdeadInitialSideOffline() {
+        assertDemoRenders("suitdead", expectedAngle = 1, expectedMorphPeak = 0.3652941174)
+    }
+
+    @Test
+    fun exactSuitdeadReturnOffline() {
+        assertDemoRenders("suitdead", expectedAngle = 1, expectedMorphPeak = 0.5594117644)
+    }
+
+    @Test
+    fun exactSuitdeadPauseInitialSideOffline() {
+        assertDemoRenders("suitdead_pause", expectedAngle = 1, expectedMorphPeak = 0.2909999999)
+    }
+
+    @Test
+    fun exactSuitdeadPauseReturnOffline() {
+        assertDemoRenders("suitdead_pause", expectedAngle = 1, expectedMorphPeak = 0.6149999997)
+    }
+
+    @Test
+    fun exactSuitdeadSlowInitialSideOffline() {
+        assertDemoRenders("suitdead_slow", expectedAngle = 1, expectedMorphPeak = 0.2802346569)
+    }
+
+    @Test
+    fun exactSuitdeadSlowReturnOffline() {
+        assertDemoRenders("suitdead_slow", expectedAngle = 1, expectedMorphPeak = 0.5144404330)
+    }
+
+    @Test
+    fun exactDumbbellHingesKeepRootTranslationAndRigOnlyLoads() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val cases = mapOf(
+            "home-rdlstagger30-ecc30" to listOf(Triple("Mancuerna", 2, true)),
+            "home-rdlstagger30-hold30" to listOf(Triple("Mancuerna", 2, true)),
+            "home-rdlstagger30" to listOf(Triple("Mancuerna", 2, true)),
+            "home-rdlsuit30-ecc30" to listOf(Triple("Mancuerna", 1, true)),
+            "home-rdlsuit30-hold30" to listOf(Triple("Mancuerna", 1, true)),
+            "home-rdlsuit30" to listOf(Triple("Mancuerna", 1, true)),
+            "suitdead" to listOf(Triple("Mancuerna", 2, true)),
+            "suitdead_pause" to listOf(Triple("Mancuerna", 2, true)),
+            "suitdead_slow" to listOf(Triple("Mancuerna", 2, true)),
+        )
+        for ((id, props) in cases) {
+            val entry = checkNotNull(MonarcaDemoAssets.find(context, id))
+            val descriptor = context.assets.open("monarca3d/models/${entry.file}").bufferedReader()
+                .use { org.json.JSONObject(it.readText()) }
+            val scene = org.json.JSONObject(descriptor.getString("json"))
+            val nodes = scene.getJSONArray("nodes")
+            val meshes = scene.getJSONArray("meshes")
+            val animations = scene.getJSONArray("animations")
+            val clip = (0 until animations.length()).map(animations::getJSONObject)
+                .single { it.getString("name") == entry.clip }
+            val channels = clip.getJSONArray("channels")
+            val targets = (0 until channels.length()).map {
+                channels.getJSONObject(it).getJSONObject("target")
+            }
+            val root = (0 until nodes.length()).single { nodes.getJSONObject(it).optString("name") == "root" }
+            assertTrue("Root translation for $id", targets.any {
+                it.optInt("node", -1) == root && it.optString("path") == "translation"
+            })
+            for ((prefix, count, skinned) in props) {
+                val gear = (0 until nodes.length()).filter {
+                    val node = nodes.getJSONObject(it)
+                    node.has("mesh") && node.optString("name").startsWith(prefix)
+                }.toMutableSet()
+                assertEquals("$id $prefix mesh count", count, gear.size)
+                for (i in gear) {
+                    val node = nodes.getJSONObject(i)
+                    assertEquals("$id $prefix rig attachment", skinned, node.has("skin"))
+                    val primitives = meshes.getJSONObject(node.getInt("mesh")).getJSONArray("primitives")
+                    for (j in 0 until primitives.length()) {
+                        val attrib = primitives.getJSONObject(j).getJSONObject("attributes")
+                        assertEquals("$id $prefix joints", skinned, attrib.has("JOINTS_0"))
+                        assertEquals("$id $prefix weights", skinned, attrib.has("WEIGHTS_0"))
+                    }
+                }
+                if (!skinned) {
+                    while (true) {
+                        val parents = (0 until nodes.length()).filter {
+                            val children = nodes.getJSONObject(it).optJSONArray("children")
+                            children != null && (0 until children.length()).any { j -> children.getInt(j) in gear }
+                        }
+                        if (!gear.addAll(parents)) break
+                    }
+                }
+                assertTrue("$id $prefix has no independent motion", targets.none { it.optInt("node", -1) in gear })
+            }
+        }
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,

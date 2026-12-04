@@ -675,6 +675,31 @@ class MonarcaDemoCameraTest {
         }
     }
 
+    @Test fun reviewedDumbbellHingePresetsApplyOnlyToExactVariants() {
+        val expected = mapOf(
+            "home-rdlstagger30-ecc30" to 1,
+            "home-rdlstagger30-hold30" to 1,
+            "home-rdlstagger30" to 1,
+            "home-rdlsuit30-ecc30" to 1,
+            "home-rdlsuit30-hold30" to 1,
+            "home-rdlsuit30" to 1,
+            "suitdead" to 1,
+            "suitdead_pause" to 1,
+            "suitdead_slow" to 1,
+"home-rdlstagger30-other" to 0,
+            "home-rdlsuit30-other" to 0,
+            "suitdead_other" to 0,
+        )
+        val rows = expected.keys.joinToString(",") { id -> """ "$id":{"file":"same.json","clip":"movement"} """ }
+        val entries = MonarcaDemoAssets.parse("{$rows}")
+        for ((id, angle) in expected) {
+            val entry = entries.getValue(id)
+            assertEquals(id, angle, entry.initialAngle)
+            assertEquals(id, angle.toString(),
+                MonarcaDemoAssets.entryUri(entry, false, false).getQueryParameter("angle"))
+        }
+    }
+
     @Test fun controlsDoNotOverrideAnOrbitedCamera() {
         val regular = MonarcaDemoAssets.controls(playing = true, mirror = false, rewind = false)
         assertEquals(true, regular.getBoolean("playing"))
