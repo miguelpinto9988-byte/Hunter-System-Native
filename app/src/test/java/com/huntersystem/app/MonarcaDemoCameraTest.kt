@@ -245,6 +245,18 @@ class MonarcaDemoCameraTest {
         for ((id, angle) in expected) assertEquals(id, angle, entries.getValue(id).initialAngle)
     }
 
+    @Test fun pelvicAndThoracicViewsOnlyChangeExactIndexedExercises() {
+        val expected = mapOf(
+            "new46-pelvictilt" to 1, "new46-pelvicclock" to 1,
+            "thoracic" to 1, "thoracic_pause" to 1, "thoracic_slow" to 1,
+            "new46-quadthoracic" to 0, "sidebendstand" to 0,
+            "thoracic_extra" to 0, "new46-pelvicclock_extra" to 0, "fingers" to 0
+        )
+        val rows = expected.keys.joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
+        val entries = MonarcaDemoAssets.parse("{$rows}")
+        for ((id, angle) in expected) assertEquals(id, angle, entries.getValue(id).initialAngle)
+    }
+
     @Test fun controlsDoNotOverrideAnOrbitedCamera() {
         val regular = MonarcaDemoAssets.controls(playing = true, mirror = false, rewind = false)
         assertEquals(true, regular.getBoolean("playing"))

@@ -81,6 +81,8 @@ internal object MonarcaDemoAssets {
         "hipflex", "hipflex_short", "hipflex_easy" -> 1
         "breathing", "breathing_short", "breathing_easy" -> 1
         "curlup", "curlup_pause", "curlup_slow" -> 1
+        "thoracic", "thoracic_pause", "thoracic_slow" -> 1
+        "new46-pelvicclock", "new46-pelvictilt" -> 1
         "wall", "wall_pause", "wall_slow" -> 1
         "standingextend", "standingextend_pause", "standingextend_slow",
         "standingcore", "standingcore_pause", "standingcore_slow" -> 1

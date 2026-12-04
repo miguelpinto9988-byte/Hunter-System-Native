@@ -523,6 +523,46 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("curlup", expectedAngle = 1)
     }
 
+    @Test
+    fun fingerOpenCloseRendersDetail() {
+        assertDemoRenders("fingers", expectedAngle = 0, expectedMorphPeak = 0.38)
+    }
+
+    @Test
+    fun fingerPauseRendersDetail() {
+        assertDemoRenders("fingers_pause", expectedAngle = 0, expectedMorphPeak = 0.39)
+    }
+
+    @Test
+    fun fingerSlowRendersDetail() {
+        assertDemoRenders("fingers_slow", expectedAngle = 0, expectedMorphPeak = 0.3)
+    }
+
+    @Test
+    fun standingPelvicTiltLoadsExactProfile() {
+        assertDemoRenders("new46-pelvictilt", expectedAngle = 1)
+    }
+
+    @Test
+    fun standingSideBendStaysFrontal() {
+        assertDemoRenders("sidebendstand", expectedAngle = 0)
+    }
+
+    @Test
+    fun sideLyingThoracicRotationMirrorsInProfile() {
+        assertDemoRenders("thoracic", expectedAngle = 1, expectedMorphPeak = 0.43, mirrorProbe = true)
+    }
+
+    @Test
+    fun pelvicClockRendersActualDetailMovement() {
+        assertDemoRenders("new46-pelvicclock", expectedAngle = 1, expectedMorphPeak = 0.372)
+    }
+
+    @Test
+    fun quadrupedThoracicRotationMirrorsFromTheFront() {
+        assertDemoRenders("new46-quadthoracic", expectedAngle = 0, expectedMorphPeak = 0.43, mirrorProbe = true)
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
     ) {
