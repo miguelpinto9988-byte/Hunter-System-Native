@@ -1294,6 +1294,199 @@ class MonarcaDemoOnDeviceTest {
         }
     }
 
+    @Test
+    fun exactSidelegOfflinePhase0() {
+        assertDemoRenders("sideleg", expectedAngle = 1,
+            expectedMorphPeak = 0.433070866, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactSideleg_pauseOfflinePhase0() {
+        assertDemoRenders("sideleg_pause", expectedAngle = 1,
+            expectedMorphPeak = 0.541401274, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactSideleg_slowOfflinePhase0() {
+        assertDemoRenders("sideleg_slow", expectedAngle = 1,
+            expectedMorphPeak = 0.341614907, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactClamOfflinePhase0() {
+        assertDemoRenders("clam", expectedAngle = 2,
+            expectedMorphPeak = 0.433070866, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactClam_pauseOfflinePhase0() {
+        assertDemoRenders("clam_pause", expectedAngle = 2,
+            expectedMorphPeak = 0.541401274, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactClam_slowOfflinePhase0() {
+        assertDemoRenders("clam_slow", expectedAngle = 2,
+            expectedMorphPeak = 0.341614907, mirrorProbe = true)
+    }
+
+    @Test
+    fun exactKickbackOfflinePhase0() {
+        assertDemoRenders("kickback", expectedAngle = 1,
+            expectedMorphPeak = 0.246963563, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactKickbackOfflinePhase1() {
+        assertDemoRenders("kickback", expectedAngle = 1,
+            expectedMorphPeak = 0.744939271, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactKickback_pauseOfflinePhase0() {
+        assertDemoRenders("kickback_pause", expectedAngle = 1,
+            expectedMorphPeak = 0.296416938, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactKickback_pauseOfflinePhase1() {
+        assertDemoRenders("kickback_pause", expectedAngle = 1,
+            expectedMorphPeak = 0.794788274, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactKickback_slowOfflinePhase0() {
+        assertDemoRenders("kickback_slow", expectedAngle = 1,
+            expectedMorphPeak = 0.192429022, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactKickback_slowOfflinePhase1() {
+        assertDemoRenders("kickback_slow", expectedAngle = 1,
+            expectedMorphPeak = 0.690851735, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactBearholdOfflinePhase0() {
+        assertDemoRenders("bearhold", expectedAngle = 1,
+            expectedMorphPeak = 0.204651163, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomePlankToe23OfflinePhase0() {
+        assertDemoRenders("home-plank-toe23", expectedAngle = 2,
+            expectedMorphPeak = 0.239024390, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomePlankToe23OfflinePhase1() {
+        assertDemoRenders("home-plank-toe23", expectedAngle = 2,
+            expectedMorphPeak = 0.736585366, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomePlankToe23Pause23OfflinePhase0() {
+        assertDemoRenders("home-plank-toe23-pause23", expectedAngle = 2,
+            expectedMorphPeak = 0.150769231, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomePlankToe23Pause23OfflinePhase1() {
+        assertDemoRenders("home-plank-toe23-pause23", expectedAngle = 2,
+            expectedMorphPeak = 0.649230769, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomePlankToe23Tempo23OfflinePhase0() {
+        assertDemoRenders("home-plank-toe23-tempo23", expectedAngle = 2,
+            expectedMorphPeak = 0.167235495, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomePlankToe23Tempo23OfflinePhase1() {
+        assertDemoRenders("home-plank-toe23-tempo23", expectedAngle = 2,
+            expectedMorphPeak = 0.665529010, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactShouldertapOfflinePhase0() {
+        assertDemoRenders("shouldertap", expectedAngle = 2,
+            expectedMorphPeak = 0.239024390, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactShouldertapOfflinePhase1() {
+        assertDemoRenders("shouldertap", expectedAngle = 2,
+            expectedMorphPeak = 0.736585366, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactShouldertap_pauseOfflinePhase0() {
+        assertDemoRenders("shouldertap_pause", expectedAngle = 2,
+            expectedMorphPeak = 0.298113208, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactShouldertap_pauseOfflinePhase1() {
+        assertDemoRenders("shouldertap_pause", expectedAngle = 2,
+            expectedMorphPeak = 0.796226415, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactShouldertap_slowOfflinePhase0() {
+        assertDemoRenders("shouldertap_slow", expectedAngle = 2,
+            expectedMorphPeak = 0.167235495, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactShouldertap_slowOfflinePhase1() {
+        assertDemoRenders("shouldertap_slow", expectedAngle = 2,
+            expectedMorphPeak = 0.665529010, mirrorProbe = false)
+    }
+
+    @Test
+    fun lateralHipClipsKeepHeadrestAndMatFixedInThePackedModel() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val exactIds = listOf("sideleg", "sideleg_pause", "sideleg_slow", "clam", "clam_pause", "clam_slow")
+        for (id in exactIds) {
+            val entry = checkNotNull(MonarcaDemoAssets.find(context, id))
+            val descriptor = context.assets.open("monarca3d/models/${entry.file}").bufferedReader()
+                .use { org.json.JSONObject(it.readText()) }
+            val gltf = org.json.JSONObject(descriptor.getString("json"))
+            val nodes = gltf.getJSONArray("nodes")
+            fun nodeIndex(name: String) = (0 until nodes.length()).single {
+                nodes.getJSONObject(it).optString("name") == name
+            }
+            val mat = nodeIndex("Colchoneta de apoyo")
+            val headrest = nodeIndex("Soporte blando para la cabeza")
+            val supports = setOf(mat, headrest)
+            val nodesWithParents = (0 until nodes.length()).flatMap { i ->
+                val children = nodes.getJSONObject(i).optJSONArray("children")
+                if (children == null) emptyList() else (0 until children.length()).map { children.getInt(it) }
+            }
+            assertTrue("supports are stationary top-level nodes: $id", supports.none { it in nodesWithParents })
+            fun meshY(index: Int, bound: String): List<Double> {
+                val node = nodes.getJSONObject(index)
+                val ty = node.getJSONArray("translation").getDouble(1)
+                val sy = node.optJSONArray("scale")?.getDouble(1) ?: 1.0
+                val prims = gltf.getJSONArray("meshes").getJSONObject(node.getInt("mesh")).getJSONArray("primitives")
+                return (0 until prims.length()).map { i ->
+                    val position = prims.getJSONObject(i).getJSONObject("attributes").getInt("POSITION")
+                    ty + sy * gltf.getJSONArray("accessors").getJSONObject(position).getJSONArray(bound).getDouble(1)
+                }
+            }
+            assertEquals("headrest meets the mat surface: $id",
+                checkNotNull(meshY(mat, "max").maxOrNull()), checkNotNull(meshY(headrest, "min").minOrNull()), 0.001)
+            val animations = gltf.getJSONArray("animations")
+            val clip = (0 until animations.length()).map { animations.getJSONObject(it) }
+                .single { it.getString("name") == entry.clip }
+            val channels = clip.getJSONArray("channels")
+            assertTrue("no bound animation targets support nodes: $id", (0 until channels.length()).none {
+                channels.getJSONObject(it).getJSONObject("target").optInt("node", -1) in supports
+            })
+        }
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(),
