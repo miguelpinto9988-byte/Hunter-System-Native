@@ -1836,6 +1836,164 @@ class MonarcaDemoOnDeviceTest {
         }
     }
 
+    @Test
+    fun exactHomeCyclistdb30OfflinePhase0() {
+        assertDemoRenders("home-cyclistdb30", expectedAngle = 1,
+            expectedMorphPeak = 0.512295094, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeCyclistdb30Hold30OfflinePhase0() {
+        assertDemoRenders("home-cyclistdb30-hold30", expectedAngle = 1,
+            expectedMorphPeak = 0.508670529, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactHomeCyclistdb30Ecc30OfflinePhase0() {
+        assertDemoRenders("home-cyclistdb30-ecc30", expectedAngle = 1,
+            expectedMorphPeak = 0.385802476, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactGymBackBb23OfflinePhase0() {
+        assertDemoRenders("gym-back-bb23", expectedAngle = 1,
+            expectedMorphPeak = 0.508196721, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactGymBackBb23Pause23OfflinePhase0() {
+        assertDemoRenders("gym-back-bb23-pause23", expectedAngle = 1,
+            expectedMorphPeak = 0.505747126, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactGymBackBb23Tempo23OfflinePhase0() {
+        assertDemoRenders("gym-back-bb23-tempo23", expectedAngle = 1,
+            expectedMorphPeak = 0.385093168, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactGymBoxBb23OfflinePhase0() {
+        assertDemoRenders("gym-box-bb23", expectedAngle = 1,
+            expectedMorphPeak = 0.508196721, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactGymBoxBb23Pause23OfflinePhase0() {
+        assertDemoRenders("gym-box-bb23-pause23", expectedAngle = 1,
+            expectedMorphPeak = 0.505747126, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactGymBoxBb23Tempo23OfflinePhase0() {
+        assertDemoRenders("gym-box-bb23-tempo23", expectedAngle = 1,
+            expectedMorphPeak = 0.385093168, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactGymFrontBb23OfflinePhase0() {
+        assertDemoRenders("gym-front-bb23", expectedAngle = 1,
+            expectedMorphPeak = 0.508196721, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactGymFrontBb23Pause23OfflinePhase0() {
+        assertDemoRenders("gym-front-bb23-pause23", expectedAngle = 1,
+            expectedMorphPeak = 0.505747126, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactGymFrontBb23Tempo23OfflinePhase0() {
+        assertDemoRenders("gym-front-bb23-tempo23", expectedAngle = 1,
+            expectedMorphPeak = 0.385093168, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactNew46ZercherOfflinePhase0() {
+        assertDemoRenders("new46-zercher", expectedAngle = 1,
+            expectedMorphPeak = 0.508196721, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactNew46DeepshiftOfflinePhase0() {
+        assertDemoRenders("new46-deepshift", expectedAngle = 1,
+            expectedMorphPeak = 0.245901639, mirrorProbe = false)
+    }
+
+    @Test
+    fun exactNew46DeepshiftOfflinePhase1() {
+        assertDemoRenders("new46-deepshift", expectedAngle = 1,
+            expectedMorphPeak = 0.754098361, mirrorProbe = false)
+    }
+
+    @Test
+    fun reviewedLoadedSquatsKeepExactFixedAndRiggedEquipment() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val ids = listOf(
+            "home-cyclistdb30", "home-cyclistdb30-hold30", "home-cyclistdb30-ecc30",
+            "gym-back-bb23", "gym-back-bb23-pause23", "gym-back-bb23-tempo23",
+            "gym-box-bb23", "gym-box-bb23-pause23", "gym-box-bb23-tempo23",
+            "gym-front-bb23", "gym-front-bb23-pause23", "gym-front-bb23-tempo23",
+            "new46-zercher", "new46-deepshift",
+        )
+        for (id in ids) {
+            val entry = checkNotNull(MonarcaDemoAssets.find(context, id))
+            val descriptor = context.assets.open("monarca3d/models/${entry.file}").bufferedReader()
+                .use { org.json.JSONObject(it.readText()) }
+            val model = org.json.JSONObject(descriptor.getString("json"))
+            val nodes = model.getJSONArray("nodes")
+            fun indices(prefix: String) = (0 until nodes.length()).filter {
+                nodes.getJSONObject(it).optString("name").startsWith(prefix)
+            }
+            val handRig = when {
+                id.startsWith("home-cyclistdb30") -> indices("Goblet ·").also { assertEquals(id, 5, it.size) }
+                id == "new46-deepshift" -> emptyList()
+                else -> indices("Barra ").also { bar ->
+                    assertEquals(id, 9, bar.size)
+                    val exactShaft = when {
+                        id.startsWith("gym-front-bb23") -> "Barra frontal eje"
+                        id == "new46-zercher" -> "Barra Zercher eje"
+                        else -> "Barra trasera eje"
+                    }
+                    assertEquals(id, 1, indices(exactShaft).size)
+                }
+            }
+            assertTrue("weight parts bind to the body skin: $id",
+                handRig.all { nodes.getJSONObject(it).optInt("skin", -1) == 0 })
+            val static = when {
+                id.startsWith("home-cyclistdb30") -> indices("Cuña firme").also { assertEquals(id, 1, it.size) }
+                id.startsWith("gym-box-bb23") -> indices("Banco ").also {
+                    assertEquals(id, 5, it.size)
+                    assertEquals(id, 2, indices("Banco pie estable").size)
+                }
+                id == "new46-zercher" -> indices("Rack ").also {
+                    assertEquals(id, 9, it.size)
+                    assertEquals(id, 2, indices("Rack seguro").size)
+                }
+                id == "new46-deepshift" -> indices("Apoyo fijo ").also {
+                    assertEquals(id, 5, it.size)
+                    assertEquals(id, 1, indices("Apoyo fijo contacto").size)
+                    assertEquals(id, 2, indices("Apoyo fijo base").size)
+                }
+                else -> emptyList()
+            }
+            val nodesWithParents = (0 until nodes.length()).flatMap { i ->
+                val children = nodes.getJSONObject(i).optJSONArray("children")
+                if (children == null) emptyList() else (0 until children.length()).map { children.getInt(it) }
+            }
+            assertTrue("support parts are stationary top-level meshes: $id", static.all {
+                it !in nodesWithParents && !nodes.getJSONObject(it).has("skin")
+            })
+            val animations = model.getJSONArray("animations")
+            val exact = (0 until animations.length()).map { animations.getJSONObject(it) }.single { it.getString("name") == entry.clip }
+            val chans = exact.getJSONArray("channels")
+            val equipment = (static + handRig).toSet()
+            assertTrue("no independent equipment motion: $id", (0 until chans.length()).none {
+                chans.getJSONObject(it).getJSONObject("target").optInt("node", -1) in equipment
+            })
+        }
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(),
