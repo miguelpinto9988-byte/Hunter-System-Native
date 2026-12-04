@@ -73,6 +73,9 @@ internal object MonarcaDemoAssets {
         "new46-seatedhinge", "new46-wristrock",
         "elbowmob", "elbowmob_pause", "elbowmob_slow",
         "supinearms", "supinearms_pause", "supinearms_slow" -> 1
+        "wallsit", "wallsit_short", "wallsit_easy" -> 1
+        "kneelingplank", "kneelingplank_short", "kneelingplank_easy" -> 1
+        "cat", "cat_pause", "cat_slow" -> 1
         "wall", "wall_pause", "wall_slow" -> 1
         "standingextend", "standingextend_pause", "standingextend_slow",
         "standingcore", "standingcore_pause", "standingcore_slow" -> 1
