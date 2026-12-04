@@ -5,6 +5,7 @@ const q = new URLSearchParams(location.search);
 const filename = q.get('file') || '', clipName = q.get('clip') || '';
 const asset = '[a-z0-9_-]+\\.json';
 const safeFile = new RegExp('^'+asset+'$');
+const handsCloseup = filename === "apertura-cierre-dedos-fb75602b1b79.json" && ["Apertura y cierre suave de manos", "Apertura y cierre suave de manos · pausa de control", "Apertura y cierre suave de manos · retorno lento"].includes(clipName);
 const safeHash = /^[a-f0-9]{64}$/;
 const startupAngle = q.getAll('angle');
 const initialAngle = startupAngle.length === 1 && startupAngle[0].length === 1 && /^[0-3]$/.test(startupAngle[0]) ? Number(startupAngle[0]) : 0;
@@ -34,6 +35,13 @@ function assemble(data, packs) {
 }
 function steer(angle) {
   if(!controls || !origin || !radius) return;
+  if(handsCloseup && angle===0) {
+    controls.target.set(0,.77,.20);
+    const fit=Math.max(1,1.12*window.innerHeight/Math.max(1,window.innerWidth));
+    camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(.13,.43,.95),fit);
+    controls.update();
+    return;
+  }
   const vectors=[[.12,.22,1],[1,.19,.08],[.12,1,.16],[.10,.21,-1]];
   const a=vectors[angle]||vectors[0];
   camera.position.copy(origin).addScaledVector(new THREE.Vector3(...a).normalize(),radius);
@@ -87,7 +95,7 @@ async function initialize(){
   origin=bounds.getCenter(new THREE.Vector3());
   const size=bounds.getSize(new THREE.Vector3());
   radius=Math.max(size.y*1.80,size.x*1.78,size.z*1.60,2.15);
-  controls.minDistance=radius*.42;controls.maxDistance=radius*3.0;steer(config.angle);
+  controls.minDistance=handsCloseup?.38:radius*.42;controls.maxDistance=radius*3.0;steer(config.angle);
   let frame=0,last=0,dirty=true;
   requestRender=()=>{
     dirty=true;
