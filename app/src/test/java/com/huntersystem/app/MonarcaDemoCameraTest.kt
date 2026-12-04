@@ -235,6 +235,16 @@ class MonarcaDemoCameraTest {
         for ((id, angle) in expected) assertEquals(id, angle, entries.getValue(id).initialAngle)
     }
 
+    @Test fun exactCurlUpSideViewDoesNotAffectOtherExercises() {
+        val expected = mapOf(
+            "curlup" to 1, "curlup_pause" to 1, "curlup_slow" to 1,
+            "curlup_extra" to 0, "chestopen" to 0, "sideplank" to 0, "fingers" to 0
+        )
+        val rows = expected.keys.joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
+        val entries = MonarcaDemoAssets.parse("{$rows}")
+        for ((id, angle) in expected) assertEquals(id, angle, entries.getValue(id).initialAngle)
+    }
+
     @Test fun controlsDoNotOverrideAnOrbitedCamera() {
         val regular = MonarcaDemoAssets.controls(playing = true, mirror = false, rewind = false)
         assertEquals(true, regular.getBoolean("playing"))

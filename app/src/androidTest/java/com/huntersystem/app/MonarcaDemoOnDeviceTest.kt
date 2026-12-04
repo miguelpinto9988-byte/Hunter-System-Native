@@ -508,6 +508,21 @@ class MonarcaDemoOnDeviceTest {
         assertDemoRenders("breathing_easy", expectedAngle = 1, expectedMorphPeak = 0.215260619829)
     }
 
+    @Test
+    fun sidePlankShowsForearmAndKnees() {
+        assertDemoRenders("sideplank", expectedAngle = 0)
+    }
+
+    @Test
+    fun standingChestOpeningLoadsExactAnimation() {
+        assertDemoRenders("chestopen", expectedAngle = 0)
+    }
+
+    @Test
+    fun shortCurlUpShowsSpinalMotionFromTheSide() {
+        assertDemoRenders("curlup", expectedAngle = 1)
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
     ) {
