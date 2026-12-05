@@ -65,7 +65,7 @@ jobs:
           bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --tests 'com.huntersystem.app.MonarcaDemoAssetsTest'
           python3 tools/replace_catalog_v4120.py --apk app/build/outputs/apk/debug/app-debug.apk
           python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --retired-minimum 129
-          python3 tools/monarca3d/check_up_next.py app/build/outputs/apk/debug/app-debug.apk --minimum 10
+          python3 tools/monarca3d/check_up_next.py app/build/outputs/apk/debug/app-debug.apk --minimum 40
       - name: Abrir una demostración 3D en la ficha real, en modo avión
         env:
           MONARCA_QA_SHARD_COUNT: "3"
@@ -246,7 +246,7 @@ jobs:
           APK="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
           python3 tools/replace_catalog_v4120.py --apk "$APK"
           python3 tools/monarca3d/check_apk.py "$APK" --retired-minimum 129
-          python3 tools/monarca3d/check_up_next.py "$APK" --minimum 10
+          python3 tools/monarca3d/check_up_next.py "$APK" --minimum 40
 
       - name: Publicar APK instalable
         uses: actions/upload-artifact@v4

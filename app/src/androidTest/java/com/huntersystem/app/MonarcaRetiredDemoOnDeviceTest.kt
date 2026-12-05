@@ -83,10 +83,19 @@ class MonarcaRetiredDemoOnDeviceTest {
     fun animeCardPilotShowsOneMatchingStillAndDoesNotStartWebView() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = NativeStore(context)
-        val ids = listOf("altfloorpress", "curl", "pushup", "squat", "wall", "rdl", "cat", "dblunge", "sumo", "benchpress")
+        val ids = listOf(
+            "altcurl", "altfloorpress", "altseatedcurl", "benchpress", "bentrow",
+            "bridge", "calf", "calfstretch", "cat", "chair",
+            "clam", "concentration", "curl", "dbcalf", "dblunge",
+            "dbsplit", "dbsumo", "doublefront", "hinge", "hipthrust",
+            "incline", "kneelingplank", "kneepush", "lateral", "lyingtricep",
+            "plank", "pushup", "rdl", "seatedfly", "sideleg",
+            "sideplank", "single-squat19", "singlebridge", "singlecalf", "squat",
+            "standingabduct", "sumo", "tricep", "wall", "wallplank"
+        )
         val index = context.assets.open("monarca3d/up-next/index.json").bufferedReader()
             .use { GuidedNextIllustrations.parse(it.readText()) }
-        assertEquals(true, index.containsAll(ids))
+        assertEquals(ids.toSet(), index)
         assertNull(GuidedNextIllustrations.decode(context, "unknown-anime-exercise"))
         val current = mutableStateOf(ids.first())
         compose.setContent {
