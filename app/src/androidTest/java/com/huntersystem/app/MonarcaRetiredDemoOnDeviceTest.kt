@@ -485,6 +485,34 @@ class MonarcaRetiredDemoOnDeviceTest {
 
 
 
+    @Test
+    fun retirementNextPreflightReportsRealDependencies() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = NativeStore(context)
+        val ids = listOf("home-bearreach30-hold30", "home-bear-tap23-pause23", "home-hollow-rock23-pause23", "home-plankstep30-hold30", "home-hollow-rock23-tempo23", "home-plank-toe23-pause23", "home-scissors23-pause23", "home-flutter23-pause23", "home-legraise23-pause23", "home-legraise23-tempo23", "home-knee-tuck23-pause23", "home-knee-tuck23-tempo23", "home-side-thread23-pause23", "new46-kneelchop", "new46-stirpot")
+        for (id in ids) {
+            val exercise = store.catalog.byId.getValue(id)
+            val motion = checkNotNull(ExerciseMotions.load(context, exercise))
+            val composite = ExerciseMotions.loadClips(context, exercise, store.catalog)
+            val labels = equipmentLabels(motion)
+            val fallback = exercise.equipmentKeys
+                .filter { it != "gym" || exercise.equipmentKeys.size == 1 }.map(store.catalog::equipmentLabel)
+            val before = techniqueDiagram(exercise, motion)
+            val after = techniqueDiagram(exercise, null)
+            val data = org.json.JSONObject().apply {
+                put("id", id)
+                put("oldLabels", org.json.JSONArray(labels))
+                put("fallbackLabels", org.json.JSONArray(fallback))
+                put("oldDiagram", before?.name ?: "")
+                put("fallbackDiagram", after?.name ?: "")
+                put("hasComposite", composite != null)
+            }
+            android.util.Log.i("MonarcaRetirementPreflight", data.toString())
+            assertNotNull("Exact primary 3D must exist for $id", MonarcaDemoAssets.find(context, id))
+            assertNotNull("Baseline legacy asset must still exist for $id", ExerciseMotions.load(context, id))
+        }
+    }
+
     private fun assertExactPostersInGuidedThumbnailAndReducedMotion(variants: List<String>) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = NativeStore(context)
