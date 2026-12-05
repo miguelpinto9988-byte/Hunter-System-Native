@@ -3008,6 +3008,78 @@ class MonarcaDemoOnDeviceTest {
     @Test
     fun exactCoreAddendum069_12() = assertDemoRenders("home-hip909030-ecc30", expectedAngle = 1, narrowStage = true)
 
+    @Test
+    fun exactCoreAddendum070_01() = assertDemoRenders("latstretch", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_02() = assertDemoRenders("childpose", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_03() = assertDemoRenders("linewalk", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_04() = assertDemoRenders("linewalk_short", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_05() = assertDemoRenders("linewalk_easy", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_06() = assertDemoRenders("skater", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_07() = assertDemoRenders("skater_short", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_08() = assertDemoRenders("skater_easy", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_09() = assertDemoRenders("stepreach", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_10() = assertDemoRenders("vstep", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_11() = assertDemoRenders("doubletouch", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_12() = assertDemoRenders("frontbackstep", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_13() = assertDemoRenders("kneeliftcardio", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_14() = assertDemoRenders("kneeliftcardio_short", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_15() = assertDemoRenders("kneeliftcardio_easy", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_16() = assertDemoRenders("walk", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_17() = assertDemoRenders("walk_short", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_18() = assertDemoRenders("walk_easy", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_19() = assertDemoRenders("skaterreach", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_20() = assertDemoRenders("shuffle", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_21() = assertDemoRenders("shuffle-touch19", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_22() = assertDemoRenders("stepcross", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_23() = assertDemoRenders("lowhop", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum070_24() = assertDemoRenders("jumpjack", expectedAngle = 1, narrowStage = true)
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,

@@ -60,6 +60,31 @@ internal object MonarcaDemoAssets {
     // Exact IDs only: the wall or apparatus obstructs these clips in the default view.
     // Add other IDs only after checking the alternate view for their exact packed clips.
     private fun preferredInitialAngle(id: String): Int = when (id) {
+        "latstretch" -> 1
+        "childpose" -> 1
+        "linewalk" -> 1
+        "linewalk_short" -> 1
+        "linewalk_easy" -> 1
+        "skater" -> 1
+        "skater_short" -> 1
+        "skater_easy" -> 1
+        "stepreach" -> 1
+        "vstep" -> 1
+        "doubletouch" -> 1
+        "frontbackstep" -> 1
+        "kneeliftcardio" -> 1
+        "kneeliftcardio_short" -> 1
+        "kneeliftcardio_easy" -> 1
+        "walk" -> 1
+        "walk_short" -> 1
+        "walk_easy" -> 1
+        "skaterreach" -> 1
+        "shuffle" -> 1
+        "shuffle-touch19" -> 1
+        "stepcross" -> 1
+        "lowhop" -> 1
+        "jumpjack" -> 1
+
         "seatedcurl_pause" -> 1
         "seatedcurl_slow" -> 1
         "curlhold" -> 1
