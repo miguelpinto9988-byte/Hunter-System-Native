@@ -85,19 +85,27 @@ class MonarcaRetiredDemoOnDeviceTest {
         val store = NativeStore(context)
         val ids = listOf(
             "altcurl", "altfloorpress", "althammer", "altseatedcurl", "altseatedpress",
-            "benchpress", "bentrow", "bridge", "calf", "calfstretch",
-            "cat", "chair", "chestopen", "clam", "concentration",
-            "curl", "dbcalf", "dblunge", "dbsidelunge", "dbsplit",
-            "dbsumo", "doublefront", "elbowmob", "goblet", "goblethold",
-            "hammer", "hamstretch", "heeltoe", "hinge", "hipthrust",
-            "incline", "kickback", "kneelingplank", "kneepush", "lateral",
-            "lateralunge", "lungeknee", "lyingtricep", "neck", "new46-pullup",
-            "plank", "pullover", "pushup", "rdl", "reverselunge",
-            "row", "seatedcurl", "seatedfly", "seatedhip", "seatedpress",
-            "sideleg", "sideplank", "single-squat19", "singlebridge", "singlecalf",
-            "singlehinge", "split", "squat", "squatstep", "standingabduct",
-            "standingcurl", "standingextend", "stepup", "sumo", "sumodead",
-            "toelift", "tricep", "wall", "wallplank", "wallsit"
+            "benchpress", "bentrow", "bridge", "bridge_pause", "calf",
+            "calfstretch", "cat", "chair", "chestopen", "clam",
+            "concentration", "curl", "curlhold", "curlup", "dbcalf",
+            "dblunge", "dbsidelunge", "dbsplit", "dbsumo", "doublefront",
+            "elbowmob", "elite4120-trap-deadlift", "front-seated-reference", "frontlift", "goblet",
+            "goblethold", "gym-cable-curl23", "gym-cable-row23", "gym-leg-press23", "gym-press-bb23",
+            "gym-press4530", "gym-presssingle30", "gym-wood-chop23", "hammer", "hamstretch",
+            "heeltoe", "highknees", "hinge", "hipflex", "hipthrust",
+            "home-bridgemarch30", "home-plank-toe23", "home-reverse-plank-lift23", "incline", "jumpjack",
+            "kickback", "kneelingplank", "kneepush", "lateral", "lateralunge",
+            "legextend", "linehop", "lungeknee", "lyingtricep", "neck",
+            "new46-bandrow", "new46-burpee", "new46-mountainfast", "new46-pullup", "new46-quadthoracic",
+            "new46-tricepsstretch", "pau-plankup", "plank", "plankreach19", "pullover",
+            "pushup", "rdl", "reversecrunch", "reverselunge", "row",
+            "seatedcalf", "seatedcurl", "seatedfly", "seatedhip", "seatedpress",
+            "sideleg", "sideplank", "single-rdl19", "single-squat19", "singlebridge",
+            "singlecalf", "singlefront", "singlehinge", "singlelateral", "skater",
+            "split", "squat", "squat_pause", "squat_slow", "squatstep",
+            "standingabduct", "standingcurl", "standingextend", "stepjack", "stepup",
+            "suitdead", "sumo", "sumodead", "thoracic", "toelift",
+            "towelrow", "tricep", "wall", "wallplank", "wallsit"
         )
         val index = context.assets.open("monarca3d/up-next/index.json").bufferedReader()
             .use { GuidedNextIllustrations.parse(it.readText()) }
