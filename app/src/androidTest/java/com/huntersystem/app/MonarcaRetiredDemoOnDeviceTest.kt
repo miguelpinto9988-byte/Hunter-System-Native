@@ -26,7 +26,7 @@ class MonarcaRetiredDemoOnDeviceTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = NativeStore(context)
         val retired = context.assets.open("monarca3d/retired.json").bufferedReader().use { MonarcaDemoPosters.parse(it.readText()) }
-        assertEquals("Expected all reviewed retirement entries", 140, retired.size)
+        assertEquals("Expected all reviewed retirement entries", 147, retired.size)
         val ids = retired.keys.sorted()
         val active = mutableStateOf(ids.first())
         for (id in ids) {
@@ -91,39 +91,45 @@ class MonarcaRetiredDemoOnDeviceTest {
             "curlup", "dbcalf", "dblunge", "dbmarch", "dbsidelunge",
             "dbsplit", "dbsumo", "doublefront", "elbowmob", "elite4120-trap-deadlift",
             "farmerhold", "forearmmob", "front-seated-reference", "frontlift", "goblet",
-            "goblethold", "gym-back-bb23", "gym-box-bb23", "gym-cable-curl23", "gym-cable-one-row23",
-            "gym-cable-one-tricep23", "gym-cable-row23", "gym-close-bb23", "gym-dead-bb23", "gym-front-bb23",
-            "gym-lat-neutral23", "gym-lat-under23", "gym-lat-wide23", "gym-leg-press23", "gym-pallof23",
+            "goblethold", "gym-back-bb23", "gym-box-bb23", "gym-cable-curl23", "gym-cable-high-row23",
+            "gym-cable-one-row23", "gym-cable-one-tricep23", "gym-cable-row23", "gym-calfseat30", "gym-close-bb23",
+            "gym-dead-bb23", "gym-front-bb23", "gym-kickc30", "gym-lat-neutral23", "gym-lat-under23",
+            "gym-lat-under23-pause23", "gym-lat-wide23", "gym-leg-extension23", "gym-leg-press23", "gym-pallof23",
             "gym-pendlay23", "gym-press-bb23", "gym-press-seated-bb23", "gym-press4530", "gym-presssingle30",
-            "gym-rdl-bb23", "gym-rope-tricep23", "gym-row-bb23", "gym-sumo-bb23", "gym-wood-chop23",
-            "hammer", "hamstretch", "heeldig", "heeltoe", "highknees",
-            "hinge", "hipflex", "hipthrust", "home-bridgemarch30", "home-cossack23",
-            "home-curtsy23", "home-ham-slide23", "home-hip909030", "home-hollow-tuck23", "home-knee-tuck23",
-            "home-lungefront30", "home-lungeoffset30", "home-pistol-box23", "home-pistol-db23", "home-plank-toe23",
-            "home-plankdrag30", "home-plankjack30", "home-rack-lunge23", "home-rdlstagger30", "home-rdlsuit30",
-            "home-renegade-knee23", "home-reverse-plank-lift23", "home-side-knee23", "home-sideabduct30", "home-sidehip30",
+            "gym-pullthrough30", "gym-rdl-bb23", "gym-rope-tricep23", "gym-rope-tricep23-pause23", "gym-row-bb23",
+            "gym-sumo-bb23", "gym-wood-chop23", "hammer", "hamstretch", "heeldig",
+            "heeltoe", "highknees", "hinge", "hipflex", "hipthrust",
+            "home-body-saw23", "home-bridgemarch30", "home-cossack23", "home-curtsy23", "home-ham-slide23",
+            "home-hip909030", "home-hollow-tuck23", "home-knee-tuck23", "home-lunge-front23", "home-lungefront30",
+            "home-lungeoffset30", "home-pistol-box23", "home-pistol-db23", "home-plank-toe23", "home-plankdrag30",
+            "home-plankjack30", "home-plankstep30", "home-rack-lunge23", "home-rdlstagger30", "home-rdlsuit30",
+            "home-renegade-knee23", "home-reverse-knee23", "home-reverse-plank-lift23", "home-reversebird30", "home-scappush30",
+            "home-side-knee23", "home-side-thread23", "home-sideabduct30", "home-sidehip30", "home-splithigh30",
             "home-squatheels30", "home-squatnarrow30", "home-thruster-db23", "home-walking-lunge23", "hs379-palms",
             "hs379-shoulderset", "incline", "jumpjack", "kickback", "kneelingplank",
             "kneepush", "lateral", "lateralunge", "latstretch", "legextend",
             "linehop", "lowhop", "lungeknee", "lyingtricep", "neck",
-            "new46-ballsqueeze", "new46-bandrow", "new46-burpee", "new46-chairthoracic", "new46-chinup",
-            "new46-copenhagen", "new46-crossshoulder", "new46-deepshift", "new46-doorpec", "new46-hiphike",
-            "new46-invertedrow", "new46-mbrotation", "new46-mbscoop", "new46-mountainfast", "new46-overheadsquat",
-            "new46-pallofwalk", "new46-pullup", "new46-quadthoracic", "new46-seatedhinge", "new46-seatedpallof",
-            "new46-sissysquat", "new46-sledrope", "new46-slidelateral", "new46-slidereverse", "new46-spanishsquat",
-            "new46-stepdown", "new46-stickextension", "new46-thoracicroller", "new46-tke", "new46-tricepsstretch",
-            "new46-trxsplit", "new46-trxsquat", "new46-trxtriceps", "new46-wristcurl", "new46-zercher",
-            "new46-zpress", "pau-armsback", "pau-arnold", "pau-overtriceps", "pau-plankup",
-            "plank", "plankreach19", "pullover", "pushup", "rdl",
-            "reversecrunch", "reverselunge", "row", "seatedcalf", "seatedcurl",
-            "seatedfly", "seatedheel", "seatedhip", "seatedlateral", "seatedmarch",
-            "seatedpress", "seatedside", "seatedturn", "sideleg", "sideplank",
-            "single-rdl19", "single-squat19", "singlebridge", "singlecalf", "singlefront",
-            "singlehinge", "singlelateral", "skater", "split", "squat",
-            "squat_pause", "squat_slow", "squathold", "squatstep", "standingabduct",
-            "standingcurl", "standingextend", "stepjack", "stepup", "suitcase",
-            "suitdead", "sumo", "sumodead", "thoracic", "toelift",
-            "towelrow", "tricep", "wall", "wallplank", "wallsit"
+            "new46-ankleevert", "new46-ballsqueeze", "new46-bandplantar", "new46-bandrow", "new46-burpee",
+            "new46-chairthoracic", "new46-chinretract", "new46-chinup", "new46-copenhagen", "new46-crossshoulder",
+            "new46-deepshift", "new46-doorpec", "new46-heelwalk", "new46-hiphike", "new46-invertedrow",
+            "new46-mbrotation", "new46-mbscoop", "new46-monsterwalk", "new46-mountainfast", "new46-overheadsquat",
+            "new46-pallofwalk", "new46-pronehipcontrol", "new46-pullup", "new46-quadthoracic", "new46-ringlat",
+            "new46-rotationalrow", "new46-sciaticnerve", "new46-seatedhinge", "new46-seatedhipir", "new46-seatedpallof",
+            "new46-sissysquat", "new46-sledrope", "new46-sleeper", "new46-slidelateral", "new46-slidereverse",
+            "new46-sliderfly", "new46-spanishsquat", "new46-stepdown", "new46-stickextension", "new46-thoracicroller",
+            "new46-tke", "new46-toewalk", "new46-tricepsstretch", "new46-trxsplit", "new46-trxsquat",
+            "new46-trxtriceps", "new46-wristcurl", "new46-wristrock", "new46-zercher", "new46-zpress",
+            "pau-armsback", "pau-arnold", "pau-overtriceps", "pau-plankup", "plank",
+            "plankreach19", "pullover", "pushup", "rdl", "reversecrunch",
+            "reverselunge", "row", "seatedcalf", "seatedcurl", "seatedfly",
+            "seatedheel", "seatedhip", "seatedlateral", "seatedmarch", "seatedpress",
+            "seatedside", "seatedturn", "sideleg", "sideplank", "single-rdl19",
+            "single-squat19", "singlebridge", "singlecalf", "singlefront", "singlehinge",
+            "singlelateral", "skater", "split", "squat", "squat_pause",
+            "squat_slow", "squathold", "squatstep", "standingabduct", "standingcurl",
+            "standingextend", "stepjack", "stepup", "suitcase", "suitdead",
+            "sumo", "sumodead", "thoracic", "toelift", "towelrow",
+            "tricep", "wall", "wallplank", "wallsit", "wristmob"
         )
         val index = context.assets.open("monarca3d/up-next/index.json").bufferedReader()
             .use { GuidedNextIllustrations.parse(it.readText()) }
@@ -214,6 +220,69 @@ class MonarcaRetiredDemoOnDeviceTest {
         val context = instrumentation.targetContext
         val store = NativeStore(context)
         val ids = listOf("altseatedpress", "dbsidelunge", "single-squat19", "highknees", "new46-zpress")
+        val expectedLabels = linkedMapOf<String, List<String>>()
+        for (id in ids) {
+            val exercise = store.catalog.byId.getValue(id)
+            val oldJson = instrumentation.context.assets.open("monarca-retirement-baseline/$id.json")
+                .bufferedReader().use { org.json.JSONObject(it.readText()) }
+            val old = ExerciseMotions.parse(oldJson, "original", id)
+            val withGear = old.copy(apparatus = ExerciseEquipmentPlan.forExercise(exercise, old))
+            val current = ExerciseMotions.load(context, exercise)
+            assertNull("Obsolete exact asset still resolves: $id", ExerciseMotions.load(context, id))
+            assertNull("Unexpected alias or composite for $id", ExerciseMotions.loadClips(context, exercise, store.catalog))
+            val labels = retiredExerciseEquipmentLabels(id).ifEmpty {
+                exercise.equipmentKeys.filter { it != "gym" || exercise.equipmentKeys.size == 1 }
+                    .map(store.catalog::equipmentLabel)
+            }
+            val oldLabels = equipmentLabels(withGear)
+            assertEquals("Equipment retained for $id", oldLabels, labels)
+            expectedLabels[id] = oldLabels
+            assertEquals("Technique diagram retained for $id", techniqueDiagram(exercise, withGear), techniqueDiagram(exercise, current))
+            assertNotNull("Exact normal 3D for $id", MonarcaDemoAssets.find(context, id))
+            assertEquals("Exactly two offline positions: $id", 2, MonarcaDemoPosters.find(context, id)?.size)
+        }
+        assertNotNull("Unaffected legacy control", ExerciseMotions.load(context, "seatedfly"))
+        val selected = mutableStateOf(ids.first())
+        val nextCard = mutableStateOf(false)
+        compose.setContent {
+            HunterTheme(store) {
+                val exercise = store.catalog.byId.getValue(selected.value)
+                if (nextCard.value) {
+                    GuidedSessionNext(exercise.name, "1 serie", exercise, store.catalog, mirror = false)
+                } else {
+                    val settings = MonarchMotionSettings(true, true, false) {}
+                    CompositionLocalProvider(LocalMonarchMotion provides settings) {
+                        MonarchExerciseStage(exercise, store.catalog, mirror = false, height = 240)
+                    }
+                }
+            }
+        }
+        for (id in ids) {
+            val title = store.catalog.byId.getValue(id).name
+            compose.runOnIdle { selected.value = id; nextCard.value = false }
+            val begin = "Demostración estática: $title. Inicio."
+            val finish = "Demostración estática: $title. Punto de control."
+            compose.waitUntil(9_000) { compose.onAllNodesWithContentDescription(finish).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription(begin).assertIsDisplayed()
+            compose.onNodeWithContentDescription(finish).assertIsDisplayed()
+            val labels = expectedLabels.getValue(id)
+            if (labels.isNotEmpty()) {
+                compose.onNodeWithText("Equipo · ${labels.joinToString(" · ")}").assertIsDisplayed()
+            }
+            compose.runOnIdle { nextCard.value = true }
+            val anime = "Ilustración: $title"
+            compose.waitUntil(9_000) { compose.onAllNodesWithContentDescription(anime).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(1, compose.onAllNodesWithContentDescription(anime).fetchSemanticsNodes().size)
+            compose.onNodeWithContentDescription(anime).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun retirementAdditionalSevenPreserveEquipmentGuidesAndExactPosters() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val store = NativeStore(context)
+        val ids = listOf("new46-burpee", "new46-mbscoop", "new46-overheadsquat", "new46-zercher", "pau-arnold", "single-rdl19", "squathold")
         val expectedLabels = linkedMapOf<String, List<String>>()
         for (id in ids) {
             val exercise = store.catalog.byId.getValue(id)

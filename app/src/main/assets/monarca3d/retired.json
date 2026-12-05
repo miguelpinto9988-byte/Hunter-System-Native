@@ -359,6 +359,10 @@
     "new46-benchprayer-0.webp",
     "new46-benchprayer-1.webp"
   ],
+  "new46-burpee": [
+    "new46-burpee-0.webp",
+    "new46-burpee-1.webp"
+  ],
   "new46-cableer90": [
     "new46-cableer90-0.webp",
     "new46-cableer90-1.webp"
@@ -391,9 +395,17 @@
     "new46-kneelbandlat-0.webp",
     "new46-kneelbandlat-1.webp"
   ],
+  "new46-mbscoop": [
+    "new46-mbscoop-0.webp",
+    "new46-mbscoop-1.webp"
+  ],
   "new46-meadowsrow": [
     "new46-meadowsrow-0.webp",
     "new46-meadowsrow-1.webp"
+  ],
+  "new46-overheadsquat": [
+    "new46-overheadsquat-0.webp",
+    "new46-overheadsquat-1.webp"
   ],
   "new46-pallofwalk": [
     "new46-pallofwalk-0.webp",
@@ -431,6 +443,10 @@
     "new46-trxtriceps-0.webp",
     "new46-trxtriceps-1.webp"
   ],
+  "new46-zercher": [
+    "new46-zercher-0.webp",
+    "new46-zercher-1.webp"
+  ],
   "new46-zpress": [
     "new46-zpress-0.webp",
     "new46-zpress-1.webp"
@@ -446,6 +462,10 @@
   "overheadpress_slow": [
     "overheadpress_slow-0.webp",
     "overheadpress_slow-1.webp"
+  ],
+  "pau-arnold": [
+    "pau-arnold-0.webp",
+    "pau-arnold-1.webp"
   ],
   "pau-kickback": [
     "pau-kickback-0.webp",
@@ -519,6 +539,10 @@
     "seatedlateral_slow-0.webp",
     "seatedlateral_slow-1.webp"
   ],
+  "single-rdl19": [
+    "single-rdl19-0.webp",
+    "single-rdl19-1.webp"
+  ],
   "single-squat19": [
     "single-squat19-0.webp",
     "single-squat19-1.webp"
@@ -534,6 +558,10 @@
   "singletricep": [
     "singletricep-0.webp",
     "singletricep-1.webp"
+  ],
+  "squathold": [
+    "squathold-0.webp",
+    "squathold-1.webp"
   ],
   "squeezepress_pause": [
     "squeezepress_pause-0.webp",
