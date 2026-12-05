@@ -60,6 +60,39 @@ internal object MonarcaDemoAssets {
     // Exact IDs only: the wall or apparatus obstructs these clips in the default view.
     // Add other IDs only after checking the alternate view for their exact packed clips.
     private fun preferredInitialAngle(id: String): Int = when (id) {
+        "new46-slidelateral" -> 1
+        "new46-soleus" -> 1
+        "home-body-saw23-pause23" -> 1
+        "home-body-saw23-tempo23" -> 1
+        "home-knee-tuck23" -> 1
+        "home-knee-tuck23-pause23" -> 1
+        "home-knee-tuck23-tempo23" -> 1
+        "home-vup23" -> 1
+        "home-vup23-pause23" -> 1
+        "home-vup23-tempo23" -> 1
+        "home-side-thread23" -> 1
+        "home-side-thread23-pause23" -> 1
+        "home-side-thread23-tempo23" -> 1
+        "home-side-knee23" -> 1
+        "home-side-knee23-pause23" -> 1
+        "home-side-knee23-tempo23" -> 1
+        "home-sideabduct30" -> 1
+        "home-sideabduct30-hold30" -> 1
+        "home-sideabduct30-ecc30" -> 1
+        "home-sidehip30" -> 1
+        "home-sidehip30-hold30" -> 1
+        "home-sidehip30-ecc30" -> 1
+        "home-plankjack30" -> 1
+        "home-plankjack30-hold30" -> 1
+        "home-plankjack30-ecc30" -> 1
+        "new46-sliderfly" -> 1
+        "home-reverse-plank-lift23" -> 1
+        "home-reverse-plank-lift23-pause23" -> 1
+        "home-reverse-plank-lift23-tempo23" -> 1
+        "home-reverse-knee23" -> 1
+        "home-reverse-knee23-pause23" -> 1
+        "home-reverse-knee23-tempo23" -> 1
+
         "new46-ulnarnerve" -> 1
         "new46-mediannerve" -> 1
         "new46-sciaticnerve" -> 1

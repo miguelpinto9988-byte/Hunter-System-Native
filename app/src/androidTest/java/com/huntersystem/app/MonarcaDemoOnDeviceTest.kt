@@ -4154,6 +4154,102 @@ class MonarcaDemoOnDeviceTest {
     @Test
     fun exactCoreAddendum080_17() = assertDemoRenders("new46-figureeight", expectedAngle = 1, narrowStage = true)
 
+    @Test
+    fun exactCoreAddendum081_01() = assertDemoRenders("new46-slidelateral", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_02() = assertDemoRenders("new46-soleus", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_03() = assertDemoRenders("home-body-saw23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_04() = assertDemoRenders("home-body-saw23-tempo23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_05() = assertDemoRenders("home-knee-tuck23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_06() = assertDemoRenders("home-knee-tuck23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_07() = assertDemoRenders("home-knee-tuck23-tempo23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_08() = assertDemoRenders("home-vup23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_09() = assertDemoRenders("home-vup23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_10() = assertDemoRenders("home-vup23-tempo23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_11() = assertDemoRenders("home-side-thread23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_12() = assertDemoRenders("home-side-thread23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_13() = assertDemoRenders("home-side-thread23-tempo23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_14() = assertDemoRenders("home-side-knee23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_15() = assertDemoRenders("home-side-knee23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_16() = assertDemoRenders("home-side-knee23-tempo23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_17() = assertDemoRenders("home-sideabduct30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_18() = assertDemoRenders("home-sideabduct30-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_19() = assertDemoRenders("home-sideabduct30-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_20() = assertDemoRenders("home-sidehip30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_21() = assertDemoRenders("home-sidehip30-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_22() = assertDemoRenders("home-sidehip30-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_23() = assertDemoRenders("home-plankjack30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_24() = assertDemoRenders("home-plankjack30-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_25() = assertDemoRenders("home-plankjack30-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_26() = assertDemoRenders("new46-sliderfly", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_27() = assertDemoRenders("home-reverse-plank-lift23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_28() = assertDemoRenders("home-reverse-plank-lift23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_29() = assertDemoRenders("home-reverse-plank-lift23-tempo23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_30() = assertDemoRenders("home-reverse-knee23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_31() = assertDemoRenders("home-reverse-knee23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum081_32() = assertDemoRenders("home-reverse-knee23-tempo23", expectedAngle = 1, narrowStage = true)
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
