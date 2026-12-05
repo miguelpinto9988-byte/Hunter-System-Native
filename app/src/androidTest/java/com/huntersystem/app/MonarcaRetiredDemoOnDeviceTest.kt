@@ -562,6 +562,34 @@ class MonarcaRetiredDemoOnDeviceTest {
 
 
 
+    @Test
+    fun retirementNextPreflightReportsRealDependencies() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = NativeStore(context)
+        val ids = listOf("altfloorpress", "althammer", "curl-control18", "curl-pause19", "dbmarch", "gym-cable-curl23-pause23", "gym-cable-curl23-tempo23", "gym-curl-bb23-pause23", "gym-curl-bb23-tempo23", "gym-dead-bb23-pause23", "gym-preacher-bb23-pause23", "gym-preacher-bb23-tempo23", "gym-preacherm30-ecc30", "gym-preacherm30-hold30", "gym-sumo-bb23-pause23")
+        for (id in ids) {
+            val exercise = store.catalog.byId.getValue(id)
+            val motion = checkNotNull(ExerciseMotions.load(context, exercise))
+            val composite = ExerciseMotions.loadClips(context, exercise, store.catalog)
+            val labels = equipmentLabels(motion)
+            val fallback = exercise.equipmentKeys
+                .filter { it != "gym" || exercise.equipmentKeys.size == 1 }.map(store.catalog::equipmentLabel)
+            val before = techniqueDiagram(exercise, motion)
+            val after = techniqueDiagram(exercise, null)
+            val data = org.json.JSONObject().apply {
+                put("id", id)
+                put("oldLabels", org.json.JSONArray(labels))
+                put("fallbackLabels", org.json.JSONArray(fallback))
+                put("oldDiagram", before?.name ?: "")
+                put("fallbackDiagram", after?.name ?: "")
+                put("hasComposite", composite != null)
+            }
+            android.util.Log.i("MonarcaRetirementPreflight", data.toString())
+            assertNotNull("Exact primary 3D must exist for $id", MonarcaDemoAssets.find(context, id))
+            assertNotNull("Baseline legacy asset must still exist for $id", ExerciseMotions.load(context, id))
+        }
+    }
+
     private fun assertExactPostersInGuidedThumbnailAndReducedMotion(variants: List<String>) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = NativeStore(context)
