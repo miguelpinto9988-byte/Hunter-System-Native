@@ -219,7 +219,9 @@ internal fun GuidedSessionNext(title:String,series:String,exercise:Exercise?,cat
         .monarchOutline(GuidedSessionFrame).padding(8.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
         if(exercise!=null)Box(Modifier.width(92.dp)){
-            MonarchExerciseStage(exercise,catalog,mirror,height=78,play=false,showExerciseName=false,thumbnail=true)
+            GuidedNextIllustration(exercise, mirror) {
+                MonarchExerciseStage(exercise,catalog,mirror,height=78,play=false,showExerciseName=false,thumbnail=true)
+            }
         }
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
             Eyebrow("A CONTINUACIÓN")

@@ -79,6 +79,36 @@ class MonarcaRetiredDemoOnDeviceTest {
         assertExactPostersInGuidedThumbnailAndReducedMotion(variants)
     }
 
+    @Test
+    fun animeCardPilotShowsOneMatchingStillAndDoesNotStartWebView() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = NativeStore(context)
+        val ids = listOf("altfloorpress", "curl", "pushup", "squat")
+        val index = context.assets.open("monarca3d/up-next/index.json").bufferedReader()
+            .use { GuidedNextIllustrations.parse(it.readText()) }
+        assertEquals(ids.toSet(), index)
+        assertNull(GuidedNextIllustrations.decode(context, "standingcurl"))
+        val current = mutableStateOf(ids.first())
+        compose.setContent {
+            HunterTheme(store) {
+                val e = store.catalog.byId.getValue(current.value)
+                GuidedSessionNext(e.name, "1 serie", e, store.catalog, mirror = false)
+            }
+        }
+        for (id in ids) {
+            compose.runOnIdle { current.value = id }
+            val desc = "Ilustración: " + store.catalog.byId.getValue(id).name
+            compose.waitUntil(9_000) {
+                compose.onAllNodesWithContentDescription(desc).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertEquals(1, compose.onAllNodesWithContentDescription(desc).fetchSemanticsNodes().size)
+            compose.onNodeWithContentDescription(desc).assertIsDisplayed()
+            assertNull(compose.runOnIdle {
+                compose.activity.window.decorView.findViewWithTag<android.webkit.WebView>(MonarcaDemoAssets.VIEW_TAG)
+            })
+        }
+    }
+
     private fun assertExactPostersInGuidedThumbnailAndReducedMotion(variants: List<String>) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = NativeStore(context)
