@@ -3728,6 +3728,150 @@ class MonarcaDemoOnDeviceTest {
     @Test
     fun exactCoreAddendum076_48() = assertDemoRenders("gym-smithsplit30", expectedAngle = 1, narrowStage = true)
 
+    @Test
+    fun exactCoreAddendum077_01() = assertDemoRenders("gym-smithsplit30-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_02() = assertDemoRenders("gym-smithsplit30-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_03() = assertDemoRenders("gym-smith-squat23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_04() = assertDemoRenders("gym-smith-squat23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_05() = assertDemoRenders("gym-smith-squat23-tempo23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_06() = assertDemoRenders("gym-hack23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_07() = assertDemoRenders("gym-hack23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_08() = assertDemoRenders("gym-hack23-tempo23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_09() = assertDemoRenders("gym-vsquat30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_10() = assertDemoRenders("gym-vsquat30-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_11() = assertDemoRenders("gym-vsquat30-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_12() = assertDemoRenders("gym-belt30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_13() = assertDemoRenders("gym-belt30-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_14() = assertDemoRenders("gym-belt30-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_15() = assertDemoRenders("gym-pendulum30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_16() = assertDemoRenders("gym-pendulum30-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_17() = assertDemoRenders("gym-pendulum30-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_18() = assertDemoRenders("gym-ham-seated23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_19() = assertDemoRenders("gym-ham-seated23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_20() = assertDemoRenders("gym-ham-seated23-tempo23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_21() = assertDemoRenders("gym-leg-press23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_22() = assertDemoRenders("gym-leg-press23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_23() = assertDemoRenders("gym-leg-press23-tempo23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_24() = assertDemoRenders("gym-press4530", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_25() = assertDemoRenders("gym-press4530-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_26() = assertDemoRenders("gym-press4530-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_27() = assertDemoRenders("gym-presssingle30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_28() = assertDemoRenders("gym-presssingle30-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_29() = assertDemoRenders("gym-presssingle30-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_30() = assertDemoRenders("gym-hamstanding30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_31() = assertDemoRenders("gym-hamstanding30-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_32() = assertDemoRenders("gym-hamstanding30-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_33() = assertDemoRenders("gym-smith-calf23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_34() = assertDemoRenders("gym-smith-calf23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_35() = assertDemoRenders("gym-smith-calf23-tempo23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_36() = assertDemoRenders("gym-calfseat30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_37() = assertDemoRenders("gym-calfseat30-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_38() = assertDemoRenders("gym-calfseat30-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_39() = assertDemoRenders("gym-tibialis30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_40() = assertDemoRenders("gym-tibialis30-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_41() = assertDemoRenders("gym-tibialis30-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_42() = assertDemoRenders("new46-nordic", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_43() = assertDemoRenders("gym-leg-extension23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_44() = assertDemoRenders("gym-leg-extension23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_45() = assertDemoRenders("gym-leg-extension23-tempo23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_46() = assertDemoRenders("gym-ham-lying23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_47() = assertDemoRenders("gym-ham-lying23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum077_48() = assertDemoRenders("gym-ham-lying23-tempo23", expectedAngle = 1, narrowStage = true)
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,

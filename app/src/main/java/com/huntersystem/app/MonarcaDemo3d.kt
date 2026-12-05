@@ -60,6 +60,55 @@ internal object MonarcaDemoAssets {
     // Exact IDs only: the wall or apparatus obstructs these clips in the default view.
     // Add other IDs only after checking the alternate view for their exact packed clips.
     private fun preferredInitialAngle(id: String): Int = when (id) {
+        "gym-smithsplit30-hold30" -> 1
+        "gym-smithsplit30-ecc30" -> 1
+        "gym-smith-squat23" -> 1
+        "gym-smith-squat23-pause23" -> 1
+        "gym-smith-squat23-tempo23" -> 1
+        "gym-hack23" -> 1
+        "gym-hack23-pause23" -> 1
+        "gym-hack23-tempo23" -> 1
+        "gym-vsquat30" -> 1
+        "gym-vsquat30-hold30" -> 1
+        "gym-vsquat30-ecc30" -> 1
+        "gym-belt30" -> 1
+        "gym-belt30-hold30" -> 1
+        "gym-belt30-ecc30" -> 1
+        "gym-pendulum30" -> 1
+        "gym-pendulum30-hold30" -> 1
+        "gym-pendulum30-ecc30" -> 1
+        "gym-ham-seated23" -> 1
+        "gym-ham-seated23-pause23" -> 1
+        "gym-ham-seated23-tempo23" -> 1
+        "gym-leg-press23" -> 1
+        "gym-leg-press23-pause23" -> 1
+        "gym-leg-press23-tempo23" -> 1
+        "gym-press4530" -> 1
+        "gym-press4530-hold30" -> 1
+        "gym-press4530-ecc30" -> 1
+        "gym-presssingle30" -> 1
+        "gym-presssingle30-hold30" -> 1
+        "gym-presssingle30-ecc30" -> 1
+        "gym-hamstanding30" -> 1
+        "gym-hamstanding30-hold30" -> 1
+        "gym-hamstanding30-ecc30" -> 1
+        "gym-smith-calf23" -> 1
+        "gym-smith-calf23-pause23" -> 1
+        "gym-smith-calf23-tempo23" -> 1
+        "gym-calfseat30" -> 1
+        "gym-calfseat30-hold30" -> 1
+        "gym-calfseat30-ecc30" -> 1
+        "gym-tibialis30" -> 1
+        "gym-tibialis30-hold30" -> 1
+        "gym-tibialis30-ecc30" -> 1
+        "new46-nordic" -> 1
+        "gym-leg-extension23" -> 1
+        "gym-leg-extension23-pause23" -> 1
+        "gym-leg-extension23-tempo23" -> 1
+        "gym-ham-lying23" -> 1
+        "gym-ham-lying23-pause23" -> 1
+        "gym-ham-lying23-tempo23" -> 1
+
         "gym-decline-bb23" -> 1
         "gym-decline-bb23-pause23" -> 1
         "gym-decline-bb23-tempo23" -> 1
