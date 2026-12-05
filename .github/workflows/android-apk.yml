@@ -18,9 +18,13 @@ permissions:
 
 jobs:
   demo3d:
-    name: Validar demostraciones offline en Android
+    name: Validar demostraciones offline en Android (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,6 +66,9 @@ jobs:
           python3 tools/replace_catalog_v4120.py --apk app/build/outputs/apk/debug/app-debug.apk
           python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --retired-minimum 129
       - name: Abrir una demostración 3D en la ficha real, en modo avión
+        env:
+          MONARCA_QA_SHARD_COUNT: "3"
+          MONARCA_QA_SHARD_INDEX: ${{ matrix.shard }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -73,7 +80,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: monarca3d-verificacion-offline
+          name: monarca3d-verificacion-offline-${{ matrix.shard }}
           path: app/build/qa/monarca3d-*
           if-no-files-found: ignore
           retention-days: 5

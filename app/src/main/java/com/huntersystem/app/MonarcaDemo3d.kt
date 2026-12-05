@@ -60,6 +60,55 @@ internal object MonarcaDemoAssets {
     // Exact IDs only: the wall or apparatus obstructs these clips in the default view.
     // Add other IDs only after checking the alternate view for their exact packed clips.
     private fun preferredInitialAngle(id: String): Int = when (id) {
+        "home-crab23-tempo23" -> 1
+        "mountain" -> 1
+        "mountain_short" -> 1
+        "mountain_easy" -> 1
+        "new46-mountainfast" -> 1
+        "bearcrawl" -> 1
+        "home-push-one23" -> 1
+        "home-push-one23-pause23" -> 1
+        "home-push-one23-tempo23" -> 1
+        "home-push-power23" -> 1
+        "home-push-power23-pause23" -> 1
+        "home-push-power23-tempo23" -> 1
+        "home-hindu23" -> 1
+        "home-hindu23-pause23" -> 1
+        "home-hindu23-tempo23" -> 1
+        "new46-burpee" -> 1
+        "new46-bottompress" -> 1
+        "new46-bottomclean" -> 1
+        "new46-kbswing" -> 1
+        "new46-halo" -> 1
+        "new46-windmill" -> 1
+        "new46-kneellift" -> 1
+        "new46-kneelchop" -> 1
+        "new46-supinebandmarch" -> 1
+        "new46-tendonglides" -> 1
+        "new46-sitthrough" -> 1
+        "box" -> 1
+        "box_short" -> 1
+        "box_easy" -> 1
+        "seatedpunch" -> 1
+        "seatedpunch_short" -> 1
+        "seatedpunch_easy" -> 1
+        "shadowcombo" -> 1
+        "shadowcombo_short" -> 1
+        "shadowcombo_easy" -> 1
+        "boxupper" -> 1
+        "rope" -> 1
+        "rope_short" -> 1
+        "rope_easy" -> 1
+        "new46-jumpropealt" -> 1
+        "new46-jumpropeside" -> 1
+        "new46-askip" -> 1
+        "new46-backrun" -> 1
+        "new46-sprintbrake" -> 1
+        "new46-shuttle" -> 1
+        "new46-tdrill" -> 1
+        "gym-abductc30" -> 1
+        "gym-abductc30-hold30" -> 1
+
         "home-clean-db23" -> 1
         "home-clean-db23-pause23" -> 1
         "home-clean-db23-tempo23" -> 1
