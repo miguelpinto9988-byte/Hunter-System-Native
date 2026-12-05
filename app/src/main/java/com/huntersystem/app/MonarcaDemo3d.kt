@@ -60,6 +60,55 @@ internal object MonarcaDemoAssets {
     // Exact IDs only: the wall or apparatus obstructs these clips in the default view.
     // Add other IDs only after checking the alternate view for their exact packed clips.
     private fun preferredInitialAngle(id: String): Int = when (id) {
+        "gym-decline-bb23" -> 1
+        "gym-decline-bb23-pause23" -> 1
+        "gym-decline-bb23-tempo23" -> 1
+        "gym-preacher-bb23" -> 1
+        "gym-preacher-bb23-pause23" -> 1
+        "gym-preacher-bb23-tempo23" -> 1
+        "gym-preacherm30" -> 1
+        "gym-preacherm30-hold30" -> 1
+        "gym-preacherm30-ecc30" -> 1
+        "new46-romanknee" -> 1
+        "gym-hip-machine23" -> 1
+        "gym-hip-machine23-pause23" -> 1
+        "gym-hip-machine23-tempo23" -> 1
+        "gym-adduct30" -> 1
+        "gym-adduct30-hold30" -> 1
+        "gym-adduct30-ecc30" -> 1
+        "gym-kickmachine30" -> 1
+        "gym-kickmachine30-hold30" -> 1
+        "gym-kickmachine30-ecc30" -> 1
+        "new46-sledback" -> 1
+        "gym-bike30" -> 1
+        "gym-bike30-hold30" -> 1
+        "gym-bike30-ecc30" -> 1
+        "gym-recumbent30" -> 1
+        "gym-recumbent30-hold30" -> 1
+        "gym-recumbent30-ecc30" -> 1
+        "gym-airbike30" -> 1
+        "gym-airbike30-hold30" -> 1
+        "gym-airbike30-ecc30" -> 1
+        "gym-treadmill23" -> 1
+        "gym-treadmill23-pause23" -> 1
+        "gym-treadmill23-tempo23" -> 1
+        "gym-elliptical30" -> 1
+        "gym-elliptical30-hold30" -> 1
+        "gym-elliptical30-ecc30" -> 1
+        "gym-stepmill30" -> 1
+        "gym-stepmill30-hold30" -> 1
+        "gym-stepmill30-ecc30" -> 1
+        "gym-skierg30" -> 1
+        "gym-skierg30-hold30" -> 1
+        "gym-skierg30-ecc30" -> 1
+        "gym-landmine-press23" -> 1
+        "gym-landmine-press23-pause23" -> 1
+        "gym-landmine-press23-tempo23" -> 1
+        "gym-pullassist30" -> 1
+        "gym-pullassist30-hold30" -> 1
+        "gym-pullassist30-ecc30" -> 1
+        "gym-smithsplit30" -> 1
+
         "gym-abductc30-ecc30" -> 1
         "gym-adductc30" -> 1
         "gym-adductc30-hold30" -> 1
