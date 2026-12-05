@@ -138,26 +138,51 @@ class MonarcaFinitePlaybackOnDeviceTest {
               if(!gl) return false;
               const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
               if(w<300 || h<300 || w>800 || h>800) return false;
-              window.__nativeFiniteFrame=null;
-              window.monarcaSetControls({});
-              requestAnimationFrame(()=>{
-                const p=new Uint8Array(w*h*4);
-                gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,p);
-                let hash=2166136261, visible=0;
-                for(let i=0;i<p.length;i+=4){
-                  hash=Math.imul(hash^p[i],16777619);hash=Math.imul(hash^p[i+1],16777619);hash=Math.imul(hash^p[i+2],16777619);
-                  if (p[i]||p[i+1]||p[i+2]) visible++;
-                }
-                window.__nativeFiniteFrame={hash,width:w,height:h,valid:visible>1000&&gl.getError()===gl.NO_ERROR};
-              });
+              const shot={attempts:0,callbacks:0,lastArm:0,raf:0,frame:null};
+              if(window.__nativeFiniteShot) cancelAnimationFrame(window.__nativeFiniteShot.raf);
+              window.__nativeFiniteShot=shot;
+              shot.arm=()=>{
+                cancelAnimationFrame(shot.raf);
+                shot.lastArm=performance.now();
+                shot.attempts++;
+                window.monarcaSetControls({});
+                shot.raf=requestAnimationFrame(()=>{
+                  if(window.__nativeFiniteShot!==shot || shot.frame) return;
+                  shot.callbacks++;
+                  const p=new Uint8Array(w*h*4);
+                  gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,p);
+                  let hash=2166136261, visible=0;
+                  for(let i=0;i<p.length;i+=4){
+                    hash=Math.imul(hash^p[i],16777619);hash=Math.imul(hash^p[i+1],16777619);hash=Math.imul(hash^p[i+2],16777619);
+                    if (p[i]||p[i+1]||p[i+2]) visible++;
+                  }
+                  const error=gl.getError();
+                  shot.frame={hash,width:w,height:h,valid:visible>1000&&error===gl.NO_ERROR,error,visible};
+                });
+              };
+              shot.poll=()=>{
+                if(!shot.frame && performance.now()-shot.lastArm>=900) shot.arm();
+                return { frame:shot.frame, attempts:shot.attempts, callbacks:shot.callbacks,
+                  title:document.title, visibility:document.visibilityState, lost:gl.isContextLost(), w, h };
+              };
+              shot.arm();
               return true;
             })()
         """.trimIndent()
         assertEquals("viewer has a real bounded WebGL surface", "true", eval(scenario, script))
-        val data = waitFor(6_000, "real framebuffer") {
-            val raw = eval(scenario, "(()=>{const f=window.__nativeFiniteFrame; if(f) delete window.__nativeFiniteFrame; return f;})()")
-            raw?.takeIf { it.startsWith("{") }?.let(::JSONObject)
+        var captureStatus = "no JavaScript poll response"
+        val data = try {
+            waitFor(6_000, "real framebuffer") {
+                val raw = eval(scenario, "window.__nativeFiniteShot?.poll() ?? null")
+                raw?.takeIf { it.startsWith("{") }?.let(::JSONObject)?.let { shot ->
+                    captureStatus = shot.toString()
+                    shot.optJSONObject("frame")
+                }
+            }
+        } catch (failure: AssertionError) {
+            throw AssertionError("Timed out waiting for real framebuffer: " + captureStatus, failure)
         }
+        Log.i("MonarcaFinitePlayback", "framebuffer capture " + captureStatus)
         assertTrue("actual rendered framebuffer pixels", data.getBoolean("valid"))
         return Frame(data.getInt("hash"), data.getInt("width"), data.getInt("height"))
     }
