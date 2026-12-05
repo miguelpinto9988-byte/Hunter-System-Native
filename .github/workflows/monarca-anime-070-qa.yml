@@ -78,4 +78,3 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: ignore
           retention-days: 5
-\ No newline at end of file
