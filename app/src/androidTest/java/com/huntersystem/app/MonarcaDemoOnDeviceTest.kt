@@ -2864,6 +2864,42 @@ class MonarcaDemoOnDeviceTest {
             narrowStage = true)
     }
 
+    @Test
+    fun exactCoreAddendum066_01() = assertDemoRenders("new46-abwheel", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum066_02() = assertDemoRenders("home-plankdrag30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum066_03() = assertDemoRenders("home-plankdrag30-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum066_04() = assertDemoRenders("sideplank-lift19", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum066_05() = assertDemoRenders("full-sideplank19", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum066_06() = assertDemoRenders("new46-abwheelstand", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum066_07() = assertDemoRenders("new46-copenhagen", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum066_08() = assertDemoRenders("new46-copenhagendyn", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum066_09() = assertDemoRenders("plank_easy", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum066_10() = assertDemoRenders("home-plankdrag30-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum066_11() = assertDemoRenders("plank_short", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum066_12() = assertDemoRenders("plankreach19", expectedAngle = 1, narrowStage = true)
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
