@@ -26,7 +26,7 @@ class MonarcaRetiredDemoOnDeviceTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = NativeStore(context)
         val retired = context.assets.open("monarca3d/retired.json").bufferedReader().use { MonarcaDemoPosters.parse(it.readText()) }
-        assertEquals("Expected all reviewed retirement entries", 133, retired.size)
+        assertEquals("Expected all reviewed retirement entries", 135, retired.size)
         val ids = retired.keys.sorted()
         val active = mutableStateOf(ids.first())
         for (id in ids) {
@@ -121,6 +121,64 @@ class MonarcaRetiredDemoOnDeviceTest {
             assertNull(compose.runOnIdle {
                 compose.activity.window.decorView.findViewWithTag<android.webkit.WebView>(MonarcaDemoAssets.VIEW_TAG)
             })
+        }
+    }
+
+    @Test
+    fun retirementPilotPreservesEquipmentTechniqueAndUpcomingCard() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val store = NativeStore(context)
+        val ids = listOf("altcurl", "altseatedcurl")
+        for (id in ids) {
+            val exercise = store.catalog.byId.getValue(id)
+            val oldJson = instrumentation.context.assets.open("monarca-retirement-baseline/$id.json")
+                .bufferedReader().use { org.json.JSONObject(it.readText()) }
+            val old = ExerciseMotions.parse(oldJson, "original", id)
+            val withGear = old.copy(apparatus = ExerciseEquipmentPlan.forExercise(exercise, old))
+            val candidate = ExerciseMotions.load(context, exercise)
+            assertNull("Legacy exact asset must not resolve: $id", ExerciseMotions.load(context, id))
+            assertNull("No composite should silently replace the exact exercise: $id",
+                ExerciseMotions.loadClips(context, exercise, store.catalog))
+            assertEquals("Equipment labels must match the old detail: $id",
+                equipmentLabels(withGear), candidate?.let(::equipmentLabels) ?: retiredCurlEquipmentLabels(id))
+            assertEquals("Technique diagram must match the old detail: $id",
+                techniqueDiagram(exercise, withGear), techniqueDiagram(exercise, candidate))
+            assertNotNull("Missing exact 3D used by the normal detail and boss: $id",
+                MonarcaDemoAssets.find(context, id))
+            assertEquals("Two exact fallback images expected: $id",
+                2, MonarcaDemoPosters.find(context, id)?.size)
+        }
+        assertNotNull("Untouched control must retain its historical help",
+            ExerciseMotions.load(context, "seatedfly"))
+        val selected = mutableStateOf(ids.first())
+        val thumbnail = mutableStateOf(false)
+        compose.setContent {
+            HunterTheme(store) {
+                val e = store.catalog.byId.getValue(selected.value)
+                if (thumbnail.value) {
+                    GuidedSessionNext(e.name, "1 serie", e, store.catalog, mirror = false)
+                } else {
+                    val settings = MonarchMotionSettings(true, true, false) {}
+                    CompositionLocalProvider(LocalMonarchMotion provides settings) {
+                        MonarchExerciseStage(e, store.catalog, mirror = false, height = 240)
+                    }
+                }
+            }
+        }
+        for (id in ids) {
+            val name = store.catalog.byId.getValue(id).name
+            compose.runOnIdle { selected.value = id; thumbnail.value = false }
+            val end = "Demostración estática: $name. Punto de control."
+            compose.waitUntil(9_000) { compose.onAllNodesWithContentDescription(end).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription(end).assertIsDisplayed()
+            val labels = retiredCurlEquipmentLabels(id)
+            compose.onNodeWithText("Equipo · ${labels.joinToString(" · ")}").assertIsDisplayed()
+            compose.runOnIdle { thumbnail.value = true }
+            val anime = "Ilustración: $name"
+            compose.waitUntil(9_000) { compose.onAllNodesWithContentDescription(anime).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(1, compose.onAllNodesWithContentDescription(anime).fetchSemanticsNodes().size)
+            compose.onNodeWithContentDescription(anime).assertIsDisplayed()
         }
     }
 
