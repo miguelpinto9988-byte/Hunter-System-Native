@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.dp
 internal fun retiredExerciseEquipmentLabels(id: String): List<String> = when (id) {
     "altcurl" -> listOf("Mancuernas")
     "altseatedcurl", "altseatedpress" -> listOf("Mancuernas", "Banco")
+    "new46-mbscoop" -> listOf("Balón medicinal")
+    "new46-zercher" -> listOf("Barra con discos", "Rack")
     else -> emptyList()
 }
 
