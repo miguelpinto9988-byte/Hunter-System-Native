@@ -363,6 +363,22 @@
     "neutral_slow-0.webp",
     "neutral_slow-1.webp"
   ],
+  "new46-abwheel": [
+    "new46-abwheel-0.webp",
+    "new46-abwheel-1.webp"
+  ],
+  "new46-abwheelstand": [
+    "new46-abwheelstand-0.webp",
+    "new46-abwheelstand-1.webp"
+  ],
+  "new46-ballpike": [
+    "new46-ballpike-0.webp",
+    "new46-ballpike-1.webp"
+  ],
+  "new46-balltuck": [
+    "new46-balltuck-0.webp",
+    "new46-balltuck-1.webp"
+  ],
   "new46-benchprayer": [
     "new46-benchprayer-0.webp",
     "new46-benchprayer-1.webp"
@@ -387,9 +403,17 @@
     "new46-crosscabletri-0.webp",
     "new46-crosscabletri-1.webp"
   ],
+  "new46-doublerack": [
+    "new46-doublerack-0.webp",
+    "new46-doublerack-1.webp"
+  ],
   "new46-faceer": [
     "new46-faceer-0.webp",
     "new46-faceer-1.webp"
+  ],
+  "new46-halfturkish": [
+    "new46-halfturkish-0.webp",
+    "new46-halfturkish-1.webp"
   ],
   "new46-hangingknee": [
     "new46-hangingknee-0.webp",
@@ -406,6 +430,10 @@
   "new46-kneelbandlat": [
     "new46-kneelbandlat-0.webp",
     "new46-kneelbandlat-1.webp"
+  ],
+  "new46-landminetwist": [
+    "new46-landminetwist-0.webp",
+    "new46-landminetwist-1.webp"
   ],
   "new46-mbscoop": [
     "new46-mbscoop-0.webp",
@@ -447,6 +475,10 @@
     "new46-tricepsstretch-0.webp",
     "new46-tricepsstretch-1.webp"
   ],
+  "new46-trxcurl": [
+    "new46-trxcurl-0.webp",
+    "new46-trxcurl-1.webp"
+  ],
   "new46-trxfly": [
     "new46-trxfly-0.webp",
     "new46-trxfly-1.webp"
@@ -455,9 +487,25 @@
     "new46-trxhighrow-0.webp",
     "new46-trxhighrow-1.webp"
   ],
+  "new46-trxpike": [
+    "new46-trxpike-0.webp",
+    "new46-trxpike-1.webp"
+  ],
   "new46-trxtriceps": [
     "new46-trxtriceps-0.webp",
     "new46-trxtriceps-1.webp"
+  ],
+  "new46-trxtuck": [
+    "new46-trxtuck-0.webp",
+    "new46-trxtuck-1.webp"
+  ],
+  "new46-turkish": [
+    "new46-turkish-0.webp",
+    "new46-turkish-1.webp"
+  ],
+  "new46-windmill": [
+    "new46-windmill-0.webp",
+    "new46-windmill-1.webp"
   ],
   "new46-zercher": [
     "new46-zercher-0.webp",

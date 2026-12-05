@@ -18,6 +18,11 @@ import androidx.compose.ui.unit.dp
 // Some old assets also supplied equipment labels. Keep the labels with the
 // replacement rather than storing the obsolete movement solely for presentation.
 internal fun retiredExerciseEquipmentLabels(id: String): List<String> = when (id) {
+    "new46-trxpike" -> listOf("Correa", "Colchoneta")
+    "new46-doublerack" -> listOf("Kettlebell")
+    "new46-trxcurl" -> listOf("Correa")
+    "new46-trxtuck" -> listOf("Correa", "Colchoneta")
+    "new46-landminetwist" -> listOf("Barra landmine")
     "new46-chairthoracic" -> listOf("Silla")
     "new46-ringlat" -> listOf("Anclaje", "Anillas")
     "altcurl" -> listOf("Mancuernas")
