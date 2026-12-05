@@ -401,7 +401,8 @@ class MonarcaDemoCameraTest {
             "new46-hip9090lift_extra" to 0,
             "new46-frogrock" to 1,
             "new46-splitjump" to 1,
-            "home-ham-slide23" to 0,
+            "home-ham-slide23" to 1,
+            "home-ham-slide23_extra" to 0,
         )
         val rows = expected.keys.joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
         val entries = MonarcaDemoAssets.parse("{$rows}")
@@ -619,8 +620,8 @@ class MonarcaDemoCameraTest {
     }
 
     @Test fun independentBarAndDumbbellCamerasAreExactAndScoped() {
-        val ids = listOf("dbsumo", "dbsumo_pause", "dbsumo_slow", "new46-overheadsquat")
-        val other = listOf("dbsumo-extra", "new46-overheadsquat-extra", "new46-spanishsquat")
+        val ids = listOf("dbsumo", "dbsumo_pause", "dbsumo_slow", "new46-overheadsquat", "new46-spanishsquat")
+        val other = listOf("dbsumo-extra", "new46-overheadsquat-extra", "new46-spanishsquat-extra")
         val rows = (ids+other).joinToString(",") { id -> """ "$id":{"file":"same.json","clip":"movement"} """ }
         val entries = MonarcaDemoAssets.parse("{$rows}")
         for ((id, entry) in entries) {
@@ -632,8 +633,8 @@ class MonarcaDemoCameraTest {
     }
 
     @Test fun finiteTravelDoesNotOverrideSiblingOrHistoricCameraRoutes() {
-        val reviewed = listOf("home-walking-lunge23", "home-walking-lunge23-pause23", "home-walking-lunge23-tempo23", "squatstep_short", "new46-toewalk", "new46-heelwalk")
-        val others = listOf("squatstep", "squatstep_easy", "home-walking-lunge23-variant", "new46-toewalk-other")
+        val reviewed = listOf("home-walking-lunge23", "home-walking-lunge23-pause23", "home-walking-lunge23-tempo23", "squatstep", "squatstep_short", "squatstep_easy", "new46-toewalk", "new46-heelwalk")
+        val others = listOf("squatstep-other", "home-walking-lunge23-variant", "new46-toewalk-other")
         val input = (reviewed + others).joinToString(",") { id -> """ "$id":{"file":"travel.json","clip":"test"} """ }
         val entries = MonarcaDemoAssets.parse("{$input}")
         for ((id, entry) in entries) assertEquals(id, if (id in reviewed) 1 else 0, entry.initialAngle)
