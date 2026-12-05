@@ -26,7 +26,7 @@ class MonarcaRetiredDemoOnDeviceTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = NativeStore(context)
         val retired = context.assets.open("monarca3d/retired.json").bufferedReader().use { MonarcaDemoPosters.parse(it.readText()) }
-        assertEquals("Expected all reviewed retirement entries", 135, retired.size)
+        assertEquals("Expected all reviewed retirement entries", 140, retired.size)
         val ids = retired.keys.sorted()
         val active = mutableStateOf(ids.first())
         for (id in ids) {
