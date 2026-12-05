@@ -2800,6 +2800,70 @@ class MonarcaDemoOnDeviceTest {
             narrowStage = true)
     }
 
+    @Test
+    fun exactElite4120TrapDeadliftKeepsIndependentBarContactOnNarrowStage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        MonarcaMovingPropAssetAssertions.assertHexOrCentralDeadlift(
+            context, "elite4120-trap-deadlift",
+            "583a01a39b7b5699ccdbe365398122e4cbfe7a483658f7edebfa1eb6155d0fe7",
+            "ebea937f1f25397ca25052365fe978d6df29d02cd263f0f57b2edd3f1c6576a2",
+            "73d92232989c7ea07c090cff4aa791efd420e9a1ffe2b01043117515b3f030bd",
+            top = 2.0700000000, expectedDuration = 5.6666666700,
+            holdStart = null,
+            returnStart = 2.2100000000, returnEnd = 3.4900000000,
+        )
+        assertDemoRenders("elite4120-trap-deadlift", expectedAngle = 1, expectedMorphPeak = 0.3652941174,
+            narrowStage = true)
+    }
+
+    @Test
+    fun exactSumodeadKeepsIndependentBarContactOnNarrowStage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        MonarcaMovingPropAssetAssertions.assertHexOrCentralDeadlift(
+            context, "sumodead",
+            "f095c700b947df135186eff6b35973a8ed68a117ff5eca69bc96f6172a336fb8",
+            "10ccaef8dc1c5fda86d373320b437160fed921bff9b36171264a6f691f5cbc51",
+            "eeb7a99453f10bac756e9912841eb715fefe534eccff6ae176185716b29aaa8c",
+            top = 2.0700000000, expectedDuration = 5.6666666700,
+            holdStart = null,
+            returnStart = 2.2100000000, returnEnd = 3.4900000000,
+        )
+        assertDemoRenders("sumodead", expectedAngle = 1, expectedMorphPeak = 0.3652941174,
+            narrowStage = true)
+    }
+
+    @Test
+    fun exactSumodead_pauseKeepsIndependentBarContactOnNarrowStage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        MonarcaMovingPropAssetAssertions.assertHexOrCentralDeadlift(
+            context, "sumodead_pause",
+            "f095c700b947df135186eff6b35973a8ed68a117ff5eca69bc96f6172a336fb8",
+            "a073d2004d6217fd501cb0acf4079d97e5b4a95953f778dcbe98be7c87baf6ec",
+            "ffd7e87b5e8c9ec07809ca37063072deb955afb21c2df63a40639bd15089e52e",
+            top = 1.9400000000, expectedDuration = 6.6666666700,
+            holdStart = 1.3400000000,
+            returnStart = 3.2100000000, returnEnd = 4.4900000000,
+        )
+        assertDemoRenders("sumodead_pause", expectedAngle = 1, expectedMorphPeak = 0.2909999999,
+            narrowStage = true)
+    }
+
+    @Test
+    fun exactSumodead_slowKeepsIndependentBarContactOnNarrowStage() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        MonarcaMovingPropAssetAssertions.assertHexOrCentralDeadlift(
+            context, "sumodead_slow",
+            "f095c700b947df135186eff6b35973a8ed68a117ff5eca69bc96f6172a336fb8",
+            "ef674b24bfc199db72ae0db1703dfe205170415679dcb3c43594b2c677e2545d",
+            "4dc6b0f6ce8a3cfb6a94c61bd61621fe1e24b3f3f5ffc70ffa409ae7aa36107d",
+            top = 2.0700000000, expectedDuration = 7.3866666700,
+            holdStart = null,
+            returnStart = 2.2100000000, returnEnd = 5.2100000000,
+        )
+        assertDemoRenders("sumodead_slow", expectedAngle = 1, expectedMorphPeak = 0.2802346569,
+            narrowStage = true)
+    }
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,

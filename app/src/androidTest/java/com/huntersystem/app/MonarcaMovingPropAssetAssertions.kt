@@ -30,6 +30,16 @@ internal object MonarcaMovingPropAssetAssertions {
             Deadlift(expectedBodyTrack, holdStart, returnStart, returnEnd))
     }
 
+    fun assertHexOrCentralDeadlift(
+        context: Context, exerciseId: String, expectedSha: String, expectedTrackSha: String,
+        expectedBodyTrack: String, top: Double, expectedDuration: Double,
+        holdStart: Double?, returnStart: Double, returnEnd: Double,
+    ) {
+        require(exerciseId in setOf("elite4120-trap-deadlift", "sumodead", "sumodead_pause", "sumodead_slow"))
+        assertPackedContacts(context, exerciseId, expectedSha, expectedTrackSha, top, expectedDuration,
+            Deadlift(expectedBodyTrack, holdStart, returnStart, returnEnd))
+    }
+
     fun assertContacts(
         context: Context, exerciseId: String, expectedSha: String, expectedTrackSha: String,
         bottom: Double, expectedDuration: Double,
@@ -70,7 +80,12 @@ internal object MonarcaMovingPropAssetAssertions {
         }
         val overhead = exerciseId == "new46-overheadsquat"
         val sumo = exerciseId.startsWith("gym-sumo-bb23")
+        val hexBar = exerciseId == "elite4120-trap-deadlift"
+        val central = exerciseId in setOf("sumodead", "sumodead_pause", "sumodead_slow")
+        val centralPause = exerciseId == "sumodead_pause"
         val prop = byName.getValue(when {
+            hexBar -> "trap_deadlift_bar"
+            central -> "sumo_db_center"
             deadlift != null -> if (sumo) "sumo_deadlift_bar" else "deadlift_bar"
             overhead -> "ohs_bar"
             else -> "dbsumo_load"
@@ -78,10 +93,20 @@ internal object MonarcaMovingPropAssetAssertions {
         assertEquals("independent skeleton branch", parent[byName.getValue("root")], parent[prop])
         val gear = nodes.filter { node ->
             val name = node.getString("name")
-            if (deadlift == null) name.startsWith(if (overhead) "Barra " else "Carga Sumo")
-            else listOf("Barra eje", "Aro disco jade", "Aro seguro", "Disco visible").any(name::startsWith)
+            when {
+                hexBar -> listOf("Agarre", "Discos", "Manga lateral", "Marco hexagonal", "Pie agarre", "Seguro jade").any(name::startsWith)
+                central -> name.startsWith("Mancuerna central")
+                deadlift != null -> listOf("Barra eje", "Aro disco jade", "Aro seguro", "Disco visible").any(name::startsWith)
+                else -> name.startsWith(if (overhead) "Barra " else "Carga Sumo")
+            }
         }
-        assertEquals(exerciseId, if (deadlift != null) 7 else if (overhead) 9 else 4, gear.size)
+        assertEquals(exerciseId, when {
+            hexBar -> 18
+            central -> 4
+            deadlift != null -> 7
+            overhead -> 9
+            else -> 4
+        }, gear.size)
         for (it in gear) {
             assertTrue(it.has("mesh"))
             val skin = rig.getJSONArray("skins").getJSONObject(it.getInt("skin"))
@@ -171,18 +196,29 @@ internal object MonarcaMovingPropAssetAssertions {
         val end = pose(expectedDuration)
         val hiProp = hi.getValue(prop)
         val lowProp = low.getValue(prop)
-        val travel = if (deadlift != null) center(lowProp)[1] - center(hiProp)[1]
+        val travel = if (deadlift != null && !central) center(lowProp)[1] - center(hiProp)[1]
             else center(hiProp)[1] - center(lowProp)[1]
-        assertEquals(if (deadlift != null) (if (sumo) .626 else .681) else if (overhead) .34094 else .36881, travel, .003)
+        assertEquals(when {
+            hexBar -> .730
+            central -> if (centralPause) .08820 else .23791
+            deadlift != null -> if (sumo) .626 else .681
+            overhead -> .34094
+            else -> .36881
+        }, travel, .003)
         assertTrue("equipment returns to its original physical position", distance(center(hiProp), center(end.getValue(prop))) < .003)
         for (name in listOf("foot.L", "foot.R")) {
             val i = byName.getValue(name)
             assertTrue("stable anchored support ankle for $exerciseId / $name", distance(center(hi.getValue(i)), center(low.getValue(i))) < .006)
         }
-        val shaftColumn = if (overhead || deadlift != null) 0 else 1
+        val shaftColumn = if (hexBar) 2 else if (overhead || (deadlift != null && !central)) 0 else 1
         fun contact(frame: Map<Int, DoubleArray>, guide: String): Pair<Double, Double> {
             val shape = frame.getValue(prop)
-            val vector = center(frame.getValue(byName.getValue(guide))).zip(center(shape)) { a,b -> a-b }
+            val finger = center(frame.getValue(byName.getValue(guide)))
+            val hold = if (hexBar) {
+                val handleX = if (finger[0] >= center(shape)[0]) .376 else -.376
+                DoubleArray(3) { i -> shape[i*4]*handleX + shape[i*4+1]*.056 + shape[i*4+3] }
+            } else center(shape)
+            val vector = finger.zip(hold) { a,b -> a-b }
             val unit = norm(doubleArrayOf(shape[shaftColumn], shape[4+shaftColumn], shape[8+shaftColumn]))
             val along = vector.indices.sumOf { vector[it] * unit[it] }
             val radial = sqrt(vector.indices.sumOf { i -> (vector[i] - unit[i] * along).let { it * it } })
@@ -196,41 +232,65 @@ internal object MonarcaMovingPropAssetAssertions {
             assertEquals("hands do not drift off shaft", a.second, b.second, .008)
         }
         if (deadlift != null) {
-            val plates = gear.filter { it.getString("name").startsWith("Disco visible") }
-            assertEquals("both rigid plates", 2, plates.size)
+            val contactMeshes = when {
+                hexBar -> gear.filter { it.getString("name").startsWith("Discos") }
+                central -> gear.filter { it.getString("name").contains("cabeza inferior") }
+                else -> gear.filter { it.getString("name").startsWith("Disco visible") }
+            }
+            assertEquals("exact ground-facing hardware", if (central) 1 else 2, contactMeshes.size)
             val meshes = rig.getJSONArray("meshes")
-            fun plateMinY(frame: Map<Int, DoubleArray>): Double {
-                val bar = frame.getValue(prop)
-                // Exact source SHA pins a rigid plate bind pose around the level bar bone.
-                return plates.minOf { plate ->
-                    meshes.getJSONObject(plate.getInt("mesh")).getJSONArray("primitives").objects { primitive: JSONObject ->
+            fun contactMinY(frame: Map<Int, DoubleArray>): Double {
+                val propMatrix = frame.getValue(prop)
+                // Exact source SHA pins the rigid contact meshes to this prop bone's bind transform.
+                return contactMeshes.minOf { piece ->
+                    meshes.getJSONObject(piece.getInt("mesh")).getJSONArray("primitives").objects { primitive: JSONObject ->
                         val vertices = values(primitive.getJSONObject("attributes").getInt("POSITION"))
                         (0 until vertices.count).minOf { j ->
-                            bar[4]*vertices.at(j,0) + bar[5]*vertices.at(j,1) + bar[6]*vertices.at(j,2) + bar[7]
+                            propMatrix[4]*vertices.at(j,0) + propMatrix[5]*vertices.at(j,1) +
+                                propMatrix[6]*vertices.at(j,2) + propMatrix[7]
                         }
                     }.min()
                 }
             }
             for (frame in listOf(hi, low, end)) {
-                assertEquals("level shaft throughout the deadlift", 0.0, frame.getValue(prop)[4], .025)
-                val spacing = abs(contact(frame, "finger3-2.L").first - contact(frame, "finger3-2.R").first)
-                assertEquals("outside versus inside grip", if (sumo) .24319 else .52919, spacing, .009)
+                if (central) assertEquals("vertical dumbbell handle", 1.0, abs(frame.getValue(prop)[5]), .025)
+                else assertEquals("level deadlift handle", 0.0, frame.getValue(prop)[4 + shaftColumn], .025)
+                val hands = listOf("finger3-2.L", "finger3-2.R")
+                val grips = hands.map { contact(frame, it) }
+                val span = if (hexBar || central)
+                    abs(center(frame.getValue(byName.getValue(hands[0])))[0] - center(frame.getValue(byName.getValue(hands[1])))[0])
+                else abs(grips[0].first - grips[1].first)
+                assertEquals("distinct bilateral grip", when {
+                    hexBar -> .75685
+                    central -> .02845
+                    sumo -> .24319
+                    else -> .52919
+                }, span, .009)
+                if (hexBar || central) for (g in grips)
+                    assertEquals("hand-to-handle clearance", if (hexBar) .0505 else .0203, g.second, .009)
             }
-            assertEquals("plate floor contact at start", .0009, plateMinY(hi), .003)
-            assertEquals("plate clear at the top", .0009 + travel, plateMinY(low), .003)
-            assertEquals("plate floor contact on return", .0009, plateMinY(end), .003)
+            val startClearance = if (central) .70716 else .0009
+            assertEquals("initial equipment clearance", startClearance, contactMinY(hi), .003)
+            assertEquals("loaded pose clearance", startClearance + (if (central) -travel else travel), contactMinY(low), .003)
+            assertEquals("equipment returns without a floor jump", startClearance, contactMinY(end), .003)
             val feet = distance(center(hi.getValue(byName.getValue("foot.L"))), center(hi.getValue(byName.getValue("foot.R"))))
-            assertEquals("distinct stance", if (sumo) .74559 else .36159, feet, .008)
+            assertEquals("distinct stance", when {
+                hexBar -> .47359
+                central -> .67759
+                sumo -> .74559
+                else -> .36159
+            }, feet, .008)
             deadlift.holdStart?.let { start ->
-                val hold = listOf(start + .15, start + .9, start + 1.85).map { center(pose(it).getValue(prop))[1] }
-                assertTrue("two-second plate plateau", hold.max() - hold.min() < .004)
-                assertEquals("plate holds at full extension", center(lowProp)[1], hold[1], .004)
+                val duration = if (central) 1.0 else 2.0
+                val hold = listOf(start + .15, start + duration/2, start + duration-.15).map { center(pose(it).getValue(prop))[1] }
+                assertTrue("authored equipment plateau", hold.max() - hold.min() < .004)
+                assertEquals("plateau preserves its exact range", center(lowProp)[1], hold[1], .004)
             }
-            val toTop = center(pose(deadlift.returnStart).getValue(prop))[1]
-            val toFloor = center(pose(deadlift.returnEnd).getValue(prop))[1]
+            val from = center(pose(deadlift.returnStart).getValue(prop))[1]
+            val to = center(pose(deadlift.returnEnd).getValue(prop))[1]
             val halfway = center(pose((deadlift.returnStart + deadlift.returnEnd)/2).getValue(prop))[1]
-            assertTrue("ordered descending trajectory", halfway < toTop-.03 && halfway > toFloor+.03)
-            assertEquals("returns to calibrated floor height", center(hiProp)[1], toFloor, .005)
+            assertTrue("ordered return trajectory", halfway > minOf(from,to)+.02 && halfway < maxOf(from,to)-.02)
+            assertEquals("returns to calibrated start height", center(hiProp)[1], to, .005)
         }
         if (overhead) for (frame in listOf(hi, low)) {
             val spacing = abs(contact(frame, "finger3-2.L").first - contact(frame, "finger3-2.R").first)
