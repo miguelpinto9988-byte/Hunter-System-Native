@@ -84,14 +84,20 @@ class MonarcaRetiredDemoOnDeviceTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = NativeStore(context)
         val ids = listOf(
-            "altcurl", "altfloorpress", "altseatedcurl", "benchpress", "bentrow",
-            "bridge", "calf", "calfstretch", "cat", "chair",
-            "clam", "concentration", "curl", "dbcalf", "dblunge",
-            "dbsplit", "dbsumo", "doublefront", "hinge", "hipthrust",
-            "incline", "kneelingplank", "kneepush", "lateral", "lyingtricep",
-            "plank", "pushup", "rdl", "seatedfly", "sideleg",
-            "sideplank", "single-squat19", "singlebridge", "singlecalf", "squat",
-            "standingabduct", "sumo", "tricep", "wall", "wallplank"
+            "altcurl", "altfloorpress", "althammer", "altseatedcurl", "altseatedpress",
+            "benchpress", "bentrow", "bridge", "calf", "calfstretch",
+            "cat", "chair", "chestopen", "clam", "concentration",
+            "curl", "dbcalf", "dblunge", "dbsidelunge", "dbsplit",
+            "dbsumo", "doublefront", "elbowmob", "goblet", "goblethold",
+            "hammer", "hamstretch", "heeltoe", "hinge", "hipthrust",
+            "incline", "kickback", "kneelingplank", "kneepush", "lateral",
+            "lateralunge", "lungeknee", "lyingtricep", "neck", "new46-pullup",
+            "plank", "pullover", "pushup", "rdl", "reverselunge",
+            "row", "seatedcurl", "seatedfly", "seatedhip", "seatedpress",
+            "sideleg", "sideplank", "single-squat19", "singlebridge", "singlecalf",
+            "singlehinge", "split", "squat", "squatstep", "standingabduct",
+            "standingcurl", "standingextend", "stepup", "sumo", "sumodead",
+            "toelift", "tricep", "wall", "wallplank", "wallsit"
         )
         val index = context.assets.open("monarca3d/up-next/index.json").bufferedReader()
             .use { GuidedNextIllustrations.parse(it.readText()) }

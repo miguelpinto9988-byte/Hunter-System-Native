@@ -4,7 +4,20 @@ mkdir -p app/build/qa
 adb shell wm size 480x960
 adb shell wm density 160
 adb shell svc wifi disable
-adb shell svc data disable
+# The emulator can report boot complete before the Android phone service is ready.
+# Only retry network setup; the actual offline assertions and tests remain unchanged.
+phone_ready=false
+for attempt in {1..15}; do
+    if adb shell svc data disable; then
+        phone_ready=true
+        break
+    fi
+    sleep 2
+done
+if [[ "$phone_ready" != true ]]; then
+    echo "Android phone service did not start; offline verification not run." >&2
+    exit 1
+fi
 adb shell cmd connectivity airplane-mode enable
 test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
 device_id=com.huntersystem.app.progressqa
