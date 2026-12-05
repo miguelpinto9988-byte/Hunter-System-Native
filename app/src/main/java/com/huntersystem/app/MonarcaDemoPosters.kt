@@ -56,8 +56,12 @@ internal object MonarcaDemoPosters {
     fun find(context: Context, id: String): List<String>? {
         val app = context.applicationContext
         val files = index.getOrPut(app) {
-            runCatching { app.assets.open("monarca3d/retired.json").bufferedReader().use { parse(it.readText()) } }
-                .getOrDefault(emptyMap())
+            fun manifest(name: String) = runCatching {
+                app.assets.open("monarca3d/$name").bufferedReader().use { parse(it.readText()) }
+            }.getOrDefault(emptyMap())
+            // Extra static frames do not authorize retirement of a motion asset.
+            // Keep individually reviewed historical poster pairs authoritative.
+            manifest("posters-index.json") + manifest("retired.json")
         }[id] ?: return null
         val results = checked.getOrPut(app) { HashMap() }
         if (id !in results) results[id] = files.takeIf { it.all { name -> bounds(app, name) != null } }

@@ -13,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,6 +78,22 @@ class MonarcaRetiredDemoOnDeviceTest {
             assertEquals("Missing exact poster pair for $id", 2, MonarcaDemoPosters.find(context, id)?.size)
         }
         assertExactPostersInGuidedThumbnailAndReducedMotion(variants)
+    }
+
+    @Test
+    fun exactPosterMigrationPilotKeepsThumbnailAndReducedMotionAvailable() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val additions = context.assets.open("monarca3d/posters-index.json").bufferedReader()
+            .use { MonarcaDemoPosters.parse(it.readText()) }
+        assertEquals(12, additions.size)
+        val ids = listOf("ankledrive", "bearhold", "bentrow", "bulgarian")
+        for (id in ids) {
+            assertNotNull(MonarcaDemoAssets.find(context, id))
+            assertEquals(additions.getValue(id), MonarcaDemoPosters.find(context, id))
+            // This candidate changes fallback presentation only, not the inventory.
+            context.assets.open("demos30/$id.json").use { assertTrue(it.read() >= 0) }
+        }
+        assertExactPostersInGuidedThumbnailAndReducedMotion(ids)
     }
 
     private fun assertExactPostersInGuidedThumbnailAndReducedMotion(variants: List<String>) {
