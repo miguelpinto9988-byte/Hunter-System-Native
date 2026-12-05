@@ -3080,6 +3080,78 @@ class MonarcaDemoOnDeviceTest {
     @Test
     fun exactCoreAddendum070_24() = assertDemoRenders("jumpjack", expectedAngle = 1, narrowStage = true)
 
+    @Test
+    fun exactCoreAddendum071_01() = assertDemoRenders("jumpjack_short", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_02() = assertDemoRenders("jumpjack_easy", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_03() = assertDemoRenders("linehop", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_04() = assertDemoRenders("new46-doublepogo", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_05() = assertDemoRenders("new46-singlepogo", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_06() = assertDemoRenders("skaterhop", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_07() = assertDemoRenders("skater-stick19", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_08() = assertDemoRenders("new46-forwardhop", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_09() = assertDemoRenders("home-hopforward30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_10() = assertDemoRenders("home-hopforward30-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_11() = assertDemoRenders("home-hopforward30-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_12() = assertDemoRenders("new46-boxjump", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_13() = assertDemoRenders("new46-droplanding", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_14() = assertDemoRenders("new46-turnjump", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_15() = assertDemoRenders("new46-lateralhurdle", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_16() = assertDemoRenders("new46-crosshop", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_17() = assertDemoRenders("new46-hexagon", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_18() = assertDemoRenders("new46-depthjump", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_19() = assertDemoRenders("farmerwalk", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_20() = assertDemoRenders("dbmarch", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_21() = assertDemoRenders("new46-ladderinout", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_22() = assertDemoRenders("new46-ickyshuffle", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_23() = assertDemoRenders("new46-laddercarioca", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum071_24() = assertDemoRenders("highknees", expectedAngle = 1, narrowStage = true)
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
