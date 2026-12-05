@@ -1,0 +1,80 @@
+name: Contraste finito Android exacto 198
+on:
+  push:
+    branches: [qa/monarca-finite-198-contrast]
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/monarca-finite-198-contrast' && github.repository == 'miguelpinto9988-byte/Hunter-System-Native'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d656eae2637883a43f364e5522e4873806fd806f
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Preparar Android 36 y aceleración del emulador
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          IMAGE='system-images;android-35;google_apis;x86_64'
+          IMAGE_DIR="$SDK_ROOT/system-images/android-35/google_apis/x86_64"
+          for attempt in 1 2 3; do
+            if "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$IMAGE" &&
+               [[ -s "$IMAGE_DIR/system.img" && -s "$IMAGE_DIR/package.xml" ]]; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep "$((attempt * 15))"
+          done
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Reproduce paquetes exactos de instrumentación
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = d656eae2637883a43f364e5522e4873806fd806f
+          bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
+          mkdir -p app/build/qa
+          sha256sum app/build/outputs/apk/debug/*.apk app/build/outputs/apk/androidTest/debug/*.apk > app/build/qa/package-shas.txt
+      - name: Caso lateral primero, luego clase finita exacta
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            adb shell wm size 480x960
+            adb shell wm density 160
+            adb shell svc wifi disable
+            adb shell svc data disable
+            adb shell cmd connectivity airplane-mode enable
+            test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w -r -e class "com.huntersystem.app.MonarcaFinitePlaybackOnDeviceTest#twoShortLateralCyclesStopAndReplay" "com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner" > app/build/qa/first-result.txt
+            adb logcat -d > app/build/qa/first-logcat.txt
+            adb shell am force-stop com.huntersystem.app.progressqa
+            adb logcat -c
+            adb shell am instrument -w -r -e class "com.huntersystem.app.MonarcaFinitePlaybackOnDeviceTest" "com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner" > app/build/qa/class-result.txt
+            adb logcat -d > app/build/qa/class-logcat.txt
+            grep -Eq '^OK \(1 test\)' app/build/qa/first-result.txt
+            grep -Eq '^OK \(7 tests\)' app/build/qa/class-result.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monarca-finite198-contrast-evidence
+          path: app/build/qa/*.txt
+          if-no-files-found: ignore
+          retention-days: 5
