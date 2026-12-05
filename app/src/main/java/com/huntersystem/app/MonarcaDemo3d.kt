@@ -60,6 +60,55 @@ internal object MonarcaDemoAssets {
     // Exact IDs only: the wall or apparatus obstructs these clips in the default view.
     // Add other IDs only after checking the alternate view for their exact packed clips.
     private fun preferredInitialAngle(id: String): Int = when (id) {
+        "gym-abductc30-ecc30" -> 1
+        "gym-adductc30" -> 1
+        "gym-adductc30-hold30" -> 1
+        "gym-adductc30-ecc30" -> 1
+        "gym-kickc30" -> 1
+        "gym-kickc30-hold30" -> 1
+        "gym-kickc30-ecc30" -> 1
+        "gym-hipflexc30" -> 1
+        "gym-press-bb23" -> 1
+        "gym-press-bb23-pause23" -> 1
+        "gym-press-bb23-tempo23" -> 1
+        "gym-press-seated-bb23" -> 1
+        "gym-press-seated-bb23-pause23" -> 1
+        "gym-press-seated-bb23-tempo23" -> 1
+        "gym-close-bb23" -> 1
+        "gym-close-bb23-pause23" -> 1
+        "gym-close-bb23-tempo23" -> 1
+        "new46-goodmorning" -> 1
+        "gym-hipflexc30-hold30" -> 1
+        "gym-hipflexc30-ecc30" -> 1
+        "gym-wood-chop23" -> 1
+        "gym-wood-chop23-pause23" -> 1
+        "gym-wood-chop23-tempo23" -> 1
+        "gym-pullthrough30" -> 1
+        "gym-pullthrough30-hold30" -> 1
+        "gym-pullthrough30-ecc30" -> 1
+        "hs379-isobiceps" -> 1
+        "boxinterval" -> 1
+        "gym-thrust-bb23" -> 1
+        "gym-thrust-bb23-pause23" -> 1
+        "gym-thrust-bb23-tempo23" -> 1
+        "gym-smiththrust30" -> 1
+        "gym-smiththrust30-hold30" -> 1
+        "gym-smiththrust30-ecc30" -> 1
+        "gym-thrustmachine30" -> 1
+        "gym-thrustmachine30-hold30" -> 1
+        "gym-thrustmachine30-ecc30" -> 1
+        "new46-ringturnout" -> 1
+        "gym-abmachine30" -> 1
+        "gym-abmachine30-hold30" -> 1
+        "gym-abmachine30-ecc30" -> 1
+        "gym-backmachine30" -> 1
+        "gym-backmachine30-hold30" -> 1
+        "gym-backmachine30-ecc30" -> 1
+        "gym-rotary30" -> 1
+        "gym-rotary30-hold30" -> 1
+        "gym-rotary30-ecc30" -> 1
+        "new46-thumbopposition" -> 1
+
         "home-crab23-tempo23" -> 1
         "mountain" -> 1
         "mountain_short" -> 1
