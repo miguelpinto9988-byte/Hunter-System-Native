@@ -304,7 +304,8 @@ class MonarcaDemoCameraTest {
             "home-lungeoffset30-ecc30" to 1,
             "home-lungefront30_extra" to 0,
             "new46-slidelateral" to 0,
-            "new46-slidereverse" to 0,
+            "new46-slidereverse" to 1,
+            "new46-slidereverse-extra" to 0,
             "home-lunge-front23-extra" to 0,
         )
         val rows = expected.keys.joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
@@ -336,7 +337,8 @@ class MonarcaDemoCameraTest {
             "dblunge_extra" to 0,
             "lungeknee_extra" to 0,
             "home-rack-lunge23-extra" to 0,
-            "new46-slidereverse" to 0,
+            "new46-slidereverse" to 1,
+            "new46-slidereverse-extra" to 0,
             "new46-doorpec" to 3,
         )
         val rows = expected.keys.joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
@@ -368,8 +370,10 @@ class MonarcaDemoCameraTest {
             "home-bridge-long23-extra" to 0,
             "bridge" to 0,
             "bridge_pause" to 0,
-            "home-bridge-walk23" to 0,
-            "home-bridgesqueeze30" to 0,
+            "home-bridge-walk23" to 1,
+            "home-bridge-walk23-extra" to 0,
+            "home-bridgesqueeze30" to 1,
+            "home-bridgesqueeze30-extra" to 0,
             "new46-frogrock_extra" to 0,
         )
         val rows = expected.keys.joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
