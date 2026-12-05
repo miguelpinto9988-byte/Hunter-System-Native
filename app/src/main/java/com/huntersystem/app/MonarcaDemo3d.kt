@@ -60,6 +60,36 @@ internal object MonarcaDemoAssets {
     // Exact IDs only: the wall or apparatus obstructs these clips in the default view.
     // Add other IDs only after checking the alternate view for their exact packed clips.
     private fun preferredInitialAngle(id: String): Int = when (id) {
+        "new46-slidereverse" -> 1
+        "new46-pivotlunge" -> 1
+        "home-ham-slide-one23" -> 1
+        "home-ham-slide-one23-pause23" -> 1
+        "home-ham-slide-one23-tempo23" -> 1
+        "home-bridgesqueeze30" -> 1
+        "home-bridgesqueeze30-hold30" -> 1
+        "home-bridgesqueeze30-ecc30" -> 1
+        "home-bridge-walk23" -> 1
+        "home-bridge-walk23-pause23" -> 1
+        "home-bridge-walk23-tempo23" -> 1
+        "new46-ballham" -> 1
+        "new46-reverseclam" -> 1
+        "new46-bandkick" -> 1
+        "new46-forearmlever" -> 1
+        "new46-stickextension" -> 1
+        "calfhold" -> 1
+        "calf-control18" -> 1
+        "squatjump" -> 1
+        "elite4120-ring-pushup" -> 1
+        "new46-halfkneellandmine" -> 1
+        "new46-sledlateral" -> 1
+        "new46-sledrope" -> 1
+        "new46-landminetwist" -> 1
+        "new46-mboverback" -> 1
+        "elite4120-reverse-hyper" -> 1
+        "elite4120-dragonflag-full" -> 1
+        "new46-dragonflag" -> 1
+        "new46-ringlat" -> 1
+
         "gym-calfdonkey30" -> 1
         "gym-calfdonkey30-hold30" -> 1
         "gym-calfdonkey30-ecc30" -> 1

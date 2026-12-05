@@ -4016,6 +4016,93 @@ class MonarcaDemoOnDeviceTest {
     @Test
     fun exactCoreAddendum078_48() = assertDemoRenders("squatstep_easy", expectedAngle = 1, narrowStage = true)
 
+    @Test
+    fun exactCoreAddendum079_01() = assertDemoRenders("new46-slidereverse", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_02() = assertDemoRenders("new46-pivotlunge", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_03() = assertDemoRenders("home-ham-slide-one23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_04() = assertDemoRenders("home-ham-slide-one23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_05() = assertDemoRenders("home-ham-slide-one23-tempo23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_06() = assertDemoRenders("home-bridgesqueeze30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_07() = assertDemoRenders("home-bridgesqueeze30-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_08() = assertDemoRenders("home-bridgesqueeze30-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_09() = assertDemoRenders("home-bridge-walk23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_10() = assertDemoRenders("home-bridge-walk23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_11() = assertDemoRenders("home-bridge-walk23-tempo23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_12() = assertDemoRenders("new46-ballham", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_13() = assertDemoRenders("new46-reverseclam", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_14() = assertDemoRenders("new46-bandkick", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_15() = assertDemoRenders("new46-forearmlever", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_16() = assertDemoRenders("new46-stickextension", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_17() = assertDemoRenders("calfhold", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_18() = assertDemoRenders("calf-control18", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_19() = assertDemoRenders("squatjump", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_20() = assertDemoRenders("elite4120-ring-pushup", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_21() = assertDemoRenders("new46-halfkneellandmine", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_22() = assertDemoRenders("new46-sledlateral", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_23() = assertDemoRenders("new46-sledrope", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_24() = assertDemoRenders("new46-landminetwist", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_25() = assertDemoRenders("new46-mboverback", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_26() = assertDemoRenders("elite4120-reverse-hyper", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_27() = assertDemoRenders("elite4120-dragonflag-full", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_28() = assertDemoRenders("new46-dragonflag", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum079_29() = assertDemoRenders("new46-ringlat", expectedAngle = 1, narrowStage = true)
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
