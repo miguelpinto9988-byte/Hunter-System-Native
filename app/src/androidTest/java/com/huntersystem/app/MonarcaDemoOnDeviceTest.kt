@@ -2936,6 +2936,42 @@ class MonarcaDemoOnDeviceTest {
     @Test
     fun exactCoreAddendum067_12() = assertDemoRenders("singlehinge", expectedAngle = 1, narrowStage = true)
 
+    @Test
+    fun exactCoreAddendum068_01() = assertDemoRenders("singlehinge_pause", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum068_02() = assertDemoRenders("singlehinge_slow", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum068_03() = assertDemoRenders("home-zottman23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum068_04() = assertDemoRenders("home-zottman23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum068_05() = assertDemoRenders("home-zottman23-tempo23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum068_06() = assertDemoRenders("reversecurl", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum068_07() = assertDemoRenders("hammer", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum068_08() = assertDemoRenders("hammer_pause", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum068_09() = assertDemoRenders("hammer_slow", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum068_10() = assertDemoRenders("reversecurl_pause", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum068_11() = assertDemoRenders("reversecurl_slow", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum068_12() = assertDemoRenders("seatedcurl", expectedAngle = 1, narrowStage = true)
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,

@@ -60,6 +60,19 @@ internal object MonarcaDemoAssets {
     // Exact IDs only: the wall or apparatus obstructs these clips in the default view.
     // Add other IDs only after checking the alternate view for their exact packed clips.
     private fun preferredInitialAngle(id: String): Int = when (id) {
+        "singlehinge_pause" -> 1
+        "singlehinge_slow" -> 1
+        "home-zottman23" -> 1
+        "home-zottman23-pause23" -> 1
+        "home-zottman23-tempo23" -> 1
+        "reversecurl" -> 1
+        "hammer" -> 1
+        "hammer_pause" -> 1
+        "hammer_slow" -> 1
+        "reversecurl_pause" -> 1
+        "reversecurl_slow" -> 1
+        "seatedcurl" -> 1
+
         "new46-sidepallof" -> 1
         "new46-seatedpallof" -> 1
         "new46-thoracicroller" -> 1
