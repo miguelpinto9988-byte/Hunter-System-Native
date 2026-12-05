@@ -344,6 +344,34 @@ class MonarcaRetiredDemoOnDeviceTest {
         }
     }
 
+    @Test
+    fun retirementNextPreflightReportsRealDependencies() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = NativeStore(context)
+        val ids = listOf("linehop", "lungeknee", "new46-chairthoracic", "new46-ringlat", "pau-plankup", "plankreach19", "splitpause", "squat_pause", "squat_slow")
+        for (id in ids) {
+            val exercise = store.catalog.byId.getValue(id)
+            val motion = checkNotNull(ExerciseMotions.load(context, exercise))
+            val composite = ExerciseMotions.loadClips(context, exercise, store.catalog)
+            val labels = equipmentLabels(motion)
+            val fallback = exercise.equipmentKeys
+                .filter { it != "gym" || exercise.equipmentKeys.size == 1 }.map(store.catalog::equipmentLabel)
+            val before = techniqueDiagram(exercise, motion)
+            val after = techniqueDiagram(exercise, null)
+            val data = org.json.JSONObject().apply {
+                put("id", id)
+                put("oldLabels", org.json.JSONArray(labels))
+                put("fallbackLabels", org.json.JSONArray(fallback))
+                put("oldDiagram", before?.name ?: "")
+                put("fallbackDiagram", after?.name ?: "")
+                put("hasComposite", composite != null)
+            }
+            android.util.Log.i("MonarcaRetirementPreflight", data.toString())
+            assertNotNull("Exact primary 3D must exist for $id", MonarcaDemoAssets.find(context, id))
+            assertNotNull("Baseline legacy asset must still exist for $id", ExerciseMotions.load(context, id))
+        }
+    }
+
     private fun assertExactPostersInGuidedThumbnailAndReducedMotion(variants: List<String>) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = NativeStore(context)
