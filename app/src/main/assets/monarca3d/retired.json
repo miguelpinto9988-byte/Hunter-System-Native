@@ -335,6 +335,14 @@
     "lateral_slow-0.webp",
     "lateral_slow-1.webp"
   ],
+  "linehop": [
+    "linehop-0.webp",
+    "linehop-1.webp"
+  ],
+  "lungeknee": [
+    "lungeknee-0.webp",
+    "lungeknee-1.webp"
+  ],
   "lyingtricep_pause": [
     "lyingtricep_pause-0.webp",
     "lyingtricep_pause-1.webp"
@@ -366,6 +374,10 @@
   "new46-cableer90": [
     "new46-cableer90-0.webp",
     "new46-cableer90-1.webp"
+  ],
+  "new46-chairthoracic": [
+    "new46-chairthoracic-0.webp",
+    "new46-chairthoracic-1.webp"
   ],
   "new46-chinup": [
     "new46-chinup-0.webp",
@@ -410,6 +422,10 @@
   "new46-pallofwalk": [
     "new46-pallofwalk-0.webp",
     "new46-pallofwalk-1.webp"
+  ],
+  "new46-ringlat": [
+    "new46-ringlat-0.webp",
+    "new46-ringlat-1.webp"
   ],
   "new46-ringsrotation": [
     "new46-ringsrotation-0.webp",
@@ -475,6 +491,10 @@
     "pau-overtriceps-0.webp",
     "pau-overtriceps-1.webp"
   ],
+  "pau-plankup": [
+    "pau-plankup-0.webp",
+    "pau-plankup-1.webp"
+  ],
   "pau-standingfly": [
     "pau-standingfly-0.webp",
     "pau-standingfly-1.webp"
@@ -482,6 +502,10 @@
   "pike19": [
     "pike19-0.webp",
     "pike19-1.webp"
+  ],
+  "plankreach19": [
+    "plankreach19-0.webp",
+    "plankreach19-1.webp"
   ],
   "press-control18": [
     "press-control18-0.webp",
@@ -558,6 +582,18 @@
   "singletricep": [
     "singletricep-0.webp",
     "singletricep-1.webp"
+  ],
+  "splitpause": [
+    "splitpause-0.webp",
+    "splitpause-1.webp"
+  ],
+  "squat_pause": [
+    "squat_pause-0.webp",
+    "squat_pause-1.webp"
+  ],
+  "squat_slow": [
+    "squat_slow-0.webp",
+    "squat_slow-1.webp"
   ],
   "squathold": [
     "squathold-0.webp",
