@@ -3152,6 +3152,78 @@ class MonarcaDemoOnDeviceTest {
     @Test
     fun exactCoreAddendum071_24() = assertDemoRenders("highknees", expectedAngle = 1, narrowStage = true)
 
+    @Test
+    fun exactCoreAddendum072_01() = assertDemoRenders("fastfeet", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_02() = assertDemoRenders("jog", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_03() = assertDemoRenders("jog_short", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_04() = assertDemoRenders("jog_easy", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_05() = assertDemoRenders("concentration", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_06() = assertDemoRenders("concentration_pause", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_07() = assertDemoRenders("concentration_slow", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_08() = assertDemoRenders("dbbridge", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_09() = assertDemoRenders("dbbridge_pause", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_10() = assertDemoRenders("dbbridge_slow", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_11() = assertDemoRenders("farmerhold", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_12() = assertDemoRenders("farmerhold_short", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_13() = assertDemoRenders("farmerhold_easy", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_14() = assertDemoRenders("diagonalraise", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_15() = assertDemoRenders("seatedpress", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_16() = assertDemoRenders("seatedpress_pause", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_17() = assertDemoRenders("seatedpress_slow", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_18() = assertDemoRenders("altseatedpress", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_19() = assertDemoRenders("singleoverhead", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_20() = assertDemoRenders("new46-zpress", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_21() = assertDemoRenders("new46-dbpushpress", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_22() = assertDemoRenders("hipthrust", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_23() = assertDemoRenders("single-rdl19", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum072_24() = assertDemoRenders("new46-waitercarry", expectedAngle = 1, narrowStage = true)
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
