@@ -15,6 +15,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 
+// These two old assets also supplied equipment labels. Keep the labels with the
+// replacement rather than storing the obsolete movement solely for presentation.
+internal fun retiredCurlEquipmentLabels(id: String): List<String> = when (id) {
+    "altcurl" -> listOf("Mancuernas")
+    "altseatedcurl" -> listOf("Mancuernas", "Banco")
+    else -> emptyList()
+}
+
 @Composable
 fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height:Int=340,
                          play:Boolean=true, reset:Int=0, showExerciseName:Boolean=true,
@@ -111,9 +119,10 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
         if(!guided) {
             val visible = parts?.getOrNull(current) ?: motion
             val labels = visible?.let(::equipmentLabels).orEmpty().ifEmpty {
-                if (posters == null) emptyList() else exercise.equipmentKeys
-                    .filter { it != "gym" || exercise.equipmentKeys.size == 1 }
-                    .map(catalog::equipmentLabel)
+                if (posters == null) emptyList() else retiredCurlEquipmentLabels(exercise.id).ifEmpty {
+                    exercise.equipmentKeys.filter { it != "gym" || exercise.equipmentKeys.size == 1 }
+                        .map(catalog::equipmentLabel)
+                }
             }
             if(labels.isNotEmpty()) HText("Equipo · ${labels.joinToString(" · ")}",size=13,color=c.muted)
         }
