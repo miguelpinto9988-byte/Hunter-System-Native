@@ -3224,6 +3224,78 @@ class MonarcaDemoOnDeviceTest {
     @Test
     fun exactCoreAddendum072_24() = assertDemoRenders("new46-waitercarry", expectedAngle = 1, narrowStage = true)
 
+    @Test
+    fun exactCoreAddendum073_01() = assertDemoRenders("home-clean-db23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_02() = assertDemoRenders("home-clean-db23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_03() = assertDemoRenders("home-clean-db23-tempo23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_04() = assertDemoRenders("home-thruster-db23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_05() = assertDemoRenders("home-thruster-db23-pause23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_06() = assertDemoRenders("home-thruster-db23-tempo23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_07() = assertDemoRenders("suitcase", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_08() = assertDemoRenders("suitcase_short", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_09() = assertDemoRenders("suitcase_easy", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_10() = assertDemoRenders("new46-dbsnatch", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_11() = assertDemoRenders("new46-foampec", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_12() = assertDemoRenders("new46-pronequad", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_13() = assertDemoRenders("home-thrustsingle30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_14() = assertDemoRenders("home-thrustsingle30-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_15() = assertDemoRenders("home-thrustsingle30-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_16() = assertDemoRenders("home-lateralstepover30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_17() = assertDemoRenders("home-lateralstepover30-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_18() = assertDemoRenders("home-lateralstepover30-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_19() = assertDemoRenders("abductcontrolled", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_20() = assertDemoRenders("new46-airplanefree", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_21() = assertDemoRenders("new46-lateralbandwalk", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_22() = assertDemoRenders("new46-monsterwalk", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_23() = assertDemoRenders("home-crab23", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum073_24() = assertDemoRenders("home-crab23-pause23", expectedAngle = 1, narrowStage = true)
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
