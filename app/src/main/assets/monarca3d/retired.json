@@ -3,6 +3,14 @@
     "altcurl-0.webp",
     "altcurl-1.webp"
   ],
+  "altfloorpress": [
+    "altfloorpress-0.webp",
+    "altfloorpress-1.webp"
+  ],
+  "althammer": [
+    "althammer-0.webp",
+    "althammer-1.webp"
+  ],
   "altseatedcurl": [
     "altseatedcurl-0.webp",
     "altseatedcurl-1.webp"
@@ -55,6 +63,14 @@
     "closepush_slow-0.webp",
     "closepush_slow-1.webp"
   ],
+  "curl-control18": [
+    "curl-control18-0.webp",
+    "curl-control18-1.webp"
+  ],
+  "curl-pause19": [
+    "curl-pause19-0.webp",
+    "curl-pause19-1.webp"
+  ],
   "curl_pause": [
     "curl_pause-0.webp",
     "curl_pause-1.webp"
@@ -62,6 +78,10 @@
   "curl_slow": [
     "curl_slow-0.webp",
     "curl_slow-1.webp"
+  ],
+  "dbmarch": [
+    "dbmarch-0.webp",
+    "dbmarch-1.webp"
   ],
   "dbsidelunge": [
     "dbsidelunge-0.webp",
@@ -90,6 +110,14 @@
   "gym-bench-bb23-tempo23": [
     "gym-bench-bb23-tempo23-0.webp",
     "gym-bench-bb23-tempo23-1.webp"
+  ],
+  "gym-cable-curl23-pause23": [
+    "gym-cable-curl23-pause23-0.webp",
+    "gym-cable-curl23-pause23-1.webp"
+  ],
+  "gym-cable-curl23-tempo23": [
+    "gym-cable-curl23-tempo23-0.webp",
+    "gym-cable-curl23-tempo23-1.webp"
   ],
   "gym-cable-high-row23-pause23": [
     "gym-cable-high-row23-pause23-0.webp",
@@ -122,6 +150,18 @@
   "gym-cable-overhead23-tempo23": [
     "gym-cable-overhead23-tempo23-0.webp",
     "gym-cable-overhead23-tempo23-1.webp"
+  ],
+  "gym-curl-bb23-pause23": [
+    "gym-curl-bb23-pause23-0.webp",
+    "gym-curl-bb23-pause23-1.webp"
+  ],
+  "gym-curl-bb23-tempo23": [
+    "gym-curl-bb23-tempo23-0.webp",
+    "gym-curl-bb23-tempo23-1.webp"
+  ],
+  "gym-dead-bb23-pause23": [
+    "gym-dead-bb23-pause23-0.webp",
+    "gym-dead-bb23-pause23-1.webp"
   ],
   "gym-dipassist30-ecc30": [
     "gym-dipassist30-ecc30-0.webp",
@@ -242,6 +282,10 @@
   "gym-straight-pull23-tempo23": [
     "gym-straight-pull23-tempo23-0.webp",
     "gym-straight-pull23-tempo23-1.webp"
+  ],
+  "gym-sumo-bb23-pause23": [
+    "gym-sumo-bb23-pause23-0.webp",
+    "gym-sumo-bb23-pause23-1.webp"
   ],
   "gym-supportrow30-ecc30": [
     "gym-supportrow30-ecc30-0.webp",
