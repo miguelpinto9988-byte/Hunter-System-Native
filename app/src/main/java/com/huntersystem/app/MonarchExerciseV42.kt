@@ -15,11 +15,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 
-// These two old assets also supplied equipment labels. Keep the labels with the
+// Some old assets also supplied equipment labels. Keep the labels with the
 // replacement rather than storing the obsolete movement solely for presentation.
-internal fun retiredCurlEquipmentLabels(id: String): List<String> = when (id) {
+internal fun retiredExerciseEquipmentLabels(id: String): List<String> = when (id) {
     "altcurl" -> listOf("Mancuernas")
-    "altseatedcurl" -> listOf("Mancuernas", "Banco")
+    "altseatedcurl", "altseatedpress" -> listOf("Mancuernas", "Banco")
     else -> emptyList()
 }
 
@@ -119,7 +119,7 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
         if(!guided) {
             val visible = parts?.getOrNull(current) ?: motion
             val labels = visible?.let(::equipmentLabels).orEmpty().ifEmpty {
-                if (posters == null) emptyList() else retiredCurlEquipmentLabels(exercise.id).ifEmpty {
+                if (posters == null) emptyList() else retiredExerciseEquipmentLabels(exercise.id).ifEmpty {
                     exercise.equipmentKeys.filter { it != "gym" || exercise.equipmentKeys.size == 1 }
                         .map(catalog::equipmentLabel)
                 }
