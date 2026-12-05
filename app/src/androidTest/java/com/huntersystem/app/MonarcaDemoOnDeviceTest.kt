@@ -2900,6 +2900,42 @@ class MonarcaDemoOnDeviceTest {
     @Test
     fun exactCoreAddendum066_12() = assertDemoRenders("plankreach19", expectedAngle = 1, narrowStage = true)
 
+    @Test
+    fun exactCoreAddendum067_01() = assertDemoRenders("new46-sidepallof", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum067_02() = assertDemoRenders("new46-seatedpallof", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum067_03() = assertDemoRenders("new46-thoracicroller", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum067_04() = assertDemoRenders("hinge", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum067_05() = assertDemoRenders("hinge_pause", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum067_06() = assertDemoRenders("hinge_slow", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum067_07() = assertDemoRenders("new46-sideadduct", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum067_08() = assertDemoRenders("singlehinge-free19", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum067_09() = assertDemoRenders("new46-doublerack", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum067_10() = assertDemoRenders("new46-suitcasecarry", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum067_11() = assertDemoRenders("new46-rackcarry", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum067_12() = assertDemoRenders("singlehinge", expectedAngle = 1, narrowStage = true)
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
