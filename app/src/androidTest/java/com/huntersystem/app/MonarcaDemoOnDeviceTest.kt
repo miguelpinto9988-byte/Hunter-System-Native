@@ -2972,6 +2972,42 @@ class MonarcaDemoOnDeviceTest {
     @Test
     fun exactCoreAddendum068_12() = assertDemoRenders("seatedcurl", expectedAngle = 1, narrowStage = true)
 
+    @Test
+    fun exactCoreAddendum069_01() = assertDemoRenders("seatedcurl_pause", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum069_02() = assertDemoRenders("seatedcurl_slow", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum069_03() = assertDemoRenders("curlhold", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum069_04() = assertDemoRenders("curlhold_short", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum069_05() = assertDemoRenders("curlhold_easy", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum069_06() = assertDemoRenders("home-wallangel30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum069_07() = assertDemoRenders("home-wallangel30-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum069_08() = assertDemoRenders("home-wallangel30-ecc30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum069_09() = assertDemoRenders("new46-adductorrock", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum069_10() = assertDemoRenders("home-hip909030", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum069_11() = assertDemoRenders("home-hip909030-hold30", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum069_12() = assertDemoRenders("home-hip909030-ecc30", expectedAngle = 1, narrowStage = true)
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
