@@ -60,6 +60,55 @@ internal object MonarcaDemoAssets {
     // Exact IDs only: the wall or apparatus obstructs these clips in the default view.
     // Add other IDs only after checking the alternate view for their exact packed clips.
     private fun preferredInitialAngle(id: String): Int = when (id) {
+        "gym-calfdonkey30" -> 1
+        "gym-calfdonkey30-hold30" -> 1
+        "gym-calfdonkey30-ecc30" -> 1
+        "elite4120-ghr" -> 1
+        "new46-sledpush" -> 1
+        "new46-ropealternating" -> 1
+        "new46-ropedouble" -> 1
+        "new46-ropeslam" -> 1
+        "new46-ropecircles" -> 1
+        "new46-mbchest" -> 1
+        "new46-mbslam" -> 1
+        "new46-mbscoop" -> 1
+        "new46-mbcatch" -> 1
+        "new46-mbrotation" -> 1
+        "new46-stirpot" -> 1
+        "altcurl" -> 1
+        "altseatedcurl" -> 1
+        "gym-curl-bb23-pause23" -> 1
+        "gym-curl-bb23" -> 1
+        "gym-curl-bb23-tempo23" -> 1
+        "curl-control18" -> 1
+        "curl-pause19" -> 1
+        "new46-trxcurl" -> 1
+        "gym-cable-curl23-pause23" -> 1
+        "gym-cable-curl23-tempo23" -> 1
+        "gym-cable-curl23" -> 1
+        "new46-trxy" -> 1
+        "new46-tke" -> 1
+        "home-ham-slide23" -> 1
+        "home-ham-slide23-pause23" -> 1
+        "home-ham-slide23-tempo23" -> 1
+        "gym-rdl-bb23" -> 1
+        "gym-rdl-bb23-pause23" -> 1
+        "gym-rdl-bb23-tempo23" -> 1
+        "rdl-control18" -> 1
+        "gym-smithrdl30" -> 1
+        "gym-smithrdl30-hold30" -> 1
+        "gym-smithrdl30-ecc30" -> 1
+        "new46-ballpike" -> 1
+        "new46-trxpike" -> 1
+        "home-body-saw23" -> 1
+        "new46-balltuck" -> 1
+        "new46-trxtuck" -> 1
+        "new46-trxsplit" -> 1
+        "new46-spanishsquat" -> 1
+        "new46-trxsquat" -> 1
+        "squatstep" -> 1
+        "squatstep_easy" -> 1
+
         "gym-smithsplit30-hold30" -> 1
         "gym-smithsplit30-ecc30" -> 1
         "gym-smith-squat23" -> 1
