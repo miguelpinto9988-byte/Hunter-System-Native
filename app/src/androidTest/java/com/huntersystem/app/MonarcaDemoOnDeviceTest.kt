@@ -4103,6 +4103,57 @@ class MonarcaDemoOnDeviceTest {
     @Test
     fun exactCoreAddendum079_29() = assertDemoRenders("new46-ringlat", expectedAngle = 1, narrowStage = true)
 
+    @Test
+    fun exactCoreAddendum080_01() = assertDemoRenders("new46-ulnarnerve", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum080_02() = assertDemoRenders("new46-mediannerve", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum080_03() = assertDemoRenders("new46-sciaticnerve", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum080_04() = assertDemoRenders("new46-peronealnerve", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum080_05() = assertDemoRenders("new46-toeyoga", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum080_06() = assertDemoRenders("new46-shortfoot", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum080_07() = assertDemoRenders("new46-toetowel", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum080_08() = assertDemoRenders("new46-bigtoestretch", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum080_09() = assertDemoRenders("new46-hangclean", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum080_10() = assertDemoRenders("new46-pushjerk", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum080_11() = assertDemoRenders("new46-wallhspu", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum080_12() = assertDemoRenders("new46-resistedsprint", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum080_13() = assertDemoRenders("new46-jefferson", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum080_14() = assertDemoRenders("elite4120-muscle-up", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum080_15() = assertDemoRenders("new46-halfturkish", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum080_16() = assertDemoRenders("new46-turkish", expectedAngle = 1, narrowStage = true)
+
+    @Test
+    fun exactCoreAddendum080_17() = assertDemoRenders("new46-figureeight", expectedAngle = 1, narrowStage = true)
+
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
