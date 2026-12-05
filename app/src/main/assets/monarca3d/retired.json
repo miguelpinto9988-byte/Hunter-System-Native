@@ -259,6 +259,14 @@
     "highknees-0.webp",
     "highknees-1.webp"
   ],
+  "home-bear-tap23-pause23": [
+    "home-bear-tap23-pause23-0.webp",
+    "home-bear-tap23-pause23-1.webp"
+  ],
+  "home-bearreach30-hold30": [
+    "home-bearreach30-hold30-0.webp",
+    "home-bearreach30-hold30-1.webp"
+  ],
   "home-floor-fly23-pause23": [
     "home-floor-fly23-pause23-0.webp",
     "home-floor-fly23-pause23-1.webp"
@@ -266,6 +274,34 @@
   "home-floor-fly23-tempo23": [
     "home-floor-fly23-tempo23-0.webp",
     "home-floor-fly23-tempo23-1.webp"
+  ],
+  "home-flutter23-pause23": [
+    "home-flutter23-pause23-0.webp",
+    "home-flutter23-pause23-1.webp"
+  ],
+  "home-hollow-rock23-pause23": [
+    "home-hollow-rock23-pause23-0.webp",
+    "home-hollow-rock23-pause23-1.webp"
+  ],
+  "home-hollow-rock23-tempo23": [
+    "home-hollow-rock23-tempo23-0.webp",
+    "home-hollow-rock23-tempo23-1.webp"
+  ],
+  "home-knee-tuck23-pause23": [
+    "home-knee-tuck23-pause23-0.webp",
+    "home-knee-tuck23-pause23-1.webp"
+  ],
+  "home-knee-tuck23-tempo23": [
+    "home-knee-tuck23-tempo23-0.webp",
+    "home-knee-tuck23-tempo23-1.webp"
+  ],
+  "home-legraise23-pause23": [
+    "home-legraise23-pause23-0.webp",
+    "home-legraise23-pause23-1.webp"
+  ],
+  "home-legraise23-tempo23": [
+    "home-legraise23-tempo23-0.webp",
+    "home-legraise23-tempo23-1.webp"
   ],
   "home-pike-bench23-pause23": [
     "home-pike-bench23-pause23-0.webp",
@@ -283,6 +319,14 @@
     "home-pikepause30-hold30-0.webp",
     "home-pikepause30-hold30-1.webp"
   ],
+  "home-plank-toe23-pause23": [
+    "home-plank-toe23-pause23-0.webp",
+    "home-plank-toe23-pause23-1.webp"
+  ],
+  "home-plankstep30-hold30": [
+    "home-plankstep30-hold30-0.webp",
+    "home-plankstep30-hold30-1.webp"
+  ],
   "home-pushwide30-ecc30": [
     "home-pushwide30-ecc30-0.webp",
     "home-pushwide30-ecc30-1.webp"
@@ -290,6 +334,14 @@
   "home-pushwide30-hold30": [
     "home-pushwide30-hold30-0.webp",
     "home-pushwide30-hold30-1.webp"
+  ],
+  "home-scissors23-pause23": [
+    "home-scissors23-pause23-0.webp",
+    "home-scissors23-pause23-1.webp"
+  ],
+  "home-side-thread23-pause23": [
+    "home-side-thread23-pause23-0.webp",
+    "home-side-thread23-pause23-1.webp"
   ],
   "incline-control18": [
     "incline-control18-0.webp",
@@ -431,6 +483,10 @@
     "new46-kneelbandlat-0.webp",
     "new46-kneelbandlat-1.webp"
   ],
+  "new46-kneelchop": [
+    "new46-kneelchop-0.webp",
+    "new46-kneelchop-1.webp"
+  ],
   "new46-landminetwist": [
     "new46-landminetwist-0.webp",
     "new46-landminetwist-1.webp"
@@ -466,6 +522,10 @@
   "new46-sleeper": [
     "new46-sleeper-0.webp",
     "new46-sleeper-1.webp"
+  ],
+  "new46-stirpot": [
+    "new46-stirpot-0.webp",
+    "new46-stirpot-1.webp"
   ],
   "new46-supineshoulderir": [
     "new46-supineshoulderir-0.webp",
