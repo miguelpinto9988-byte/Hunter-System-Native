@@ -1,4 +1,4 @@
-name: Repro finito Android exacto 199
+name: QA Android completa exacta 199
 on:
   push:
     branches: [qa/monarca-finite-199-repro]
@@ -8,7 +8,7 @@ jobs:
   reproduce:
     if: github.event_name == 'push' && github.ref == 'refs/heads/qa/monarca-finite-199-repro' && github.repository == 'miguelpinto9988-byte/Hunter-System-Native'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,12 +45,13 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${{ github.sha }}"
           git diff --exit-code 6d70f41c63486cfb2296e9a4e6095a3cfe609945 HEAD -- . ':(exclude).github/workflows/monarca-finite199-repro.yml' ':(exclude)app/src/androidTest/java/com/huntersystem/app/MonarcaFinitePlaybackOnDeviceTest.kt'
+          test "$(git rev-parse 'HEAD:app/src/androidTest/java/com/huntersystem/app/MonarcaFinitePlaybackOnDeviceTest.kt')" = b3eebb857edcd7b594c3d107eae769a3f7e283bc
           git diff --stat 6d70f41c63486cfb2296e9a4e6095a3cfe609945 HEAD > /tmp/monarca-finite199-tested-files.txt
           bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
           mkdir -p app/build/qa
           cp /tmp/monarca-finite199-tested-files.txt app/build/qa/tested-files.txt
           sha256sum app/build/outputs/apk/debug/*.apk app/build/outputs/apk/androidTest/debug/*.apk > app/build/qa/package-shas.txt
-      - name: Caso lateral primero, luego clase finita exacta
+      - name: Suite oficial completa en emulador fresco y modo avión
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -58,27 +59,13 @@ jobs:
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: |
-            adb shell wm size 480x960
-            adb shell wm density 160
-            adb shell svc wifi disable
-            adb shell svc data disable
-            adb shell cmd connectivity airplane-mode enable
-            test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            adb shell am instrument -w -r -e class "com.huntersystem.app.MonarcaFinitePlaybackOnDeviceTest#twoShortLateralCyclesStopAndReplay" "com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner" > app/build/qa/first-result.txt
-            adb logcat -d > app/build/qa/first-logcat.txt
-            adb shell am force-stop com.huntersystem.app.progressqa
-            adb logcat -c
-            adb shell am instrument -w -r -e class "com.huntersystem.app.MonarcaFinitePlaybackOnDeviceTest" "com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner" > app/build/qa/class-result.txt
-            adb logcat -d > app/build/qa/class-logcat.txt
-            grep -Eq '^OK \(1 test\)' app/build/qa/first-result.txt
-            grep -Eq '^OK \(7 tests\)' app/build/qa/class-result.txt
+          script: bash tools/monarca3d/test-android.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: monarca-finite199-rearm-evidence
-          path: app/build/qa/*.txt
+          name: monarca-199-full402-evidence
+          path: |
+            app/build/qa/*.txt
+            app/build/qa/monarca3d-device.log
           if-no-files-found: ignore
           retention-days: 5
