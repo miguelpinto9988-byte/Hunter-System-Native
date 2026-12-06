@@ -48,7 +48,7 @@ class MonarchPlanningRulesTest {
         val hold = activity("hold", tags = setOf("role:accessory"))
             .copy(workUnit = VolumeUnit.SECONDS)
         val unavailable = dynamic.copy(id = "machine", equipment = setOf("machine"))
-        val cardio = dynamic.copy(id = "cardio", category = Category.CARDIO,
+        val cardio = activity("cardio", category = Category.CARDIO).copy(
             tags = setOf("role:conditioning"), workUnit = VolumeUnit.SECONDS)
         val p = profile().copy(primaryGoal = "strength", dailyLimit = 1)
         val repo = FakeRepo(listOf(hold, unavailable, cardio, dynamic))
