@@ -1,0 +1,87 @@
+name: Monarca QA · 450 ilustraciones y 194 retiros exactos
+on:
+  push:
+    branches: ["qa/monarca-450-anime-194"]
+permissions:
+  contents: read
+
+jobs:
+  demo3d:
+    name: Validar demostraciones offline en Android (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar Android 36 y aceleración del emulador
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          IMAGE='system-images;android-35;google_apis;x86_64'
+          IMAGE_DIR="$SDK_ROOT/system-images/android-35/google_apis/x86_64"
+          for attempt in 1 2 3; do
+            if "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$IMAGE" &&
+               [[ -s "$IMAGE_DIR/system.img" && -s "$IMAGE_DIR/package.xml" ]]; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep "$((attempt * 15))"
+          done
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      # Share the emulated SDK cache with the other Android 35 test jobs.
+      - name: Recuperar SDK de pruebas de Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/monarca-robolectric-m2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
+          key: ${{ runner.os }}-monarca-robolectric-android-35-i7
+      - name: Compilar y probar los recursos de demostración
+        env:
+          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
+        run: |
+          bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --tests 'com.huntersystem.app.MonarcaDemoAssetsTest'
+          python3 tools/replace_catalog_v4120.py --apk app/build/outputs/apk/debug/app-debug.apk
+          python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --retired-minimum 194
+          python3 tools/monarca3d/check_up_next.py app/build/outputs/apk/debug/app-debug.apk --minimum 450
+      - name: Comprobar las ilustraciones en la tarjeta real sin conexión
+        env:
+          MONARCA_QA_SHARD_COUNT: "1"
+          MONARCA_QA_SHARD_INDEX: ${{ matrix.shard }}
+          MONARCA_QA_METHOD_PREFIX: retiredDemosDisplayTwoNativeFrames
+          MONARCA_QA_FILTERED_EXPECTED: "1"
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            bash tools/monarca3d/test-android.sh
+            mkdir -p app/build/qa/anime-proof app/build/qa/retirement-proof
+            cp app/build/qa/monarca3d-* app/build/qa/anime-proof/
+            MONARCA_QA_METHOD_PREFIX=animeCardPilot bash tools/monarca3d/test-android.sh
+            cp app/build/qa/monarca3d-* app/build/qa/retirement-proof/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monarca-450-anime-194-${{ matrix.shard }}
+          path: |
+            app/build/qa/monarca3d-*
+            app/build/qa/anime-proof
+            app/build/qa/retirement-proof
+            app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: ignore
+          retention-days: 5
