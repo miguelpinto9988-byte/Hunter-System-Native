@@ -42,6 +42,28 @@ class MonarchPlanningRulesTest {
         assertTrue(DailyMissionPlanner.plan(date, profile(List(7) { 5 }),
             FakeRepo(listOf(meta)), emptyList()).ids.isEmpty())
     }
+    @Test fun primaryGoalImprovesRankingWithoutBypassingEligibilityOrCreatingAnotherPool() {
+        val dynamic = activity("curl", tags = setOf("role:accessory"))
+            .copy(workUnit = VolumeUnit.REPETITIONS)
+        val hold = activity("hold", tags = setOf("role:accessory"))
+            .copy(workUnit = VolumeUnit.SECONDS)
+        val unavailable = dynamic.copy(id = "machine", equipment = setOf("machine"))
+        val cardio = dynamic.copy(id = "cardio", category = Category.CARDIO,
+            tags = setOf("role:conditioning"), workUnit = VolumeUnit.SECONDS)
+        val p = profile().copy(primaryGoal = "strength", dailyLimit = 1)
+        val repo = FakeRepo(listOf(hold, unavailable, cardio, dynamic))
+        val chosen = DailyMissionPlanner.plan(date, p, repo, emptyList())
+        assertEquals(listOf("curl"), chosen.ids)
+        assertTrue(chosen.explanation.contains("objetivo principal"))
+        assertEquals(listOf("curl"), DeterministicSelection.select(listOf(dynamic, hold), 1, "rotation",
+            emptySet(), p.experience, 0, primaryGoal = p.primaryGoal).map { it.id })
+        assertEquals(0, DeterministicSelection.goalScore(cardio, "strength", emptySet()))
+        assertTrue(DeterministicSelection.goalScore(cardio, "endurance", emptySet()) > 24)
+        assertEquals(0, DeterministicSelection.goalScore(dynamic, "general", emptySet()))
+        assertEquals(55, DeterministicSelection.goalScore(dynamic.copy(tags = setOf("equilibrio")),
+            "general", setOf("equilibrio")))
+    }
+
     @Test fun restDoesNotQueryTheExternalCatalog() {
         val offline = object : ActivityRepositoryInterface {
             override val revision = "synthetic"

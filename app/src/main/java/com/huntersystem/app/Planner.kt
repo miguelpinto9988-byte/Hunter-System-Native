@@ -21,7 +21,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   cachedPlanningKey=key
   return source
  }
- val fields=listOf("dumbbellsAvailable","bodyAvailable","dumbbellWeightsKg","goal","goalGroup","finalGoal","finalTarget","focus","difficulty","experience","equipment","gymEquipment23","bench","step","minutes","frequency","dailyMissions","trainingMode","trainingScale","weekPlan","weekFocus","injuries","restrictions","health","limits","preferredTrainer","load","restSeconds","materials46","capabilities46","dynamicRequestedFocus3847","weeklyCategories","weekCategories","custom_goal","intensityPreference","blockMode22")
+ val fields=listOf("dumbbellsAvailable","bodyAvailable","dumbbellWeightsKg","goal","profileObjective","goalGroup","finalGoal","finalTarget","focus","difficulty","experience","equipment","gymEquipment23","bench","step","minutes","frequency","dailyMissions","trainingMode","trainingScale","weekPlan","weekFocus","injuries","restrictions","health","limits","preferredTrainer","load","restSeconds","materials46","capabilities46","dynamicRequestedFocus3847","weeklyCategories","weekCategories","custom_goal","intensityPreference","blockMode22")
  fun profileKey(p:JSONObject)=hash(arr(fields.map{arr(listOf(it,p.opt(it)))}).toString()).toString(36)
  fun recent(logs:JSONObject,date:String,days:Long)=logs.entries().mapNotNull{(d,l)->if(d<date&&d>=plus(date,-days)&&l is JSONObject)d to l else null}
  fun feedback(logs:JSONObject,date:String):Feedback{val rows=recent(logs,date,7);val done=rows.map{it.second}.filter{it.b("complete")&&!it.b("pain")&&!it.b("manual")};val efforts=done.map{it.n("rpe")}.filter{it in 1.0..10.0};val avg=if(efforts.isEmpty())0.0 else efforts.average();val strain=recent(logs,date,14).any{(_,l)->l.b("pain")||l.b("fatigue")||l.n("rpe")>=8};val adherence=if(rows.isEmpty())0.0 else done.size.toDouble()/rows.size;return Feedback(strain,avg,adherence,done.size,done.size>=2&&adherence>=.8&&avg>0&&avg<=7&&!strain)}
@@ -38,7 +38,6 @@ class Planner(val catalog:Catalog,val rules:Rules){
  }
  fun load(logs:JSONObject,date:String):Triple<Map<String,Int>,Map<String,Int>,Map<String,Int>>{val groups=mutableMapOf<String,Int>();val patterns=mutableMapOf<String,Int>();val ids=mutableMapOf<String,Int>();for((_,l) in recent(logs,date,7)){if(l.b("pain"))continue;for(x in l.a("items").objects()){val n=x.a("actual").objects().count{it.b("done")};val e=catalog.byId[x.s("id")]?:continue;if(n>0){groups[e.group]=(groups[e.group]?:0)+n;patterns[e.pattern]=(patterns[e.pattern]?:0)+n;ids[e.oldFamily]=(ids[e.oldFamily]?:0)+n}}};return Triple(groups,patterns,ids)}
  fun supportScore(e:Exercise,p:JSONObject):Int{val affected=rules.injuries(p).map{it.s("zone")};if(affected.isEmpty())return 0;var s=0;if(affected.any{it in listOf("hip","knee","ankle")}){if(e.raw.b("seated"))s+=12;if(e.group in listOf("Brazos","Pecho","Espalda","Hombros"))s+=4};if(affected.any{it in listOf("neck","shoulder","elbow","wrist")}&&e.group in listOf("Piernas","Cadera"))s+=6;if("back" in affected&&e.raw.b("seated"))s+=5;if(e.raw.s("impact")=="Con saltos"||e.equipment in listOf("db","gym")||"db" in e.raw.a("requirements").strings())s-=4;return s}
- fun metadataScore(e:Exercise,p:JSONObject,kind:String):Int{val m=e.raw.o("metadata3812");if(!m.b("usable"))return 0;val pat=m.s("pattern");return when{kind=="strength"&&p.s("goal")=="strength"&&pat in listOf("empuje_horizontal","traccion_horizontal","empuje_vertical","bisagra_cadera","rodilla")->6;kind=="strength"&&p.s("goal")=="muscle"&&pat in listOf("flexion_codo","extension_codo","elevacion_hombro","empuje_horizontal","traccion_horizontal")->4;kind=="cardio"&&p.s("goal")=="endurance"&&m.o("fields").b("pattern")->2;else->0}}
  /**
   * ÚNICA selección de ejercicios para misiones y sesiones históricas.
   * Las políticas técnicas filtran variantes; la dosificación/reproductor
@@ -102,7 +101,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     -min(25,(load.third[e.oldFamily]?:0)*7)
     -(lastUse[e.family]?.let{(30-distance(it,date).toInt()).coerceAtLeast(0)}?:0)
     -min(20,planned.filter{distance(it.date,date)<=6&&it.group==e.group}.sumOf{it.sets}*2)
-    +supportScore(e,p)+metadataScore(e,p,kind)
+    +supportScore(e,p)
     +(rules.score(e,p,kind,emptyList())/5.0).coerceIn(-25.0,25.0).roundToInt()
    ).coerceIn(-90,65)
   }
@@ -303,8 +302,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val minimumMinutes=if(adaptation in setOf(Adaptation.RECOVER_ONE,Adaptation.REDUCE_TWO))0 else low
   for(count in minimumCount..min(candidates.size,adaptedCount)){val picked=mutableListOf<Exercise>();val used=mutableSetOf<String>();val groups=mutableMapOf<String,Int>();while(picked.size<count){val possible=candidates.filter{it.family !in used};val allowed=rules.selection(possible,picked,count,adjusted,kind,type,ready);if(allowed.isEmpty())break;val selectedMetadata=picked.mapNotNull{safeMetadata[it.id]};val e=allowed.maxWithOrNull(compareBy<Exercise>{
       DeterministicSelection.rankScore(safeMetadata.getValue(it.id),selectedMetadata,seed,maxTechnical,
-       rules.score(it,adjusted,kind,picked)-(groups[it.group]?:0)*14+
-        if(safeMetadata.getValue(it.id).tags.any{tag->tag in goalTags})55 else 0)
+       rules.score(it,adjusted,kind,picked)-(groups[it.group]?:0)*14, nativeProfile.primaryGoal, goalTags)
      }.thenBy{it.id})?:break;picked+=e;used+=e.family;groups[e.group]=(groups[e.group]?:0)+1};if(picked.size<count)break;if(mode=="gym"&&picked.none{it.gym})continue
    for(sets in 1..if(adaptation==Adaptation.RECOVER_ONE)1 else 3){val items=picked.map{e->val base=libraryDose(e,adjusted,kind);val x=obj("id" to e.id,"unit" to base.s("unit",e.unit),"sets" to min(sets,base.i("sets",1)).coerceAtLeast(1),"target" to base.i("target",8).coerceIn(1,if(base.s("unit",e.unit)=="sec")50 else 15),"rest" to max(30,base.i("rest",60)),"libraryGen3845" to true);GroupEvolution.apply(e,cap(e,adjusted,rules.groupDose(e,adjusted,kind,x,logs,date,status,fb.strain),logs,date,status,fb),evolution)};val mins=minutes(obj("items" to arr(items)),adjusted);if(mins !in minimumMinutes..high)continue;val aim=if(range=="short")8 else if(range=="medium")15 else 25;val score=abs(aim-mins)*10.0+abs(count-if(range=="short")3 else 5)*2;if(score<winScore){winner=items;winMinutes=mins;winScore=score}}
   }

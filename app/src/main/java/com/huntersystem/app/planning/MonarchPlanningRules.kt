@@ -304,8 +304,27 @@ data class DailyMission(
     val equivalentFrom: Map<String, String> = emptyMap()
 )
 object DeterministicSelection {
+    internal fun goalScore(item: ActivityMetadata, primaryGoal: String, writtenTags: Set<String>): Int {
+        val primary = when (primaryGoal) {
+            "strength", "muscle" -> when {
+                item.category !in setOf(Category.UPPER, Category.CENTRAL, Category.LOWER) -> 0
+                item.workUnit == VolumeUnit.REPETITIONS && "role:primary" in item.tags -> 42
+                item.workUnit == VolumeUnit.REPETITIONS && "role:accessory" in item.tags -> 28
+                else -> 0
+            }
+            "endurance" -> if (item.category == Category.CARDIO && "role:conditioning" in item.tags &&
+                item.workUnit == VolumeUnit.SECONDS) 42 else 0
+            "mobility" -> if (item.category == Category.MOBILITY && "role:mobility" in item.tags &&
+                item.tags.any { it in setOf("movilidad", "flexibilidad", "equilibrio") }) 38 else 0
+            "habit" -> if (item.intensity == Intensity.LOW && item.technicalLevel == 1) 26 else 0
+            else -> 0
+        }
+        return primary + if (item.tags.any { it in writtenTags }) 55 else 0
+    }
+
     fun rankScore(item: ActivityMetadata, selected: List<ActivityMetadata>,
-                  seed: String, baseLevel: Int, priority: Double): Double {
+                  seed: String, baseLevel: Int, priority: Double,
+                  primaryGoal: String = "", writtenTags: Set<String> = emptySet()): Double {
         val rotation = (seed + "|" + selected.size + "|" + item.id).hashCode()
         // Mix the string hash before using it so adjacent catalog IDs get different weights.
         val mixed = (rotation xor (rotation ushr 16)) * 0x45d9f3b
@@ -313,7 +332,7 @@ object DeterministicSelection {
         val sportPenalty = if (item.sport.isBlank()) 0 else selected.count { it.sport == item.sport } * 14
         val patternPenalty = selected.count { it.typeId.substringAfterLast('/') ==
             item.typeId.substringAfterLast('/') } * 18
-        return priority + variety - sportPenalty - patternPenalty -
+        return priority + goalScore(item, primaryGoal, writtenTags) + variety - sportPenalty - patternPenalty -
             (baseLevel - item.technicalLevel).coerceAtLeast(0) * 12
     }
 
@@ -321,7 +340,8 @@ object DeterministicSelection {
                goalTags: Set<String>, experience: Experience, phase: Int,
                historicalPriority: Map<String, Int> = emptyMap(),
                baseLevel: Int = experience.ordinal + 1,
-               stretchSlots: Int = if (phase > 0) 1 else 0): List<ActivityMetadata> {
+               stretchSlots: Int = if (phase > 0) 1 else 0,
+               primaryGoal: String = ""): List<ActivityMetadata> {
         val selected = mutableListOf<ActivityMetadata>()
         val usedFamilies = mutableSetOf<String>()
         var stretches = 0
@@ -332,9 +352,8 @@ object DeterministicSelection {
                         it.technicalLevel == baseLevel + 1 && selected.isNotEmpty() && stretches < stretchSlots)
             }.maxWithOrNull(compareBy<ActivityMetadata> {
                 val priority = (historicalPriority[it.id] ?: 0) +
-                    (if (it.tags.any { tag -> tag in goalTags }) 55 else 0) +
                     (if (it.technicalLevel > baseLevel && selected.isNotEmpty()) 12 else 0)
-                rankScore(it, selected, seed, baseLevel, priority.toDouble())
+                rankScore(it, selected, seed, baseLevel, priority.toDouble(), primaryGoal, goalTags)
             }.thenBy { it.id }) ?: break
             selected += next
             usedFamilies += next.familyId
@@ -391,7 +410,7 @@ object DailyMissionPlanner {
         val seed = profileHash + catalogHash + date + category.code + variation + phase
         val levelThreeSlots = (limit * MissionDifficultyMixPolicy.levelThreeTarget(profile.experience, phase)
             / 100.0).roundToInt().coerceAtMost(limit)
-        val selected = selectMissionMix(candidates, limit, levelThreeSlots, maxLevel, seed, goal.tags, priority,
+        val selected = selectMissionMix(candidates, limit, levelThreeSlots, maxLevel, seed, goal.tags, profile.primaryGoal, priority,
             preferSimple = adaptation == Adaptation.REDUCE_TWO,
             preferSecondLevel = profile.experience == Experience.ADVANCED &&
                 (adaptation == Adaptation.MAINTAIN || adaptation == Adaptation.EQUIVALENT_VARIATION))
@@ -405,6 +424,8 @@ object DailyMissionPlanner {
             adaptation == Adaptation.REDUCE_TWO -> "Esfuerzo reciente 8: máximo dos alternativas de baja complejidad."
             final != selected ->
                 "Se eligió una variante del mismo tipo y nivel tras dos sesiones completadas con esfuerzo bajo."
+            final.any { DeterministicSelection.goalScore(it, profile.primaryGoal, emptySet()) > 0 } ->
+                "Se priorizaron ejercicios compatibles con el objetivo principal del perfil."
             goal.recognized -> "Selección compatible priorizada por objetivo escrito reconocido."
             else -> "Selección conservadora; sin evidencia suficiente para aumentar exigencia."
         }
@@ -414,7 +435,7 @@ object DailyMissionPlanner {
     }
     private fun selectMissionMix(
         rows: List<ActivityMetadata>, limit: Int, levelThreeSlots: Int, maxLevel: Int,
-        seed: String, tags: Set<String>, priority: Map<String, Int>, preferSimple: Boolean,
+        seed: String, tags: Set<String>, primaryGoal: String, priority: Map<String, Int>, preferSimple: Boolean,
         preferSecondLevel: Boolean
     ): List<ActivityMetadata> {
         val selected = mutableListOf<ActivityMetadata>()
@@ -425,13 +446,12 @@ object DailyMissionPlanner {
                 selected.none { it.familyId == row.familyId } &&
                     (row.technicalLevel < 3 || technical < levelThreeSlots)
             }.maxWithOrNull(compareBy<ActivityMetadata> { item ->
-                val affinity = if (item.tags.any { it in tags }) 55 else 0
                 val desired = if ((item.technicalLevel == 3) == preferThree) 180 else 0
                 val simple = if (!preferSimple) 0 else
                     (if (item.technicalLevel == 1) 200 else 0) + (if (item.intensity == Intensity.LOW) 100 else 0)
                 val advancedPreference = if (preferSecondLevel && item.technicalLevel == 1) -400 else 0
                 DeterministicSelection.rankScore(item, selected, seed, min(2, maxLevel),
-                    ((priority[item.id] ?: 0) + affinity + desired + simple + advancedPreference).toDouble())
+                    ((priority[item.id] ?: 0) + desired + simple + advancedPreference).toDouble(), primaryGoal, tags)
             }.thenBy { it.id }) ?: return selected
             selected += next
             if (next.technicalLevel == 3) technical++
@@ -497,7 +517,7 @@ object RoutineGenerator {
             if (distinct.size == maxProposals) break
             val picked = DeterministicSelection.select(pool, count,
                 "$seed|$index",
-                goal, profile.experience, 0, baseLevel = technicalLimit)
+                goal, profile.experience, 0, baseLevel = technicalLimit, primaryGoal = profile.primaryGoal)
             if (picked.isEmpty()) break
             val ids = picked.map { it.id }
             val proposal = RoutineProposal(ids, request.duration, "Propuesta opcional con filtros técnicos y materiales.")
@@ -537,7 +557,7 @@ object MonarchChallengePlanner {
                 val priorities = pool.associate { it.id to if (it.id in used) -120 else 0 }
                 val selected = DeterministicSelection.select(pool, count,
                     "$start|$day|monarca", goal, profile.experience, 0, priorities,
-                    baseLevel = level).map { it.id }
+                    baseLevel = level, primaryGoal = profile.primaryGoal).map { it.id }
                 used.addAll(selected)
                 val ids = if (category in preferred) selected.sortedBy {
                     ProfileSignature.stable("$start|encuentro", it)

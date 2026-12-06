@@ -68,6 +68,7 @@ class MonarchActivitySource(
                 addAll(e.raw.a("goalTags").strings())
                 addAll(e.raw.a("tags").strings())
                 if (e.pattern.isNotBlank()) add(e.pattern)
+                if (e.role.isNotBlank()) add("role:${e.role}")
                 addAll(PersonalGoalInterpreter.affinity(
                     (listOf(e.name, e.sport, e.pattern) + this.toList()).joinToString(" ")
                 ))
@@ -164,7 +165,7 @@ object MonarchProfileAdapter {
                 p.s("intensityPreference", "baja") in listOf("low", "baja"),
                 p.i("dailyMissions", 3).coerceIn(1, 7),
                 p.i("minutes", 20).coerceAtLeast(1),
-                p.s("custom_goal", p.s("finalGoal")), p.s("goal", "general"),
+                p.s("custom_goal", p.s("finalGoal")), p.s("profileObjective", p.s("goal", "general")),
                 if (p.s("trainingMode") in listOf("routines", "rutinas")) "rutinas" else "misiones",
                 p.i("restSeconds", 60), p.s("blockMode22") == "rounds")
         }.getOrNull()
