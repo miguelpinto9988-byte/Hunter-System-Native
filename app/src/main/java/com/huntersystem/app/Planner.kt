@@ -171,13 +171,19 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
   val items=mutableListOf<JSONObject>()
   val budget=profile.minutes.toLong()*60
+  val challenges = trainingProfile!=null && profile.mode=="misiones" && p.s("trainingMode")=="challenges"
+  val autoRoutineExtras = kind=="strength" && !challenges
+  val dateCategory = requested.code
   for(item in doseOptions){
-   val tentative=obj("items" to arr(items+item),"unifiedPlanning" to true)
+   val tentative=obj("items" to arr(items+item),"unifiedPlanning" to true,"autoRoutineExtras" to autoRoutineExtras,"progressCategory" to dateCategory,"date" to date)
    if(steps(tentative,p).sumOf{it.i("seconds").toLong()}<=budget)items+=item
   }
   for(item in items){val e=catalog.byId[item.s("id")]?:continue
    planned+=PlanRow(date,e.oldFamily,e.group,e.pattern,item.i("sets").coerceAtMost(6))}
-  return obj("items" to arr(items),"effective" to kind,"requested" to kind,
+  val cardioExtras = if (challenges && kind=="strength" && items.isNotEmpty() && !stop && !limited)
+   challengeCardio(items,p,profile,source,date) else emptyList()
+  return obj("items" to arr(items+cardioExtras),"effective" to kind,"requested" to kind,
+   "autoRoutineExtras" to autoRoutineExtras,
    "count" to items.size,"progressCategory" to requested.code,
    "progressSettingsHash" to mission.profileHash,
    "progressCatalogHash" to mission.catalogHash,
@@ -202,14 +208,87 @@ class Planner(val catalog:Catalog,val rules:Rules){
  fun warmKey(e:Exercise)=when{Regex("box|shadow|punch").containsMatchIn(e.oldFamily)->"boxing";e.oldFamily in listOf("jog","heelback","highknees")->"running";"march" in e.oldFamily->"marching";else->e.oldFamily}
  fun phase(items:List<JSONObject>,p:JSONObject):Exercise?{val used=items.mapNotNull{catalog.byId[it.s("id")]};return listOf("fastmarch","stepjack","heelback","box","heeldig","sidestep","seatedpunch","seatedmarch","seatedstep").filterNot(catalog::isWithdrawn).mapNotNull{catalog.byId[it]}.filter{e->!e.impact&&!e.power&&used.none{it.family==e.family||warmKey(it)==warmKey(e)}&&rules.compatible(e,p)}.let{xs->xs.firstOrNull{!it.raw.b("seated")}?:xs.firstOrNull()}}
  fun workSeconds(e:Exercise,item:JSONObject):Int{if(item.s("unit",e.unit)=="sec")return item.i("target");return (item.i("target")*e.raw.n("tempoSeconds18",4.0)*(if(e.sides&&item.s("side").isBlank())2 else 1)).roundToInt()}
+ internal fun challengeCardio(
+  main: List<JSONObject>, p: JSONObject, profile: TrainingProfile,
+  source: ActivityRepositoryInterface, date: String
+ ): List<JSONObject>{
+  if (main.isEmpty() || gentle(p) || !rules.gate(p).ok || rules.active(p)) return emptyList()
+  val technical = minOf(profile.experience.ordinal+1,level(p)+1)
+  val used=main.mapNotNull { catalog.byId[it.s("id")] }
+  val tags=PersonalGoalInterpreter.interpret(profile.customGoal).tags
+  val rows=source.compatible(profile,Category.CARDIO,technical).filter { meta ->
+   val exercise=catalog.byId[meta.id] ?: return@filter false
+   exercise.unit=="sec" && !exercise.power && !exercise.impact &&
+    exercise.role=="conditioning" && used.none{it.family==exercise.family || warmKey(it)==warmKey(exercise)} &&
+    rules.compatible(exercise,p)
+  }
+  val seed="$date|cardio-extra|${ProfileSignature.of(profile)}"
+  val count=if(technical==3)1+Math.floorMod(ProfileSignature.stable(seed,"count").hashCode(),2) else 1
+  return DeterministicSelection.select(rows,count,seed,tags,profile.experience,0,
+   baseLevel=technical,primaryGoal=profile.primaryGoal).map { choice ->
+   val exercise=catalog.byId.getValue(choice.id)
+   val duration=listOf(20,25,30)[technical-1]
+   cap(exercise,p,obj("id" to choice.id,"sets" to 1,"target" to duration,"rest" to rest(p),
+    "unit" to "sec","cardioExtra" to true,"unifiedPlanning" to true,"noAutoLoad" to true,
+    "typeId" to choice.typeId,"technicalLevel" to choice.technicalLevel,"progressStatus" to "PENDING"))
+  }
+ }
+ private fun routineCardioChoices(day:JSONObject,items:List<JSONObject>,p:JSONObject):List<Exercise>{
+  val ids=listOf("walk","fastmarch","stepjack","heeldig","sidestep","seatedmarch","seatedstep")
+  val used=items.mapNotNull{catalog.byId[it.s("id")]}
+  val seed=day.s("date",day.s("id",items.joinToString("|"){it.s("id")}))
+  return ids.asSequence().filterNot(catalog::isWithdrawn).mapNotNull(catalog.byId::get)
+   .filter{e->e.type=="cardio" && e.unit=="sec" && !e.impact && !e.power &&
+     !e.raw.b("requiresSupervision") && used.none{it.family==e.family || warmKey(it)==warmKey(e)} &&
+     rules.compatible(e,p)}
+   .sortedBy{ProfileSignature.stable(seed,it.id)}.distinctBy(::warmKey).take(2).toList()
+ }
+ // Mobility is a timed guide step, not a logged exercise or a replacement for a rest.
+ private fun transitionMobility(day: JSONObject, p: JSONObject, exercises: List<Exercise>, round: Int): JSONObject? {
+  if (!day.b("autoRoutineExtras") || exercises.isEmpty()) return null
+  val category = CategoryMapper.normalize(day.s("progressCategory"))
+   ?: exercises.mapNotNull { catalog.classification(it.id)?.category }.distinct().singleOrNull()
+  val ids = when (category) {
+   Category.UPPER -> listOf("shoulder", "wrist")
+   Category.CENTRAL -> listOf("thoracic", "new46-quadthoracic")
+   Category.LOWER -> listOf("hipcircle", "ankle")
+   else -> return null
+  }
+  val selected = ids.asSequence().filterNot(catalog::isWithdrawn).mapNotNull(catalog.byId::get)
+   .filter { it.type=="mobility" && !it.power && !it.impact && !it.raw.b("requiresSupervision") &&
+    exercises.none { main -> main.family==it.family } && rules.compatible(it,p) }.toList()
+  if (selected.isEmpty()) return null
+  val e = selected[round % selected.size]
+  val seconds = if (gentle(p)) 10 else 15
+  return obj("kind" to "mobility","id" to e.id,"label" to e.name,"seconds" to seconds,
+   "unit" to "sec","target" to seconds)
+ }
  fun steps(day:JSONObject,p:JSONObject):List<JSONObject>{val items=day.a("items").objects();if(items.isEmpty())return emptyList();val out=mutableListOf<JSONObject>();val phase=if(day.b("unifiedPlanning") || items.any{it.b("unifiedPlanning")}) null
    else phase(items,p);val sec=phaseSeconds(p)
-  if(phase!=null)out+=obj("kind" to "preparation","id" to phase.id,"label" to "Calentamiento progresivo · ${phase.name}","seconds" to sec,"unit" to "sec","target" to sec)
-  val source=day.optJSONObject("sourceSequence");if(source!=null){var itemIndex=0;for((bi,b)in source.a("steps").objects().withIndex()){if(b.s("kind")!="exercise"){out+=b.copyJson().put("blockIndex",bi);continue};val e=catalog.byId[b.s("exerciseId")]?:continue;val x=b.copyJson();val unit=b.s("unit",e.unit);for(si in 0 until b.i("sets",1)){out+=obj("kind" to "exercise","id" to e.id,"label" to e.name,"target" to b.i("target"),"unit" to unit,"side" to b.s("side"),"seconds" to if(unit=="sec")b.i("target") else workSeconds(e,x),"itemIndex" to itemIndex,"setIndex" to si,"sets" to b.i("sets"),"blockIndex" to bi);if(b.i("restSeconds")>0&&si<b.i("sets")-1)out+=obj("kind" to "rest","label" to "Descanso","seconds" to b.i("restSeconds").coerceIn(30,90),"blockIndex" to bi)};itemIndex++}}
-  else{val rounds=p.s("blockMode22")=="rounds";val sequence=if(rounds)(0 until (items.maxOfOrNull{it.i("sets")}?:0)).flatMap{s->items.withIndex().filter{it.value.i("sets")>s}.map{Triple(it.index,s,it.value)}} else items.withIndex().flatMap{(i,x)->(0 until x.i("sets")).map{Triple(i,it,x)}}
-   for((ix,v)in sequence.withIndex()){val (i,s,x)=v;val e=catalog.byId[x.s("id")]?:continue;out+=obj("kind" to "exercise","id" to e.id,"label" to e.name,"target" to x.i("target"),"unit" to x.s("unit",e.unit),"side" to x.s("side"),"seconds" to workSeconds(e,x),"itemIndex" to i,"setIndex" to s,"sets" to x.i("sets"),"blockIndex" to i);if(ix<sequence.lastIndex&&(!rounds||sequence[ix+1].second!=s))out+=obj("kind" to "rest","label" to "Descanso","seconds" to rest(p),"blockIndex" to i)}
+  val source=day.optJSONObject("sourceSequence")
+  val automatic = day.b("autoRoutineExtras") && source==null
+  val cardio = if(automatic) routineCardioChoices(day, items, p) else emptyList()
+  val opening = if(automatic) cardio.firstOrNull() else phase
+  val closing = if(automatic) cardio.getOrNull(1) else phase
+  fun addPhase(e:Exercise?,kind:String,label:String,seconds:Int){
+   if(e!=null)out+=obj("kind" to kind,"id" to e.id,"label" to "$label · ${e.name}",
+    "seconds" to seconds,"unit" to "sec","target" to seconds)
   }
-  if(phase!=null)out+=obj("kind" to "cooldown","id" to phase.id,"label" to "Cierre suave · ${phase.name}","seconds" to sec,"unit" to "sec","target" to sec);return out
+  addPhase(opening,"preparation","Calentamiento progresivo",sec)
+  if(source!=null){var itemIndex=0;for((bi,b)in source.a("steps").objects().withIndex()){if(b.s("kind")!="exercise"){out+=b.copyJson().put("blockIndex",bi);continue};val e=catalog.byId[b.s("exerciseId")]?:continue;val x=b.copyJson();val unit=b.s("unit",e.unit);for(si in 0 until b.i("sets",1)){out+=obj("kind" to "exercise","id" to e.id,"label" to e.name,"target" to b.i("target"),"unit" to unit,"side" to b.s("side"),"seconds" to if(unit=="sec")b.i("target") else workSeconds(e,x),"itemIndex" to itemIndex,"setIndex" to si,"sets" to b.i("sets"),"blockIndex" to bi);if(b.i("restSeconds")>0&&si<b.i("sets")-1)out+=obj("kind" to "rest","label" to "Descanso","seconds" to b.i("restSeconds").coerceIn(30,90),"blockIndex" to bi)};itemIndex++}}
+  else{val rounds=p.s("blockMode22")=="rounds";val sequence=if(rounds)(0 until (items.maxOfOrNull{it.i("sets")}?:0)).flatMap{s->items.withIndex().filter{it.value.i("sets")>s}.map{Triple(it.index,s,it.value)}} else items.withIndex().flatMap{(i,x)->(0 until x.i("sets")).map{Triple(i,it,x)}}
+   for((ix,v)in sequence.withIndex()){val (i,s,x)=v;val e=catalog.byId[x.s("id")]?:continue;out+=obj("kind" to "exercise","id" to e.id,"label" to e.name,"target" to x.i("target"),"unit" to x.s("unit",e.unit),"side" to x.s("side"),"seconds" to workSeconds(e,x),"itemIndex" to i,"setIndex" to s,"sets" to x.i("sets"),"blockIndex" to i);if(ix<sequence.lastIndex&&(!rounds||sequence[ix+1].second!=s)){
+    val completedPair = !rounds && sequence[ix+1].first != i && (i+1)%2==0
+    if(rounds || completedPair){
+     val slot=if(rounds)s else (i+1)/2-1
+     val relevant=if(rounds)items else items.subList(i-1,i+1)
+     transitionMobility(day,p,relevant.mapNotNull{catalog.byId[it.s("id")]},slot)
+      ?.let{out+=it.put("blockIndex",i)}
+    }
+    out+=obj("kind" to "rest","label" to "Descanso","seconds" to rest(p),"blockIndex" to i)
+   }}
+  }
+  addPhase(closing,"cooldown","Cierre suave",if(automatic)30 else sec);return out
  }
  fun minutes(r:JSONObject,p:JSONObject)=ceil(steps(r,p).sumOf{it.n("seconds")}/60).toInt()
  fun generateRoutineOptions(mode: String, type: String, requestedLevel: Int,
@@ -249,7 +328,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
      .put("unifiedPlanning", true).put("noAutoLoad", true)
    }
    val exercises = proposal.ids.map { catalog.byId.getValue(it) }
-   val result = obj("items" to arr(items), "unifiedPlanning" to true)
+   val result = obj("items" to arr(items), "unifiedPlanning" to true, "autoRoutineExtras" to (kind=="strength"))
    val estimated = minutes(result, p)
    if (estimated !in 1..duration) return@generate false
    val key = ProfileSignature.stable("$date|$mode|$type|$requestedLevel|$duration|$variation",
@@ -304,8 +383,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
       DeterministicSelection.rankScore(safeMetadata.getValue(it.id),selectedMetadata,seed,maxTechnical,
        rules.score(it,adjusted,kind,picked)-(groups[it.group]?:0)*14, nativeProfile.primaryGoal, goalTags)
      }.thenBy{it.id})?:break;picked+=e;used+=e.family;groups[e.group]=(groups[e.group]?:0)+1};if(picked.size<count)break;if(mode=="gym"&&picked.none{it.gym})continue
-   for(sets in 1..if(adaptation==Adaptation.RECOVER_ONE)1 else 3){val items=picked.map{e->val base=libraryDose(e,adjusted,kind);val x=obj("id" to e.id,"unit" to base.s("unit",e.unit),"sets" to min(sets,base.i("sets",1)).coerceAtLeast(1),"target" to base.i("target",8).coerceIn(1,if(base.s("unit",e.unit)=="sec")50 else 15),"rest" to max(30,base.i("rest",60)),"libraryGen3845" to true);GroupEvolution.apply(e,cap(e,adjusted,rules.groupDose(e,adjusted,kind,x,logs,date,status,fb.strain),logs,date,status,fb),evolution)};val mins=minutes(obj("items" to arr(items)),adjusted);if(mins !in minimumMinutes..high)continue;val aim=if(range=="short")8 else if(range=="medium")15 else 25;val score=abs(aim-mins)*10.0+abs(count-if(range=="short")3 else 5)*2;if(score<winScore){winner=items;winMinutes=mins;winScore=score}}
+   for(sets in 1..if(adaptation==Adaptation.RECOVER_ONE)1 else 3){val items=picked.map{e->val base=libraryDose(e,adjusted,kind);val x=obj("id" to e.id,"unit" to base.s("unit",e.unit),"sets" to min(sets,base.i("sets",1)).coerceAtLeast(1),"target" to base.i("target",8).coerceIn(1,if(base.s("unit",e.unit)=="sec")50 else 15),"rest" to max(30,base.i("rest",60)),"libraryGen3845" to true);GroupEvolution.apply(e,cap(e,adjusted,rules.groupDose(e,adjusted,kind,x,logs,date,status,fb.strain),logs,date,status,fb),evolution)};val mins=minutes(obj("items" to arr(items),"autoRoutineExtras" to (kind=="strength")),adjusted);if(mins !in minimumMinutes..high)continue;val aim=if(range=="short")8 else if(range=="medium")15 else 25;val score=abs(aim-mins)*10.0+abs(count-if(range=="short")3 else 5)*2;if(score<winScore){winner=items;winMinutes=mins;winScore=score}}
   }
-  val result=winner?:return null;return obj("id" to "hlib3845-$mode-$epoch-$type-$n-$variant","name" to "${groupLabels[type]} · ${listOf("Básico","Intermedio","Avanzado")[n]} · ${if(mode=="gym")"Gimnasio" else "Sin conexión"} ${variant+1}","category" to kindLabel(kind),"focus3845" to type,"mode3845" to mode,"level" to n,"items" to arr(result),"gymOnly23" to (mode=="gym"),"gymRequirements23" to arr(result.flatMap{catalog.byId[it.s("id")]!!.gymRequirements}.distinct()),"minutes" to winMinutes,"impact" to if(result.any{catalog.byId[it.s("id")]!!.impact})"Con saltos" else "Sin saltos","family" to "dynamic","safe381" to true,"description" to "Secuencia generada por categoría, equipo y restricciones del perfil. Estimación de tiempo con descansos. No altera las misiones del día.")
+  val result=winner?:return null;return obj("id" to "hlib3845-$mode-$epoch-$type-$n-$variant","name" to "${groupLabels[type]} · ${listOf("Básico","Intermedio","Avanzado")[n]} · ${if(mode=="gym")"Gimnasio" else "Sin conexión"} ${variant+1}","category" to kindLabel(kind),"focus3845" to type,"mode3845" to mode,"level" to n,"items" to arr(result),"autoRoutineExtras" to (kind=="strength"),"gymOnly23" to (mode=="gym"),"gymRequirements23" to arr(result.flatMap{catalog.byId[it.s("id")]!!.gymRequirements}.distinct()),"minutes" to winMinutes,"impact" to if(result.any{catalog.byId[it.s("id")]!!.impact})"Con saltos" else "Sin saltos","family" to "dynamic","safe381" to true,"description" to "Secuencia generada por categoría, equipo y restricciones del perfil. Estimación de tiempo con descansos. No altera las misiones del día.")
  }
 }

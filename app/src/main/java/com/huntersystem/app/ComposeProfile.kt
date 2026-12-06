@@ -42,6 +42,9 @@ private val titles = listOf("Identidad del cazador", "Entrenamiento", "Personali
     "Activación del sistema", "Sistema activado")
 private val dayNames = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
 private val categories = listOf("Tren superior", "Tren central", "Tren inferior", "Movilidad", "Cardio", "Descanso")
+internal val selectableWeekCategories = listOf(0, 1, 2, 5)
+internal fun nextSelectableWeekCategory(current: Int): Int =
+    selectableWeekCategories[(selectableWeekCategories.indexOf(current) + 1) % selectableWeekCategories.size]
 private val categoryIcons = listOf("↑", "◆", "↓", "≈", "♥", "–")
 private val categoryColors = listOf(0xFF258FE6, 0xFF9A68F2, 0xFF34BC91, 0xFF168887, 0xFFD8732D, 0xFF62738B).map(::Color)
 private val gearChoices = listOf("body" to "Peso corporal / sin equipo") + materials +
@@ -58,7 +61,7 @@ private val edgeColors = listOf(0xFF258FE6, 0xFF9A68F2, 0xFFED72B8, 0xFF34BC91, 
 private val gender = listOf("male" to "Masculino", "female" to "Femenino", "unspecified" to "No especificado")
 private val levels = listOf("basic" to "Básico", "intermediate" to "Intermedio", "advanced" to "Avanzado")
 private val modes = listOf("challenges" to "Misiones diarias", "routines" to "Rutinas")
-private val formats = listOf("rounds" to "Por rondas", "exercise" to "Por series")
+private val formats = listOf("rounds" to "Por rondas", "exercise" to "Por ejercicios")
 private val themes = listOf("light" to "Blanco", "dark" to "Negro")
 private val rests = listOf(30, 60, 90).map { "$it" to "$it segundos" }
 private val times = listOf(10, 15, 20, 30, 45, 60).map { "$it" to "$it minutos" }
@@ -141,7 +144,7 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
                             1 -> ProfileTraining(fields, gear, List(7) { week.getInt(it) }, accessories, registration.capabilityOptions, ::field, ::equipment,
                                 { day -> draftJson = JSONObject(draftJson).apply {
                                     val days = getJSONArray("week")
-                                    days.put(day, (days.getInt(day) + 1) % categories.size)
+                                    days.put(day, nextSelectableWeekCategory(days.getInt(day)))
                                 }.toString() }, { onSupplement("health") })
                             2 -> ProfileAppearance(fields, initial.o("legacyArtwork"), ::field,
                                 if (editing) ({ onSupplement("settings") }) else null)
@@ -448,10 +451,10 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
                 }
             }
         }
-        categories.chunked(2).forEachIndexed { row, pair ->
+        selectableWeekCategories.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                pair.forEachIndexed { column, title ->
-                    val index = row * 2 + column
+                pair.forEach { index ->
+                    val title = categories[index]
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Box(Modifier.size(15.dp).background(categoryColors[index], RoundedCornerShape(3.dp)),

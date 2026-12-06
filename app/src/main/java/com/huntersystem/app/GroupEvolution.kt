@@ -26,7 +26,7 @@ object GroupEvolution {
  // Prioritize the exercises actually completed, including custom routines.
  // The planned family is used only for a day without recognized exercises.
  fun sessionGroup(day:JSONObject,p:JSONObject?,catalog:Catalog):String?{
-  val items=day.a("items").objects()
+  val items=day.a("items").objects().filterNot{it.b("cardioExtra")}
   dominant(items,catalog)?.let{return it}
   // Mixed sessions without a majority must not train an arbitrary group.
   if(items.any{exerciseGroup(catalog.byId[it.s("id")])!=null})return null

@@ -291,6 +291,7 @@ private fun MonarchMissionExercise(
             Box(Modifier.width(4.dp).height(45.dp)
                 .clip(RoundedCornerShape(3.dp)).background(tint))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                if(item.b("cardioExtra")) Eyebrow("CARDIO EXTRA")
                 HText(e.name,size=17,bold=true,maxLines=2)
                 HText("${item.i("sets")} series × ${item.i("target")} " +
                     (if(item.s("unit",e.unit)=="sec")"segundos" else "repeticiones")+

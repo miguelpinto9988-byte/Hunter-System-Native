@@ -188,6 +188,7 @@ internal fun GuidedSessionStep(title:String,summary:String,kind:String){
             "preparation"->"CALENTAMIENTO"
             "cooldown"->"VUELTA A LA CALMA"
             "rest"->"RECUPERACIÓN"
+            "mobility"->"PAUSA DE MOVILIDAD"
             else->"EJERCICIO"
         })
         GuidedSessionTitle(title,size=if(kind=="rest")30 else 26)
