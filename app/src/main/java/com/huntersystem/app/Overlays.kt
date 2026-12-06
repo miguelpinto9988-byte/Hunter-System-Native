@@ -71,19 +71,12 @@ import kotlin.math.*
    HNotice("Se registrará esta sesión como completada. Comprueba que marcaste únicamente las actividades realizadas y consignaste el esfuerzo.")
    HText("Fecha: $date · RPE global: "+(if(overlay.data.i("rpe") in 1..10)
      overlay.data.i("rpe").toString()+"/10" else "sin registrar"),size=16)
-   val rated=overlay.data.o(MonarchLegacyHistory.CATEGORY_EFFORTS).entries().count { (_,value) ->
-       ((value as? Number)?.toInt() ?: 0) in 1..10
-   }
-   if(rated>0)HText("Valoraciones por categoría: $rated",size=16)
    HButton("VOLVER AL REGISTRO",Modifier.fillMaxWidth()){ui.back()}
    HButton("CONFIRMAR Y GUARDAR",Modifier.fillMaxWidth(),primary=true,
      enabled=date==today() && log!=null && !log.b("complete") && !log.b("pain")) {
        ui.attempt {
          val s=ui.store
-         s.feedback(date,overlay.data.i("rpe"),overlay.data.s("notes"),overlay.data.optJSONObject(MonarchLegacyHistory.CATEGORY_EFFORTS))
-         val current=s.logs.optJSONObject(date) ?: error("No se encontró el registro")
-         current.put("fatigue",overlay.data.b("fatigue"))
-         s.save()
+         s.saveSessionSurvey(date,overlay.data.i("rpe"),overlay.data.s("notes"),overlay.data.b("fatigue"))
          s.finish(date)
          ui.stack.clear()
          ui.open("saved",obj(
@@ -171,32 +164,12 @@ import kotlin.math.*
  for((i,x)in l.a("items").objects().withIndex()){val e=s.catalog.byId[x.s("id")]?:continue;HPanel(padding=15){Heading(e.name,size=27);if(x.b("archived"))HNotice(x.s("archiveReason"));HText("${x.i("sets")} × ${x.i("target")} ${if(x.s("unit",e.unit)=="sec")"s" else "repeticiones"}${if(e.sides)" por lado" else ""}",size=15);for(si in 0 until x.i("sets")){val actual=x.a("actual").optJSONObject(si);Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){HText("${if(actual?.b("done")==true)"✓" else "○"} Serie ${si+1}",Modifier.weight(1f),size=17);HText(if(actual?.b("done")==true)"${actual.n("value")} ${if(x.s("unit",e.unit)=="sec")"s" else "rep"} · ${actual.n("kg")} kg" else "Pendiente",size=15,color=LocalHunter.current.muted);if(!closed&&!x.b("archived"))HButton("Registrar"){ui.open("series",obj("date" to date,"itemIndex" to i,"setIndex" to si))}}}}}
  if(!closed){
   val choices=listOf("0" to "Sin valorar")+(1..10).map{it.toString() to "$it / 10"}
-  val planCategories=l.a("items").objects().filterNot{it.b("archived")}.mapNotNull{
-   s.catalog.classification(it.s("id"))?.category
-  }.distinct()
-  val mixed=planCategories.size>1
-  val categories=MonarchLegacyHistory.categoriesWithWork(l,s.catalog)
-  val ratings=remember(date){mutableStateMapOf<String,String>().apply{
-   for((code,score)in l.o(MonarchLegacyHistory.CATEGORY_EFFORTS).entries())put(code,score.toString())
-  }}
-  fun categoryRatings():JSONObject?=if(!mixed)null else JSONObject().apply{
-   for(category in categories)put(category.code,ratings[category.code]?.toIntOrNull()?:0)
-  }
-  HSelect(if(mixed)"Esfuerzo global (opcional)" else "Esfuerzo percibido · RPE (opcional)",rpe,choices){rpe=it}
-  if(mixed&&categories.isNotEmpty()){
-   HText("Puedes valorar cada categoría por separado (opcional). El esfuerzo global no se les asigna.",size=15,color=LocalHunter.current.muted)
-   for(category in categories){
-    val label=when(category.code){
-     "tren_superior"->"Tren superior";"tren_central"->"Tren central";"tren_inferior"->"Tren inferior"
-     "movilidad"->"Movilidad";else->"Cardio"
-    }
-    HSelect("Esfuerzo · $label",ratings[category.code]?:"0",choices){ratings[category.code]=it}
-   }
-  }
+  Heading("Encuesta de progresión",size=23)
+  HSelect("Esfuerzo de la sesión · RPE (opcional)",rpe,choices){rpe=it}
   HInput(notes,{notes=it},"Notas del día",multiline=true)
   HCheck("He sentido fatiga",fatigue){fatigue=!fatigue}
   HButton("Guardar registro parcial",Modifier.fillMaxWidth()){ui.attempt{
-   s.feedback(date,rpe.toIntOrNull()?:0,notes,categoryRatings());l.put("fatigue",fatigue);s.save()
+   s.saveSessionSurvey(date,rpe.toIntOrNull()?:0,notes,fatigue)
    ui.message("Registro parcial guardado")
   }}
   HButton("Completar sesión",Modifier.fillMaxWidth(),primary=true){
@@ -204,8 +177,7 @@ import kotlin.math.*
      "date" to date,
      "rpe" to (rpe.toIntOrNull()?:0),
      "notes" to notes.take(3000),
-     "fatigue" to fatigue,
-     MonarchLegacyHistory.CATEGORY_EFFORTS to categoryRatings()
+     "fatigue" to fatigue
    ))
   }
   HButton("Detener por molestias",Modifier.fillMaxWidth()){ui.open("pain",obj("date" to date))}

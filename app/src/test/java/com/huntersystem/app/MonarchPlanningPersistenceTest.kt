@@ -73,6 +73,27 @@ class MonarchPlanningPersistenceTest {
         assertEquals(mapOf(null to 5,Category.UPPER to 2,Category.LOWER to 8),new)
         assertEquals(2,restored.logs.o(rated).a("items").length())
     }
+    @Test fun aSingleSessionAnswerReplacesAPartialSaveWithoutDuplicatingMixedEffort() {
+        val store = NativeStore(context)
+        val rated = LocalDate.now().toString()
+        fun item(category: Category) = obj("id" to store.catalog.byId.values.first {
+            store.catalog.classification(it.id)?.category == category
+        }.id, "sets" to 1, "target" to 10)
+        store.state.put("logs",obj(rated to obj("items" to arr(listOf(
+            item(Category.UPPER), item(Category.LOWER)
+        )))))
+        store.saveSessionSurvey(rated, 4, "Parcial", false)
+        store.saveSessionSurvey(rated, 8, "Final", true)
+
+        val restored = NativeStore(context)
+        val log = restored.logs.o(rated)
+        assertEquals(8, log.i("rpe"))
+        assertEquals("Final", log.s("notes"))
+        assertTrue(log.b("fatigue"))
+        val effort = MonarchProgressRepository(restored).efforts().single()
+        assertNull(effort.category)
+        assertEquals(8, effort.rpe)
+    }
     @Test fun volumesUseTheirOriginalUnitsAndRetainPreviousBlocks() {
         val store = NativeStore(context)
         val reps = ActivityMetadata("synthetic-reps", Category.UPPER,

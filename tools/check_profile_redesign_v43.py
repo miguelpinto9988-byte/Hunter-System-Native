@@ -20,7 +20,12 @@ checks={
  "perfil independiente":'profileStandalone -> ProfileScreen(ui)' in main and 'ComposeHunterProfile(ui,session,' in profile,
  "cuatro etapas navegables":all(x in host for x in
      ('Identidad del cazador','Entrenamiento','Personalización','Activación del sistema','ACTIVAR PERFIL')),
- "calendario por toques":'(days.getInt(day) + 1) % categories.size' in host and '"weeklyCategories",arr(week)' in profile,
+ "calendario por toques":all(x in host for x in (
+     "selectableWeekCategories = listOf(0, 1, 2, 5)",
+     "days.put(day, nextSelectableWeekCategory(days.getInt(day)))",
+     "selectableWeekCategories[(selectableWeekCategories.indexOf(current) + 1) % selectableWeekCategories.size]",
+     "selectableWeekCategories.chunked(2)"))
+     and '"weeklyCategories",arr(week)' in profile,
  "controles por modalidad":all(x in host for x in ('"dailyMissions"','"minutes"','"blockMode22"','"restSeconds"')),
  "carrusel horizontal con Tusk":'MonarchCompanions.profileChoices' in profile and
      'horizontalScroll' in host and 'companion-tusk.webp' in host and
