@@ -71,7 +71,7 @@ class ParityTest {
    }
    for(own in test.a("own").objects()){
     assertEquals("own "+test.s("seed")+"/"+own.s("id"),
-     canonical(own.o("dose")),
+     canonical(own.o("dose").copyJson().put("unit",c.byId.getValue(own.s("id")).unit)),
      canonical(planner.libraryDose(c.byId[own.s("id")]!!,p,kind).put("id",own.s("id"))))
    }
   }

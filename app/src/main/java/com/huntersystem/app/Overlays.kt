@@ -168,7 +168,7 @@ import kotlin.math.*
   DialogueMoment.SURVEY,group=l.s("trainingGroup"),rpe=l.i("rpe"),fatigue=fatigue)),
   size=15,color=LocalHunter.current.muted)
  HNotice("Confirma únicamente lo que hayas realizado. Marcar la misión no añade series ni cantidades a este registro.")
- for((i,x)in l.a("items").objects().withIndex()){val e=s.catalog.byId[x.s("id")]?:continue;HPanel(padding=15){Heading(e.name,size=27);if(x.b("archived"))HNotice(x.s("archiveReason"));HText("${x.i("sets")} × ${x.i("target")} ${if(e.unit=="sec")"s" else "repeticiones"}${if(e.sides)" por lado" else ""}",size=15);for(si in 0 until x.i("sets")){val actual=x.a("actual").optJSONObject(si);Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){HText("${if(actual?.b("done")==true)"✓" else "○"} Serie ${si+1}",Modifier.weight(1f),size=17);HText(if(actual?.b("done")==true)"${actual.n("value")} ${if(e.unit=="sec")"s" else "rep"} · ${actual.n("kg")} kg" else "Pendiente",size=15,color=LocalHunter.current.muted);if(!closed&&!x.b("archived"))HButton("Registrar"){ui.open("series",obj("date" to date,"itemIndex" to i,"setIndex" to si))}}}}}
+ for((i,x)in l.a("items").objects().withIndex()){val e=s.catalog.byId[x.s("id")]?:continue;HPanel(padding=15){Heading(e.name,size=27);if(x.b("archived"))HNotice(x.s("archiveReason"));HText("${x.i("sets")} × ${x.i("target")} ${if(x.s("unit",e.unit)=="sec")"s" else "repeticiones"}${if(e.sides)" por lado" else ""}",size=15);for(si in 0 until x.i("sets")){val actual=x.a("actual").optJSONObject(si);Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){HText("${if(actual?.b("done")==true)"✓" else "○"} Serie ${si+1}",Modifier.weight(1f),size=17);HText(if(actual?.b("done")==true)"${actual.n("value")} ${if(x.s("unit",e.unit)=="sec")"s" else "rep"} · ${actual.n("kg")} kg" else "Pendiente",size=15,color=LocalHunter.current.muted);if(!closed&&!x.b("archived"))HButton("Registrar"){ui.open("series",obj("date" to date,"itemIndex" to i,"setIndex" to si))}}}}}
  if(!closed){
   val choices=listOf("0" to "Sin valorar")+(1..10).map{it.toString() to "$it / 10"}
   val planCategories=l.a("items").objects().filterNot{it.b("archived")}.mapNotNull{
@@ -357,7 +357,7 @@ import kotlin.math.*
      GuidedSessionContent {
          GuidedSessionStep(title,summary,kind)
          if(e!=null)GuidedSessionDemo(e,s.catalog,mirror,demoPlaying){demoPlaying=!demoPlaying}
-         GuidedSessionTimer(remaining,step.i("seconds"),running,emphasized=kind=="rest",
+         GuidedSessionTimer(remaining,step.i("seconds"),running,emphasized=kind=="rest",orientative=isExercise&&step.s("unit")=="reps",
              onToggle={running=!running},
              onRestart={running=false;remaining=step.i("seconds")})
          if(e!=null){
@@ -378,7 +378,7 @@ import kotlin.math.*
              if(isExercise&&showGuide)HNotice(CompanionDialogue.message(s.profile,LocalVisualTier.current,
                  DialogueContext(DialogueMoment.EXERCISE,group=e.type,exercise=e.name,
                      target=step.i("target"),set=step.i("setIndex")+1,sets=step.i("sets"),
-                     seconds=e.unit=="sec",cue=e.raw.s("cue"))))
+                     seconds=step.s("unit")=="sec",cue=e.raw.s("cue"))))
          }else if(kind=="rest"){
              steps.getOrNull(index+1)?.takeIf { it.s("kind")=="exercise" }?.let { next ->
                  GuidedSessionNext(next.s("label"),"Serie ${next.i("setIndex")+1} de ${next.i("sets")}",

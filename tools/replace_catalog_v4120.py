@@ -55,7 +55,17 @@ def check(apk=None):
   assert len(expected)==len(set(expected))==1214
   assert {x['id'] for x in a if x.get('reactivatedV4120')}=={r['id'] for r in master if r['estado']=='Archivado'}
   assert {x['id'] for x in a if x['catalogAssignmentV4120']=='technical'}=={r['id'] for r in master if r['asignacion']=='Consulta técnica'}
-  for x,r in zip(a,master):assert (x['name'],x['group'],x['category'],x['baseId'])==(r['ejercicio'],r['grupo_muscular'],r['categoria'],r['id_base']),x['id']
+  for x,r in zip(a,master):
+   assert (x['name'],x['group'],x['category'],x['baseId'])==(r['ejercicio'],r['grupo_muscular'],r['categoria'],r['id_base']),x['id']
+   assert x['unit']=={'Segundos':'sec','Repeticiones':'reps'}[r['unidad']],x['id']
+   if x.get('unitBeforeReview')=='sec':
+    assert x['unit']=='reps' and x.get('repetitionCounting') and x['repetitionCounting'] in x['cue'],x['id']
+    assert x['tempoSeconds18']>0 and 0<x['repRange19'][0]<=x['repRange19'][1],x['id']
+  expected_units={x['id']:x['unit'] for x in a}
+  for routine in json.loads(read('routines.json')):
+   for item in routine['items']:
+    if item['id'] in expected_units and 'unit' in item and not routine.get('sourceSequence'):
+     assert item['unit']==expected_units[item['id']],(routine['id'],item['id'])
   h=json.loads(read('legacy-history-index.json'));assert not set(expected)&set(h);assert len(h)==3837
   equipment=json.loads(read('catalog-required-equipment.json'))
   assert set(equipment)<=set(expected) and equipment['towelrow']==['towel']

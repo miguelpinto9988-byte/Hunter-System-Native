@@ -90,7 +90,8 @@ internal object NativeLoadReferences {
             if (dayDate > planDate) return@forEach
             val log = value as? JSONObject ?: return@forEach
             val matching = log.a("items").objects().filter {
-                it.s("id") == exercise.id && !it.b("archived")
+                it.s("id") == exercise.id && !it.b("archived") &&
+                    ExerciseUnitRevision.historicalUnit(it, exercise) == item.s("unit", exercise.unit)
             }
             val allSets = matching.flatMap { it.a("actual").objects() }
             val confirmed = allSets.filter { it.b("done") && it.s(CONTEXT) == ctx }
@@ -132,7 +133,8 @@ internal object NativeLoadReferences {
         val currentReference = LoadReference(current,
             ref.candidateKg.takeIf { current != null && current == ref.rememberedKg })
         val todayEvidence = logs.optJSONObject(date)?.a("items")?.objects().orEmpty()
-            .filter { it.s("id") == exercise.id && !it.b("archived") }
+            .filter { it.s("id") == exercise.id && !it.b("archived") &&
+                    ExerciseUnitRevision.historicalUnit(it, exercise) == item.s("unit", exercise.unit) }
             .flatMap { it.a("actual").objects() }
             .filter { it.b("done") && it.s(CONTEXT) == ctx }
         val evidence = ConfirmedLoadDay(planDate, todayEvidence.map { it.n("kg") },

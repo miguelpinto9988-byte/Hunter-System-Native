@@ -232,7 +232,7 @@ internal fun GuidedSessionNext(title:String,series:String,exercise:Exercise?,cat
 @Composable
 internal fun GuidedSessionTimer(
     remaining:Int,totalSeconds:Int,running:Boolean,emphasized:Boolean,
-    onToggle:()->Unit,onRestart:()->Unit
+    onToggle:()->Unit,onRestart:()->Unit,orientative:Boolean=false
 ){
     val c=LocalHunter.current
     val progress=guidedSessionProgress(totalSeconds,remaining)
@@ -274,7 +274,7 @@ internal fun GuidedSessionTimer(
                     GuidedClockDial(progress,Modifier.matchParentSize(),large=false)
                     GuidedSessionTitle(guidedSessionClock(remaining),size=15)
                 }
-                Eyebrow("TIEMPO RESTANTE",Modifier.weight(1f))
+                Eyebrow(if(orientative)"TIEMPO ORIENTATIVO" else "TIEMPO RESTANTE",Modifier.weight(1f))
                 GuidedSessionButton(label,glyph,primary=true,onClick=onAction)
             }
         }
