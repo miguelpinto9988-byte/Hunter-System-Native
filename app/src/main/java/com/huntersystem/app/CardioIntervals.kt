@@ -10,7 +10,7 @@ import java.time.LocalDate
 internal val continuousGymCardio = setOf("gym-row-erg23", "gym-bike30", "gym-airbike30", "gym-skierg30")
 
 private val intervalExerciseIds = listOf(
-    "jog", "new46-jumpropealt", "new46-jumpropeside"
+    "jog", "mountain", "new46-jumpropealt", "new46-jumpropeside"
 ) + continuousGymCardio
 
 internal fun canRunCardioSession(

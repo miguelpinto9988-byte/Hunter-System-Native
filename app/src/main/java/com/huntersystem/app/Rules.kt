@@ -115,10 +115,10 @@ class Rules(val catalog:Catalog){
  }
  fun score(e:Exercise,p:JSONObject,kind:String,selected:List<Exercise>):Double{var s=-38.0*selected.count{it.pattern==e.pattern};val n=level(p);if(kind=="strength"){s+=if(e.primary)30 else if(e.role=="accessory")-12 else 0;if(!reduced(p))s-=max(0,n-e.planningLevel)*35;if(p.s("equipment")=="gym"&&e.gym&&e.primary)s+=14;if(e.role=="accessory"&&Regex("tobillo|plantar").containsMatchIn(e.pattern))s-=35};if(kind=="cardio"&&!reduced(p))s+=e.meta.i("conditioning")*18;if(e.power)s-=abs(n-e.planningLevel)*16;return s}
  fun groupDose(e:Exercise,p:JSONObject,kind:String,item:JSONObject,logs:JSONObject=JSONObject(),date:String=today(),status:Gate=gate(p),strain:Boolean=false):JSONObject{
-  val out=item.copyJson();val n=level(p);val l=logs.o(date);val limited=reduced(p,status)||strain||l.b("pain")||l.b("fatigue")||l.n("rpe")>=8;val scale=p.n("trainingScale",1.0).coerceIn(.25,1.0)
-  if(e.power){val target=if(e.unit=="sec")listOf(8,10,12)[n] else listOf(3,4,5)[n];out.put("target",max(1,min(out.i("target",target),floor(target*scale).toInt())));out.put("sets",out.i("sets",1).coerceIn(1,if(limited)1 else 2));out.put("rest",90);out.put("noAutoLoad",true);out.put("safetyNote",listOf(out.s("safetyNote"),"Potencia: repeticiones de calidad; termina si pierdes la recepción o el control.").filter{it.isNotBlank()}.joinToString(" "))}
-  else if(e.impact){out.put("target",max(1,min(out.i("target",1),if(e.unit=="sec")listOf(15,20,25)[n] else listOf(4,5,6)[n])));out.put("sets",out.i("sets",1).coerceIn(1,2));out.put("rest",out.i("rest").coerceIn(60,90))}
-  else if(kind=="cardio"&&e.unit=="sec"&&!limited&&scale==1.0&&e.meta.i("conditioning")>=2)out.put("target",max(out.i("target",1),listOf(35,40,45)[n]))
+  val out=item.copyJson();val unit=out.s("unit",e.unit);val n=level(p);val l=logs.o(date);val limited=reduced(p,status)||strain||l.b("pain")||l.b("fatigue")||l.n("rpe")>=8;val scale=p.n("trainingScale",1.0).coerceIn(.25,1.0)
+  if(e.power){val target=if(unit=="sec")listOf(8,10,12)[n] else listOf(3,4,5)[n];out.put("target",max(1,min(out.i("target",target),floor(target*scale).toInt())));out.put("sets",out.i("sets",1).coerceIn(1,if(limited)1 else 2));out.put("rest",90);out.put("noAutoLoad",true);out.put("safetyNote",listOf(out.s("safetyNote"),"Potencia: repeticiones de calidad; termina si pierdes la recepción o el control.").filter{it.isNotBlank()}.joinToString(" "))}
+  else if(e.impact){out.put("target",max(1,min(out.i("target",1),if(unit=="sec")listOf(15,20,25)[n] else listOf(4,5,6)[n])));out.put("sets",out.i("sets",1).coerceIn(1,2));out.put("rest",out.i("rest").coerceIn(60,90))}
+  else if(kind=="cardio"&&unit=="sec"&&!limited&&scale==1.0&&e.meta.i("conditioning")>=2)out.put("target",max(out.i("target",1),listOf(35,40,45)[n]))
   out.put("rest",out.i("rest",30).coerceIn(30,90));out.put("planning49",obj("group" to e.type,"role" to e.role,"pattern" to e.pattern));return out
  }
 }

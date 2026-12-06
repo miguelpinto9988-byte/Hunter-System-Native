@@ -14,7 +14,7 @@ class ExerciseUnitRevisionTest {
         "pau-pushchild", "pau-armworld", "pau-armcircle-f", "pau-armcircle-b", "pau-armupdown",
         "pau-armpulses", "pau-armfly", "pau-armsback", "pau-armraise", "pau-armcurl",
         "home-hip909030", "home-hip909030-hold30", "home-hip909030-ecc30",
-        "home-wallangel30", "home-wallangel30-hold30", "home-wallangel30-ecc30", "new46-sidepallof"
+        "home-wallangel30", "home-wallangel30-hold30", "home-wallangel30-ecc30", "new46-sidepallof", "squatstep"
     )
 
     @Test fun reviewedUnitsAreExplicitAndTimedActivitiesRemainTimed() {
@@ -22,8 +22,8 @@ class ExerciseUnitRevisionTest {
         assertEquals(corrected, catalog.exercises.filter {
             it.raw.s("unitBeforeReview") == "sec"
         }.map { it.id }.toSet())
-        assertEquals(199, catalog.exercises.count { it.unit == "sec" })
-        assertEquals(1015, catalog.exercises.count { it.unit == "reps" })
+        assertEquals(198, catalog.exercises.count { it.unit == "sec" })
+        assertEquals(1016, catalog.exercises.count { it.unit == "reps" })
         for (id in corrected) {
             val e = catalog.byId.getValue(id)
             assertEquals(id, "reps", e.unit)
@@ -52,6 +52,31 @@ class ExerciseUnitRevisionTest {
             assertEquals(e.id,"reps",item.s("unit"))
             assertTrue(e.id,item.i("target") in 1..e.raw.a("repRange19").optInt(1))
         }
+    }
+
+    @Test fun routinePrescribesMountainClimbersByPurposeWithoutConvertingHistory() {
+        val mountain = catalog.byId.getValue("mountain")
+        val normal = obj("age" to 25, "difficulty" to "intermediate", "experience" to "regular",
+            "goal" to "strength", "trainingScale" to 1)
+        val cardio = normal.copyJson().put("goal", "endurance")
+        val reps = planner.libraryDose(mountain, normal, "cardio").put("sets", 1)
+        val seconds = planner.libraryDose(mountain, cardio, "cardio").put("sets", 1)
+        assertEquals("reps", reps.s("unit"))
+        assertTrue(reps.i("target") in 1..12)
+        assertEquals("sec", seconds.s("unit"))
+        assertTrue(seconds.i("target") >= 25)
+        for (item in listOf(reps, seconds)) {
+            val step = planner.steps(obj("items" to arr(listOf(item)),
+                "unifiedPlanning" to true), normal).single()
+            assertEquals(item.s("unit"), step.s("unit"))
+            assertEquals(item.i("target"), step.i("target"))
+        }
+        val saved = seconds.copyJson()
+        ExerciseUnitRevision.reviseItem(saved, mountain, false)
+        assertEquals(seconds.toString(), saved.toString())
+        assertEquals("reps", catalog.byId.getValue("squatstep").unit)
+        assertEquals("sec", catalog.byId.getValue("squatstep_short").unit)
+        assertEquals("sec", planner.libraryDose(catalog.byId.getValue("plank"), normal, "strength").s("unit"))
     }
 
     private fun item(done:Boolean=false, unit:String?=null):JSONObject =

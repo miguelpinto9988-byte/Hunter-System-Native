@@ -145,15 +145,14 @@ class Planner(val catalog:Catalog,val rules:Rules){
    val capped=cap(e,p,rules.groupDose(e,p,kind,first,logs,date,gate,
     stop||limited||groupFeedback.strain),logs,date,gate,groupFeedback)
    val item=GroupEvolution.apply(e,capped,safeReview)
-   item.put("unit",e.unit)
    item.put("typeId",metadata.typeId)
    item.put("technicalLevel",metadata.technicalLevel)
    item.put("progressStatus","PENDING")
    item.put("unifiedPlanning",true)
    mission.equivalentFrom[id]?.let { originalId ->
     val original=catalog.byId[originalId]
-    if(original!=null && original.unit==e.unit){
-     val initial=libraryDose(original,p,kind)
+    val initial=original?.let { libraryDose(it,p,kind) }
+    if(initial!=null && initial.s("unit")==item.s("unit")){
      item.put("sets",min(item.i("sets",1),initial.i("sets",1)))
      item.put("target",min(item.i("target",1),initial.i("target",1)))
      item.put("rest",max(item.i("rest",30),initial.i("rest",30)))
@@ -166,7 +165,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     item.put("progressionFromLevel",baseLevel)
     item.put("sets",1)
     item.put("noAutoLoad",true)
-    val limit=e.raw.o("doseCap46").i("initial",if(e.unit=="sec")15 else 5)
+    val limit=e.raw.o("doseCap46").i("initial",if(item.s("unit")=="sec")15 else 5)
     item.put("target",min(item.i("target",1),limit))
    }
    item
@@ -191,13 +190,14 @@ class Planner(val catalog:Catalog,val rules:Rules){
  }
  fun gentle(p:JSONObject)=rules.mode(p).reduced||catalog.editorial.o("goalPlans").o(p.s("finalTarget")).b("gentle")
  fun libraryDose(e:Exercise,p:JSONObject,kind:String):JSONObject{
-  val c=e.raw.optJSONObject("doseCap46");if(c!=null)return cap(e,p,obj("id" to e.id,"unit" to e.unit,"sets" to 2,"target" to c.i("initial"),"rest" to c.i("rest")))
+  val unit=if(e.raw.b("adaptiveRoutineUnit") && !(kind=="cardio" && p.s("goal")=="endurance")) "reps" else e.unit
+  val c=e.raw.optJSONObject("doseCap46");if(c!=null)return cap(e,p,obj("id" to e.id,"unit" to unit,"sets" to 2,"target" to c.i("initial"),"rest" to c.i("rest")))
   val n=level(p);val novice=p.s("experience")=="beginner";val scale=p.n("trainingScale",1.0).coerceIn(.4,1.0)
-  if(gentle(p)||kind=="recovery")return obj("id" to e.id,"unit" to e.unit,"sets" to 1,"target" to if(e.unit=="sec")15 else if(e.raw.b("pack23"))5 else 6,"rest" to if(e.raw.b("pack23"))rest(p) else 30)
+  if(gentle(p)||kind=="recovery")return obj("id" to e.id,"unit" to unit,"sets" to 1,"target" to if(unit=="sec")15 else if(e.raw.b("pack23"))5 else 6,"rest" to if(e.raw.b("pack23"))rest(p) else 30)
   var sets:Int;var target:Int
-  if(e.raw.b("pack23")){val range=e.raw.a("repRange19").ints().ifEmpty{listOf(8,16)};sets=if(novice)2 else listOf(4,4,5)[n];target=if(e.unit=="sec")listOf(30,40,50)[n] else min(range.last(),range.first()+listOf(4,2,0)[n]);target=max(if(e.unit=="sec")10 else 3,floor(target*scale).toInt())}
-  else{when{e.raw.s("family")=="power"->{sets=if(novice)2 else listOf(2,3,4)[n];target=listOf(4,5,6)[n]};e.unit=="sec"->{sets=if(novice)2 else listOf(3,4,4)[n];target=if(kind=="cardio")listOf(35,45,50)[n] else listOf(25,35,40)[n]};else->{sets=if(novice)2 else listOf(4,4,5)[n];target=e.raw.a("repRange19").optInt(0,listOf(14,12,10)[n]);if(novice)target=min(target,listOf(10,8,6)[n])}};target=max(if(e.unit=="sec")10 else 2,floor(target*scale).toInt())}
-  return obj("id" to e.id,"unit" to e.unit,"sets" to sets,"target" to target,"rest" to rest(p))
+  if(e.raw.b("pack23")){val range=e.raw.a("repRange19").ints().ifEmpty{listOf(8,16)};sets=if(novice)2 else listOf(4,4,5)[n];target=if(unit=="sec")listOf(30,40,50)[n] else min(range.last(),range.first()+listOf(4,2,0)[n]);target=max(if(unit=="sec")10 else 3,floor(target*scale).toInt())}
+  else{when{e.raw.s("family")=="power"->{sets=if(novice)2 else listOf(2,3,4)[n];target=listOf(4,5,6)[n]};unit=="sec"->{sets=if(novice)2 else listOf(3,4,4)[n];target=if(kind=="cardio")listOf(35,45,50)[n] else listOf(25,35,40)[n]};else->{sets=if(novice)2 else listOf(4,4,5)[n];target=e.raw.a("repRange19").optInt(0,listOf(14,12,10)[n]);if(novice)target=min(target,listOf(10,8,6)[n])}};target=max(if(unit=="sec")10 else 2,floor(target*scale).toInt())}
+  return obj("id" to e.id,"unit" to unit,"sets" to sets,"target" to target,"rest" to rest(p))
  }
  fun phaseSeconds(p:JSONObject)=((if(gentle(p))30 else listOf(30,45,60)[level(p)])*p.n("trainingScale",1.0).coerceIn(.4,1.0)/5).let{floor(it+.5).toInt()*5}.coerceIn(20,60)
  fun warmKey(e:Exercise)=when{Regex("box|shadow|punch").containsMatchIn(e.oldFamily)->"boxing";e.oldFamily in listOf("jog","heelback","highknees")->"running";"march" in e.oldFamily->"marching";else->e.oldFamily}
@@ -246,7 +246,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    interruptions = MonarchLegacyHistory.interruptions(logs, catalog)) { proposal ->
    val items = proposal.ids.map { id ->
     val exercise = catalog.byId.getValue(id)
-    libraryDose(exercise, p, kind).put("sets", 1).put("unit", exercise.unit)
+    libraryDose(exercise, p, kind).put("sets", 1)
      .put("unifiedPlanning", true).put("noAutoLoad", true)
    }
    val exercises = proposal.ids.map { catalog.byId.getValue(it) }
@@ -306,7 +306,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
        rules.score(it,adjusted,kind,picked)-(groups[it.group]?:0)*14+
         if(safeMetadata.getValue(it.id).tags.any{tag->tag in goalTags})55 else 0)
      }.thenBy{it.id})?:break;picked+=e;used+=e.family;groups[e.group]=(groups[e.group]?:0)+1};if(picked.size<count)break;if(mode=="gym"&&picked.none{it.gym})continue
-   for(sets in 1..if(adaptation==Adaptation.RECOVER_ONE)1 else 3){val items=picked.map{e->val base=libraryDose(e,adjusted,kind);val x=obj("id" to e.id,"unit" to e.unit,"sets" to min(sets,base.i("sets",1)).coerceAtLeast(1),"target" to base.i("target",8).coerceIn(1,if(e.unit=="sec")50 else 15),"rest" to max(30,base.i("rest",60)),"libraryGen3845" to true);GroupEvolution.apply(e,cap(e,adjusted,rules.groupDose(e,adjusted,kind,x,logs,date,status,fb.strain),logs,date,status,fb),evolution)};val mins=minutes(obj("items" to arr(items)),adjusted);if(mins !in minimumMinutes..high)continue;val aim=if(range=="short")8 else if(range=="medium")15 else 25;val score=abs(aim-mins)*10.0+abs(count-if(range=="short")3 else 5)*2;if(score<winScore){winner=items;winMinutes=mins;winScore=score}}
+   for(sets in 1..if(adaptation==Adaptation.RECOVER_ONE)1 else 3){val items=picked.map{e->val base=libraryDose(e,adjusted,kind);val x=obj("id" to e.id,"unit" to base.s("unit",e.unit),"sets" to min(sets,base.i("sets",1)).coerceAtLeast(1),"target" to base.i("target",8).coerceIn(1,if(base.s("unit",e.unit)=="sec")50 else 15),"rest" to max(30,base.i("rest",60)),"libraryGen3845" to true);GroupEvolution.apply(e,cap(e,adjusted,rules.groupDose(e,adjusted,kind,x,logs,date,status,fb.strain),logs,date,status,fb),evolution)};val mins=minutes(obj("items" to arr(items)),adjusted);if(mins !in minimumMinutes..high)continue;val aim=if(range=="short")8 else if(range=="medium")15 else 25;val score=abs(aim-mins)*10.0+abs(count-if(range=="short")3 else 5)*2;if(score<winScore){winner=items;winMinutes=mins;winScore=score}}
   }
   val result=winner?:return null;return obj("id" to "hlib3845-$mode-$epoch-$type-$n-$variant","name" to "${groupLabels[type]} · ${listOf("Básico","Intermedio","Avanzado")[n]} · ${if(mode=="gym")"Gimnasio" else "Sin conexión"} ${variant+1}","category" to kindLabel(kind),"focus3845" to type,"mode3845" to mode,"level" to n,"items" to arr(result),"gymOnly23" to (mode=="gym"),"gymRequirements23" to arr(result.flatMap{catalog.byId[it.s("id")]!!.gymRequirements}.distinct()),"minutes" to winMinutes,"impact" to if(result.any{catalog.byId[it.s("id")]!!.impact})"Con saltos" else "Sin saltos","family" to "dynamic","safe381" to true,"description" to "Secuencia generada por categoría, equipo y restricciones del perfil. Estimación de tiempo con descansos. No altera las misiones del día.")
  }

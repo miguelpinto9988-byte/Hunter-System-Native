@@ -9,7 +9,7 @@ import kotlin.math.floor
  * prescriptions are translated to a conservative count of complete reps.
  */
 internal object ExerciseUnitRevision {
-    const val REVISION = "units-v1"
+    const val REVISION = "units-v2"
 
     fun historicalUnit(item: JSONObject, exercise: Exercise): String =
         item.s("unit", exercise.raw.s("unitBeforeReview", exercise.unit))
