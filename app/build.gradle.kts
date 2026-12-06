@@ -6,7 +6,7 @@ import groovy.json.JsonSlurper
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }
 android {
  namespace = "com.huntersystem.app"; compileSdk = 36; buildToolsVersion = "36.0.0"
- defaultConfig { applicationId = "com.huntersystem.app"; minSdk = 26; targetSdk = 35; versionCode = 233; versionName = "43.12.101-monarca-eclipse"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; manifestPlaceholders["hunterLauncherLabel"] = "Hunter System" }
+ defaultConfig { applicationId = "com.huntersystem.app"; minSdk = 26; targetSdk = 35; versionCode = 234; versionName = "43.12.102-monarca-eclipse"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; manifestPlaceholders["hunterLauncherLabel"] = "Hunter System" }
  signingConfigs { create("release") { val path = System.getenv("HUNTER_KEYSTORE"); if (path != null) { storeFile = file(path); storePassword = System.getenv("HUNTER_STORE_PASSWORD"); keyAlias = "hunter-system-release"; keyPassword = System.getenv("HUNTER_STORE_PASSWORD"); storeType = "PKCS12" } } }
  buildTypes {
   getByName("debug") { if (providers.gradleProperty("monarcaParallelQa").orNull == "true") {
@@ -84,14 +84,34 @@ val joinMonarcaMedia = tasks.register("joinMonarcaMedia") {
  }
 }
 val monarcaMediaAssets = layout.buildDirectory.dir("generated/assets/monarca3d")
+// Exact, checksum-verified curl revision: keep the canonical file/clip names
+// so the existing offline camera, finite-loop, and fallback routing stay intact.
+val curlRevisionManifest = rootProject.file("tools/monarca3d/curl-revision.json")
+val curlRevisionModels by lazy {
+ (JsonSlurper().parse(curlRevisionManifest) as Map<*, *>)["models"] as List<*>
+}
 val unpackMonarcaMedia = tasks.register<Sync>("unpackMonarcaMedia") {
  dependsOn(joinMonarcaMedia)
  inputs.dir(monarcaPacked)
+ inputs.file(curlRevisionManifest)
  from({
   monarcaPacked.get().asFile.listFiles()?.filter { it.name.endsWith(".tar.gz") }?.sortedBy { it.name }
       ?.map { tarTree(resources.gzip(it)) }.orEmpty()
  }) {
   if (project.file("src/main/assets/monarca3d/index.json").isFile) exclude("monarca3d/index.json")
+  // Exclude only the superseded original descriptors, never the other clips
+  // or shared geometry chunks. The replacement archive supplies every one.
+  exclude { spec ->
+   spec.path.startsWith("monarca3d/models/") &&
+       spec.path.removePrefix("monarca3d/models/") in curlRevisionModels
+  }
+  eachFile {
+   if (path.startsWith("monarca3d/curl-revision/models/")) {
+    val name = path.removePrefix("monarca3d/curl-revision/models/")
+    check(name in curlRevisionModels) { "Unexpected curl revision descriptor: $name" }
+    path = "monarca3d/models/$name"
+   }
+  }
  }
  into(monarcaMediaAssets)
  includeEmptyDirs = false

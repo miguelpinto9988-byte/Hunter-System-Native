@@ -1,0 +1,546 @@
+{
+  "schema": 1,
+  "models": [
+    "althammer-6a363c0627ff.json",
+    "curl-alterno-mancuernas-ef1c18527a5a.json",
+    "curl-alterno-sentado-a62d18a3431f.json",
+    "curl-biceps-descenso-tres-segundos-37552c834b04.json",
+    "curl-biceps-pausa-descenso-c7e2d6db0fb4.json",
+    "curls-laterales-pausa-40eadf83e2d3.json",
+    "hammer-control18-c959bf9cf493.json",
+    "home-hammer-cross23-8f8b0e48d43e.json",
+    "mancuernas-0f1c8c1ac4f0.json",
+    "mancuernas-tempo-98841d0f1686.json",
+    "piloto-364-9060eb4b1800.json",
+    "piloto-365-5bd27102c682.json",
+    "piloto-366-78df3397ee54.json",
+    "piloto-367-b34b76511fc7.json",
+    "piloto-368-658d2e93e0b9.json",
+    "piloto-369-7c28d74cb74a.json",
+    "piloto-370-9807155e9310.json",
+    "piloto-371-9585c610f40e.json",
+    "piloto-372-37abae83db9a.json",
+    "piloto-373-2a12af1d4572.json",
+    "piloto-374-3c2e90212ad3.json",
+    "piloto-375-cad9cd558ab8.json",
+    "piloto-376-2d76b8acb1c2.json",
+    "piloto-377-a7bc26f302a0.json",
+    "piloto-378-32ae1c6b352d.json",
+    "piloto-438-b050315eee46.json",
+    "piloto-439-a4b2dc9c501a.json",
+    "piloto-440-1221295525d4.json"
+  ],
+  "modelSha256": {
+    "althammer-6a363c0627ff.json": "0c9735d85ab28e07361d8fefc77e5d01c70ca3102d1f847479d5781225950917",
+    "curl-alterno-mancuernas-ef1c18527a5a.json": "a60cd6c78a303188a68dcfbdad0ae403dd318acb0e99a4f56c8b49b8e69435b1",
+    "curl-alterno-sentado-a62d18a3431f.json": "bc9133bfd11a84da045e9703ca6206460f9d00d4639a8eacf9d9b5282d90a53d",
+    "curl-biceps-descenso-tres-segundos-37552c834b04.json": "8c519ab7cb7ba41812babd915bd2436981a34c26de15e902b72c9abadfcc8cdd",
+    "curl-biceps-pausa-descenso-c7e2d6db0fb4.json": "de2d0049c3e0b66de53d6533f6c71882aa90dacf1af56006d2ea5e5cdfb3cf81",
+    "curls-laterales-pausa-40eadf83e2d3.json": "266607e22d700edebddbabc1bf15363e402decf6b9bf87e95ecae35390d56bf0",
+    "hammer-control18-c959bf9cf493.json": "f4fcfdb7077cd87820d3c4b0a18a975ded4728acff1856908b707eb392b6679b",
+    "home-hammer-cross23-8f8b0e48d43e.json": "7772f5985e574a2f5c09213fd9a8dd0a24fc7d63ceef72483739c63c6a615a0a",
+    "mancuernas-0f1c8c1ac4f0.json": "410bd61588397fff15d89a9dc741412a4ca0e546f796e3c75d200246949423b5",
+    "mancuernas-tempo-98841d0f1686.json": "15d3c4e74e246936d84de3395e661d39866f4345c4602b67ec2c8e9d1cfb2f0a",
+    "piloto-364-9060eb4b1800.json": "e3363d5e03781f567477c72a858d137f1e8b62cc53ad5540ad1fd018b90d5286",
+    "piloto-365-5bd27102c682.json": "f2442aa0ccd95f6a6cf2cba49757d43c911ba7356508eda9a7bd152d49fa8578",
+    "piloto-366-78df3397ee54.json": "c7a95dfd16fe6a0c9ac688eb3f7d4e6e5afebdb9ae464a8073848e69e938451b",
+    "piloto-367-b34b76511fc7.json": "d152fcdf90efc420205ffd979fbe2cf6d4286e169a5e5309cf60e7f088f8a6fa",
+    "piloto-368-658d2e93e0b9.json": "36b6050a38016475790a71adab8f4fd0d1d83c6e05fbcb07f7bd7a3830739344",
+    "piloto-369-7c28d74cb74a.json": "36ff02e846ddb05427786ffdb971bb2ae390d131c0d040b3b3dd6802811e73f4",
+    "piloto-370-9807155e9310.json": "6d784b27a966989262f5ef938327614bd49630fc0508812f9dceda64f1e98b6d",
+    "piloto-371-9585c610f40e.json": "42f09756bffa8cc0766cc83e0a7117f45ef2371b72dcb967c3f05c76312c8c27",
+    "piloto-372-37abae83db9a.json": "85d9a2280cf436d6308b4aaad16ca250602a4478f64d83a93b2f8949176b1114",
+    "piloto-373-2a12af1d4572.json": "e1cd52b799130422c8a782a8dc4748161d56ed6ebea0772e66724da92623a6f2",
+    "piloto-374-3c2e90212ad3.json": "7516dd86dd7a104045c453b8fbb18db16c75dfa1930d267243a80e9d3cee50a3",
+    "piloto-375-cad9cd558ab8.json": "87bef98a80b3388958d5d6b641f3875af5c158f503f4fe7a52359d9b2d02a240",
+    "piloto-376-2d76b8acb1c2.json": "e01528a910a3b9fba2f1586177f4e8ca1ad2776f41ab53d2b530aa2cdb9b80fa",
+    "piloto-377-a7bc26f302a0.json": "efb8d7198968ed3a2b8a72904cc3852be744aff46a5ae88f19faccdc23cfffeb",
+    "piloto-378-32ae1c6b352d.json": "75561764c520e5055d4f40976e39597db744d75a7a67bd3071e606922931f876",
+    "piloto-438-b050315eee46.json": "b3901ac9be55622f40ecc5b917b4bd0672ceb9f0b97399d772c7d5574ae2d2a3",
+    "piloto-439-a4b2dc9c501a.json": "d5fcf58512530d3421047be904fe6c2e48774e9aa0384e59b761c8b8b48aeff5",
+    "piloto-440-1221295525d4.json": "41801519423c72b96182055baa924a6086ce3db8455189340fb35439d8a6d3ef"
+  },
+  "revisedIds": [
+    "altcurl",
+    "althammer",
+    "altseatedcurl",
+    "concentration",
+    "concentration_pause",
+    "concentration_slow",
+    "curl",
+    "curl-control18",
+    "curl-pause19",
+    "curl_pause",
+    "curl_slow",
+    "curlhold",
+    "curlhold_easy",
+    "curlhold_short",
+    "hammer",
+    "hammer-control18",
+    "hammer_pause",
+    "hammer_slow",
+    "home-hammer-cross23",
+    "home-hammer-cross23-pause23",
+    "home-hammer-cross23-tempo23",
+    "home-zottman23",
+    "home-zottman23-pause23",
+    "home-zottman23-tempo23",
+    "pau-curlcombo",
+    "pau-lateralcurl",
+    "reversecurl",
+    "reversecurl_pause",
+    "reversecurl_slow",
+    "seatedcurl",
+    "seatedcurl_pause",
+    "seatedcurl_slow"
+  ],
+  "preservedIds": [
+    "gym-cable-curl23",
+    "gym-cable-curl23-pause23",
+    "gym-cable-curl23-tempo23",
+    "gym-curl-bb23",
+    "gym-curl-bb23-pause23",
+    "gym-curl-bb23-tempo23",
+    "gym-preacher-bb23",
+    "gym-preacher-bb23-pause23",
+    "gym-preacher-bb23-tempo23",
+    "gym-preacherm30",
+    "gym-preacherm30-ecc30",
+    "gym-preacherm30-hold30",
+    "new46-trxcurl",
+    "pau-armcurl"
+  ],
+  "report": {
+    "althammer": {
+      "family": "neutral",
+      "duration": 8.633,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 0.007510285499107778,
+        "L": 0.0074903697057151115
+      }
+    },
+    "altcurl": {
+      "family": "alternating",
+      "duration": 8.0,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 92.95816042637429,
+        "L": 92.95824970660779
+      }
+    },
+    "altseatedcurl": {
+      "family": "alternating",
+      "duration": 8.0,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 98.69944695951341,
+        "L": 98.69946728919508
+      }
+    },
+    "curl-control18": {
+      "family": "supinated",
+      "duration": 6.0,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 93.21069591573597,
+        "L": 93.21077786296428
+      },
+      "tempoCorrected": true
+    },
+    "curl-pause19": {
+      "family": "supinated",
+      "duration": 6.0,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 93.21069591573597,
+        "L": 93.21077786296428
+      },
+      "tempoCorrected": true
+    },
+    "pau-lateralcurl": {
+      "family": "lateral",
+      "duration": 3.7,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 143.6477654153515,
+        "L": 143.64777661193952
+      }
+    },
+    "pau-curlcombo": {
+      "family": "combo",
+      "duration": 8.333,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 143.6477654153515,
+        "L": 143.64777661193952
+      }
+    },
+    "hammer-control18": {
+      "family": "neutral",
+      "duration": 5.9,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 0.006572255372848979,
+        "L": 0.00658070339474404
+      }
+    },
+    "home-hammer-cross23": {
+      "family": "neutral",
+      "duration": 8.633,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 28.54382778577705,
+        "L": 28.543836731453517
+      }
+    },
+    "home-hammer-cross23-pause23": {
+      "family": "neutral",
+      "duration": 12.233,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 28.543295254767703,
+        "L": 28.542614383454247
+      }
+    },
+    "home-hammer-cross23-tempo23": {
+      "family": "neutral",
+      "duration": 11.033,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 28.543827758457077,
+        "L": 28.54383669884494
+      }
+    },
+    "curl": {
+      "family": "supinated",
+      "duration": 4.1,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 91.1150068223181,
+        "L": 91.11504841665439
+      }
+    },
+    "curl_pause": {
+      "family": "supinated",
+      "duration": 5.087,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 91.1150068223181,
+        "L": 91.11504841665439
+      }
+    },
+    "curl_slow": {
+      "family": "supinated",
+      "duration": 5.652,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 91.1150068223181,
+        "L": 91.11504841665439
+      }
+    },
+    "home-zottman23": {
+      "family": "zottman",
+      "duration": 4.633,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 84.0,
+        "L": 84.0
+      },
+      "phasesSeconds": [
+        0.0,
+        0.21,
+        1.76,
+        1.88,
+        2.53,
+        4.033,
+        4.493,
+        4.633
+      ]
+    },
+    "home-zottman23-pause23": {
+      "family": "zottman",
+      "duration": 6.367,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 84.0,
+        "L": 84.0
+      },
+      "phasesSeconds": [
+        0.0,
+        0.21,
+        1.76,
+        3.76,
+        4.41,
+        5.767,
+        6.227,
+        6.367
+      ]
+    },
+    "home-zottman23-tempo23": {
+      "family": "zottman",
+      "duration": 5.767,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 84.0,
+        "L": 84.0
+      },
+      "phasesSeconds": [
+        0.0,
+        0.06,
+        1.51,
+        1.63,
+        2.28,
+        5.28,
+        5.74,
+        5.767
+      ]
+    },
+    "reversecurl": {
+      "family": "pronated",
+      "duration": 4.633,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 83.65961535799327,
+        "L": 83.65962385354464
+      }
+    },
+    "hammer": {
+      "family": "neutral",
+      "duration": 4.633,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 0.007775509446751043,
+        "L": 0.00777813824249581
+      }
+    },
+    "hammer_pause": {
+      "family": "neutral",
+      "duration": 6.367,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 0.004798612272999491,
+        "L": 0.0048016844814241745
+      }
+    },
+    "hammer_slow": {
+      "family": "neutral",
+      "duration": 5.767,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 0.006560725214465963,
+        "L": 0.006569337739839814
+      }
+    },
+    "reversecurl_pause": {
+      "family": "pronated",
+      "duration": 6.367,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 83.65664071822613,
+        "L": 83.65664870698261
+      }
+    },
+    "reversecurl_slow": {
+      "family": "pronated",
+      "duration": 5.767,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 83.65841396505591,
+        "L": 83.65842579909446
+      }
+    },
+    "seatedcurl": {
+      "family": "supinated",
+      "duration": 4.633,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 90.10796164144287,
+        "L": 90.10796521634178
+      }
+    },
+    "seatedcurl_pause": {
+      "family": "supinated",
+      "duration": 6.367,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 90.10796164144287,
+        "L": 90.10796521634178
+      }
+    },
+    "seatedcurl_slow": {
+      "family": "supinated",
+      "duration": 5.767,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 90.10796164144287,
+        "L": 90.10796521634178
+      }
+    },
+    "curlhold": {
+      "family": "neutral",
+      "duration": 8.833,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 0.007537071263692192,
+        "L": 0.00753122354933906
+      }
+    },
+    "curlhold_short": {
+      "family": "neutral",
+      "duration": 14.767,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 0.007879413329400342,
+        "L": 0.00786766226895059
+      }
+    },
+    "curlhold_easy": {
+      "family": "neutral",
+      "duration": 9.833,
+      "tracks": 6,
+      "forearmRollDegrees": {
+        "R": 0.008068153923242718,
+        "L": 0.00807294714654798
+      }
+    },
+    "concentration": {
+      "family": "supinated",
+      "duration": 4.633,
+      "tracks": 3,
+      "forearmRollDegrees": {
+        "R": 93.0071475100649
+      }
+    },
+    "concentration_pause": {
+      "family": "supinated",
+      "duration": 6.367,
+      "tracks": 3,
+      "forearmRollDegrees": {
+        "R": 93.0071475100649
+      }
+    },
+    "concentration_slow": {
+      "family": "supinated",
+      "duration": 5.767,
+      "tracks": 3,
+      "forearmRollDegrees": {
+        "R": 93.0071475100649
+      }
+    },
+    "gym-cable-curl23": {
+      "family": "preserved-apparatus-or-unweighted",
+      "duration": 6.0,
+      "flexionRangeDegrees": [
+        88.6,
+        88.6
+      ]
+    },
+    "gym-cable-curl23-pause23": {
+      "family": "preserved-apparatus-or-unweighted",
+      "duration": 8.0,
+      "flexionRangeDegrees": [
+        88.9,
+        88.9
+      ]
+    },
+    "gym-cable-curl23-tempo23": {
+      "family": "preserved-apparatus-or-unweighted",
+      "duration": 5.35,
+      "flexionRangeDegrees": [
+        88.8,
+        88.8
+      ]
+    },
+    "gym-curl-bb23": {
+      "family": "preserved-apparatus-or-unweighted",
+      "duration": 6.0,
+      "flexionRangeDegrees": [
+        88.6,
+        88.6
+      ]
+    },
+    "gym-curl-bb23-pause23": {
+      "family": "preserved-apparatus-or-unweighted",
+      "duration": 8.0,
+      "flexionRangeDegrees": [
+        88.9,
+        88.9
+      ]
+    },
+    "gym-curl-bb23-tempo23": {
+      "family": "preserved-apparatus-or-unweighted",
+      "duration": 5.35,
+      "flexionRangeDegrees": [
+        88.8,
+        88.8
+      ]
+    },
+    "gym-preacher-bb23": {
+      "family": "preserved-apparatus-or-unweighted",
+      "duration": 4.4,
+      "flexionRangeDegrees": [
+        96.0,
+        96.0
+      ]
+    },
+    "gym-preacher-bb23-pause23": {
+      "family": "preserved-apparatus-or-unweighted",
+      "duration": 6.033,
+      "flexionRangeDegrees": [
+        96.0,
+        96.0
+      ]
+    },
+    "gym-preacher-bb23-tempo23": {
+      "family": "preserved-apparatus-or-unweighted",
+      "duration": 5.967,
+      "flexionRangeDegrees": [
+        96.0,
+        96.0
+      ]
+    },
+    "gym-preacherm30": {
+      "family": "preserved-apparatus-or-unweighted",
+      "duration": 4.4,
+      "flexionRangeDegrees": [
+        96.0,
+        96.0
+      ]
+    },
+    "gym-preacherm30-ecc30": {
+      "family": "preserved-apparatus-or-unweighted",
+      "duration": 5.967,
+      "flexionRangeDegrees": [
+        96.0,
+        96.0
+      ]
+    },
+    "gym-preacherm30-hold30": {
+      "family": "preserved-apparatus-or-unweighted",
+      "duration": 6.033,
+      "flexionRangeDegrees": [
+        96.0,
+        96.0
+      ]
+    },
+    "new46-trxcurl": {
+      "family": "preserved-apparatus-or-unweighted",
+      "duration": 5.667,
+      "flexionRangeDegrees": [
+        95.4,
+        95.4
+      ]
+    },
+    "pau-armcurl": {
+      "family": "preserved-apparatus-or-unweighted",
+      "duration": 9.367,
+      "flexionRangeDegrees": [
+        105.0,
+        105.0
+      ]
+    }
+  },
+  "archiveBytes": 1541329,
+  "archiveSha256": "14ef5c506b56b3ac6c82c059c742c59329fcc77f83c00b6d6c47804eca1d4924"
+}

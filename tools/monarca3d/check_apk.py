@@ -1,5 +1,6 @@
 """Audit the active IDs and all demo asset relationships inside the actual APK."""
 import argparse, hashlib, json, zipfile
+from pathlib import Path
 p=argparse.ArgumentParser()
 p.add_argument('apk');p.add_argument('--minimum',type=int,default=369)
 p.add_argument('--retired-minimum',type=int,default=0)
@@ -29,6 +30,16 @@ with zipfile.ZipFile(args.apk) as z:
                 assert 0<=offset<=offset+length<=chunks[obj['pack'][pack]]
             models[f]=clips
         assert models[f].count(row['clip'])==1
+    # The curl revision must replace its canonical descriptors in the APK,
+    # not merely ship another unused copy. Exact IDs and all old clip names
+    # stay routed through the existing index.
+    revision=json.loads(Path(__file__).with_name('curl-revision.json').read_text())
+    assert set(revision['revisedIds']) | set(revision['preservedIds']) <= active
+    assert len(revision['revisedIds']) == 32 and len(revision['preservedIds']) == 14
+    assert {index[id]['file'] for id in revision['revisedIds']} == set(revision['models'])
+    for filename,h in revision['modelSha256'].items():
+        assert hashlib.sha256(z.read(base+'models/'+filename)).hexdigest()==h, ('Curl overlay missing',filename)
+    assert not any(n.startswith(base+'curl-revision/') for n in names), 'Duplicate curl overlay paths'
     retired=json.loads(z.read(base+'retired.json')) if base+'retired.json' in names else {}
     assert set(retired) <= set(index)
     assert len(retired)>=args.retired_minimum

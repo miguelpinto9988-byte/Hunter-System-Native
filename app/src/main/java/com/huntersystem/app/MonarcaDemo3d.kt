@@ -60,6 +60,14 @@ internal object MonarcaDemoAssets {
     // Exact IDs only: the wall or apparatus obstructs these clips in the default view.
     // Add other IDs only after checking the alternate view for their exact packed clips.
     private fun preferredInitialAngle(id: String): Int = when (id) {
+        // The front view distinguishes palm-up, palms-down and alternating
+        // grips with both hands visible. Other views remain selectable.
+        "altcurl", "altseatedcurl", "curl-control18", "curl-pause19",
+        "reversecurl", "reversecurl_pause", "reversecurl_slow",
+        "seatedcurl", "seatedcurl_pause", "seatedcurl_slow",
+        "curlhold", "curlhold_short", "curlhold_easy",
+        "hammer", "hammer_pause", "hammer_slow",
+        "home-zottman23", "home-zottman23-pause23", "home-zottman23-tempo23" -> 0
         "new46-slidelateral" -> 1
         "new46-soleus" -> 1
         "home-body-saw23-pause23" -> 1
@@ -156,13 +164,9 @@ internal object MonarcaDemoAssets {
         "new46-mbcatch" -> 1
         "new46-mbrotation" -> 1
         "new46-stirpot" -> 1
-        "altcurl" -> 1
-        "altseatedcurl" -> 1
         "gym-curl-bb23-pause23" -> 1
         "gym-curl-bb23" -> 1
         "gym-curl-bb23-tempo23" -> 1
-        "curl-control18" -> 1
-        "curl-pause19" -> 1
         "new46-trxcurl" -> 1
         "gym-cable-curl23-pause23" -> 1
         "gym-cable-curl23-tempo23" -> 1
@@ -486,11 +490,6 @@ internal object MonarcaDemoAssets {
         "lowhop" -> 1
         "jumpjack" -> 1
 
-        "seatedcurl_pause" -> 1
-        "seatedcurl_slow" -> 1
-        "curlhold" -> 1
-        "curlhold_short" -> 1
-        "curlhold_easy" -> 1
         "home-wallangel30" -> 1
         "home-wallangel30-hold30" -> 1
         "home-wallangel30-ecc30" -> 1
@@ -501,16 +500,6 @@ internal object MonarcaDemoAssets {
 
         "singlehinge_pause" -> 1
         "singlehinge_slow" -> 1
-        "home-zottman23" -> 1
-        "home-zottman23-pause23" -> 1
-        "home-zottman23-tempo23" -> 1
-        "reversecurl" -> 1
-        "hammer" -> 1
-        "hammer_pause" -> 1
-        "hammer_slow" -> 1
-        "reversecurl_pause" -> 1
-        "reversecurl_slow" -> 1
-        "seatedcurl" -> 1
 
         "new46-sidepallof" -> 1
         "new46-seatedpallof" -> 1

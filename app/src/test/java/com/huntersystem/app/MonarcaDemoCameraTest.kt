@@ -10,6 +10,20 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class MonarcaDemoCameraTest {
+    @Test fun curlGripVariantsOpenWithBothHandsInViewWithoutChangingApparatus() {
+        val front = listOf("curl", "curl_pause", "curl_slow", "altcurl", "altseatedcurl",
+            "curl-control18", "curl-pause19", "reversecurl", "reversecurl_pause", "reversecurl_slow",
+            "hammer", "hammer_pause", "hammer_slow", "home-zottman23", "home-zottman23-pause23",
+            "home-zottman23-tempo23", "pau-lateralcurl", "pau-curlcombo",
+            "seatedcurl", "seatedcurl_pause", "seatedcurl_slow", "curlhold", "curlhold_short", "curlhold_easy")
+        val side = listOf("gym-curl-bb23", "gym-curl-bb23-pause23", "gym-curl-bb23-tempo23",
+            "gym-cable-curl23", "gym-cable-curl23-pause23", "gym-cable-curl23-tempo23", "new46-trxcurl")
+        val rows = (front + side).joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
+        val entries = MonarcaDemoAssets.parse("{$rows}")
+        front.forEach { assertEquals(it, 0, entries.getValue(it).initialAngle) }
+        side.forEach { assertEquals(it, 1, entries.getValue(it).initialAngle) }
+    }
+
     @Test fun onlyExactExerciseIdsGetWallProfileAngle() {
         val rows = listOf("wall", "wall_pause", "wall_slow", "wall-extra", "wallslide", "other")
             .joinToString(",") { id -> """"$id":{"file":"same.json","clip":"movement"}""" }
