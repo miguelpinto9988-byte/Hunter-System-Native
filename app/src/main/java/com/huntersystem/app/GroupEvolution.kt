@@ -49,14 +49,24 @@ object GroupEvolution {
   val samples21:Int=0,val technicalReady:Boolean=false
  )
 
+ /** La encuesta única guarda una valoración explícita por categoría; los registros
+  * históricos conservan su significado original. Nunca se asigna el global a un grupo. */
+ private fun groupRpe(log:JSONObject,group:String):Int{
+  val category=com.huntersystem.app.planning.CategoryMapper.normalize(group)?:return 0
+  val explicit=log.o(MonarchLegacyHistory.CATEGORY_EFFORTS).i(category.code)
+  if(explicit in 1..10)return explicit
+  return if(com.huntersystem.app.planning.CategoryMapper.normalize(log.s("categoryRpe"))==category)
+   log.i("rpe") else 0
+ }
+
  fun evaluate(logs:JSONObject,date:String,group:String,p:JSONObject?,catalog:Catalog):Adjustment {
   if(group !in families)return Adjustment(group)
   val past=logs.entries().mapNotNull{(d,raw)->
    val log=raw as? JSONObject?:return@mapNotNull null
-   if(d>=date||!Regex("\\d{4}-\\d{2}-\\d{2}").matches(d)||!log.b("complete")||!log.a("items").objects().any(MonarchLegacyHistory::completed)||log.b("pain")||log.i("rpe") !in 1..10)return@mapNotNull null
-   if(logGroup(log,p,catalog)!=group ||
-       com.huntersystem.app.planning.CategoryMapper.normalize(log.s("categoryRpe")) !=
-       com.huntersystem.app.planning.CategoryMapper.normalize(group))return@mapNotNull null
+   if(d>=date||!Regex("\\d{4}-\\d{2}-\\d{2}").matches(d)||!log.b("complete")||!log.a("items").objects().any(MonarchLegacyHistory::completed)||log.b("pain")||groupRpe(log,group) !in 1..10)return@mapNotNull null
+   if(logGroup(log,p,catalog)!=group &&
+       !log.o(MonarchLegacyHistory.CATEGORY_EFFORTS).has(
+        com.huntersystem.app.planning.CategoryMapper.normalize(group)?.code.orEmpty()))return@mapNotNull null
    d to log
   }.sortedBy{it.first}
   if(past.isEmpty())return Adjustment(group)
@@ -66,8 +76,8 @@ object GroupEvolution {
   val seven=past.filter{it.first>=plus(date,-7)}
   val fourteen=past.filter{it.first>=plus(date,-14)}
   val twentyOne=past.filter{it.first>=plus(date,-21)}
-  if(twentyOne.isEmpty())return Adjustment(group,0,last.first,last.second.i("rpe"),0,0,0)
-  val latestRpe=last.second.i("rpe")
+  if(twentyOne.isEmpty())return Adjustment(group,0,last.first,groupRpe(last.second,group),0,0,0)
+  val latestRpe=groupRpe(last.second,group)
   val high=last.second.b("fatigue")||latestRpe>=8
   val low=latestRpe in 1..3&&!last.second.b("fatigue")
   var steps=if(high)-1 else if(low)1 else 0
@@ -76,8 +86,8 @@ object GroupEvolution {
   // Cada ventana exige más evidencia para agregar un paso.
   fun review(records:List<Pair<String,JSONObject>>,minimum:Int):Int{
    if(records.size<minimum)return 0
-   val avg=records.map{it.second.i("rpe").toDouble()}.average()
-   val difficult=records.count{it.second.b("fatigue")||it.second.i("rpe")>=8}
+   val avg=records.map{groupRpe(it.second,group).toDouble()}.average()
+   val difficult=records.count{it.second.b("fatigue")||groupRpe(it.second,group)>=8}
    return when{
     difficult>=2||avg>=7.5 -> -1
     difficult==0&&avg<=4.0 -> 1
@@ -90,10 +100,9 @@ object GroupEvolution {
   // completed session was easy. It remains visible to the existing risk filters.
   val recentProblem=logs.entries().any{(d,v)->
    val l=v as? JSONObject
-   l!=null&&d<date&&d>=plus(date,-14)&&logGroup(l,p,catalog)==group&&
+   l!=null&&d<date&&d>=plus(date,-14)&&(logGroup(l,p,catalog)==group||groupRpe(l,group)>0)&&
     (l.b("pain")||l.b("fatigue")||l.b("interrupted")||
-     (com.huntersystem.app.planning.CategoryMapper.normalize(l.s("categoryRpe")) ==
-      com.huntersystem.app.planning.CategoryMapper.normalize(group) && l.i("rpe")>=8))
+     groupRpe(l,group)>=8)
   }
   if(high||recentProblem)steps=steps.coerceAtMost(0)
   // Global safety and medical gates are still enforced by the existing Rules.
@@ -104,19 +113,15 @@ object GroupEvolution {
  fun feedback(logs:JSONObject,date:String,group:String,p:JSONObject?,catalog:Catalog):Feedback {
   val rows=logs.entries().mapNotNull{(d,raw)->
    val log=raw as? JSONObject?:return@mapNotNull null
-   if(d>=date||d<plus(date,-14)||logGroup(log,p,catalog)!=group)return@mapNotNull null
+   if(d>=date||d<plus(date,-14)||(logGroup(log,p,catalog)!=group&&groupRpe(log,group)==0))return@mapNotNull null
    d to log
   }
   val week=rows.filter{it.first>=plus(date,-7)}
   val done=week.map{it.second}.filter{it.b("complete")&&it.a("items").objects().any(MonarchLegacyHistory::completed)&&!it.b("pain")&&!it.b("manual")}
-  val scores=done.filter{
-   com.huntersystem.app.planning.CategoryMapper.normalize(it.s("categoryRpe")) ==
-    com.huntersystem.app.planning.CategoryMapper.normalize(group)
-  }.map{it.n("rpe")}.filter{it in 1.0..10.0}
+  val scores=done.map{groupRpe(it,group).toDouble()}.filter{it in 1.0..10.0}
   val avg=if(scores.isEmpty())0.0 else scores.average()
   val strain=rows.any{it.second.b("pain")||it.second.b("fatigue")||it.second.b("interrupted")||
-   (com.huntersystem.app.planning.CategoryMapper.normalize(it.second.s("categoryRpe")) ==
-    com.huntersystem.app.planning.CategoryMapper.normalize(group) && it.second.n("rpe")>=8)}
+   groupRpe(it.second,group)>=8}
   val adherence=if(week.isEmpty())0.0 else done.size.toDouble()/week.size
   return Feedback(strain,avg,adherence,done.size,done.size>=2&&adherence>=.8&&avg>0&&avg<=7&&!strain)
  }

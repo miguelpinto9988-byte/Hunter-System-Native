@@ -150,6 +150,10 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
                     HButton("Seguir en el desafío",Modifier.weight(1f)){confirmAbandon=false}
                 }
             }else HButton("Abandonar desafío",Modifier.fillMaxWidth()){confirmAbandon=true}
+        }else if(status==BossStatus.COMPLETED&&!ProgressSurvey.saved(store,ProgressSurvey.bossKey(run.startedAt))){
+            HButton("FINALIZAR DESAFÍO · ENCUESTA",Modifier.fillMaxWidth(),primary=true){
+                ui.open("progress-survey",obj("scope" to "boss","start" to run.startedAt))
+            }
         }else HButton("Ver nuevo desafío",Modifier.fillMaxWidth(),primary=true){
             windowState.put("previewNext",true)
             next=true
@@ -259,7 +263,15 @@ internal fun MonarchBossExercise(ui:NativeUi,data:JSONObject) {
                 if(units<=remaining)HText("Total al guardar: ${goal.count+units} / ${goal.target} ${goal.shortUnit}",size=14)
                 else HNotice("Quedan $remaining $unitLabel para esta meta.")
                 HButton("Guardar $unitLabel",Modifier.fillMaxWidth(),primary=true,enabled=units in 1..remaining){
-                    ui.attempt { repository.record(start,exercise.id,units,goal.count) }
+                    ui.attempt {
+                        repository.record(start,exercise.id,units,goal.count)
+                        val updated=repository.current()
+                        if(updated!=null&&updated.startedAt==start&&updated.status(System.currentTimeMillis())==BossStatus.COMPLETED&&
+                            !ProgressSurvey.saved(store,ProgressSurvey.bossKey(start))){
+                            ui.back()
+                            ui.open("progress-survey",obj("scope" to "boss","start" to start))
+                        }
+                    }
                 }
             }
             start==0L -> HText("El registro se habilita al aceptar el desafío.",size=14)

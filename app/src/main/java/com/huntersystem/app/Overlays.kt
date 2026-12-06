@@ -41,7 +41,7 @@ import kotlin.math.*
  }else{
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){HButton("‹"){ui.back()};OriginalSvg("decor/crest.svg",Modifier.width(72.dp).height(22.dp),accent=c.hex("accent"),metal=c.hex("metal26"),ornament=c.hex("ornament26"));HButton("×"){ui.stack.clear()}}
  }
- if(overlay.type in listOf("confirm-finish","delete-goal","confirm-import")){
+ if(overlay.type in listOf("delete-goal","confirm-import")){
     Row(Modifier.fillMaxWidth().padding(vertical=10.dp),
        verticalAlignment=Alignment.CenterVertically,
        horizontalArrangement=Arrangement.spacedBy(12.dp)){
@@ -64,28 +64,7 @@ import kotlin.math.*
  "monarch-boss-exercise"->MonarchBossExercise(ui,overlay.data)
  "mission"->{val date=overlay.data.s("date",today());Eyebrow(date);MissionContent(ui,date)}
  "mission-calendar"->{Eyebrow("CALENDARIO DE MISIONES");Heading("Selecciona una fecha",size=28);MonarchMissionsCalendar(ui)}
- "confirm-finish"->{
-   val date=overlay.data.s("date",today())
-   val log=ui.store.logs.optJSONObject(date)
-   Heading("Confirmar misión",size=30)
-   HNotice("Se registrará esta sesión como completada. Comprueba que marcaste únicamente las actividades realizadas y consignaste el esfuerzo.")
-   HText("Fecha: $date · RPE global: "+(if(overlay.data.i("rpe") in 1..10)
-     overlay.data.i("rpe").toString()+"/10" else "sin registrar"),size=16)
-   HButton("VOLVER AL REGISTRO",Modifier.fillMaxWidth()){ui.back()}
-   HButton("CONFIRMAR Y GUARDAR",Modifier.fillMaxWidth(),primary=true,
-     enabled=date==today() && log!=null && !log.b("complete") && !log.b("pain")) {
-       ui.attempt {
-         val s=ui.store
-         s.saveSessionSurvey(date,overlay.data.i("rpe"),overlay.data.s("notes"),overlay.data.b("fatigue"))
-         s.finish(date)
-         ui.stack.clear()
-         ui.open("saved",obj(
-             "title" to "Misión completada",
-             "body" to "Tu sesión y su progreso se guardaron en este dispositivo."
-         ))
-       }
-     }
- }
+ "progress-survey"->ProgressSurveyScreen(ui,overlay.data)
  "record"->SessionRecord(ui,overlay.data.s("date",today()))
  "series"->SeriesEditor(ui,overlay.data)
  "routine"->RoutineDetail(ui,overlay.data.s("id"))
@@ -155,30 +134,15 @@ import kotlin.math.*
  if(e.sides)HNotice("Realiza la cantidad indicada en cada lado. El registro especifica si corresponde a un lado o a ambos.")
  if(s.profile!=null){val reasons=s.rules.reasons(e,s.adjusted());HPanel(decor=false,padding=16){Heading("Compatibilidad con tu perfil",size=26);HText(if(reasons.isEmpty())"Incluido por los filtros del perfil actual" else reasons.joinToString("\n"){"· $it"},size=16)}}
 }
-@Composable fun SessionRecord(ui:NativeUi,date:String){val s=ui.store;val l=remember(date){runCatching{s.log(date)}.getOrNull()};if(l==null){HNotice("El registro está disponible en la fecha de hoy.");return};val closed=l.b("complete")||l.b("pain");var rpe by remember(date){mutableStateOf(l.i("rpe").toString())};var notes by remember(date){mutableStateOf(l.s("notes"))};var fatigue by remember(date){mutableStateOf(l.b("fatigue"))};// La navegación no guarda valoraciones ni observaciones implícitamente.
+@Composable fun SessionRecord(ui:NativeUi,date:String){val s=ui.store;s.revision.intValue;val l=runCatching{s.log(date)}.getOrNull();if(l==null){HNotice("El registro está disponible en la fecha de hoy.");return};val closed=l.b("complete")||l.b("pain");
  Eyebrow("REGISTRO DETALLADO · $date");Heading("Cada serie cuenta.")
- HText(CompanionDialogue.message(s.profile,LocalVisualTier.current,DialogueContext(
-  DialogueMoment.SURVEY,group=l.s("trainingGroup"),rpe=l.i("rpe"),fatigue=fatigue)),
-  size=15,color=LocalHunter.current.muted)
  HNotice("Confirma únicamente lo que hayas realizado. Marcar la misión no añade series ni cantidades a este registro.")
  for((i,x)in l.a("items").objects().withIndex()){val e=s.catalog.byId[x.s("id")]?:continue;HPanel(padding=15){Heading(e.name,size=27);if(x.b("archived"))HNotice(x.s("archiveReason"));HText("${x.i("sets")} × ${x.i("target")} ${if(x.s("unit",e.unit)=="sec")"s" else "repeticiones"}${if(e.sides)" por lado" else ""}",size=15);for(si in 0 until x.i("sets")){val actual=x.a("actual").optJSONObject(si);Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){HText("${if(actual?.b("done")==true)"✓" else "○"} Serie ${si+1}",Modifier.weight(1f),size=17);HText(if(actual?.b("done")==true)"${actual.n("value")} ${if(x.s("unit",e.unit)=="sec")"s" else "rep"} · ${actual.n("kg")} kg" else "Pendiente",size=15,color=LocalHunter.current.muted);if(!closed&&!x.b("archived"))HButton("Registrar"){ui.open("series",obj("date" to date,"itemIndex" to i,"setIndex" to si))}}}}}
  if(!closed){
-  val choices=listOf("0" to "Sin valorar")+(1..10).map{it.toString() to "$it / 10"}
-  Heading("Encuesta de progresión",size=23)
-  HSelect("Esfuerzo de la sesión · RPE (opcional)",rpe,choices){rpe=it}
-  HInput(notes,{notes=it},"Notas del día",multiline=true)
-  HCheck("He sentido fatiga",fatigue){fatigue=!fatigue}
-  HButton("Guardar registro parcial",Modifier.fillMaxWidth()){ui.attempt{
-   s.saveSessionSurvey(date,rpe.toIntOrNull()?:0,notes,fatigue)
-   ui.message("Registro parcial guardado")
-  }}
-  HButton("Completar sesión",Modifier.fillMaxWidth(),primary=true){
-   ui.open("confirm-finish",obj(
-     "date" to date,
-     "rpe" to (rpe.toIntOrNull()?:0),
-     "notes" to notes.take(3000),
-     "fatigue" to fatigue
-   ))
+  val ready=s.canFinish(date)
+  if(!ready)HNotice("Antes de finalizar, confirma los ejercicios y tareas realizados o marca como omitido lo que no hiciste.")
+  HButton("Completar sesión · encuesta final",Modifier.fillMaxWidth(),primary=true,enabled=ready){
+   ui.open("progress-survey",obj("scope" to "daily","date" to date))
   }
   HButton("Detener por molestias",Modifier.fillMaxWidth()){ui.open("pain",obj("date" to date))}
  }else HNotice(if(l.b("complete"))"✓ Sesión completada. Los registros se conservan." else "Sesión detenida por molestias.")
@@ -300,17 +264,23 @@ import kotlin.math.*
              val repository = remember(s) { MonarchProgressRepository(s) }
              val localDay = java.time.LocalDate.now()
              if (repository.canRunOptionalRoutine(localDay, day)) {
-                 HButton("DECLARAR RUTINA COMPLETADA", Modifier.fillMaxWidth(), primary = true) {
-                     ui.attempt {
-                         val points = repository.declareOptionalRoutine(localDay, day, true)
-                         ui.message(if (points > 0) "Participación registrada · +10 puntos" else
-                             "La participación de hoy ya está registrada.")
-                     }
+                 val surveyKey=ProgressSurvey.optionalKey(localDay,day.s("id"))
+                 if(ProgressSurvey.saved(s,surveyKey))
+                     HNotice("✓ Rutina y encuesta final registradas.")
+                 else HButton("FINALIZAR RUTINA · ENCUESTA", Modifier.fillMaxWidth(), primary = true) {
+                     ui.open("progress-survey",obj("scope" to "routine","date" to localDay.toString(),
+                         "routine" to day.copyJson()))
                  }
              } else HNotice("La rutina queda disponible para consulta. Revisa el calendario y la compatibilidad del perfil.")
          }
-         if(!preview&&date==today())HButton("Revisar y completar sesión",
-             Modifier.fillMaxWidth(),primary=true){ui.open("record",obj("date" to date))}
+         if(!preview&&date==today()){
+             if(s.logs.optJSONObject(date)?.b("complete")==true)HNotice("✓ Sesión ya completada.")
+             else HButton(if(s.canFinish(date))"Finalizar sesión · encuesta" else "Revisar y completar sesión",
+                 Modifier.fillMaxWidth(),primary=true){
+                 if(s.canFinish(date))ui.open("progress-survey",obj("scope" to "daily","date" to date))
+                 else ui.open("record",obj("date" to date))
+             }
+         }
      }
      return
  }

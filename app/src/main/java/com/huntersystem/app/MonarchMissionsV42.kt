@@ -248,6 +248,9 @@ fun MonarchMissionContent(ui:NativeUi,date:String) {
                     enabled=log?.b("pain")!=true) {
                     ui.open("record",obj("date" to date))
                 }
+                if(s.canFinish(date))HButton("FINALIZAR MISIÓN · ENCUESTA",Modifier.fillMaxWidth(),primary=true){
+                    ui.open("progress-survey",obj("scope" to "daily","date" to date))
+                }
             } else if(log!=null) {
                 HButton("VER HISTORIAL DEL DÍA  ↗",Modifier.fillMaxWidth()) {
                     ui.open("history",obj("date" to date))

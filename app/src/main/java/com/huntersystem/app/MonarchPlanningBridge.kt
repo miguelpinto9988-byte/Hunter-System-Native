@@ -221,7 +221,8 @@ class MonarchProgressRepository(
     fun planningRevisionKey(): String {
         val state = root()
         return ProfileSignature.stable("progreso", listOf("phases", "efforts", "participation")
-            .joinToString("|") { state.opt(it)?.toString().orEmpty() })
+            .joinToString("|") { state.opt(it)?.toString().orEmpty() } +
+            store.state.o(ProgressSurvey.STANDALONE).toString())
     }
 
     private fun explicitEfforts(): List<EffortObservation> =
@@ -233,11 +234,13 @@ class MonarchProgressRepository(
             EffortObservation(day, category, rpe, row.b("completed"), row.b("interrupted"))
         }
     fun efforts(): List<EffortObservation> =
-        MonarchLegacyHistory.mergeEffort(
-            MonarchLegacyHistory.efforts(store.logs, store.catalog), explicitEfforts())
+        ProgressSurvey.mergeRecovery(MonarchLegacyHistory.mergeEffort(
+            MonarchLegacyHistory.efforts(store.logs, store.catalog), explicitEfforts()),
+            ProgressSurvey.supplementaryEfforts(store.state))
     fun interruptions(): List<SessionInterruption> =
         (MonarchLegacyHistory.interruptions(store.logs, store.catalog) +
-            explicitParticipation().filter { it.interrupted }.map { SessionInterruption(it.date, it.category) })
+            explicitParticipation().filter { it.interrupted }.map { SessionInterruption(it.date, it.category) } +
+            ProgressSurvey.supplementaryInterruptions(store.state))
             .distinct()
     fun addEffort(day: LocalDate, category: Category?, rpe: Int, completed: Boolean,
                   interrupted: Boolean = false) {
@@ -376,9 +379,60 @@ class MonarchProgressRepository(
                 row.s("variantId"), row.s("typeId"), row.i("technicalLevel"),
                 VolumeUnit.valueOf(row.s("unit")), row.i("sets"), row.i("quantity"),
                 row.i("rpe").takeIf { it in 1..10 }, row.b("completed"),
-                row.b("interrupted"), row.s("blockId"))
+                row.b("interrupted"), row.s("blockId")).let { observation ->
+                val log=store.logs.o(row.s("date"))
+                val survey=log.optJSONObject(ProgressSurvey.KEY)
+                if(survey==null||!survey.a("activityIds").strings().contains(observation.variantId)) observation
+                else observation.copy(rpe=survey.o("variants").i(observation.variantId).takeIf { it in 1..10 },
+                    interrupted=observation.interrupted||log.b("fatigue")||log.b("pain")||log.b("interrupted"))
+            }
         }.getOrNull()
     }
+    /**
+     * Exact, uniform confirmed series can feed the existing volume motor directly.
+     * No rounded averages, defaults, unchecked series or cumulative challenge totals.
+     * Return a copied planning root so the caller can save it atomically with the survey.
+     */
+    internal fun confirmedSurveyVolumes(day: LocalDate, log: JSONObject): JSONObject? {
+        val profile = MonarchProfileAdapter.from(store) ?: return null
+        val root = root().copyJson()
+        val rows = root.a("volume").objects().toMutableList()
+        val originalSize = rows.size
+        val survey = log.o(ProgressSurvey.KEY)
+        for ((id, items) in log.a("items").objects().groupBy { it.s("id") }) {
+            if (!survey.a("activityIds").strings().contains(id)) continue
+            val meta = activity(id) ?: continue
+            val unit = meta.workUnit ?: continue
+            val exercise = store.catalog.byId[id] ?: continue
+            if (meta.technicalLevel !in 1..5 || items.any {
+                it.b("archived") || it.s("progressStatus")=="SKIPPED" || !MonarchLegacyHistory.completed(it) ||
+                    ExerciseUnitRevision.historicalUnit(it,exercise) !=
+                    (if (unit == VolumeUnit.SECONDS) "sec" else "reps")
+            }) continue
+            val actual = items.flatMap { item ->
+                val n = item.i("sets")
+                if (n !in 1..30) emptyList() else (0 until n).map { item.a("actual").optJSONObject(it) }
+            }
+            if (actual.size != items.sumOf { it.i("sets") } || actual.size !in 1..30 ||
+                actual.any { it?.b("done") != true }) continue
+            val quantity = actual.mapNotNull { it?.n("value") }.distinct().singleOrNull() ?: continue
+            if (quantity !in 1.0..(if (unit==VolumeUnit.SECONDS) 3600.0 else 300.0) ||
+                quantity != quantity.toInt().toDouble()) continue
+            val block = currentVolumeBlock(meta, profile)
+            if (rows.any { it.s("date")==day.toString() && it.s("variantId")==id &&
+                    it.s("blockId")==block && it.s("unit")==unit.name }) continue
+            rows += obj("id" to "survey|$day|$id", "date" to day.toString(),
+                "category" to meta.category.code, "variantId" to id, "typeId" to meta.typeId,
+                "technicalLevel" to meta.technicalLevel, "unit" to unit.name,
+                "sets" to actual.size, "quantity" to quantity.toInt(),
+                "rpe" to survey.o("variants").i(id).takeIf { it in 1..10 },
+                "completed" to true, "interrupted" to (log.b("fatigue")||log.b("pain")||
+                    log.b("interrupted")||items.any { it.b("interrupted") }), "blockId" to block)
+        }
+        if (rows.size==originalSize) return null
+        return root.put("volume",arr(rows))
+    }
+
     fun recordVolume(observation: VolumeObservation) = synchronized(store) {
         require(!observation.date.isAfter(LocalDate.now()))
         require(observation.completed) { "Volumen reservado a actividad completada explícitamente" }

@@ -111,7 +111,6 @@ private fun MonarchVolumeEntry(
     if (metadata.technicalLevel !in 1..3 || metadata.category != category) return
     var sets by remember(day, id) { mutableStateOf("") }
     var amount by remember(day, id) { mutableStateOf("") }
-    var effort by remember(day, id) { mutableStateOf("") }
     val saved = progress.volume().firstOrNull {
         it.date == day && it.variantId == id
     }
@@ -123,7 +122,7 @@ private fun MonarchVolumeEntry(
         HInput(sets, { sets = it }, "Series realizadas", Modifier.weight(1f), number = true)
         HInput(amount, { amount = it }, "Cantidad por serie", Modifier.weight(1f), number = true)
     }
-    HInput(effort, { effort = it }, "Esfuerzo de esta actividad (opcional, 1–10)", Modifier.fillMaxWidth(), number = true)
+    HText("El esfuerzo se registra una sola vez en la encuesta final.", size = 12, color = LocalHunter.current.muted)
     HButton("REGISTRAR CANTIDAD REAL", Modifier.fillMaxWidth()) {
         ui.attempt {
             val numberSets = sets.toIntOrNull() ?: error("Indica las series reales")
@@ -131,12 +130,10 @@ private fun MonarchVolumeEntry(
             require(numberSets in 1..30 && perSet in 1..3600) { "Cantidad fuera de rango" }
             val p = MonarchProfileAdapter.from(ui.store) ?: error("Perfil no disponible")
             val block = progress.currentVolumeBlock(metadata, p)
-            val dayRpe = effort.toIntOrNull()
-            require(effort.isBlank() || (dayRpe ?: 0) in 1..10) { "Indica un esfuerzo entre 1 y 10" }
             progress.recordVolume(VolumeObservation(
                 "asterion|" + day + "|" + id,
                 day, category, id, metadata.typeId, metadata.technicalLevel,
-                unit, numberSets, perSet, dayRpe, true, false, block))
+                unit, numberSets, perSet, saved?.rpe, true, false, block))
         }
     }
     if (saved != null)

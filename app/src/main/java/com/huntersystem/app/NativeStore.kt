@@ -237,7 +237,48 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   l.put("interrupted",true)
   save()
  }
- fun finish(date:String){val l=log(date);require(!l.b("complete")&&!l.b("pain"));require(l.a("items").objects().all{it.b("archived")||it.s("progressStatus")=="SKIPPED"||it.b("missionState")||it.b("selfReported")||it.a("actual").objects().count{a->a.b("done")}>=it.i("sets")}&&l.a("missionTasks").objects().all{it.b("done")}){"Completa los objetivos o registra las series pendientes"};// El RPE es voluntario. Sin acción expresa permanece sin valorar.
+ fun canFinish(date:String):Boolean {
+  val l=logs.optJSONObject(date)?:return false
+  return date==today()&&!l.b("complete")&&!l.b("pain")&&l.a("items").objects().all{
+   it.b("archived")||it.s("progressStatus")=="SKIPPED"||it.b("missionState")||it.b("selfReported")||
+    it.a("actual").objects().count{a->a.b("done")}>=it.i("sets")
+  }&&l.a("missionTasks").objects().all{it.b("done")}
+ }
+ internal fun finishWithSurvey(date:String,answer:ProgressSurveyAnswer):Boolean=synchronized(this){
+  val l=log(date)
+  if(l.b("complete"))return@synchronized false
+  require(canFinish(date)){"Completa los objetivos o registra las series pendientes"}
+  val survey=ProgressSurvey.encode(ProgressSurvey.daily(l,catalog),answer)
+  val before=l.copyJson()
+  val legacy=obj(*listOf("rpe","globalRpe","categoryRpe",MonarchLegacyHistory.CATEGORY_EFFORTS)
+   .filter{l.has(it)}.map{it to l.opt(it)}.toTypedArray())
+  if(legacy.length()>0)survey.put("previousFeedback",legacy)
+  l.put(ProgressSurvey.KEY,survey)
+  l.put("notes",survey.s("notes")).put("fatigue",survey.b("fatigue"))
+  val overall=survey.i("global")
+  l.remove("categoryRpe") // Explicit category ratings are derived from actual distinct variants.
+  if(overall in 1..10)l.put("rpe",overall).put("globalRpe",overall)
+  else {l.remove("rpe");l.remove("globalRpe")}
+  val categories=survey.o("categories")
+  if(categories.length()>0)l.put(MonarchLegacyHistory.CATEGORY_EFFORTS,categories)
+  else l.remove(MonarchLegacyHistory.CATEGORY_EFFORTS)
+  l.put("complete",true).put("trainingGroup",GroupEvolution.logGroup(l,profile,catalog)?:"")
+   .put("finishedAt",java.time.Instant.now().toString())
+  val oldPlanning=state.optJSONObject("monarcaPlanningV2")
+  try{
+   MonarchProgressRepository(this).confirmedSurveyVolumes(LocalDate.parse(date),l)?.let{
+    state.put("monarcaPlanningV2",it)
+   }
+   save()
+  }catch(e:Exception){
+   logs.put(date,before)
+   if(oldPlanning==null)state.remove("monarcaPlanningV2") else state.put("monarcaPlanningV2",oldPlanning)
+   throw e
+  }
+  refreshWeek()
+  true
+ }
+ fun finish(date:String){val l=log(date);require(canFinish(date)){"Completa los objetivos o registra las series pendientes"};
   l.put("complete",true);l.put("trainingGroup",GroupEvolution.logGroup(l,profile,catalog)?:"");l.put("finishedAt",java.time.Instant.now().toString());save();refreshWeek()}
  fun pain(date:String,notes:String){val l=log(date);require(!l.b("complete"));l.put("pain",true);l.put("notes",notes.take(3000));save()}
  fun assign(routine:JSONObject,date:String){

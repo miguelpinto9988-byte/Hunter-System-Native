@@ -15,7 +15,7 @@ object MonarchLegacyHistory {
     private fun categoryOf(id: String, catalog: Catalog): Category? =
         CategoryMapper.normalize(catalog.byId[id]?.type ?: "")
 
-    private fun categoryOf(item: JSONObject, catalog: Catalog): Category? =
+    internal fun categoryOf(item: JSONObject, catalog: Catalog): Category? =
         CategoryMapper.normalize(item.s("typeId").substringBefore('/')) ?: categoryOf(item.s("id"), catalog)
 
     internal fun completed(item: JSONObject): Boolean =

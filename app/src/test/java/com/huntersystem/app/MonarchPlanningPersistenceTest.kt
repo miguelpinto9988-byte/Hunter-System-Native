@@ -94,6 +94,88 @@ class MonarchPlanningPersistenceTest {
         assertNull(effort.category)
         assertEquals(8, effort.rpe)
     }
+    @Test fun unifiedSurveyDeduplicatesVariantsAndNeverRatesUnansweredCategoriesLow() {
+        val a=SurveyActivity("curl",Category.UPPER,"Curl")
+        val b=SurveyActivity("hammer",Category.UPPER,"Martillo")
+        val c=SurveyActivity("squat",Category.LOWER,"Sentadilla")
+        val partial=ProgressSurvey.encode(listOf(a,a,b,c),
+            ProgressSurveyAnswer(5,mapOf(a.id to 2,c.id to 9)))
+        assertEquals(3,partial.a("activityIds").length())
+        assertEquals(3,partial.o("variants").length())
+        assertEquals(5,partial.i("global"))
+        assertFalse(partial.o("categories").has(Category.UPPER.code))
+        assertEquals(9,partial.o("categories").i(Category.LOWER.code))
+        val single=ProgressSurvey.encode(listOf(a,a),ProgressSurveyAnswer(8,mapOf(a.id to 3)))
+        assertEquals(3,single.i("global"))
+        assertEquals(3,single.o("categories").i(Category.UPPER.code))
+        val risk=ProgressSurvey.encode(listOf(a,b),ProgressSurveyAnswer(4,mapOf(b.id to 8)))
+        assertEquals(8,risk.o("categories").i(Category.UPPER.code))
+    }
+    @Test fun surveyRequiresFinishedObjectivesAndPersistsOnceWithoutAddingQuantities() {
+        val store=NativeStore(context)
+        val id=store.catalog.exercises.first{it.type=="upper" && store.catalog.classification(it.id)!=null}.id
+        fun item(status:String)=obj("id" to id,"sets" to 1,"target" to 10,
+            "unit" to "reps","progressStatus" to status,
+            "missionState" to (status=="COMPLETED"),
+            "actual" to arr(listOf(obj("done" to false,"value" to 10,"kg" to 0))))
+        val day=today()
+        val log=obj("date" to day,"complete" to false,"items" to arr(listOf(item("COMPLETED"),item("PENDING"))))
+        store.state.put("logs",obj(day to log))
+        assertFalse(store.canFinish(day))
+        assertTrue(runCatching { store.finishWithSurvey(day,ProgressSurveyAnswer(variants=mapOf(id to 2))) }.isFailure)
+        assertFalse(log.has(ProgressSurvey.KEY))
+        log.a("items").getJSONObject(1).put("progressStatus","SKIPPED")
+        val answer=ProgressSurveyAnswer(variants=mapOf(id to 2),notes="Técnica controlada")
+        assertTrue(store.finishWithSurvey(day,answer))
+        assertFalse(store.finishWithSurvey(day,ProgressSurveyAnswer(variants=mapOf(id to 10))))
+        val reopened=NativeStore(context)
+        val saved=reopened.logs.o(day)
+        assertTrue(saved.b("complete"))
+        assertEquals(2,saved.i("globalRpe"))
+        assertEquals(1,saved.o(ProgressSurvey.KEY).a("activityIds").length())
+        assertEquals(2,saved.o(ProgressSurvey.KEY).o("variants").i(id))
+        assertEquals("Técnica controlada",saved.s("notes"))
+        assertEquals(0,reopened.stats().i("series"))
+        assertEquals(0,MonarchProgressRepository(reopened).volume().size)
+    }
+    @Test fun supplementarySurveyIsIdempotentAndDoesNotSupplyFalseLowEvidence() {
+        val store=NativeStore(context)
+        val day=LocalDate.now()
+        val a=SurveyActivity("curl",Category.UPPER,"Curl")
+        val b=SurveyActivity("squat",Category.LOWER,"Sentadilla")
+        val key=ProgressSurvey.bossKey(42L)
+        assertTrue(ProgressSurvey.saveStandalone(store,key,day,listOf(a,b),
+            ProgressSurveyAnswer(5,mapOf(a.id to 2,b.id to 9),fatigue=true)))
+        assertFalse(ProgressSurvey.saveStandalone(store,key,day,listOf(a,b),ProgressSurveyAnswer()))
+        val restored=NativeStore(context)
+        assertEquals(1,restored.state.o(ProgressSurvey.STANDALONE).length())
+        val efforts=MonarchProgressRepository(restored).efforts()
+        assertEquals(9,efforts.single { it.category==Category.LOWER }.rpe)
+        assertFalse(efforts.any { it.category==Category.UPPER && it.rpe==2 })
+        assertTrue(MonarchProgressRepository(restored).interruptions().any { it.category==Category.UPPER })
+        val base=EffortObservation(day,Category.LOWER,2,true)
+        val merged=ProgressSurvey.mergeRecovery(listOf(base),efforts)
+        assertEquals(9,merged.single { it.category==Category.LOWER }.rpe)
+        assertFalse(merged.single { it.category==Category.LOWER }.completed)
+    }
+    @Test fun volumeReadsTheSingleSurveyWithoutRequiringAnotherRating() {
+        val store=NativeStore(context)
+        val day=today()
+        val id="fixture-volume"
+        val encoded=ProgressSurvey.encode(listOf(SurveyActivity(id,Category.UPPER,"Fixture")),
+            ProgressSurveyAnswer(variants=mapOf(id to 3)))
+        store.state.put("logs",obj(day to obj("complete" to true,ProgressSurvey.KEY to encoded)))
+        store.state.put("monarcaPlanningV2",obj("volume" to arr(listOf(
+            obj("id" to "fixture","date" to day,"category" to Category.UPPER.code,"variantId" to id,
+                "typeId" to "fixture-type","technicalLevel" to 1,"unit" to "REPETITIONS","sets" to 2,
+                "quantity" to 8,"completed" to true,"interrupted" to false,"blockId" to "fixture-block")))))
+        val row=MonarchProgressRepository(store).volume().single()
+        assertEquals(3,row.rpe)
+        assertEquals(8,row.quantityPerSet)
+        assertEquals(2,row.sets)
+        store.logs.o(day).put("fatigue",true)
+        assertTrue(MonarchProgressRepository(store).volume().single().interrupted)
+    }
     @Test fun volumesUseTheirOriginalUnitsAndRetainPreviousBlocks() {
         val store = NativeStore(context)
         val reps = ActivityMetadata("synthetic-reps", Category.UPPER,
