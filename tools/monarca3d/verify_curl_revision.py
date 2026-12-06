@@ -96,6 +96,18 @@ def main():
         assert separation['curl vs reversecurl']>120
         assert abs(top['pau-lateralcurl'][1][0])>abs(top['curl'][1][0])+.09
         assert top['home-hammer-cross23'][1][0]>top['althammer'][1][0]+.20
+        # Crossing arm stays anterior to the shirt, rather than following the
+        # original trajectory through the torso. Check all three tempos.
+        for id in ('home-hammer-cross23','home-hammer-cross23-pause23','home-hammer-cross23-tempo23'):
+            m=models[id];old=Model(src,INDEX[id]['file'])
+            t=np.linspace(0,m.duration(m.animation(id)),161)
+            after=pose(m,id,t);before=pose(old,id,t)
+            for side in SIDES:
+                i=int(np.argmax(old.flex(before,side)))
+                elbow=m.nodes['lowerarm01.'+side];mid=m.nodes['lowerarm02.'+side]
+                assert after[i,elbow,2,3]-before[i,elbow,2,3]>.055,(id,side,'elbow clearance')
+                assert after[i,mid,2,3]-before[i,mid,2,3]>.07,(id,side,'forearm clearance')
+                assert abs(after[i,m.nodes['wrist.'+side],0,3])<.10,(id,side,'cross body')
         for id in ('altcurl','altseatedcurl','althammer'):
             m=models[id];w=pose(m,id,np.linspace(0,m.duration(m.animation(id)),161))
             l,r=m.flex(w,'L'),m.flex(w,'R')

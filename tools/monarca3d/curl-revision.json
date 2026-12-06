@@ -38,7 +38,7 @@
     "curl-biceps-pausa-descenso-c7e2d6db0fb4.json": "de2d0049c3e0b66de53d6533f6c71882aa90dacf1af56006d2ea5e5cdfb3cf81",
     "curls-laterales-pausa-40eadf83e2d3.json": "266607e22d700edebddbabc1bf15363e402decf6b9bf87e95ecae35390d56bf0",
     "hammer-control18-c959bf9cf493.json": "f4fcfdb7077cd87820d3c4b0a18a975ded4728acff1856908b707eb392b6679b",
-    "home-hammer-cross23-8f8b0e48d43e.json": "7772f5985e574a2f5c09213fd9a8dd0a24fc7d63ceef72483739c63c6a615a0a",
+    "home-hammer-cross23-8f8b0e48d43e.json": "51c95dae9cbc4d47c96000e78195874dabf10fca1ee970c1921dfa4e2c7dff66",
     "mancuernas-0f1c8c1ac4f0.json": "410bd61588397fff15d89a9dc741412a4ca0e546f796e3c75d200246949423b5",
     "mancuernas-tempo-98841d0f1686.json": "15d3c4e74e246936d84de3395e661d39866f4345c4602b67ec2c8e9d1cfb2f0a",
     "piloto-364-9060eb4b1800.json": "e3363d5e03781f567477c72a858d137f1e8b62cc53ad5540ad1fd018b90d5286",
@@ -188,28 +188,28 @@
     "home-hammer-cross23": {
       "family": "neutral",
       "duration": 8.633,
-      "tracks": 6,
+      "tracks": 8,
       "forearmRollDegrees": {
-        "R": 28.54382778577705,
-        "L": 28.543836731453517
+        "R": 18.853946700452592,
+        "L": 18.853945263041872
       }
     },
     "home-hammer-cross23-pause23": {
       "family": "neutral",
       "duration": 12.233,
-      "tracks": 6,
+      "tracks": 8,
       "forearmRollDegrees": {
-        "R": 28.543295254767703,
-        "L": 28.542614383454247
+        "R": 18.847406559365776,
+        "L": 18.840551651391277
       }
     },
     "home-hammer-cross23-tempo23": {
       "family": "neutral",
       "duration": 11.033,
-      "tracks": 6,
+      "tracks": 8,
       "forearmRollDegrees": {
-        "R": 28.543827758457077,
-        "L": 28.54383669884494
+        "R": 18.853946473063594,
+        "L": 18.853945123646252
       }
     },
     "curl": {
@@ -541,6 +541,6 @@
       ]
     }
   },
-  "archiveBytes": 1541329,
-  "archiveSha256": "14ef5c506b56b3ac6c82c059c742c59329fcc77f83c00b6d6c47804eca1d4924"
+  "archiveBytes": 1551643,
+  "archiveSha256": "56dc882990f87c301fd7041be62644eccc3eaa9c63847dd72d6f24b7775bccd9"
 }

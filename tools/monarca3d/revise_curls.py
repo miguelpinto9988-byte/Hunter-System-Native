@@ -199,6 +199,33 @@ def zottman_schedule(total,id):
     return np.array([0,start,start+rise,start+rise+hold,start+rise+hold+turn,
                      start+rise+hold+turn+fall,start+rise+hold+turn+fall+reset,total])
 
+def correct_cross_path(model,p,q,s,world,fparts):
+    # The authored cross-body clip pulled the active elbow into the shirt.
+    # Rotate at the shoulder, then re-aim the forearm toward the other side
+    # of the chest while preserving both bone lengths and the neutral grip.
+    oldworld=world.copy()
+    for side in SIDES:
+        part=smooth(fparts[side])
+        upper=model.nodes['upperarm01.'+side]
+        parent=model.parents[upper]
+        parentrot=R.from_matrix(world[:,parent,:3,:3])
+        # Forward flexion in glTF coordinates (+Z is anterior).
+        forward=R.from_rotvec(np.stack([-math.radians(22)*part,np.zeros_like(part),np.zeros_like(part)],axis=-1))
+        q[:,upper]=(parentrot.inv()*forward*parentrot*R.from_quat(q[:,upper])).as_quat()
+    world=model.world(p,q,s)
+    for side in SIDES:
+        part=smooth(fparts[side])
+        lo=model.nodes['lowerarm01.'+side];wi=model.nodes['wrist.'+side]
+        elbow=world[:,lo,:3,3]
+        target=oldworld[:,wi,:3,3].copy()
+        target[:,2]+=.105*part
+        a=world[:,wi,:3,3]-elbow;b=target-elbow
+        a/=np.linalg.norm(a,axis=1)[:,None];b/=np.linalg.norm(b,axis=1)[:,None]
+        delta=R.from_quat(np.column_stack([np.cross(a,b),1+np.sum(a*b,axis=1)]))
+        parent=model.parents[lo];parentrot=R.from_matrix(world[:,parent,:3,:3])
+        q[:,lo]=(parentrot.inv()*delta*parentrot*R.from_quat(q[:,lo])).as_quat()
+    return model.world(p,q,s)
+
 def revise(model,id,neutral_ref,reverse_ref,report):
     a=model.animation(id);total=model.duration(a);family=FAMILIES[id]
     # All samples use identical time grids, including exact endpoint.
@@ -223,6 +250,13 @@ def revise(model,id,neutral_ref,reverse_ref,report):
         source=np.interp(times,[0,.30,2.30,2.70,5.70,total],[start,start,up,down,end,end])
     p,q,s=model.evaluate(a,source);w=model.world(p,q,s)
     revisions={}
+    if id.startswith('home-hammer-cross23'):
+        parts={side:flex_fraction(model.flex(w,side)) for side in SIDES}
+        w=correct_cross_path(model,p,q,s,w,parts)
+        for side in SIDES:
+            n=model.nodes['upperarm01.'+side]
+            revisions[n,'rotation']=q[:,n].copy()
+
     roll_report={}
     for side in SIDES:
         f=model.flex(w,side);fpart=flex_fraction(f)
