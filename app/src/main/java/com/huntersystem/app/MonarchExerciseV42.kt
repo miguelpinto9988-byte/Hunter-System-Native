@@ -29,6 +29,8 @@ internal fun retiredExerciseEquipmentLabels(id: String): List<String> = when (id
     "altseatedcurl", "altseatedpress" -> listOf("Mancuernas", "Banco")
     "new46-mbscoop" -> listOf("Balón medicinal")
     "new46-zercher" -> listOf("Barra con discos", "Rack")
+    "gym-preacher-bb23-pause23", "gym-preacher-bb23-tempo23" -> listOf("Barra con discos", "Mesa de apoyo")
+    "gym-preacherm30-ecc30", "gym-preacherm30-hold30" -> listOf("Curl predicador en máquina", "Silla", "Mesa de apoyo")
     else -> emptyList()
 }
 

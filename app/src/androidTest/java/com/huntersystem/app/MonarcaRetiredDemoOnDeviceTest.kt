@@ -657,6 +657,67 @@ class MonarcaRetiredDemoOnDeviceTest {
 
 
 
+    @Test
+    fun retirementFourPreacherVariantsPreserveExactEquipmentAndPosters() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val store = NativeStore(context)
+        val ids = listOf("gym-preacher-bb23-pause23", "gym-preacher-bb23-tempo23", "gym-preacherm30-ecc30", "gym-preacherm30-hold30")
+        val expectedLabels = linkedMapOf<String, List<String>>()
+        for (id in ids) {
+            val exercise = store.catalog.byId.getValue(id)
+            val oldJson = instrumentation.context.assets.open("monarca-retirement-baseline/$id.json")
+                .bufferedReader().use { org.json.JSONObject(it.readText()) }
+            val old = ExerciseMotions.parse(oldJson, "original", id)
+            val withGear = old.copy(apparatus = ExerciseEquipmentPlan.forExercise(exercise, old))
+            val current = ExerciseMotions.load(context, exercise)
+            assertNull("Obsolete exact asset still resolves: $id", ExerciseMotions.load(context, id))
+            assertNull("Unexpected alias or composite for $id", ExerciseMotions.loadClips(context, exercise, store.catalog))
+            val labels = retiredExerciseEquipmentLabels(id)
+            org.junit.Assert.assertTrue("Preserve exact labels for $id", labels.isNotEmpty())
+            val oldLabels = equipmentLabels(withGear)
+            assertEquals("Equipment retained for $id", oldLabels, labels)
+            expectedLabels[id] = oldLabels
+            assertEquals("Technique diagram retained for $id", techniqueDiagram(exercise, withGear), techniqueDiagram(exercise, current))
+            assertNotNull("Exact normal 3D for $id", MonarcaDemoAssets.find(context, id))
+            assertEquals("Exactly two offline positions: $id", 2, MonarcaDemoPosters.find(context, id)?.size)
+        }
+        assertNotNull("Unaffected legacy control", ExerciseMotions.load(context, "seatedfly"))
+        val selected = mutableStateOf(ids.first())
+        val nextCard = mutableStateOf(false)
+        compose.setContent {
+            HunterTheme(store) {
+                val exercise = store.catalog.byId.getValue(selected.value)
+                if (nextCard.value) {
+                    GuidedSessionNext(exercise.name, "1 serie", exercise, store.catalog, mirror = false)
+                } else {
+                    val settings = MonarchMotionSettings(true, true, false) {}
+                    CompositionLocalProvider(LocalMonarchMotion provides settings) {
+                        MonarchExerciseStage(exercise, store.catalog, mirror = false, height = 240)
+                    }
+                }
+            }
+        }
+        for (id in ids) {
+            val title = store.catalog.byId.getValue(id).name
+            compose.runOnIdle { selected.value = id; nextCard.value = false }
+            val begin = "Demostración estática: $title. Inicio."
+            val finish = "Demostración estática: $title. Punto de control."
+            compose.waitUntil(9_000) { compose.onAllNodesWithContentDescription(finish).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription(begin).assertIsDisplayed()
+            compose.onNodeWithContentDescription(finish).assertIsDisplayed()
+            val labels = expectedLabels.getValue(id)
+            if (labels.isNotEmpty()) {
+                compose.onNodeWithText("Equipo · ${labels.joinToString(" · ")}").assertIsDisplayed()
+            }
+            compose.runOnIdle { nextCard.value = true }
+            val anime = "Ilustración: $title"
+            compose.waitUntil(9_000) { compose.onAllNodesWithContentDescription(anime).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(1, compose.onAllNodesWithContentDescription(anime).fetchSemanticsNodes().size)
+            compose.onNodeWithContentDescription(anime).assertIsDisplayed()
+        }
+    }
+
     private fun assertExactPostersInGuidedThumbnailAndReducedMotion(variants: List<String>) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = NativeStore(context)
