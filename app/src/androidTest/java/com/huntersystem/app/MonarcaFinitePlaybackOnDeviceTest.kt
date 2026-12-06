@@ -104,7 +104,23 @@ class MonarcaFinitePlaybackOnDeviceTest {
             assertEquals("camera movement does not leave terminal state", "monarca-ended", title(scenario))
             val rotated = screenshot(scenario)
             assertNotEquals("terminal pose must still react to viewpoint controls", terminal.signature, rotated.signature)
-            val target = checkNotNull(findReplay(true, 5000)) { "The real finite Replay control is not visible in $id" }
+            val target = findReplay(true, 5000) ?: run {
+                runCatching {
+                    val uiDevice = UiDevice.getInstance(inst)
+                    val hierarchy = java.io.File.createTempFile("replay-", ".xml", inst.context.cacheDir)
+                    try {
+                        uiDevice.dumpWindowHierarchy(hierarchy)
+                        val tags = Regex("<node[^>]+>").findAll(hierarchy.readText()).map { it.value }
+                            .filter { it.contains("monarcaFiniteReplay") || it.contains("Repetir") ||
+                                it.contains("ESPEJO") || it.contains("demostración") ||
+                                it.contains("android.widget.ScrollView") }
+                            .take(12).toList()
+                        Log.w("MonarcaFinitePlayback", "ReplayMissing $id title=${title(scenario)} " +
+                            "display=${uiDevice.displayWidth}x${uiDevice.displayHeight} nodes=$tags")
+                    } finally { hierarchy.delete() }
+                }.onFailure { Log.w("MonarcaFinitePlayback", "ReplayMissing capture failed for $id", it) }
+                error("The real finite Replay control is not visible in $id")
+            }
             Log.i("MonarcaFinitePlayback", "ReplayPointer $id x=${target.centerX()} y=${target.centerY()} bounds=$target")
             val clicked = UiDevice.getInstance(inst).click(target.centerX(), target.centerY())
             assertTrue("native touchscreen did not tap Replay", clicked)

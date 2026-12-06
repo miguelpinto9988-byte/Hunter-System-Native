@@ -47,6 +47,11 @@ if __name__ == '__main__':
     require(1 <= count <= 12 and 0 <= shard < count, 'Invalid shard index/count')
     discovered = collect(expected)
     prefix = os.environ.get('MONARCA_QA_METHOD_PREFIX', '')
+    class_filter = os.environ.get('MONARCA_QA_EXACT_CLASS', '')
+    if class_filter:
+        require(not prefix and re.fullmatch(r'[A-Za-z0-9_.]+', class_filter), 'Invalid exact diagnostic class')
+        discovered = [x for x in discovered if x.split('#', 1)[0] == class_filter]
+        require(len(discovered) == int(os.environ['MONARCA_QA_FILTERED_EXPECTED']), 'Wrong targeted class size')
     if prefix:
         require(re.fullmatch(r'[A-Za-z0-9_]+', prefix), 'Invalid test prefix')
         discovered = [x for x in discovered if x.split('#', 1)[1].startswith(prefix)]
