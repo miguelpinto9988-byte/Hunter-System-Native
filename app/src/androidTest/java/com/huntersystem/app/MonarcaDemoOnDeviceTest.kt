@@ -2942,50 +2942,51 @@ class MonarcaDemoOnDeviceTest {
     @Test
     fun exactCoreAddendum068_02() = assertDemoRenders("singlehinge_slow", expectedAngle = 1, narrowStage = true)
 
+    // The revised dumbbell curls intentionally open front-on to show both grips.
     @Test
-    fun exactCoreAddendum068_03() = assertDemoRenders("home-zottman23", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum068_03() = assertDemoRenders("home-zottman23", expectedAngle = 0, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum068_04() = assertDemoRenders("home-zottman23-pause23", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum068_04() = assertDemoRenders("home-zottman23-pause23", expectedAngle = 0, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum068_05() = assertDemoRenders("home-zottman23-tempo23", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum068_05() = assertDemoRenders("home-zottman23-tempo23", expectedAngle = 0, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum068_06() = assertDemoRenders("reversecurl", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum068_06() = assertDemoRenders("reversecurl", expectedAngle = 0, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum068_07() = assertDemoRenders("hammer", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum068_07() = assertDemoRenders("hammer", expectedAngle = 0, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum068_08() = assertDemoRenders("hammer_pause", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum068_08() = assertDemoRenders("hammer_pause", expectedAngle = 0, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum068_09() = assertDemoRenders("hammer_slow", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum068_09() = assertDemoRenders("hammer_slow", expectedAngle = 0, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum068_10() = assertDemoRenders("reversecurl_pause", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum068_10() = assertDemoRenders("reversecurl_pause", expectedAngle = 0, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum068_11() = assertDemoRenders("reversecurl_slow", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum068_11() = assertDemoRenders("reversecurl_slow", expectedAngle = 0, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum068_12() = assertDemoRenders("seatedcurl", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum068_12() = assertDemoRenders("seatedcurl", expectedAngle = 0, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum069_01() = assertDemoRenders("seatedcurl_pause", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum069_01() = assertDemoRenders("seatedcurl_pause", expectedAngle = 0, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum069_02() = assertDemoRenders("seatedcurl_slow", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum069_02() = assertDemoRenders("seatedcurl_slow", expectedAngle = 0, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum069_03() = assertDemoRenders("curlhold", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum069_03() = assertDemoRenders("curlhold", expectedAngle = 0, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum069_04() = assertDemoRenders("curlhold_short", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum069_04() = assertDemoRenders("curlhold_short", expectedAngle = 0, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum069_05() = assertDemoRenders("curlhold_easy", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum069_05() = assertDemoRenders("curlhold_easy", expectedAngle = 0, narrowStage = true)
 
     @Test
     fun exactCoreAddendum069_06() = assertDemoRenders("home-wallangel30", expectedAngle = 1, narrowStage = true)
@@ -3918,10 +3919,10 @@ class MonarcaDemoOnDeviceTest {
     fun exactCoreAddendum078_15() = assertDemoRenders("new46-stirpot", expectedAngle = 1, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum078_16() = assertDemoRenders("altcurl", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum078_16() = assertDemoRenders("altcurl", expectedAngle = 0, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum078_17() = assertDemoRenders("altseatedcurl", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum078_17() = assertDemoRenders("altseatedcurl", expectedAngle = 0, narrowStage = true)
 
     @Test
     fun exactCoreAddendum078_18() = assertDemoRenders("gym-curl-bb23-pause23", expectedAngle = 1, narrowStage = true)
@@ -3933,10 +3934,10 @@ class MonarcaDemoOnDeviceTest {
     fun exactCoreAddendum078_20() = assertDemoRenders("gym-curl-bb23-tempo23", expectedAngle = 1, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum078_21() = assertDemoRenders("curl-control18", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum078_21() = assertDemoRenders("curl-control18", expectedAngle = 0, narrowStage = true)
 
     @Test
-    fun exactCoreAddendum078_22() = assertDemoRenders("curl-pause19", expectedAngle = 1, narrowStage = true)
+    fun exactCoreAddendum078_22() = assertDemoRenders("curl-pause19", expectedAngle = 0, narrowStage = true)
 
     @Test
     fun exactCoreAddendum078_23() = assertDemoRenders("new46-trxcurl", expectedAngle = 1, narrowStage = true)
