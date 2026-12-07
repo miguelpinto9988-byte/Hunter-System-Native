@@ -30,7 +30,7 @@ private val profileChoiceIds=mapOf(
  "theme" to setOf("light","dark"),
  "outlineColor" to HunterAppearanceV43.profileOutlines.map { it.id }.toSet(),
  "companionCharacter" to MonarchCompanions.profileChoices.map { it.id }.toSet(),
- "collection" to setOf("hunter-male","hunter-female","reader","regressor","reader-female"),
+ "collection" to profileHunterFigures.map { it.first }.toSet(),
  "scene" to setOf("templo-del-ocaso","biblioteca-lunar","trono-volcanico","reino-de-las-nubes","jardin-sagrado")
 )
 

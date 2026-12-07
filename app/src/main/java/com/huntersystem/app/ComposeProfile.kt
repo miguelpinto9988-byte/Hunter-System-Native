@@ -50,7 +50,6 @@ private val gearChoices = listOf("body" to "Peso corporal / sin equipo") + mater
 private val companions = listOf("knight" to "${profileArt}igris.webp", "insect" to "${profileArt}beru.webp",
     "bear" to "${profileArt}tank.webp", "tusk" to "ui33/companion-tusk.webp",
     "warrior" to "${profileArt}iron.webp", "scientist" to "ui33/companion-dokja.webp")
-private val figures = listOf("hunter-male", "hunter-female", "reader", "regressor", "reader-female")
 private val scenes = listOf("templo-del-ocaso" to "Ruinas arcanas", "biblioteca-lunar" to "Niebla violeta",
     "trono-volcanico" to "Obsidiana", "reino-de-las-nubes" to "Aurora dorada", "jardin-sagrado" to "Bosque ancestral")
 private val gender = listOf("male" to "Masculino", "female" to "Femenino", "unspecified" to "No especificado")
@@ -139,7 +138,8 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
                                     val days = getJSONArray("week")
                                     days.put(day, nextSelectableWeekCategory(days.getInt(day)))
                                 }.toString() }, { onSupplement("health") })
-                            2 -> ProfileAppearance(fields, initial.o("legacyArtwork"), ::field,
+                            2 -> ProfileAppearance(fields,
+                                if (editing) rankKey(ui.store.stats().i("level", 1)) else "E", ::field,
                                 if (editing) ({ onSupplement("settings") }) else null)
                             3 -> ProfileReview(fields, gear, List(7) { week.getInt(it) }, accessories, confirmed) { confirmed = it }
                             4 -> Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
@@ -495,16 +495,14 @@ private fun ProfileCheck(label: String, checked: Boolean, icon: String?, change:
 }
 
 @Composable
-private fun ProfileAppearance(fields: JSONObject, legacy: JSONObject, set: (String, String) -> Unit, settings: (() -> Unit)?) {
+private fun ProfileAppearance(fields: JSONObject, rank: String,
+    set: (String, String) -> Unit, settings: (() -> Unit)?) {
     val p = LocalProfilePalette.current
     val figureArt: (String) -> String = { id ->
-        val index = figures.indexOf(id)
-        if (index >= 0) profileArt + "figures-${index + 1}.webp" else legacy.s("figure").removePrefix("/assets/")
+        upgradedHunterArtwork(id, fields.s("gender"), rank)
+            ?: hunterEvolutionAssetPath(id, fields.s("gender"), rank)
     }
-    val sceneArt: (String) -> String = { id ->
-        val index = scenes.indexOfFirst { it.first == id }
-        if (index >= 0) profileArt + "scenes-${index + 1}.webp" else legacy.s("scene").removePrefix("/assets/")
-    }
+    val sceneArt: (String) -> String = ::chosenSceneArtwork
     ProfileModule("Acompañante del sistema", "person") {
         ProfileNote("Desliza para ver todos los acompañantes.")
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -521,30 +519,24 @@ private fun ProfileAppearance(fields: JSONObject, legacy: JSONObject, set: (Stri
     }
     ProfileModule("Apariencia", "frame") {
         ProfilePicker("Tema del sistema", themes, fields.s("theme"), "moon", Modifier.fillMaxWidth()) { set("theme", it) }
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            ProfilePicker("Silueta", figures.map { it to "" }, fields.s("collection"), "person",
-                Modifier.weight(1f), artwork = figureArt, hideNames = true) { set("collection", it) }
-            ProfilePicker("Fondo de tarjeta", scenes, fields.s("scene"), "landscape",
-                Modifier.weight(1f), artwork = sceneArt) { set("scene", it) }
-        }
+        ProfilePicker("Personaje de la tarjeta", profileHunterFigures, fields.s("collection"), "person",
+            Modifier.fillMaxWidth(), artwork = figureArt) { set("collection", it) }
+        ProfilePicker("Fondo de tarjeta", scenes, fields.s("scene"), "landscape",
+            Modifier.fillMaxWidth(), artwork = sceneArt) { set("scene", it) }
     }
     ProfileModule("Vista previa del cazador", "frame") {
         val color = p.line
         val frame = RoundedCornerShape(11.dp)
-        Box(Modifier.fillMaxWidth().height(122.dp).clip(frame).border(2.dp, color, frame)) {
-            ProfileArt(sceneArt(fields.s("scene")), Modifier.matchParentSize())
-            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(p.top, p.top.copy(alpha = .73f), Color.Transparent))))
-            ProfileArt(figureArt(fields.s("collection")), Modifier.align(Alignment.BottomEnd).width(85.dp).fillMaxHeight(), ContentScale.Fit)
+        Box(Modifier.fillMaxWidth().height(138.dp).clip(frame).border(2.dp, color, frame)) {
+            HunterCardArtwork(fields.s("collection"), fields.s("gender"), rank, fields.s("scene"), p.top)
             Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(.58f).padding(start = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 ProfileTitle("◆ SISTEMA MONARCA", 11)
                 Text(fields.s("name").ifBlank { "Cazador" }, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                ProfileNote(themes.toMap()[fields.s("theme")] ?: "Tema guardado")
+                ProfileNote("Rango $rank")
                 ProfileNote(scenes.toMap()[fields.s("scene")] ?: "Fondo guardado")
             }
-            companions.toMap()[fields.s("companionCharacter")]?.let {
-                ProfileArt(it, Modifier.align(Alignment.BottomEnd).padding(4.dp).size(35.dp).clip(CircleShape))
-            }
+
         }
     }
     if (settings != null) ProfileChoice("Ajustes de la aplicación", Modifier.fillMaxWidth(), icon = "frame", onClick = settings)

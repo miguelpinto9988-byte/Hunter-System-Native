@@ -1,0 +1,51 @@
+name: Monarca Eclipse - Tarjeta y perfil Android
+on:
+  push:
+    branches: [feature/monarca-tarjeta-evolucion]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tarjeta-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compilar y preparar KVM
+        run: |
+          sudo chmod a+rw /dev/kvm
+          bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Verificar personalización y tarjeta en modo avión
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -eu
+            pkg=com.huntersystem.app
+            mkdir -p app/build/tarjeta-qa
+            adb install app/build/outputs/apk/debug/app-debug.apk
+            adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell settings put global hide_error_dialogs 1
+            adb shell settings put secure anr_show_background 0
+            adb shell cmd connectivity airplane-mode enable
+            adb shell pm clear "$pkg"
+            adb shell am instrument -w -e class "$pkg.HunterCardArtOnDeviceTest" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee app/build/tarjeta-qa/instrumentacion.txt
+            for name in perfil panel; do
+              adb exec-out run-as "$pkg" cat "files/tarjeta-$name.png" > "app/build/tarjeta-qa/tarjeta-$name.png" || true
+            done
+            adb logcat -d -s AndroidRuntime > app/build/tarjeta-qa/AndroidRuntime.txt
+            grep -Eq '^OK \(2 tests\)' app/build/tarjeta-qa/instrumentacion.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monarca-tarjeta-perfil-qa
+          path: app/build/tarjeta-qa/
+          if-no-files-found: warn
