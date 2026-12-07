@@ -159,8 +159,8 @@ fun MonarchDashboardMission(ui: NativeUi) {
             paused -> "Revisar mi sesión"
             rest -> "Ver descanso del día"
             count == 0 -> "Ver misión de hoy"
-            s.activeLog(log) -> "Continuar rutina"
-            else -> "Iniciar rutina"
+            s.activeLog(log) -> "Ver sesión en curso"
+            else -> "Ver rutina de hoy"
         }, Modifier.fillMaxWidth(), primary = true) {
             ui.open("mission", obj("date" to currentDate))
         }
@@ -232,7 +232,7 @@ fun MonarchDashboardWeek(ui: NativeUi) {
         val entry = s.day(dayDate)
         Triple(dayDate, entry.s("kind"), s.logs.o(dayDate).b("complete"))
     }
-    val planned = week.count { (_,kind,_) -> kind !in setOf("", "rest") }
+    val planned = week.count { (dateString,kind,_) -> dateString <= today() && kind != "rest" }
     val completed = week.count { (dayString,kind,done) ->
         dayString <= today() && kind != "rest" && done
     }

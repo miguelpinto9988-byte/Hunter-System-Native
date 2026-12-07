@@ -5,6 +5,26 @@ on:
 permissions:
   contents: read
 jobs:
+  visual-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Contraste y flujo Monarca
+        run: |
+          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest \
+            --tests '*HunterAppearanceV43Test' --tests '*MonarchBossChallengeTest'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monarca-fitness-pruebas
+          path: app/build/test-results/
+          if-no-files-found: warn
   gallery:
     runs-on: ubuntu-latest
     timeout-minutes: 45

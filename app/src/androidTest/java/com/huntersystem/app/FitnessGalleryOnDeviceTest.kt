@@ -64,7 +64,7 @@ class FitnessGalleryOnDeviceTest {
    capture(name){ui.go(base);ui.open(key,data)}
   val dated=obj("date" to day)
   tab("home","01-panel-principal")
-  val primary=compose.onNodeWithText("Iniciar rutina")
+  val primary=compose.onNodeWithText("Ver rutina de hoy")
   primary.performScrollTo().performClick()
   compose.runOnIdle {
    check(ui.stack.lastOrNull()?.type=="mission")

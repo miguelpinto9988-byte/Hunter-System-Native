@@ -72,14 +72,16 @@ internal fun fitnessWindowLabel(type:String):String=when(type){
 }
 
 @Composable
-internal fun FitnessWindowToolbar(title:String,onBack:()->Unit,onClose:()->Unit){
+internal fun FitnessWindowToolbar(title:String,onBack:()->Unit,onClose:(()->Unit)?=null){
     val c=LocalHunter.current
     val shape=RoundedCornerShape(12.dp)
     Column {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),
             verticalAlignment=Alignment.CenterVertically) {
-            for((key,label,click) in listOf(Triple("back","Volver",onBack),Triple("close","Cerrar",onClose))){
+            val actions=listOf(Triple("back","Volver",onBack),Triple("close","Cerrar",onClose))
+            for((key,label,click) in actions){
                 if(key=="close") HText(title,Modifier.weight(1f),size=16,bold=true,maxLines=2)
+                if(click==null) continue
                 Box(Modifier.size(48.dp).clip(shape).background(c.panel)
                     .monarchOutline(shape)
                     .clickable(role=Role.Button,onClick=click)

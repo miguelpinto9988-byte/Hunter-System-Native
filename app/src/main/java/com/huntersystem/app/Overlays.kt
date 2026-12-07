@@ -31,7 +31,7 @@ import kotlin.math.*
  if(overlay.type=="session"){
   GuidedSessionToolbar(onBack={ui.back()},onClose={ui.stack.clear()})
  }else if(overlay.type=="monarch-boss"||overlay.type=="monarch-boss-exercise"){
-  FitnessWindowToolbar("Misiones Monarca",onBack={ui.back()},onClose={ui.stack.clear()})
+  FitnessWindowToolbar("Misiones Monarca",onBack={ui.back()})
  }else{
   FitnessWindowToolbar(fitnessWindowLabel(overlay.type),onBack={ui.back()},onClose={ui.stack.clear()})
  }

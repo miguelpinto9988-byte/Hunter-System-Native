@@ -33,7 +33,7 @@ fun MonarchSpecialMissionsPanel(ui:NativeUi) {
     val active=run?.status(monarchClock())==BossStatus.ACTIVE
     val boss=run?.offer?.boss ?: MonarchBoss.IGRIS
     val c=LocalHunter.current
-    HPanel(padding=15,decor=false,onClick={ui.open("monarch-boss")}) {
+    HPanel(padding=15,decor=false) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(12.dp)){
             FitnessIcon("trophy",Modifier.size(26.dp))
@@ -43,9 +43,9 @@ fun MonarchSpecialMissionsPanel(ui:NativeUi) {
             }
             FitnessIcon("next",Modifier.size(19.dp),c.muted)
         }
-        HText(if(active) "Continuar desafío Monarca" else "Ver Misiones Monarca",
-            size=13,color=c.accent,bold=true)
     }
+    HButton(if(active) "Continuar desafío Monarca" else "Ver Misiones Monarca",
+        Modifier.fillMaxWidth()){ui.open("monarch-boss")}
     LegacyMonarchMissionPanel(ui)
 }
 
