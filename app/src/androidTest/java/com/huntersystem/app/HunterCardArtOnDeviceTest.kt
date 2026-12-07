@@ -2,20 +2,22 @@ package com.huntersystem.app
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import androidx.test.core.app.ActivityScenario
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class HunterCardArtOnDeviceTest {
     private val test = InstrumentationRegistry.getInstrumentation()
-    private val device = UiDevice.getInstance(test)
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun allSixRankSeriesDecodeWithAlphaAndLegacyPathsStayValid() {
         val assets = test.targetContext.assets
@@ -41,17 +43,21 @@ class HunterCardArtOnDeviceTest {
     }
 
     @Test fun choosePortraitAndSceneInProfileAndKeepOnDashboard() {
-        fun visible(text: String, contains: Boolean = false, scroll: Boolean = false): androidx.test.uiautomator.UiObject2 {
-            val query = if (contains) By.textContains(text) else By.text(text)
-            if (scroll) repeat(5) {
-                val found = device.wait(Until.findObject(query), 1_500)
-                if (found != null) return found
-                val x = (device.displayWidth * .76).toInt()
-                device.swipe(x, device.displayHeight * 73 / 100, x, device.displayHeight * 40 / 100, 25)
+        fun tap(text: String, substring: Boolean = false, scroll: Boolean = false) {
+            val node = compose.onNodeWithText(text, substring = substring)
+            if (scroll) node.performScrollTo()
+            node.performClick()
+        }
+        fun art() {
+            for (desc in listOf("Guardiana · rango E", "Fondo · Biblioteca lunar")) {
+                compose.waitUntil(15_000) { 
+                    compose.onAllNodesWithContentDescription(desc, useUnmergedTree = true)
+                        .fetchSemanticsNodes().isNotEmpty()
+                }
             }
-            return checkNotNull(device.wait(Until.findObject(query), 20_000)) { "No se encontró $text" }
         }
         fun capture(name: String) {
+            compose.waitForIdle()
             val png = checkNotNull(test.uiAutomation.takeScreenshot())
             try {
                 test.targetContext.openFileOutput("tarjeta-$name.png", 0).use {
@@ -59,39 +65,31 @@ class HunterCardArtOnDeviceTest {
                 }
             } finally { png.recycle() }
         }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            visible("PASO 1 DE 4")
-            val fields = device.findObjects(By.clazz("android.widget.EditText"))
-            assertTrue(fields.size >= 2)
-            fields[0].text = "Prueba Monarca"
-            fields[1].text = "25"
-            visible("SIGUIENTE ›").click()
-            visible("PASO 2 DE 4")
-            visible("SIGUIENTE ›").click()
-            visible("PASO 3 DE 4")
-            visible("Personaje de la tarjeta", contains = true, scroll = true).click()
-            visible("Guardiana", scroll = true).click()
-            visible("Fondo de tarjeta", contains = true, scroll = true).click()
-            visible("Niebla violeta", scroll = true).click()
-            device.waitForIdle()
-            visible("Vista previa del cazador", scroll = true)
-            assertTrue(device.wait(Until.hasObject(By.desc("Guardiana · rango E")), 12_000))
-            assertTrue(device.wait(Until.hasObject(By.desc("Fondo · Biblioteca lunar")), 12_000))
-            capture("perfil")
-            visible("SIGUIENTE ›").click()
-            visible("PASO 4 DE 4")
-            visible("He revisado mi información y deseo activar mi perfil de cazador.", scroll = true).click()
-            visible("ACTIVAR PERFIL").click()
-            visible("SISTEMA ACTIVADO")
-            visible("ENTRAR AL SISTEMA").click()
-            visible("Tu evolución", scroll = true)
-            assertTrue(device.wait(Until.hasObject(By.desc("Guardiana · rango E")), 12_000))
-            assertTrue(device.wait(Until.hasObject(By.desc("Fondo · Biblioteca lunar")), 12_000))
-            capture("panel")
-            scenario.recreate()
-            visible("Tu evolución", scroll = true)
-            assertTrue(device.wait(Until.hasObject(By.desc("Guardiana · rango E")), 12_000))
-            assertTrue(device.wait(Until.hasObject(By.desc("Fondo · Biblioteca lunar")), 12_000))
-        }
+        compose.onNodeWithText("PASO 1 DE 4").assertIsDisplayed()
+        val fields = compose.onAllNodes(hasSetTextAction())
+        fields[0].performTextReplacement("Prueba Monarca")
+        fields[1].performTextReplacement("25")
+        tap("SIGUIENTE ›")
+        compose.onNodeWithText("PASO 2 DE 4").assertIsDisplayed()
+        tap("SIGUIENTE ›")
+        compose.onNodeWithText("PASO 3 DE 4").assertIsDisplayed()
+        tap("Personaje de la tarjeta", substring = true, scroll = true)
+        tap("Guardiana", scroll = true)
+        tap("Fondo de tarjeta", substring = true, scroll = true)
+        tap("Niebla violeta", scroll = true)
+        compose.onNodeWithText("Rango E", useUnmergedTree = true).performScrollTo()
+        art()
+        capture("perfil")
+        tap("SIGUIENTE ›")
+        compose.onNodeWithText("PASO 4 DE 4").assertIsDisplayed()
+        tap("He revisado mi información y deseo activar mi perfil de cazador.", scroll = true)
+        tap("ACTIVAR PERFIL")
+        tap("ENTRAR AL SISTEMA")
+        compose.onNodeWithText("Tu evolución").performScrollTo()
+        art()
+        capture("panel")
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithText("Tu evolución").performScrollTo()
+        art()
     }
 }

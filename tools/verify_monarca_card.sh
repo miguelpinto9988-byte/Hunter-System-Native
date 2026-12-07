@@ -9,7 +9,11 @@ adb shell settings put global hide_error_dialogs 1
 adb shell settings put secure anr_show_background 0
 adb shell cmd connectivity airplane-mode enable
 adb shell pm clear "$pkg"
+adb shell wm size 768x1536
+adb shell wm density 320
+set +e
 adb shell am instrument -w -e class "$pkg.HunterCardArtOnDeviceTest" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$report/instrumentacion.txt"
+set -e
 for name in perfil panel; do
   adb exec-out run-as "$pkg" cat "files/tarjeta-$name.png" > "$report/tarjeta-$name.png" || true
 done
