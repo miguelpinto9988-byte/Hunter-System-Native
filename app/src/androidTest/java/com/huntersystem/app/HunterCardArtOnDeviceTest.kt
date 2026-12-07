@@ -72,9 +72,11 @@ class HunterCardArtOnDeviceTest {
             visible("Personaje de la tarjeta", contains = true, scroll = true).click()
             visible("Guardiana", scroll = true).click()
             visible("Fondo de tarjeta", contains = true, scroll = true).click()
-            visible("Niebla violeta").click()
+            visible("Niebla violeta", scroll = true).click()
+            device.waitForIdle()
             visible("Vista previa del cazador", scroll = true)
             assertTrue(device.wait(Until.hasObject(By.desc("Guardiana · rango E")), 12_000))
+            assertTrue(device.wait(Until.hasObject(By.desc("Fondo · Biblioteca lunar")), 12_000))
             capture("perfil")
             visible("SIGUIENTE ›").click()
             visible("PASO 4 DE 4")
@@ -84,10 +86,12 @@ class HunterCardArtOnDeviceTest {
             visible("ENTRAR AL SISTEMA").click()
             visible("Tu evolución", scroll = true)
             assertTrue(device.wait(Until.hasObject(By.desc("Guardiana · rango E")), 12_000))
+            assertTrue(device.wait(Until.hasObject(By.desc("Fondo · Biblioteca lunar")), 12_000))
             capture("panel")
             scenario.recreate()
             visible("Tu evolución", scroll = true)
             assertTrue(device.wait(Until.hasObject(By.desc("Guardiana · rango E")), 12_000))
+            assertTrue(device.wait(Until.hasObject(By.desc("Fondo · Biblioteca lunar")), 12_000))
         }
     }
 }

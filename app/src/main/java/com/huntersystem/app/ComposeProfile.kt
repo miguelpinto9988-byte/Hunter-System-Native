@@ -495,6 +495,41 @@ private fun ProfileCheck(label: String, checked: Boolean, icon: String?, change:
 }
 
 @Composable
+private fun CardAppearancePicker(
+    title: String, options: List<Pair<String, String>>, selected: String, icon: String,
+    artwork: (String) -> String, onSelect: (String) -> Unit
+) {
+    var open by remember { mutableStateOf(false) }
+    val p = LocalProfilePalette.current
+    val current = options.firstOrNull { it.first == selected }?.second ?: "Opción guardada"
+    ProfileChoice("$title\n$current  ⌄", Modifier.fillMaxWidth(), icon = icon) { open = true }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        containerColor = p.card,
+        title = { Text(title, color = p.ink, fontSize = 17.sp) },
+        text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 330.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                options.forEach { (id, label) ->
+                    val shape = RoundedCornerShape(9.dp)
+                    val active = id == selected
+                    Row(Modifier.fillMaxWidth().clip(shape).background(p.top)
+                        .border(if (active) 2.dp else 1.dp, if (active) p.highlight else p.line, shape)
+                        .selectable(active, role = Role.RadioButton) { onSelect(id); open = false }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        ProfileArt(artwork(id), Modifier.size(50.dp, 48.dp), ContentScale.Fit)
+                        Text(label, Modifier.weight(1f), color = p.ink, fontSize = 14.sp)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { open = false }) { Text("Cerrar", color = p.highlight) } }
+    )
+}
+
+@Composable
 private fun ProfileAppearance(fields: JSONObject, rank: String,
     set: (String, String) -> Unit, settings: (() -> Unit)?) {
     val p = LocalProfilePalette.current
@@ -519,10 +554,12 @@ private fun ProfileAppearance(fields: JSONObject, rank: String,
     }
     ProfileModule("Apariencia", "frame") {
         ProfilePicker("Tema del sistema", themes, fields.s("theme"), "moon", Modifier.fillMaxWidth()) { set("theme", it) }
-        ProfilePicker("Personaje de la tarjeta", profileHunterFigures, fields.s("collection"), "person",
-            Modifier.fillMaxWidth(), artwork = figureArt) { set("collection", it) }
-        ProfilePicker("Fondo de tarjeta", scenes, fields.s("scene"), "landscape",
-            Modifier.fillMaxWidth(), artwork = sceneArt) { set("scene", it) }
+        CardAppearancePicker("Personaje de la tarjeta", profileHunterFigures, fields.s("collection"), "person", figureArt) {
+            set("collection", it)
+        }
+        CardAppearancePicker("Fondo de tarjeta", scenes, fields.s("scene"), "landscape", sceneArt) {
+            set("scene", it)
+        }
     }
     ProfileModule("Vista previa del cazador", "frame") {
         val color = p.line

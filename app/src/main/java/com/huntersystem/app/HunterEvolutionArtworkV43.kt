@@ -47,7 +47,9 @@ internal fun BoxScope.HunterCardArtwork(
     collection: String, gender: String, rank: String, scene: String, surface: Color
 ) {
     val figureLabel = profileHunterFigures.firstOrNull { it.first == collection }?.second ?: "Cazador Monarca"
-    AssetImage(chosenSceneArtwork(scene), Modifier.matchParentSize(), ContentScale.Crop)
+    val sceneLabel = hunterProfileSceneChoices.firstOrNull { it.first == scene }?.second
+    AssetImage(chosenSceneArtwork(scene), Modifier.matchParentSize(), ContentScale.Crop,
+        description = sceneLabel?.let { "Fondo · $it" })
     BoxWithConstraints(Modifier.matchParentSize()) {
         HunterEvolutionImage(collection, gender, rank, profileMonarchHunterArtwork(collection, gender, rank),
             Modifier.align(Alignment.BottomEnd).width(maxWidth * .67f).fillMaxHeight(), ContentScale.Fit,
