@@ -1,0 +1,36 @@
+name: Monarca Eclipse - Captura sesión en tablet
+on:
+  push:
+    branches: [qa/monarca-sesion-tablet]
+permissions:
+  contents: read
+jobs:
+  tablet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compilar Android
+        run: |
+          sudo chmod a+rw /dev/kvm
+          bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Capturar la sesión en tablet Android sin conexión
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          script: bash tools/capture_guided_tablet.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monarca-sesion-tablet
+          path: app/build/tablet-sesion/
