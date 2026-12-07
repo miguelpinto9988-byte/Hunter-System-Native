@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,7 +27,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -55,9 +53,6 @@ private val companions = listOf("knight" to "${profileArt}igris.webp", "insect" 
 private val figures = listOf("hunter-male", "hunter-female", "reader", "regressor", "reader-female")
 private val scenes = listOf("templo-del-ocaso" to "Ruinas arcanas", "biblioteca-lunar" to "Niebla violeta",
     "trono-volcanico" to "Obsidiana", "reino-de-las-nubes" to "Aurora dorada", "jardin-sagrado" to "Bosque ancestral")
-private val edges = listOf("ocean" to "Azul", "purple" to "Morado", "pink" to "Rosa",
-    "green" to "Verde", "red" to "Rojo", "white" to "Blanco")
-private val edgeColors = listOf(0xFF258FE6, 0xFF9A68F2, 0xFFED72B8, 0xFF34BC91, 0xFFE65260, 0xFFF2F5FF).map(::Color)
 private val gender = listOf("male" to "Masculino", "female" to "Femenino", "unspecified" to "No especificado")
 private val levels = listOf("basic" to "Básico", "intermediate" to "Intermedio", "advanced" to "Avanzado")
 private val modes = listOf("challenges" to "Misiones diarias", "routines" to "Rutinas")
@@ -67,19 +62,18 @@ private val rests = listOf(30, 60, 90).map { "$it" to "$it segundos" }
 private val times = listOf(10, 15, 20, 30, 45, 60).map { "$it" to "$it minutos" }
 private val missions = (1..7).map { "$it" to if (it == 1) "1 misión" else "$it misiones" }
 
-private class ProfilePalette(val dark: Boolean) {
-    val top = if (dark) Color(0xFF102037) else Color(0xFFFFFBF2)
-    val bottom = if (dark) Color(0xFF071323) else Color(0xFFE9F0FA)
-    val card = if (dark) Color(0xFF13243B) else Color(0xFFF8FAFD)
-    val ink = if (dark) Color(0xFFEEF3FD) else Color(0xFF17283E)
-    val muted = if (dark) Color(0xFFB9CCE7) else Color(0xFF405471)
-    val line = if (dark) Color(0xFF476184) else Color(0xFF9AAFC8)
-    val highlight = if (dark) Color(0xFF79D9FF) else Color(0xFF17659A)
-    val gold = if (dark) Color(0xFFF4D292) else Color(0xFF614219)
+private class ProfilePalette(val dark:Boolean) {
+    private val colors=HunterColors(HunterAppearanceV43.tokens(if(dark)"dark" else "light","eclipse"))
+    val top=colors.panel
+    val bottom=colors.bg
+    val card=colors.surface
+    val ink=colors.text
+    val muted=colors.muted
+    val line=colors.line
+    val highlight=colors.accent
+    val onAccent=colors.onAccent
 }
-private val LocalProfilePalette = staticCompositionLocalOf { ProfilePalette(false) }
-private val goldRim = Brush.linearGradient(listOf(Color(0xFF835829), Color(0xFFFFEBC0),
-    Color(0xFFA7723D), Color(0xFFF7D798), Color(0xFF8E602F)))
+private val LocalProfilePalette=staticCompositionLocalOf{ProfilePalette(false)}
 
 @Composable
 internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistration,
@@ -126,15 +120,14 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
             val titleSize = (maxWidth.value * (if (step == 0) .0405f else .0435f)).toInt().coerceIn(15, 25)
             Column(Modifier.fillMaxWidth().padding(start = left, end = right, top = 3.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("✦", color = Color(0xFFF6D491), fontSize = 20.sp)
-                Text("HUNTER SYSTEM", color = Color(0xFFFFF4DA), fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold, fontSize = wordmarkSize, textAlign = TextAlign.Center)
-                Text("MONARCA ECLIPSE", color = Color(0xFFF6D491), letterSpacing = 2.sp, fontSize = 9.sp)
+                Text("HUNTER SYSTEM", color = Color.White, fontFamily = FitnessSans,
+                    fontWeight = FontWeight.Bold, fontSize = wordmarkSize, textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top=10.dp))
+                Text("MONARCA ECLIPSE", color = Color(0xFFDCE7FA), letterSpacing = 1.sp, fontSize = 10.sp)
             }
-            val cut = CutCornerShape(19.dp)
+            val cut = RoundedCornerShape(19.dp)
             Column(Modifier.fillMaxSize().padding(start = left, end = right, top = top, bottom = bottom)
-                .clip(cut).background(goldRim).padding(2.dp).clip(CutCornerShape(17.dp))
-                .background(Brush.verticalGradient(listOf(palette.top, palette.bottom)))) {
+                .clip(cut).background(palette.bottom).border(1.dp,palette.line,cut)) {
                 key(step) {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -197,8 +190,8 @@ private fun ProfileArt(path: String, modifier: Modifier, scale: ContentScale = C
 
 @Composable
 private fun ProfileTitle(text: String, size: Int = 15, modifier: Modifier = Modifier) {
-    Text(text, modifier, color = LocalProfilePalette.current.gold, fontSize = size.sp,
-        fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    Text(text, modifier, color = LocalProfilePalette.current.ink, fontSize = size.sp,
+        fontFamily = FitnessSans, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
 }
 
 @Composable
@@ -208,20 +201,20 @@ private fun ProfileHeader(step: Int, titleSize: Int) {
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(if (step < 4) "◆" else "◇", color = p.highlight, fontSize = if (step < 4) 11.sp else 29.sp,
             lineHeight = if (step < 4) 11.sp else 29.sp)
-        if (step < 4) Box(Modifier.border(1.dp, goldRim, CutCornerShape(8.dp)).padding(horizontal = 18.dp, vertical = 3.dp)) {
+        if (step < 4) Box(Modifier.border(1.dp, p.line, RoundedCornerShape(8.dp)).padding(horizontal = 18.dp, vertical = 3.dp)) {
             ProfileTitle("PASO ${step + 1} DE 4", 12)
         }
         ProfileTitle(titles[step].uppercase(), titleSize)
-        HorizontalDivider(color = p.gold.copy(alpha = .55f))
+        HorizontalDivider(color = p.highlight.copy(alpha = .55f))
         if (step < 4) Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             repeat(4) { index ->
                 if (index > 0) HorizontalDivider(Modifier.weight(1f), color = p.line)
                 val selected = index == step
                 Box(Modifier.size(28.dp).clip(CircleShape)
-                    .background(if (selected) p.gold.copy(alpha = .22f) else p.card)
-                    .border(if (selected) 2.dp else 1.dp, if (selected) p.gold else p.line, CircleShape),
+                    .background(if (selected) p.highlight.copy(alpha = .22f) else p.card)
+                    .border(if (selected) 2.dp else 1.dp, if (selected) p.highlight else p.line, CircleShape),
                     contentAlignment = Alignment.Center) {
-                    Text("${index + 1}", color = if (selected) p.gold else p.muted, fontFamily = FontFamily.Serif)
+                    Text("${index + 1}", color = if (selected) p.highlight else p.muted, fontFamily = FitnessSans)
                 }
             }
         }
@@ -232,18 +225,13 @@ private fun ProfileHeader(step: Int, titleSize: Int) {
 private fun FrameAction(label: String, modifier: Modifier, primary: Boolean, enabled: Boolean = true,
     onClick: () -> Unit) {
     val p = LocalProfilePalette.current
-    val shape = CutCornerShape(11.dp)
-    val finish = when {
-        !enabled -> listOf(p.line, p.card)
-        primary && p.dark -> listOf(Color(0xFF805123), Color(0xFF362519))
-        primary -> listOf(Color(0xFFFFEFC5), Color(0xFFDFB16B))
-        else -> listOf(p.card, p.bottom)
-    }
-    Box(modifier.heightIn(min = 48.dp).clip(shape).background(if (primary && enabled) goldRim else Brush.verticalGradient(listOf(p.line, p.muted)))
-        .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(2.dp)
-        .clip(shape).background(Brush.verticalGradient(finish)).padding(5.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = if (primary && enabled && p.dark) Color(0xFFFFF2CA) else p.ink,
-            fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, fontSize = 12.sp)
+    val shape = RoundedCornerShape(11.dp)
+    val fill=if(!enabled)p.bottom else if(primary)p.highlight else p.card
+    Box(modifier.heightIn(min=48.dp).clip(shape).background(fill).border(1.dp,p.line,shape)
+        .clickable(enabled=enabled,role=Role.Button,onClick=onClick).padding(7.dp),
+        contentAlignment=Alignment.Center) {
+        Text(label,color=if(!enabled)p.muted else if(primary)p.onAccent else p.ink,
+            fontFamily=FitnessSans,fontWeight=FontWeight.SemiBold,textAlign=TextAlign.Center,fontSize=12.sp)
     }
 }
 
@@ -353,7 +341,7 @@ private fun ProfileIdentityField(label: String, placeholder: String, icon: Strin
             ProfileGlyph(icon, 30)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(label, color = p.ink, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(label, color = p.ink, fontFamily = FitnessSans, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     if (required) Text("*", color = if (p.dark) Color(0xFFFF98A8) else Color(0xFFAC3045), fontSize = 13.sp)
                 }
                 val shape = RoundedCornerShape(6.dp)
@@ -391,7 +379,7 @@ private fun ProfileIdentity(fields: JSONObject, photo: String, set: (String, Str
     }
     ProfileModule("", "camera") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            val avatar = Modifier.size(56.dp).clip(CircleShape).border(1.dp, goldRim, CircleShape)
+            val avatar = Modifier.size(56.dp).clip(CircleShape).border(1.dp, p.line, CircleShape)
             if (photo.isBlank()) ProfileArt(profileArt + "avatar.webp", avatar)
             else Avatar(photo, fields.s("name"), avatar)
             ProfileChoice("Elegir fotografía", Modifier.weight(1f), icon = "camera", onClick = pickPhoto)
@@ -532,10 +520,7 @@ private fun ProfileAppearance(fields: JSONObject, legacy: JSONObject, set: (Stri
         }
     }
     ProfileModule("Apariencia", "frame") {
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            ProfilePicker("Tema del sistema", themes, fields.s("theme"), "moon", Modifier.weight(1f)) { set("theme", it) }
-            ProfilePicker("Color del borde", edges, fields.s("outlineColor"), "frame", Modifier.weight(1f), swatches = edgeColors) { set("outlineColor", it) }
-        }
+        ProfilePicker("Tema del sistema", themes, fields.s("theme"), "moon", Modifier.fillMaxWidth()) { set("theme", it) }
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             ProfilePicker("Silueta", figures.map { it to "" }, fields.s("collection"), "person",
                 Modifier.weight(1f), artwork = figureArt, hideNames = true) { set("collection", it) }
@@ -544,8 +529,8 @@ private fun ProfileAppearance(fields: JSONObject, legacy: JSONObject, set: (Stri
         }
     }
     ProfileModule("Vista previa del cazador", "frame") {
-        val color = edgeColors.getOrNull(edges.indexOfFirst { it.first == fields.s("outlineColor") }) ?: p.highlight
-        val frame = CutCornerShape(11.dp)
+        val color = p.line
+        val frame = RoundedCornerShape(11.dp)
         Box(Modifier.fillMaxWidth().height(122.dp).clip(frame).border(2.dp, color, frame)) {
             ProfileArt(sceneArt(fields.s("scene")), Modifier.matchParentSize())
             Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(p.top, p.top.copy(alpha = .73f), Color.Transparent))))
@@ -554,7 +539,7 @@ private fun ProfileAppearance(fields: JSONObject, legacy: JSONObject, set: (Stri
                 verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 ProfileTitle("◆ SISTEMA MONARCA", 11)
                 Text(fields.s("name").ifBlank { "Cazador" }, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                ProfileNote("${themes.toMap()[fields.s("theme")]} · ${edges.toMap()[fields.s("outlineColor")] ?: "Color guardado"}")
+                ProfileNote(themes.toMap()[fields.s("theme")] ?: "Tema guardado")
                 ProfileNote(scenes.toMap()[fields.s("scene")] ?: "Fondo guardado")
             }
             companions.toMap()[fields.s("companionCharacter")]?.let {
@@ -594,7 +579,7 @@ private fun ProfileReview(fields: JSONObject, gear: JSONObject, week: List<Int>,
         week.forEachIndexed { index, group -> add("${dayNames[index]} · ${categories[group]}") }
         add(equipment.joinToString().ifBlank { "Sin equipo declarado" })
     })
-    ProfileSummary("Personalización", "frame", listOf(label("theme", themes), label("outlineColor", edges),
+    ProfileSummary("Personalización", "frame", listOf(label("theme", themes),
         "Acompañante elegido", "Silueta elegida", label("scene", scenes)))
     ProfileModule("", "check") {
         ProfileCheck("He revisado mi información y deseo activar mi perfil de cazador.", confirmed, null, confirm)
@@ -612,7 +597,7 @@ private fun ProfileSummary(title: String, icon: String, lines: List<String>) {
             .semantics { stateDescription = if (expanded) "Expandido" else "Contraído" }
             .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (expanded) "▾" else "▸", color = p.gold)
+            Text(if (expanded) "▾" else "▸", color = p.highlight)
             ProfileGlyph(icon)
             Text(title, color = p.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         }

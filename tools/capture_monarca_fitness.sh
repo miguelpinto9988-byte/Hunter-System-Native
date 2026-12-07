@@ -9,13 +9,13 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell cmd connectivity airplane-mode enable
 rc=0
-for suite in FitnessGalleryOnDeviceTest; do
+for suite in FitnessGalleryOnDeviceTest ProfileOnDeviceTest; do
   adb shell pm clear "$pkg"
   adb shell am instrument -w -e class "$pkg.$suite" "$runner" | tee "$report/$suite.txt"
-  adb shell run-as "$pkg" ls files | tr -d '\r' | grep -E '^gallery-.*\.png$' | while read -r name; do
+  adb shell run-as "$pkg" ls files | tr -d '\r' | grep -E '^(gallery|profile)-.*\.png$' | while read -r name; do
      adb exec-out run-as "$pkg" cat "files/$name" > "$report/$name"
   done || true
-  grep -q '^OK (2 tests)' "$report/$suite.txt" || rc=1
+  grep -Eq '^OK \([1-9][0-9]* tests?\)' "$report/$suite.txt" || rc=1
 done
 adb logcat -d -s AndroidRuntime > "$report/AndroidRuntime.txt" || true
 exit "$rc"

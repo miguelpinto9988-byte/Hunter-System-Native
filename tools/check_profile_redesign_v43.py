@@ -66,6 +66,7 @@ checks={
        'injuries','restrictions','companionCharacter')),
  "sin menú lateral":not (source/"HunterSideMenu.kt").exists()
      and 'ModalNavigationDrawer' not in main and 'MonarchNavigationRail' not in main,
+ "solo temas, sin selector de borde":'ProfilePicker("Tema del sistema"' in host and 'ProfilePicker("Color del borde"' not in host,
  "sin ajustes redundantes":'Ajustes del entorno' not in profile
      and 'HSelect("Iluminación"' not in profile,
 }

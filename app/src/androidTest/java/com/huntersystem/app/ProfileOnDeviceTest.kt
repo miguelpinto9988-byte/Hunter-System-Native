@@ -51,6 +51,7 @@ class ProfileOnDeviceTest {
             awaitText("SIGUIENTE ›").click()
             awaitText("PASO 3 DE 4")
             capture("3-claro")
+            assertTrue("The border color selector must not appear", !device.hasObject(By.textContains("Color del borde")))
             val theme = checkNotNull(device.wait(Until.findObject(By.textContains("Tema del sistema")), 10_000))
             theme.click()
             awaitText("Negro").click()
