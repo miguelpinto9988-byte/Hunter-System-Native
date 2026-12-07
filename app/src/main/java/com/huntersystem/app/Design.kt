@@ -37,8 +37,9 @@ import org.json.JSONObject
 import kotlin.math.*
 
 val Barlow=FontFamily(Font(R.font.barlow),Font(R.font.barlow_semibold,FontWeight.SemiBold))
+internal val FitnessSans=FontFamily.SansSerif
 fun parseColor(value:String):Color{if(value.startsWith("#"))return Color(android.graphics.Color.parseColor(value));val n=Regex("[-+]?[0-9]*\\.?[0-9]+").findAll(value).map{it.value.toFloat()}.toList();if(n.size<3)return Color.White;val h=((n[0]%360)+360)%360/60;val s=n[1]/100;val l=n[2]/100;val c=(1-abs(2*l-1))*s;val x=c*(1-abs(h%2-1));val m=l-c/2;val rgb=when(h.toInt()){0->floatArrayOf(c,x,0f);1->floatArrayOf(x,c,0f);2->floatArrayOf(0f,c,x);3->floatArrayOf(0f,x,c);4->floatArrayOf(x,0f,c);else->floatArrayOf(c,0f,x)};return Color(rgb[0]+m,rgb[1]+m,rgb[2]+m,if(n.size>3)n[3] else 1f)}
-data class HunterColors(val data:JSONObject){fun color(key:String)=parseColor(data.s("--$key","#ffffff"));val bg=color("bg");val panel=color("panel");val surface=color("surface");val input=color("input");val line=color("line");val text=color("text");val muted=color("muted");val accent=color("accent");val secondary=color("secondary33");val selected=color("selected33");val outlineAccent=parseColor(data.s("--outlineAccent",data.s("--accent","#6487FF")));val isLight=data.s("--mode")=="light";fun hex(key:String)="#%06x".format(color(key).toArgb()and 0xffffff)}
+data class HunterColors(val data:JSONObject){fun color(key:String)=parseColor(data.s("--$key","#ffffff"));val bg=color("bg");val panel=color("panel");val surface=color("surface");val input=color("input");val line=color("line");val text=color("text");val muted=color("muted");val accent=color("accent");val secondary=color("secondary33");val selected=color("selected33");val outlineAccent=parseColor(data.s("--outlineAccent",data.s("--accent","#6487FF")));val isLight=data.s("--mode")=="light";val onAccent=parseColor(data.s("--onAccent",if(isLight)"#FFFFFF" else "#11151B"));fun hex(key:String)="#%06x".format(color(key).toArgb()and 0xffffff)}
 val LocalHunter=staticCompositionLocalOf{HunterColors(JSONObject())}
 /** Paletas oficiales del rediseño V39, independientes de temas históricos.
  * Se preservan los demás tokens y las funciones del catálogo existente.
@@ -69,18 +70,24 @@ fun resolveV39Theme(value:String?,gender:String=""):String=when(value?.lowercase
   LocalVisualPreferences provides store.state.o("eclipseAppearance")){
   MaterialTheme(
    colorScheme=(if(mode=="light")lightColorScheme(
-     primary=colors.accent,onPrimary=Color.White,surface=colors.panel,
+     primary=colors.accent,onPrimary=colors.onAccent,surface=colors.panel,
+     surfaceVariant=colors.input,onSurfaceVariant=colors.muted,
+     primaryContainer=colors.selected,onPrimaryContainer=colors.text,
+     secondary=colors.accent,onSecondary=colors.onAccent,
      onSurface=colors.text,background=colors.bg,onBackground=colors.text,outline=colors.line)
-    else darkColorScheme(primary=colors.accent,onPrimary=colors.bg,surface=colors.panel,
+    else darkColorScheme(primary=colors.accent,onPrimary=colors.onAccent,surface=colors.panel,
+     surfaceVariant=colors.input,onSurfaceVariant=colors.muted,
+     primaryContainer=colors.selected,onPrimaryContainer=colors.text,
+     secondary=colors.accent,onSecondary=colors.onAccent,
      onSurface=colors.text,background=colors.bg,onBackground=colors.text,outline=colors.line)),
-   typography=Typography(bodyLarge=TextStyle(fontFamily=Barlow,fontSize=18.sp),
-    labelLarge=TextStyle(fontFamily=Barlow,fontSize=17.sp))
+   typography=Typography(bodyLarge=TextStyle(fontFamily=FitnessSans,fontSize=18.sp),
+    labelLarge=TextStyle(fontFamily=FitnessSans,fontSize=17.sp))
   ){content()}
  }
 }
-@Composable fun HText(text:String,modifier:Modifier=Modifier,size:Int=18,color:Color=LocalHunter.current.text,bold:Boolean=false,maxLines:Int=Int.MAX_VALUE){Text(text,modifier,color=color,fontFamily=Barlow,fontSize=size.sp,lineHeight=(size*1.4).sp,fontWeight=if(bold)FontWeight.SemiBold else FontWeight.Normal,maxLines=maxLines)}
-@Composable fun Heading(text:String,modifier:Modifier=Modifier,size:Int=36){Text(text,modifier,fontFamily=Barlow,fontWeight=FontWeight.Bold,fontSize=size.sp,lineHeight=(size*1.12).sp,color=LocalHunter.current.text)}
-@Composable fun Eyebrow(text:String,modifier:Modifier=Modifier){Text(text,modifier,fontFamily=Barlow,fontSize=12.sp,lineHeight=16.sp,letterSpacing=1.6.sp,fontWeight=FontWeight.SemiBold,color=LocalHunter.current.accent)}
+@Composable fun HText(text:String,modifier:Modifier=Modifier,size:Int=18,color:Color=LocalHunter.current.text,bold:Boolean=false,maxLines:Int=Int.MAX_VALUE){Text(text,modifier,color=color,fontFamily=FitnessSans,fontSize=size.sp,lineHeight=(size*1.4).sp,fontWeight=if(bold)FontWeight.SemiBold else FontWeight.Normal,maxLines=maxLines)}
+@Composable fun Heading(text:String,modifier:Modifier=Modifier,size:Int=36){Text(text,modifier,fontFamily=FitnessSans,fontWeight=FontWeight.Bold,fontSize=size.sp,lineHeight=(size*1.12).sp,color=LocalHunter.current.text)}
+@Composable fun Eyebrow(text:String,modifier:Modifier=Modifier){Text(text,modifier,fontFamily=FitnessSans,fontSize=12.sp,lineHeight=16.sp,letterSpacing=.55.sp,fontWeight=FontWeight.SemiBold,color=LocalHunter.current.accent)}
 /** Tarjetas y acciones con microinteracciones sobre graphicsLayer: no provocan nuevo layout. */
 @Composable fun HPanel(
  modifier:Modifier=Modifier,onClick:(()->Unit)?=null,decor:Boolean=true,
@@ -95,16 +102,13 @@ fun resolveV39Theme(value:String?,gender:String=""):String=when(value?.lowercase
  val shape=RoundedCornerShape(HunterDesignSystem.Dimensions.cornerCard)
   Box(modifier.fillMaxWidth()
     .then(if(onClick!=null)Modifier.graphicsLayer{scaleX=scale;scaleY=scale} else Modifier)
-    .clip(shape).background(Brush.verticalGradient(listOf(c.surface.copy(alpha=.95f),c.panel.copy(alpha=.89f))))
+    .clip(shape).background(c.panel)
     .monarchOutline(shape,pressed=pressed)
     .then(if(onClick!=null)Modifier.clickable(
         interactionSource=interaction,indication=LocalIndication.current,
         role=Role.Button,onClick=onClick) else Modifier)){
-   if(decor)Box(Modifier.fillMaxWidth().height(1.dp).align(Alignment.TopCenter)
-      .background(Brush.horizontalGradient(listOf(c.accent.copy(alpha=.22f),
-        c.secondary.copy(alpha=.10f),Color.Transparent))))
    Column(Modifier.fillMaxWidth().padding(padding.dp),
-     verticalArrangement=Arrangement.spacedBy(HunterDesignSystem.Dimensions.spacing),
+     verticalArrangement=Arrangement.spacedBy(if(decor)HunterDesignSystem.Dimensions.spacing else 8.dp),
      content=content)
  }
 }
@@ -124,13 +128,12 @@ fun resolveV39Theme(value:String?,gender:String=""):String=when(value?.lowercase
      label="hunter-action")
  Box(modifier.defaultMinSize(minHeight=HunterDesignSystem.Dimensions.touchTarget)
     .graphicsLayer{scaleX=scale;scaleY=scale}.clip(shape)
-    .background(if(primary)Brush.horizontalGradient(listOf(fill,c.secondary))
-      else Brush.verticalGradient(listOf(fill,c.input)))
+    .background(if(enabled)fill else c.input)
     .monarchOutline(shape,active=primary,pressed=pressed,enabled=enabled)
     .clickable(enabled=enabled,interactionSource=interaction,
       indication=LocalIndication.current,role=Role.Button,onClick=onClick)
     .padding(horizontal=16.dp,vertical=11.dp),contentAlignment=Alignment.Center){
-  HText(text,color=if(!enabled)c.muted else if(primary)c.bg else c.text,size=16,bold=true)
+  HText(text,color=if(!enabled)c.muted else if(primary)c.onAccent else c.text,size=16,bold=true)
  }
 }
 @Composable fun HChip(
@@ -174,7 +177,7 @@ fun HInput(
     .defaultMinSize(minHeight=HunterDesignSystem.Dimensions.touchTarget)
     .clip(shape).background(c.input).monarchOutline(shape,focused=focused)
     .padding(12.dp),
-   textStyle=TextStyle(fontFamily=Barlow,fontSize=18.sp,color=c.text,lineHeight=25.sp),
+   textStyle=TextStyle(fontFamily=FitnessSans,fontSize=18.sp,color=c.text,lineHeight=25.sp),
    singleLine=!multiline,
    keyboardOptions=KeyboardOptions(
     keyboardType=if(number)KeyboardType.Decimal else KeyboardType.Text),
@@ -184,7 +187,7 @@ fun HInput(
  }
 }
 @Composable fun HSelect(label:String,value:String,options:List<Pair<String,String>>,modifier:Modifier=Modifier,onChange:(String)->Unit){var expanded by remember{mutableStateOf(false)};Column(modifier,verticalArrangement=Arrangement.spacedBy(5.dp)){if(label.isNotEmpty())HText(label,size=16,color=LocalHunter.current.muted);Box{HButton((options.firstOrNull{it.first==value}?.second?:value)+"  ▾",Modifier.fillMaxWidth()){expanded=true};DropdownMenu(expanded,{expanded=false}){for((id,name)in options)DropdownMenuItem(text={HText(name,size=17)},onClick={onChange(id);expanded=false})}}}}
-@Composable fun HCheck(label:String,checked:Boolean,modifier:Modifier=Modifier,enabled:Boolean=true,onChange:()->Unit){val c=LocalHunter.current;Row(modifier.fillMaxWidth().clickable(enabled=enabled,onClick=onChange).padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){Box(Modifier.size(23.dp).clip(RoundedCornerShape(4.dp)).background(if(checked)c.accent else c.input).monarchOutline(RoundedCornerShape(4.dp),active=checked,enabled=enabled),contentAlignment=Alignment.Center){if(checked)HText("✓",size=18,color=c.bg,bold=true)};HText(label,Modifier.weight(1f),size=17,color=if(enabled)c.text else c.muted)}}
+@Composable fun HCheck(label:String,checked:Boolean,modifier:Modifier=Modifier,enabled:Boolean=true,onChange:()->Unit){val c=LocalHunter.current;Row(modifier.fillMaxWidth().clickable(enabled=enabled,onClick=onChange).padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){Box(Modifier.size(23.dp).clip(RoundedCornerShape(4.dp)).background(if(checked)c.accent else c.input).monarchOutline(RoundedCornerShape(4.dp),active=checked,enabled=enabled),contentAlignment=Alignment.Center){if(checked)HText("✓",size=18,color=c.onAccent,bold=true)};HText(label,Modifier.weight(1f),size=17,color=if(enabled)c.text else c.muted)}}
 @Composable fun HProgress(fraction:Float,modifier:Modifier=Modifier){
  val c=LocalHunter.current
  val motion=LocalMonarchMotion.current
@@ -195,7 +198,7 @@ fun HInput(
     .semantics{progressBarRangeInfo=ProgressBarRangeInfo(target,0f..1f)}
     .clip(RoundedCornerShape(6.dp)).background(c.input)){
   Box(Modifier.fillMaxWidth(animated).fillMaxHeight()
-     .background(Brush.horizontalGradient(listOf(c.accent,c.secondary))))
+     .background(c.accent))
  }
 }
 @Composable fun HNotice(text:String){HPanel(decor=false,padding=15){HText(text,size=16,color=LocalHunter.current.muted)}}

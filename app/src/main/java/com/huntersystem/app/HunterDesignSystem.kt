@@ -83,10 +83,10 @@ object HunterDesignSystem {
     }
 
     object Dimensions {
-        val cornerCard = 22.dp
+        val cornerCard = 16.dp
         val cornerButton = 14.dp
         val cornerField = 13.dp
-        val cornerDialog = 26.dp
+        val cornerDialog = 20.dp
         val spacing = 12.dp
         val touchTarget = 48.dp
         const val animationMs = 220

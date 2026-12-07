@@ -78,10 +78,6 @@ fun MonarchBootScreen(error:String?,animate:Boolean=true,retry:()->Unit){
     }
 }
 
-private fun monarchPngDestination(id:String):String=when(id){
- "home"->"panel";"plan"->"missions";"routines"->"routines";"book"->"exercises";
- "stats"->"progress";"objectives"->"goals";else->"profile"
-}
 @Composable
 private fun MonarchNavItem(
  destination:MonarchDestination,selected:Boolean,onSelect:()->Unit
@@ -91,13 +87,13 @@ private fun MonarchNavItem(
      if(selected)c.accent else c.muted,
      animationSpec=if(LocalMonarchMotion.current.reduced)snap() else tween(180),
      label="nav-tint")
- val shape=RoundedCornerShape(18.dp)
+ val shape=RoundedCornerShape(12.dp)
  val interaction=remember{MutableInteractionSource()}
  val pressed by interaction.collectIsPressedAsState()
  val item=Modifier
      .clip(shape)
      .background(if(selected)c.selected else Color.Transparent)
-     .monarchOutline(shape,active=selected,pressed=pressed)
+     .then(if(pressed)Modifier.border(1.dp,tint.copy(alpha=.55f),shape)else Modifier)
      .semantics(mergeDescendants=true){
          contentDescription=destination.title+(if(selected)", seleccionada" else "")
          this.selected=selected
@@ -106,8 +102,8 @@ private fun MonarchNavItem(
        role=Role.Tab,onClick=onSelect)
  Column(item.fillMaxWidth().fillMaxHeight().padding(vertical=5.dp),
      horizontalAlignment=Alignment.CenterHorizontally,
-     verticalArrangement=Arrangement.spacedBy(4.dp)){
-     HunterNavigationPngIcon(monarchPngDestination(destination.id), selected, Modifier.size(44.dp), destination.title)
+     verticalArrangement=Arrangement.spacedBy(4.dp,Alignment.CenterVertically)){
+     FitnessIcon(destination.id,Modifier.size(23.dp),tint)
      HText(destination.title,size=11,bold=selected,color=tint,maxLines=1)
  }
 }
@@ -117,13 +113,13 @@ private fun MonarchNavItem(
 fun MonarchBottomNavigation(ui:NativeUi){
     val c=LocalHunter.current
     Row(Modifier.fillMaxWidth()
-        .background(Brush.verticalGradient(listOf(c.surface,c.panel)))
+        .background(c.panel)
         .border(.8.dp,c.line.copy(alpha=.68f))
-        .navigationBarsPadding().height(86.dp).padding(horizontal=6.dp,vertical=5.dp),
+        .navigationBarsPadding().heightIn(min=67.dp).padding(horizontal=8.dp,vertical=5.dp),
         verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(3.dp)){
         for(destination in MonarchNavigation.tabs){
-            Box(Modifier.weight(1f).fillMaxHeight()){
+            Box(Modifier.weight(1f).height(57.dp)){
                 MonarchNavItem(destination,
                     selected=MonarchNavigation.activeTab(ui.tab)==destination.id,
                     onSelect={if(ui.tab!=destination.id)ui.go(destination.id)})

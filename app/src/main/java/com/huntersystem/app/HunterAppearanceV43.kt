@@ -21,7 +21,7 @@ import org.json.JSONObject
 internal object HunterAppearanceV43 {
  data class Outline(val id:String,val name:String,val light:String,val dark:String)
  val outlines=listOf(
-  Outline("eclipse","Eclipse","#315CEB","#6487FF"),
+  Outline("eclipse","Eclipse","#1444DA","#8AABFF"),
   Outline("nebula","Rosa Nébula","#BF287C","#FF77C4"),
   Outline("astral","Violeta Astral","#7645C7","#B289FF"),
   Outline("emerald","Esmeralda","#087E68","#58D9AC"),
@@ -62,23 +62,43 @@ internal object HunterAppearanceV43 {
   }
   return "#%02X%02X%02X".format(channel(16),channel(8),channel(0))
  }
+ // A swatch is kept for visual personalization; its foreground is adapted for legibility.
+ internal fun readableAccent(hex:String,light:Boolean):String{
+  val rgb=hex.removePrefix("#").toInt(16)
+  val source=listOf(16,8,0).map{(rgb shr it) and 255}
+  val target=if(light)0 else 255
+  val limit=if(light).140 else .390
+  fun lum(channels:List<Int>):Double=channels.zip(listOf(.2126,.7152,.0722)).sumOf{(channel,weight)->
+   val value=channel/255.0
+   weight*(if(value<=.04045)value/12.92 else Math.pow((value+.055)/1.055,2.4))
+  }
+  for(step in 0..20){
+   val v=source.map{(it+(target-it)*step/20).coerceIn(0,255)}
+   if(if(light)lum(v)<=limit else lum(v)>=limit)
+    return "#%02X%02X%02X".format(v[0],v[1],v[2])
+  }
+  return if(light)"#000000" else "#FFFFFF"
+ }
  fun tokens(modeValue:String?,outlineValue:String?):JSONObject{
   val bright=mode(modeValue)=="light"
   val currentMode=if(bright)"light" else "dark"
-  val selectedAccent=borderHex(currentMode,outline(outlineValue))
+  val picked=outline(outlineValue)
+  val outlineAccent=borderHex(currentMode,picked)
+  val selectedAccent=readableAccent(outlineAccent,bright)
   return obj(
    "--mode" to currentMode,
-   "--bg" to if(bright)"#F5F7FC" else "#090D16",
-   "--panel" to if(bright)"#FFFFFF" else "#141B29",
-   "--surface" to if(bright)"#FBFCFF" else "#182334",
-   "--input" to if(bright)"#EFF2F8" else "#1D293B",
-   "--line" to if(bright)"#B4C0D2" else "#40506A",
-   "--text" to if(bright)"#18243B" else "#EBF1FE",
-   "--muted" to if(bright)"#59677D" else "#ADBDD3",
+   "--bg" to if(bright)"#F4F5F7" else "#121416",
+   "--panel" to if(bright)"#FFFFFF" else "#1B1E23",
+   "--surface" to if(bright)"#FFFFFF" else "#20242B",
+   "--input" to if(bright)"#EEF0F4" else "#2A2F38",
+   "--line" to if(bright)"#CED3DE" else "#4A515E",
+   "--text" to if(bright)"#171A21" else "#F1F4FA",
+   "--muted" to if(bright)"#515A69" else "#B6BFCD",
    "--accent" to selectedAccent,
    "--secondary33" to accentShade(selectedAccent,bright),
-   "--selected33" to if(bright)"#E6EAF3" else "#273348",
-   "--outlineAccent" to selectedAccent
+   "--selected33" to if(bright)"#E7EDFB" else "#26334C",
+   "--outlineAccent" to outlineAccent,
+   "--onAccent" to if(bright)"#FFFFFF" else "#11151B"
   )
  }
 }

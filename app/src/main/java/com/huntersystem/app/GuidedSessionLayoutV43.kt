@@ -8,7 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,24 +50,10 @@ internal fun guidedSessionClock(seconds:Int):String {
 internal fun guidedSessionProgress(total:Int,remaining:Int):Float =
     if(total<=0)0f else (1f-remaining.coerceIn(0,total).toFloat()/total).coerceIn(0f,1f)
 
-internal val GuidedSessionFrame = GenericShape { size, _ ->
-    val cut = size.minDimension * .16f
-    val corner = cut.coerceAtMost(12f)
-    moveTo(corner, 0f)
-    lineTo(size.width - corner, 0f)
-    lineTo(size.width, corner)
-    lineTo(size.width, size.height - corner)
-    lineTo(size.width - corner, size.height)
-    lineTo(corner, size.height)
-    lineTo(0f, size.height - corner)
-    lineTo(0f, corner)
-    close()
-}
+internal val GuidedSessionFrame = RoundedCornerShape(16.dp)
 
-private val HunterColors.sessionGold:Color
-    get()=if(isLight) Color(0xFF896011) else Color(0xFFFFCB72)
-private val HunterColors.sessionBlue:Color
-    get()=if(isLight) Color(0xFF1C55C1) else Color(0xFF66CBFF)
+private val HunterColors.sessionGold:Color get()=accent
+private val HunterColors.sessionBlue:Color get()=accent
 
 internal enum class GuidedSessionGlyph(val path:String) {
     BACK("M15 5l-7 7 7 7"), NEXT("M9 5l7 7-7 7"), CLOSE("M6 6l12 12M18 6L6 18"),
@@ -100,23 +86,22 @@ internal fun GuidedSessionButton(
     val c=LocalHunter.current
     val textColor=when{
         !enabled->c.muted
-        primary->Color.White
+        primary->c.onAccent
         else->c.text
     }
-    val fill=if(primary)listOf(Color(0xFF2358A1),Color(0xFF143266))
-        else listOf(c.surface,c.panel)
+    val fill=if(!enabled)c.input else if(primary)c.accent else c.panel
     val edge=if(primary)c.sessionGold else ink
     val resolvedModifier=if(iconOnly)modifier.size(48.dp) else modifier.heightIn(min=48.dp)
     Row(resolvedModifier.clip(GuidedSessionFrame)
-        .background(Brush.verticalGradient(fill))
+        .background(fill)
         .border(1.dp,edge.copy(alpha=if(!enabled).24f else if(primary).95f else .58f),GuidedSessionFrame)
         .clickable(enabled=enabled,role=Role.Button,onClick=onClick)
         .then(if(iconOnly)Modifier.semantics { contentDescription=label } else Modifier)
         .padding(horizontal=if(iconOnly)0.dp else 7.dp,vertical=if(iconOnly)0.dp else 5.dp),
         horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),
         verticalAlignment=Alignment.CenterVertically){
-        SessionGlyph(glyph,if(primary)Color(0xFFFFDF98) else ink.copy(alpha=if(enabled)1f else .6f))
-        if(!iconOnly)Text(label,color=textColor,fontFamily=Barlow,fontWeight=FontWeight.SemiBold,
+        SessionGlyph(glyph,if(primary)c.onAccent else ink.copy(alpha=if(enabled)1f else .6f))
+        if(!iconOnly)Text(label,color=textColor,fontFamily=FitnessSans,fontWeight=FontWeight.SemiBold,
             fontSize=15.sp,lineHeight=17.sp,textAlign=TextAlign.Center)
     }
 }
@@ -132,8 +117,7 @@ internal fun GuidedSessionToolbar(onBack:()->Unit,onClose:()->Unit){
             GuidedSessionTitle("Sesión paso a paso",Modifier.weight(1f),size=19)
             GuidedSessionButton("Cerrar",GuidedSessionGlyph.CLOSE,iconOnly=true,onClick=onClose)
         }
-        Box(Modifier.fillMaxWidth().height(1.dp)
-            .background(Brush.horizontalGradient(listOf(Color.Transparent,c.sessionGold.copy(alpha=.8f),Color.Transparent))))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line.copy(alpha=.65f)))
     }
 }
 

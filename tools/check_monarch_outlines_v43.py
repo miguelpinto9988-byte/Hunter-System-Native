@@ -12,7 +12,7 @@ checks = {
     "espesor reposo 0.8 dp": "if(emphasis)1.4.dp else .8.dp" in FILES.get("MonarchOutlineV43.kt", ""),
     "color normal sutil y acento activo": all(
         fragment in FILES.get("MonarchOutlineV43.kt", "")
-        for fragment in ("lerp(c.line,c.outlineAccent,.16f)", "c.outlineAccent.copy(alpha=.96f)")),
+        for fragment in ("else->c.line.copy", "emphasis->c.outlineAccent.copy")),
     "transición 170 ms y movimiento reducido": all(
         fragment in FILES.get("MonarchOutlineV43.kt", "")
         for fragment in ("tween(170)", "if(reduced)snap()", "animateDpAsState", "animateColorAsState")),
@@ -20,16 +20,16 @@ checks = {
     "botón pulsable": ".monarchOutline(shape,active=primary,pressed=pressed,enabled=enabled)" in FILES.get("Design.kt", ""),
     "chip seleccionable": ".monarchOutline(shape,active=selected,pressed=pressed)" in FILES.get("Design.kt", ""),
     "campo enfocado": ".monarchOutline(shape,focused=focused)" in FILES.get("Design.kt", ""),
-    "cuadro de diálogo": ".monarchOutline(RoundedCornerShape(HunterDesignSystem.Dimensions.cornerDialog))" in FILES.get("Overlays.kt", ""),
+    "cuadro de diálogo": ".monarchOutline(frame)" in FILES.get("Overlays.kt", "") and "FitnessWindowToolbar(" in FILES.get("Overlays.kt", ""),
     "perfil y vista previa": ".preview{border:2px solid var(--accent)" in profile_css,
-    "panel Monarca": ".monarchOutline(shape)" in FILES.get("MonarchDashboardV42.kt", ""),
+    "panel Monarca": "HPanel(padding=16,decor=false)" in FILES.get("MonarchDashboardV42.kt", ""),
     "misiones y días pulsables": ".monarchPressable(" in FILES.get("MonarchMissionsV42.kt", ""),
     "rutinas pulsables": ".monarchPressable(" in FILES.get("MonarchRoutinesV42.kt", ""),
-    "navegación": ".monarchOutline(shape,active=selected,pressed=pressed)" in FILES.get("MonarchNavigationV42.kt", ""),
+    "navegación": "this.selected=selected" in FILES.get("MonarchNavigationV42.kt", ""),
     "selectores": ".monarchPressable(" in FILES.get("EclipseComponents.kt", ""),
-    "mismo color en contornos y textos destacados": '"--accent" to selectedAccent' in FILES.get("HunterAppearanceV43.kt","") and
-      '"--outlineAccent" to selectedAccent' in FILES.get("HunterAppearanceV43.kt","") and
-      'val selectedAccent=borderHex(currentMode,outline(outlineValue))' in FILES.get("HunterAppearanceV43.kt",""),
+    "contorno elegido y texto con contraste": '"--accent" to selectedAccent' in FILES.get("HunterAppearanceV43.kt","") and
+      '"--outlineAccent" to outlineAccent' in FILES.get("HunterAppearanceV43.kt","") and
+      'val selectedAccent=readableAccent(outlineAccent,bright)' in FILES.get("HunterAppearanceV43.kt",""),
     "sin perder datos": all(x in FILES.get("Design.kt", "") for x in ("onClick:()->Unit", "enabled:Boolean", "onValueChange=onChange")),
 }
 stats = {

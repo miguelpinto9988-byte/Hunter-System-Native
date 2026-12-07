@@ -35,8 +35,8 @@ class HunterAppearanceV43Test {
     }
     val expected=HunterAppearanceV43.borderHex(mode,swatch.id)
     assertEquals(expected,changed.getString("--outlineAccent"))
-    assertEquals(expected,changed.getString("--accent"))
-    assertEquals(HunterAppearanceV43.accentShade(expected,mode=="light"),
+    assertEquals(HunterAppearanceV43.readableAccent(expected,mode=="light"),changed.getString("--accent"))
+    assertEquals(HunterAppearanceV43.accentShade(changed.getString("--accent"),mode=="light"),
       changed.getString("--secondary33"))
    }
   }
@@ -48,12 +48,34 @@ class HunterAppearanceV43Test {
     HunterAppearanceV43.tokens(mode,it.id).getString("--accent")
    }
    assertEquals(5,expected.distinct().size)
-   assertEquals(expected,HunterAppearanceV43.outlines.map{
-    HunterAppearanceV43.tokens(mode,it.id).getString("--outlineAccent")
-   })
+   assertEquals(HunterAppearanceV43.outlines.map{HunterAppearanceV43.borderHex(mode,it.id)},
+    HunterAppearanceV43.outlines.map{HunterAppearanceV43.tokens(mode,it.id).getString("--outlineAccent")})
   }
  }
 
+ @Test fun fitnessPalettesKeepTextAndPrimaryControlsReadableForEverySwatch() {
+  fun lumen(hex:String):Double {
+   val n=hex.removePrefix("#").toInt(16)
+   fun channel(shift:Int):Double {
+    val c=((n shr shift) and 255)/255.0
+    return if(c<=.04045)c/12.92 else Math.pow((c+.055)/1.055,2.4)
+   }
+   return .2126*channel(16)+.7152*channel(8)+.0722*channel(0)
+  }
+  fun ratio(a:String,b:String):Double {
+   val x=lumen(a); val y=lumen(b)
+   return (maxOf(x,y)+.05)/(minOf(x,y)+.05)
+  }
+  for(mode in listOf("light","dark"))for(swatch in HunterAppearanceV43.outlines+HunterAppearanceV43.profileOutlines){
+   val tokens=HunterAppearanceV43.tokens(mode,swatch.id)
+   for(surface in listOf("--bg","--panel","--input","--selected33"))
+    for(ink in listOf("--text","--muted","--accent"))
+     assertTrue("$mode ${swatch.id} $ink on $surface",
+      ratio(tokens.getString(ink),tokens.getString(surface))>=4.5)
+   assertTrue("$mode ${swatch.id} primary",
+    ratio(tokens.getString("--onAccent"),tokens.getString("--accent"))>=4.5)
+  }
+ }
  @Test fun differentThemeMeansDifferentSurfacesAndReadableText() {
   val light=HunterAppearanceV43.tokens("light","nebula")
   val dark=HunterAppearanceV43.tokens("dark","nebula")

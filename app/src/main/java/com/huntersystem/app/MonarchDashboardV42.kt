@@ -7,10 +7,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -64,73 +64,34 @@ fun MonarchDashboardHero(ui: NativeUi, stats: JSONObject) {
         appearance.s("collection","hunter"),profile.s("gender"),rank)
     val selectedScene = appearance.s("scene","auto")
     val name = profile.s("name", "Cazador").ifBlank { "Cazador" }.take(36)
-    val shape = RoundedCornerShape(26.dp)
-
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val expansive = maxWidth >= 680.dp
-        val compact = maxWidth < 355.dp
-        Box(Modifier.fillMaxWidth().height(
-                if(expansive)520.dp else if(compact)420.dp else 468.dp)
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(c.surface,c.bg)))
-            .monarchOutline(shape)) {
-            AssetImage(chosenSceneArtwork(selectedScene),Modifier.matchParentSize(),
-                ContentScale.Crop,description=null)
-            // Protagonista vertical HD en toda la altura; no una miniatura lateral.
-            HunterEvolutionImage(appearance.s("collection","hunter"),profile.s("gender"),rank,hunterArtwork,
-                Modifier.align(Alignment.BottomEnd)
-                    .fillMaxWidth(if(expansive).68f else .88f)
-                    .fillMaxHeight(.96f),
-                ContentScale.Fit,description="Cazador Monarca · rango $rank",
-                alignment=Alignment.BottomEnd)
-            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(
-                c.bg.copy(alpha=.99f),c.bg.copy(alpha=.92f),
-                c.bg.copy(alpha=.28f),Color.Transparent))))
-            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(
-                Color.Transparent,Color.Transparent,c.bg.copy(alpha=.89f)))))
-            Column(Modifier.fillMaxSize().padding(if(compact)15.dp else 20.dp),
-                verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.fillMaxWidth(),
-                    horizontalArrangement=Arrangement.SpaceBetween,
-                    verticalAlignment=Alignment.CenterVertically) {
-                    Eyebrow("◆  SISTEMA MONARCA")
-                    HText("RANGO $rank",size=14,color=c.accent,bold=true)
-                }
-                Column(Modifier.weight(1f)
-                    .fillMaxWidth(if(expansive).47f else .53f),
-                    verticalArrangement=Arrangement.spacedBy(if(compact)9.dp else 13.dp)){
-                    HText("TU EVOLUCIÓN",size=13,color=c.accent,bold=true)
-                    Heading("NIVEL\n"+level.toString().padStart(2,'0'),
-                        size=if(expansive)54 else if(compact)35 else 43)
-                    HText(name,size=if(compact)16 else 19,bold=true,maxLines=2)
-                    HText("Cada sesión cuenta.",size=14,color=c.muted,maxLines=2)
-                }
-                Row(Modifier.fillMaxWidth(),
-                    horizontalArrangement=Arrangement.SpaceBetween){
-                    HText("EXPERIENCIA",color=c.text,size=13,bold=true)
-                    HText("$xp XP",color=c.accent,size=15,bold=true)
-                }
-                HProgress(xpInLevel/300f)
-                HText("$xpInLevel / 300 XP hacia el siguiente nivel",
-                    size=13,color=c.muted)
+    HPanel(padding=16,decor=false) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                Eyebrow("SISTEMA MONARCA")
+                Heading("Tu evolución",size=23)
+                HText("$name · Nivel $level · Rango $rank",size=14,color=c.muted)
+                HText("$xp XP acumulada",size=14,bold=true)
             }
-            Box(Modifier.fillMaxWidth().height(3.dp).align(Alignment.TopCenter)
-                .background(Brush.horizontalGradient(listOf(
-                    Color.Transparent,c.accent,c.secondary,Color.Transparent))))
+            Box(Modifier.size(76.dp).clip(RoundedCornerShape(13.dp)).background(c.input)){
+                AssetImage(chosenSceneArtwork(selectedScene),Modifier.matchParentSize(),ContentScale.Crop)
+                HunterEvolutionImage(appearance.s("collection","hunter"),profile.s("gender"),rank,hunterArtwork,
+                   Modifier.matchParentSize(),ContentScale.Fit,
+                    description="Cazador Monarca · rango $rank",alignment=Alignment.BottomCenter)
+            }
         }
+        HProgress(xpInLevel/300f)
+        HText("$xpInLevel / 300 XP hacia el siguiente nivel",size=13,color=c.muted)
     }
 }
 
 @Composable
 fun MonarchDashboardWelcome(ui: NativeUi) {
-    val c = LocalHunter.current
     val first = ui.store.profile?.s("name", "Cazador")
         ?.trim()?.substringBefore(" ")?.take(24).orEmpty().ifBlank { "Cazador" }
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Eyebrow("PANEL DEL CAZADOR  ·  SIN CONEXIÓN")
-        Heading("Bienvenido, $first", size = 28)
-        HText("Tu avance real, tus misiones y tu próxima meta.",
-            color = c.muted, size = 15)
+        Eyebrow("PANEL · DISPONIBLE SIN CONEXIÓN")
+        Heading("Bienvenido, $first", size = 24)
     }
 }
 
@@ -158,14 +119,28 @@ fun MonarchDashboardMission(ui: NativeUi) {
         count == 0 -> "SIN ACTIVIDADES"
         else -> "ACTIVA"
     }
-    HPanel(padding = 18) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+    val exerciseCount = (log ?: day).a("items").length()
+    val minutes = remember(day, s.revision.intValue) { if(rest || exerciseCount == 0) 0
+        else s.planner.minutes(day,s.adjusted()) }
+    HPanel(padding = 16) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Eyebrow("MISIÓN PRINCIPAL  ·  HOY")
-            HText(status, size = 12, color = if (paused) MonarchV42Palette.Lower else c.accent,
-                bold = true, maxLines = 2)
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                Eyebrow("ENTRENAMIENTO DE HOY")
+                Heading(day.s("title", "Tu sesión de hoy"), size = 25)
+                if(exerciseCount>0){
+                    val estimate=if(minutes>0)"≈ $minutes min · " else ""
+                    HText("$estimate$exerciseCount "+(if(exerciseCount==1)"ejercicio" else "ejercicios"),
+                        color=c.muted,size=14)
+                }
+                HText(status, size = 12, color = if (paused) c.text else c.accent,
+                    bold = true, maxLines = 2)
+            }
+            if(!rest && exerciseCount>0)
+                AssetImage("fitness/dashboard-training.webp",
+                    Modifier.widthIn(max=110.dp).width(88.dp).height(84.dp).clip(RoundedCornerShape(12.dp)),
+                    ContentScale.Crop)
         }
-        Heading(day.s("title", "Tu sesión de hoy"), size = 28)
         HText(when {
             finished -> "Has completado esta sesión. Tu progreso está registrado."
             paused -> "La sesión requiere revisión antes de continuar."
@@ -180,15 +155,17 @@ fun MonarchDashboardMission(ui: NativeUi) {
         }
         HProgress(progress)
         HButton(when {
-            finished -> "CONSULTAR MISIÓN COMPLETADA  →"
-            paused -> "REVISAR MI SESIÓN  →"
-            rest -> "VER DESCANSO DEL DÍA  →"
-            else -> "ABRIR MISIÓN DE HOY  →"
+            finished -> "Ver misión completada"
+            paused -> "Revisar mi sesión"
+            rest -> "Ver descanso del día"
+            count == 0 -> "Ver misión de hoy"
+            s.activeLog(log) -> "Continuar rutina"
+            else -> "Iniciar rutina"
         }, Modifier.fillMaxWidth(), primary = true) {
             ui.open("mission", obj("date" to currentDate))
         }
         if (!finished && !paused && !s.activeLog(log)) {
-            HButton("✎ PERSONALIZAR MISIÓN", Modifier.fillMaxWidth()) {
+            HButton("Personalizar misión", Modifier.fillMaxWidth()) {
                 ui.open("custom", obj("date" to currentDate))
             }
         }
@@ -255,7 +232,7 @@ fun MonarchDashboardWeek(ui: NativeUi) {
         val entry = s.day(dayDate)
         Triple(dayDate, entry.s("kind"), s.logs.o(dayDate).b("complete"))
     }
-    val planned = week.count { (dateString,kind,_) -> dateString <= today() && kind != "rest" }
+    val planned = week.count { (_,kind,_) -> kind !in setOf("", "rest") }
     val completed = week.count { (dayString,kind,done) ->
         dayString <= today() && kind != "rest" && done
     }
@@ -263,10 +240,9 @@ fun MonarchDashboardWeek(ui: NativeUi) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             Column {
-                Eyebrow("CICLO SEMANAL")
-                Heading("Tu camino", size = 26)
+                Heading("Progreso semanal", size = 23)
             }
-            HText("$completed / $planned días", size = 15, color = c.accent, bold = true)
+            HText("$completed de $planned días", size = 15, color = c.accent, bold = true)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             val dayNames = listOf("LU", "MA", "MI", "JU", "VI", "SA", "DO")

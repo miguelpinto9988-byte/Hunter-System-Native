@@ -265,7 +265,7 @@ class MonarchBossChallengeTest {
     @Test(timeout=120000) fun catalogDemonstrationPrecedesCounterAndOnlyExplicitSaveAddsRepetitions(){
         val ui=NativeUi(store)
         compose.setContent{HunterTheme(store){HunterRoot(ui)}}
-        compose.onNodeWithText("Ver Misiones Monarca").performClick()
+        compose.onNodeWithText("Ver Misiones Monarca").performScrollTo().performClick()
         compose.onNodeWithText("Igris · Inicial · 75–110 por objetivo",substring=true).performScrollTo().performClick()
         compose.onNodeWithText("Beru · Monarca · 135–170 por objetivo").performClick()
         compose.onNodeWithText("135–170").assertExists()

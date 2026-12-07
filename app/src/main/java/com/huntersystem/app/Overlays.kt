@@ -7,13 +7,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.window.*
@@ -27,25 +25,21 @@ import kotlin.math.*
 
 @Composable fun OverlayRoot(ui:NativeUi,overlay:Overlay){val c=LocalHunter.current;Dialog(onDismissRequest={ui.back()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
  val frame=if(overlay.type=="session")GuidedSessionFrame else RoundedCornerShape(HunterDesignSystem.Dimensions.cornerDialog)
- Box(Modifier.fillMaxWidth().fillMaxHeight(.96f).padding(horizontal=10.dp,vertical=8.dp).clip(frame).background(Brush.verticalGradient(listOf(c.surface,c.panel))).monarchOutline(frame,active=overlay.type=="session")){
+ Box(Modifier.fillMaxWidth().fillMaxHeight(.96f).padding(horizontal=10.dp,vertical=8.dp).clip(frame).background(c.bg).monarchOutline(frame)){
  HunterFlatBackground(Modifier.matchParentSize())
  Column(Modifier.fillMaxSize().padding(16.dp)){
  if(overlay.type=="session"){
   GuidedSessionToolbar(onBack={ui.back()},onClose={ui.stack.clear()})
  }else if(overlay.type=="monarch-boss"||overlay.type=="monarch-boss-exercise"){
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-   HButton("‹"){ui.back()}
-   HText("Misiones Monarca",bold=true)
-   Image(painterResource(R.drawable.launcher_sello_ascenso),null,Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)))
-  }
+  FitnessWindowToolbar("Misiones Monarca",onBack={ui.back()},onClose={ui.stack.clear()})
  }else{
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){HButton("‹"){ui.back()};OriginalSvg("decor/crest.svg",Modifier.width(72.dp).height(22.dp),accent=c.hex("accent"),metal=c.hex("metal26"),ornament=c.hex("ornament26"));HButton("×"){ui.stack.clear()}}
+  FitnessWindowToolbar(fitnessWindowLabel(overlay.type),onBack={ui.back()},onClose={ui.stack.clear()})
  }
  if(overlay.type in listOf("delete-goal","confirm-import")){
     Row(Modifier.fillMaxWidth().padding(vertical=10.dp),
        verticalAlignment=Alignment.CenterVertically,
        horizontalArrangement=Arrangement.spacedBy(12.dp)){
-       HunterPngIcon("warning",Modifier.size(62.dp),"Advertencia")
+       FitnessIcon("warning",Modifier.size(27.dp),c.accent)
        Column(Modifier.weight(1f)){
           Heading("¿Estás seguro?",size=25)
           HText("Revisa la acción antes de confirmar.",size=14,color=c.muted)

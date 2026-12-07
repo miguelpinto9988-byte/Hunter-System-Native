@@ -117,8 +117,8 @@ if "HunterNativePngImage(hunterIconDrawableId(key), modifier, contentDescription
 if "hunterNavigationDrawableId(key, selected)" not in library:
     errors.append("La navegación seleccionada no carga los PNG correspondientes")
 navigation = (SOURCE/"MonarchNavigationV42.kt").read_text(encoding="utf-8")
-if "HunterNavigationPngIcon(monarchPngDestination(destination.id), selected" not in navigation:
-    errors.append("La navegación no usa PNG normal y seleccionado")
+if "FitnessIcon(destination.id" not in navigation or "this.selected=selected" not in navigation:
+    errors.append("La navegación fitness perdió iconos o semántica de selección")
 glyph = (SOURCE/"MonarchV42.kt").read_text(encoding="utf-8")
 if "Canvas(" in glyph or "HunterPngIcon(monarchGlyphPixelKey(kind), modifier, kind)" not in glyph:
     errors.append("Los accesos rápidos del Panel deben usar PNG, no Canvas")

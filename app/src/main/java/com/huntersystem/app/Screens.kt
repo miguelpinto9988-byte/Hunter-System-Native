@@ -102,11 +102,8 @@ fun rankKey(level:Int)=listOf("E","D","C","B","A","S")[((level-1)/5).coerceIn(0,
  Row(Modifier.fillMaxWidth().padding(bottom=12.dp),
      verticalAlignment=Alignment.CenterVertically,
      horizontalArrangement=Arrangement.spacedBy(8.dp)){
-  Column(Modifier.weight(1f)){
-   Heading("HUNTER SYSTEM",size=28)
-   Eyebrow("SISTEMA DE SOMBRAS")
-  }
-  HText(rank,size=22,bold=true,color=LocalHunter.current.accent)
+  Heading("HUNTER SYSTEM",Modifier.weight(1f),size=20)
+  HText("Rango $rank",size=13,bold=true,color=LocalHunter.current.muted)
   Avatar(s.state.s("avatar"),s.profile?.s("name")?:"C",
     Modifier.size(36.dp).clickable{ui.go("profile")}.semantics{
       contentDescription="Abrir perfil"
@@ -131,13 +128,12 @@ fun HomeScreen(ui:NativeUi) {
  val stats=ui.store.stats()
  SceneColumn(ui) {
   MonarchDashboardWelcome(ui)
-  // La misión especial ocupa el antiguo espacio del portal Eclipse.
+  MonarchDashboardMission(ui)
+  MonarchDashboardWeek(ui)
   MonarchSpecialMissionsPanel(ui)
   MonarchHero(ui,stats)
-  MonarchDashboardMission(ui)
   MonarchDashboardMetrics(ui,stats)
   MonarchHomeProgressStrip(ui)
-  MonarchDashboardWeek(ui)
   MonarchDashboardShortcuts(ui)
   MonarchDashboardCompanion(ui)
   MonarchDashboardGoals(ui)
