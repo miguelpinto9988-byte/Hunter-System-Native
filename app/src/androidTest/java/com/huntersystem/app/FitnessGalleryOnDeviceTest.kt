@@ -74,7 +74,7 @@ class FitnessGalleryOnDeviceTest {
    check(!store.logs.o(day).b("complete"))
   }
   compose.runOnIdle { ui.go("home") }
-  compose.onNodeWithText("Ver Misiones Monarca").performScrollTo().performClick()
+  compose.onNodeWithText("Desafío Monarca").performScrollTo().performClick()
   compose.runOnIdle { check(ui.stack.lastOrNull()?.type=="monarch-boss") }
   tab("plan","02-misiones")
   modal("mission","03-mision-del-dia",dated,"plan")

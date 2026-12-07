@@ -64,24 +64,27 @@ fun MonarchDashboardHero(ui: NativeUi, stats: JSONObject) {
         appearance.s("collection","hunter"),profile.s("gender"),rank)
     val selectedScene = appearance.s("scene","auto")
     val name = profile.s("name", "Cazador").ifBlank { "Cazador" }.take(36)
-    HPanel(padding=16,decor=false) {
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(12.dp)){
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+    val shape=RoundedCornerShape(20.dp)
+    Box(Modifier.fillMaxWidth().clip(shape).background(c.panel).monarchOutline(shape)){
+        AssetImage(chosenSceneArtwork(selectedScene),Modifier.matchParentSize(),ContentScale.Crop)
+        HunterEvolutionImage(appearance.s("collection","hunter"),profile.s("gender"),rank,hunterArtwork,
+            Modifier.matchParentSize().padding(top=8.dp),ContentScale.Fit,
+            description="Cazador Monarca · rango $rank",alignment=Alignment.BottomEnd)
+        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
+            0f to c.panel, .49f to c.panel.copy(alpha=.97f),
+            .68f to c.panel.copy(alpha=.68f), 1f to Color.Transparent)))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+            .5f to Color.Transparent, 1f to c.panel.copy(alpha=.96f))))
+        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+            Column(Modifier.fillMaxWidth(.7f),verticalArrangement=Arrangement.spacedBy(3.dp)){
                 Eyebrow("SISTEMA MONARCA")
                 Heading("Tu evolución",size=23)
                 HText("$name · Nivel $level · Rango $rank",size=14,color=c.muted)
                 HText("$xp XP acumulada",size=14,bold=true)
             }
-            Box(Modifier.size(76.dp).clip(RoundedCornerShape(13.dp)).background(c.input)){
-                AssetImage(chosenSceneArtwork(selectedScene),Modifier.matchParentSize(),ContentScale.Crop)
-                HunterEvolutionImage(appearance.s("collection","hunter"),profile.s("gender"),rank,hunterArtwork,
-                   Modifier.matchParentSize(),ContentScale.Fit,
-                    description="Cazador Monarca · rango $rank",alignment=Alignment.BottomCenter)
-            }
+            HProgress(xpInLevel/300f)
+            HText("$xpInLevel / 300 XP hacia el siguiente nivel",size=13,color=c.muted)
         }
-        HProgress(xpInLevel/300f)
-        HText("$xpInLevel / 300 XP hacia el siguiente nivel",size=13,color=c.muted)
     }
 }
 

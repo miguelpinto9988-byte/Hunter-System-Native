@@ -1,5 +1,9 @@
 package com.huntersystem.app
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -13,6 +17,9 @@ import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.time.Duration
 import java.time.LocalDate
+
+private val bossGold=Color(0xFFFFD99B)
+private val bossBlue=Color(0xFFA4DCFF)
 
 @Composable
 private fun monarchClock():Long {
@@ -33,7 +40,7 @@ fun MonarchSpecialMissionsPanel(ui:NativeUi) {
     val active=run?.status(monarchClock())==BossStatus.ACTIVE
     val boss=run?.offer?.boss ?: MonarchBoss.IGRIS
     val c=LocalHunter.current
-    HPanel(padding=15,decor=false) {
+    HPanel(onClick={ui.open("monarch-boss")},padding=15,decor=false) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(12.dp)){
             FitnessIcon("trophy",Modifier.size(26.dp))
@@ -44,8 +51,6 @@ fun MonarchSpecialMissionsPanel(ui:NativeUi) {
             FitnessIcon("next",Modifier.size(19.dp),c.muted)
         }
     }
-    HButton(if(active) "Continuar desafío Monarca" else "Ver Misiones Monarca",
-        Modifier.fillMaxWidth()){ui.open("monarch-boss")}
     LegacyMonarchMissionPanel(ui)
 }
 
@@ -98,7 +103,7 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
             selectedBoss=MonarchBoss.valueOf(it)
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            listOf("5 días" to "Desde que aceptas","5 ejercicios" to "Según tu perfil",boss.rangeLabel to "Reps o segundos").forEach { (title,description) ->
+            listOf("5 días" to "Desde que aceptas","5" to "Ejercicios según tu perfil",boss.rangeLabel to "Reps o segundos").forEach { (title,description) ->
                 HPanel(Modifier.weight(1f),decor=false,padding=7){
                     HText(title,size=17,bold=true)
                     HText(description,size=12,color=LocalHunter.current.muted)
@@ -183,22 +188,28 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
 
 @Composable
 private fun MonarchBossBanner(boss:MonarchBoss,status:String,compact:Boolean) {
-    val c=LocalHunter.current
-    HPanel(padding=16,decor=false){
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp),
-            verticalAlignment=Alignment.CenterVertically){
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                Eyebrow("DESAFÍO MONARCA")
-                Heading(boss.title,size=if(compact)24 else 28)
-                HText(boss.encounter,size=15,color=c.muted)
-                HText(status,size=14,bold=true,color=c.accent)
-            }
-            key(boss){
-                AssetImage(boss.artwork,
-                    Modifier.size(if(compact)70.dp else 84.dp).clip(RoundedCornerShape(12.dp)),
-                    ContentScale.Crop,description="Ilustración de ${boss.title}",
-                    alignment=Alignment.TopCenter)
-            }
+    val frame=RoundedCornerShape(15.dp)
+    Box(Modifier.fillMaxWidth().height(if(compact) 145.dp else 205.dp).clip(frame).monarchOutline(frame)){
+        val isIgris=boss==MonarchBoss.IGRIS
+        key(boss) {
+            AssetImage(boss.artwork,Modifier.matchParentSize().graphicsLayer {
+                if(isIgris)scaleX=-1f
+            },ContentScale.Crop,description="Ilustración de ${boss.title}",alignment=Alignment.TopCenter)
+        }
+        val scrim=if(isIgris) Brush.horizontalGradient(
+            listOf(Color(0xF0081324),Color(0xB0081324),Color.Transparent))
+        else Brush.horizontalGradient(
+            0f to Color(0xDC081324),.35f to Color(0xA8081324),.68f to Color.Transparent)
+        Box(Modifier.matchParentSize().background(scrim))
+        val bottomScrim=if(isIgris) Brush.verticalGradient(listOf(Color.Transparent,Color(0x98091221)))
+        else Brush.verticalGradient(.56f to Color.Transparent,1f to Color(0x69091221))
+        Box(Modifier.matchParentSize().background(bottomScrim))
+        Column(Modifier.align(Alignment.BottomStart).padding(15.dp)){
+            HText("JEFE MONARCA",size=13,bold=true,color=bossBlue)
+            val titleSize=if(boss==MonarchBoss.TUSK) 30 else if(compact) 36 else 48
+            HText(boss.title,size=titleSize,bold=true,color=bossGold)
+            HText(boss.encounter,size=17,color=Color(0xFFF3F6FD))
+            HText(status,size=14,bold=true,color=bossBlue)
         }
     }
 }
