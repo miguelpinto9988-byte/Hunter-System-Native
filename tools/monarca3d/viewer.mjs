@@ -113,6 +113,9 @@ function calibratedGrip(model,profile) {
     if(center.sub(w).dot(palm)<0)palm.negate();
     const shift=fore.multiplyScalar(info.offset[0]).addScaledVector(palm,info.offset[1]).addScaledVector(across,info.offset[2]);
     for(const item of prop.children)if(item.isSkinnedMesh){
+      // Static culling bounds can hide the dumbbell when the animated wrist
+      // moves away from the first pose on an orbit or in a close view.
+      item.frustumCulled=false;
       item.geometry=item.geometry.clone();const p=item.geometry.attributes.position;
       for(let k=0;k<p.count;k++)p.setXYZ(k,p.getX(k)+shift.x,p.getY(k)+shift.y,p.getZ(k)+shift.z);
       p.needsUpdate=true;item.geometry.computeBoundingBox();item.geometry.computeBoundingSphere();
@@ -421,7 +424,12 @@ async function initialize(){
   controls.minDistance=(handsCloseup || pelvisCloseup || wristCloseup || wristDeviationCloseup || detailId || footFocus)?.38:radius*.42;controls.maxDistance=radius*3.0;steer(config.angle);
   const profile=finishedLook&&Object.hasOwn(gripProfiles,filename)&&Object.hasOwn(gripProfiles[filename],clipName)?gripProfiles[filename][clipName]:null;
   const finishGrip=profile?calibratedGrip(model,profile):null;
-  const correctCurl = filename==='mancuernas-0f1c8c1ac4f0.json' && clipName==='Curl con mancuernas' ? classicCurlClearance(model) : null;
+  const classicCurlClip = (filename==='mancuernas-0f1c8c1ac4f0.json' && clipName==='Curl con mancuernas') ||
+    (filename==='mancuernas-tempo-98841d0f1686.json' && [
+      'Flexión de bíceps con mancuernas · pausa de control',
+      'Flexión de bíceps con mancuernas · retorno lento'
+    ].includes(clipName));
+  const correctCurl = classicCurlClip ? classicCurlClearance(model) : null;
   if(correctCurl)document.documentElement.dataset.curlClearance='on';
   if(finishGrip)document.documentElement.dataset.gripFinish='on';
   let frame=0,last=0,dirty=true;

@@ -36,6 +36,46 @@ class MonarcaDemoOnDeviceTest {
     }
 
     @Test
+    fun curlClearanceCandidateVariant1RendersOffline() {
+        assertDemoRenders("curl_pause", expectedAngle = 0, narrowStage = true, requireCatalogFinish = true, requireGripFinish = true, requireCurlClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateVariant2RendersOffline() {
+        assertDemoRenders("curl_slow", expectedAngle = 0, narrowStage = true, requireCatalogFinish = true, requireGripFinish = true, requireCurlClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateVariant3RendersOffline() {
+        assertDemoRenders("reversecurl", expectedAngle = 0, narrowStage = true, requireCatalogFinish = true, requireGripFinish = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateVariant4RendersOffline() {
+        assertDemoRenders("reversecurl_pause", expectedAngle = 0, narrowStage = true, requireCatalogFinish = true, requireGripFinish = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateVariant5RendersOffline() {
+        assertDemoRenders("reversecurl_slow", expectedAngle = 0, narrowStage = true, requireCatalogFinish = true, requireGripFinish = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateVariant6RendersOffline() {
+        assertDemoRenders("home-zottman23", expectedAngle = 0, narrowStage = true, requireCatalogFinish = true, requireGripFinish = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateVariant7RendersOffline() {
+        assertDemoRenders("home-zottman23-pause23", expectedAngle = 0, narrowStage = true, requireCatalogFinish = true, requireGripFinish = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateVariant8RendersOffline() {
+        assertDemoRenders("home-zottman23-tempo23", expectedAngle = 0, narrowStage = true, requireCatalogFinish = true, requireGripFinish = true)
+    }
+
+    @Test
     fun catalogFinishSquatRendersOffline() {
         assertDemoRenders("squat", requireCatalogFinish = true)
     }
