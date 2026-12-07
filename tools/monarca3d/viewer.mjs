@@ -1,8 +1,59 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+function polishAthlete(model) {
+  const tuned=new Map();
+  const textile=(m,key,intensity,frequency)=>{
+    m.customProgramCacheKey=()=>key;
+    m.onBeforeCompile=s=>{
+      s.vertexShader='varying vec3 vFabricPos;\n'+s.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvFabricPos=position;');
+      s.fragmentShader='varying vec3 vFabricPos;\n'+s.fragmentShader.replace('#include <color_fragment>',
+        '#include <color_fragment>\n'+
+        'vec3 fibres=vFabricPos*'+frequency.toFixed(1)+';\n'+
+        'float grain=sin(fibres.x+sin(fibres.z)*0.48)*cos(fibres.y*1.19)+0.42*sin(fibres.z*1.2+fibres.x);\n'+
+        'float detail=1.0-smoothstep(.30,1.35,max(length(dFdx(fibres)),length(dFdy(fibres))));\n'+
+        'diffuseColor.rgb*=1.0+grain*detail*'+intensity.toFixed(3)+';');
+    };
+  };
+  model.traverse(obj=>{
+    if(!obj.isMesh)return;
+    obj.castShadow=true;
+    obj.receiveShadow=false;
+    const finish=base=>{
+      if(tuned.has(base))return tuned.get(base);
+      const n=base.name??'',m=base.clone();
+      if(/^Polo/i.test(n)){
+        m.roughness=.91;m.metalness=0;
+        if(m.map){m.color.multiply(new THREE.Color(0xc4eee8));textile(m,'monarca-cotton',.066,122);}
+      }else if(/^Buzo/i.test(n)){
+        m.roughness=.93;m.metalness=0;
+        if(m.map){m.color.multiply(new THREE.Color(0xd9e1ea));textile(m,'monarca-knit',.055,101);}
+      }else if(/^Piel/i.test(n)){
+        m.roughness=.78;m.color.multiply(new THREE.Color(0xfff7ed));textile(m,'monarca-skin',.025,154);
+      }else if(/^(Pelo|Mechones)/i.test(n)){
+        m.roughness=.65;
+      }else if(/^Zapatilla · malla/i.test(n)){
+        m.roughness=.95;textile(m,'monarca-shoe',.092,133);
+      }else if(/^Mancuerna · caucho/i.test(n)){
+        m.roughness=.88;textile(m,'monarca-rubber',.028,135);
+      }else if(/^Mancuerna · acero/i.test(n)){
+        m.metalness=.53;m.roughness=.43;
+      }
+      tuned.set(base,m);return m;
+    };
+    obj.material=Array.isArray(obj.material)?obj.material.map(finish):finish(obj.material);
+  });
+}
+
 const q = new URLSearchParams(location.search);
 const filename = q.get('file') || '', clipName = q.get('clip') || '';
+const studio = (
+  (filename==='sentadilla-caida-baja-15c86afdf41d.json' && clipName==='Sentadilla sin peso') ||
+  (filename==='flexiones-dobladillo-84f1643d7af9.json' && clipName==='Flexión normal') ||
+  (filename==='altfloorpress-f24996c19ed0.json' && clipName==='Press de suelo alterno')
+);
+document.documentElement.dataset.studio = studio ? 'on' : 'off';
 const asset = '[a-z0-9_-]+\\.json';
 const safeFile = new RegExp('^'+asset+'$');
 const handsCloseup = filename === "apertura-cierre-dedos-fb75602b1b79.json" && ["Apertura y cierre suave de manos", "Apertura y cierre suave de manos · pausa de control", "Apertura y cierre suave de manos · retorno lento"].includes(clipName);
@@ -156,23 +207,38 @@ async function initialize(){
   const gltf=await loader.parseAsync(assemble(data,chunks), new URL('./',location).href);
   clip=gltf.animations.find(a=>a.name===clipName);
   if(!clip)throw new Error('El clip no coincide');
-  model=gltf.scene;stage.add(model);
+  model=gltf.scene;if(studio)polishAthlete(model);stage.add(model);
   if(oneShot && Math.abs(clip.duration-oneShotDuration)>.035)throw new Error('La duración del movimiento finito no coincide');
   mixer=new THREE.AnimationMixer(model);
   action=mixer.clipAction(clip).setLoop(oneShot?THREE.LoopOnce:THREE.LoopRepeat,oneShot?1:Infinity);
   action.clampWhenFinished=oneShot;
   action.play();
-  const renderer=new THREE.WebGLRenderer({alpha:false,antialias:false,powerPreference:'low-power'});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));
-  renderer.setClearColor(0x171e29);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;
+  const renderer=new THREE.WebGLRenderer({alpha:false,antialias:studio,powerPreference:'low-power'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,studio?1.65:1.15));
+  renderer.shadowMap.enabled=studio;renderer.shadowMap.type=THREE.PCFShadowMap;
+  renderer.setClearColor(studio?0x17242c:0x171e29);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=studio?1.13:1.22;
   document.body.append(renderer.domElement);
   renderer.domElement.addEventListener('webglcontextlost',()=>{document.title='monarca-error';presented=false;});
   camera=new THREE.PerspectiveCamera(43,1,.025,45);
   controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=!oneShot; // Retain the exact manual orbit during finite rewinds.controls.enablePan=false;
+  if(studio){
+  stage.add(new THREE.HemisphereLight(0xeef5ff,0x62717b,2.0));
+  const light=new THREE.DirectionalLight(0xffeee2,2.30);light.position.set(2,4,3);light.castShadow=true;light.shadow.mapSize.set(1024,1024);
+  Object.assign(light.shadow.camera,{left:-2.8,right:2.8,top:2.8,bottom:-2.8,near:.3,far:12});
+  light.shadow.bias=-.0004;light.shadow.normalBias=.018;light.shadow.intensity=.49;light.shadow.radius=2.1;
+  stage.add(light);
+  const rl=new THREE.DirectionalLight(0xa8cbed,1.60);rl.position.set(-3,1.9,-2);stage.add(rl);
+  const floor=new THREE.GridHelper(8,24,0x465964,0x344651);
+  floor.position.y=-.008;floor.material.transparent=true;floor.material.opacity=.28;stage.add(floor);
+  const surface=new THREE.Mesh(new THREE.PlaneGeometry(36,36),new THREE.MeshStandardMaterial({color:0x253941,roughness:1,metalness:0}));
+  surface.rotation.x=-Math.PI*.5;surface.position.y=-.012;surface.receiveShadow=true;stage.add(surface);
+  stage.fog=new THREE.Fog(0x17242c,3.4,9.4);
+  }else{
   stage.add(new THREE.HemisphereLight(0xddeaff,0x526279,2.2));
   const light=new THREE.DirectionalLight(0xffeee2,2.15);light.position.set(2,4,3);stage.add(light);
   const rl=new THREE.DirectionalLight(0x8cb9ee,1.25);rl.position.set(-3,1.9,-2);stage.add(rl);
   const floor=new THREE.GridHelper(8,24,0x506579,0x354350);floor.position.y=-.006;stage.add(floor);
+  }
   const bounds=new THREE.Box3();
   const exactHighReach = filename==='press-hombros-repeticion-y-media-00c8fba14cc2.json' && clipName==='Press de hombros de una repetición y media';
   // Include both top positions when fitting this exact clip. At half height the
@@ -189,6 +255,7 @@ async function initialize(){
   origin=bounds.getCenter(new THREE.Vector3());
   const size=bounds.getSize(new THREE.Vector3());
   radius=Math.max(size.y*1.80,size.x*1.78,size.z*1.60,2.15);
+  if(studio)radius*=.89;
   if (exactChairSquat) { radius *= 1.20; origin.y += .06; } // Keep head, chair and both shoes within the first view.
   if (oneShot) radius *= 1.13;
   if (exactHighReach) radius *= 1.09; // Preserve a margin over the dumbbells at full reach.

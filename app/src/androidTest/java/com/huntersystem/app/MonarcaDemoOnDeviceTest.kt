@@ -36,6 +36,21 @@ class MonarcaDemoOnDeviceTest {
     }
 
     @Test
+    fun studioSquatRendersOffline() {
+        assertDemoRenders("squat", expectedAngle = 0, requireStudio = true)
+    }
+
+    @Test
+    fun studioFlexionRendersOffline() {
+        assertDemoRenders("pushup", expectedAngle = 0, requireStudio = true)
+    }
+
+    @Test
+    fun studioFloorPressRendersOffline() {
+        assertDemoRenders("altfloorpress", expectedAngle = 0, requireStudio = true)
+    }
+
+    @Test
     fun wallBaseStartsInProfileInsideTheRealExerciseDetail() {
         assertDemoRenders("wall", expectedAngle = 1)
     }
@@ -4254,6 +4269,7 @@ class MonarcaDemoOnDeviceTest {
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
+        requireStudio: Boolean = false,
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
@@ -4312,6 +4328,7 @@ class MonarcaDemoOnDeviceTest {
                                     query.get('file') === ${org.json.JSONObject.quote(entry.file)} &&
                                     query.get('clip') === ${org.json.JSONObject.quote(entry.clip)} &&
                                     query.get('angle') === '${angle}' &&
+                                    (!${requireStudio} || document.documentElement.dataset.studio === 'on') &&
                                     canvas != null && canvas.width > 0 && canvas.height > 0 &&
                                     (!${narrowStage} || (canvas.width >= 302 && canvas.width <= 344));
                                 })()
