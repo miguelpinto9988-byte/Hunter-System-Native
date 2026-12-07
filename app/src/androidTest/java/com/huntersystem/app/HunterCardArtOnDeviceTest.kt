@@ -23,6 +23,7 @@ class HunterCardArtOnDeviceTest {
             .filter { upgradedHunterArtwork(it.first, "", "E") != null }
             .flatMap { (id, _) -> "EDCBAS".map { rank -> checkNotNull(upgradedHunterArtwork(id, "", rank.toString())) } }
         assertEquals(36, ranked.toSet().size)
+        assertEquals(36, assets.list("hunter-card-evolution")?.count { it.endsWith(".webp") })
         ranked.forEach { path ->
             val bmp = checkNotNull(assets.open(path).use { BitmapFactory.decodeStream(it) }) { path }
             try {
