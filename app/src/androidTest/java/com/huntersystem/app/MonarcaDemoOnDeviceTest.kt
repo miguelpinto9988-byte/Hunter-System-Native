@@ -30,6 +30,12 @@ class MonarcaDemoOnDeviceTest {
     // Run on Android in airplane mode; inspect the in-process WebView rather than
     // waiting for an accessibility tree to become idle while a GL renderer runs.
     @Test
+    fun curlClearanceCandidateRendersOffline() {
+        assertDemoRenders("curl", expectedAngle = 0, narrowStage = true,
+            requireCatalogFinish = true, requireGripFinish = true, requireCurlClearance = true)
+    }
+
+    @Test
     fun catalogFinishSquatRendersOffline() {
         assertDemoRenders("squat", requireCatalogFinish = true)
     }
@@ -4295,6 +4301,7 @@ class MonarcaDemoOnDeviceTest {
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
         requireCatalogFinish: Boolean = false, requireGripFinish: Boolean = false,
+        requireCurlClearance: Boolean = false,
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
@@ -4355,6 +4362,7 @@ class MonarcaDemoOnDeviceTest {
                                     query.get('angle') === '${angle}' &&
                                     (!${requireCatalogFinish} || document.documentElement.dataset.bodyFinish === "on") &&
                                     (!${requireGripFinish} || document.documentElement.dataset.gripFinish === "on") &&
+                                    (!${requireCurlClearance} || document.documentElement.dataset.curlClearance === "on") &&
                                     canvas != null && canvas.width > 0 && canvas.height > 0 &&
                                     (!${narrowStage} || (canvas.width >= 302 && canvas.width <= 344));
                                 })()

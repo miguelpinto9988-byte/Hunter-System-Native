@@ -129,6 +129,33 @@ function calibratedGrip(model,profile) {
   return corrections.length?()=>{for(const [b,q] of corrections)b.quaternion.copy(q);}:null;
 }
 
+// Corrección local de la trayectoria inferior. La mancuerna se conserva en la mano.
+function classicCurlClearance(model) {
+  const arms = [];
+  const key = n => n.replace(/[^a-zA-Z0-9]/g, '');
+  const bones = new Map();
+  model.traverse(n => { if (n.isBone) bones.set(key(n.name), n); });
+  for (const [side, sign] of [['L', 1], ['R', -1]]) {
+    const upper = bones.get('upperarm01' + side), wrist = bones.get('wrist' + side), elbow = bones.get('lowerarm01' + side);
+    if (!upper?.parent || !wrist || !elbow) continue;
+    const inverseParent = upper.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const axis = new THREE.Vector3(0, 0, sign).applyQuaternion(inverseParent).normalize();
+    arms.push({upper,wrist,elbow,axis,neutral:upper.quaternion.clone()});
+  }
+  if(arms.length!==2)return null;
+  const pivot = new THREE.Quaternion(), wrist = new THREE.Vector3(), elbow = new THREE.Vector3();
+  return () => {
+    for (const a of arms) a.upper.quaternion.copy(a.neutral);
+    model.updateMatrixWorld(true);
+    for (const a of arms) {
+      a.wrist.getWorldPosition(wrist); a.elbow.getWorldPosition(elbow);
+      const armDrop = elbow.y - wrist.y;
+      const weight = THREE.MathUtils.smoothstep(armDrop, .10, .222);
+      a.upper.quaternion.premultiply(pivot.setFromAxisAngle(a.axis, weight * .20)).normalize();
+    }
+  };
+}
+
 const q = new URLSearchParams(location.search);
 const filename = q.get('file') || '', clipName = q.get('clip') || '';
 const finishedLook=q.get('appearance')!=='original';
@@ -394,6 +421,8 @@ async function initialize(){
   controls.minDistance=(handsCloseup || pelvisCloseup || wristCloseup || wristDeviationCloseup || detailId || footFocus)?.38:radius*.42;controls.maxDistance=radius*3.0;steer(config.angle);
   const profile=finishedLook&&Object.hasOwn(gripProfiles,filename)&&Object.hasOwn(gripProfiles[filename],clipName)?gripProfiles[filename][clipName]:null;
   const finishGrip=profile?calibratedGrip(model,profile):null;
+  const correctCurl = filename==='mancuernas-0f1c8c1ac4f0.json' && clipName==='Curl con mancuernas' ? classicCurlClearance(model) : null;
+  if(correctCurl)document.documentElement.dataset.curlClearance='on';
   if(finishGrip)document.documentElement.dataset.gripFinish='on';
   let frame=0,last=0,dirty=true;
   requestRender=()=>{
@@ -417,6 +446,7 @@ async function initialize(){
         if(cursor===clip.duration){setFiniteEnd(true);config.playing=false;}
       }else mixer.update(dt*config.speed);
     }
+    if(correctCurl)correctCurl();
     if(finishGrip)finishGrip();
     controls.update();
     renderer.render(stage,camera);
