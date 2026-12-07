@@ -1,0 +1,33 @@
+name: Monarca Eclipse - Capturas Android 43.12.107
+on:
+  push:
+    branches: [qa/interfaz-monarca-43-12-107]
+permissions:
+  contents: read
+jobs:
+  gallery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo chmod 666 /dev/kvm || true
+      - name: Capturar en Android 35
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash tools/capture_monarca_interface.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monarca-interfaz-43-12-107
+          path: app/build/interface-gallery/
+          if-no-files-found: warn
+          retention-days: 14
