@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -127,11 +128,25 @@ private fun GuidedSessionTitle(label:String,modifier:Modifier=Modifier,size:Int=
         fontSize=size.sp,lineHeight=(size*1.12f).sp,fontWeight=FontWeight.Bold)
 }
 
+private val LocalGuidedContentSize = androidx.compose.runtime.staticCompositionLocalOf { 340f to 550f }
+
+internal fun guidedSessionDemoHeight(widthDp: Float, viewportHeightDp: Float): Int {
+    val height = viewportHeightDp.coerceAtLeast(0f)
+    return minOf(widthDp * .78f, height * .61f, height - 180f, 540f)
+        .coerceAtLeast(108f).toInt()
+}
+
 @Composable
 internal fun ColumnScope.GuidedSessionContent(content:@Composable ColumnScope.()->Unit){
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-        .padding(top=10.dp,bottom=8.dp),
-        verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()){
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalGuidedContentSize provides (maxWidth.value to maxHeight.value)
+        ){
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(top=10.dp,bottom=8.dp),
+                verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
+        }
+    }
 }
 
 @Composable
@@ -184,14 +199,9 @@ internal fun GuidedSessionStep(title:String,summary:String,kind:String){
 internal fun GuidedSessionDemo(
     exercise:Exercise,catalog:Catalog,mirror:Boolean,playing:Boolean,onToggle:()->Unit
 ){
-    val screenHeight=LocalConfiguration.current.screenHeightDp
-    BoxWithConstraints(Modifier.fillMaxWidth()){
-        val demoHeight=when {
-            screenHeight<700 -> 156
-            maxWidth<350.dp -> 210
-            maxWidth<440.dp -> 232
-            else -> 270
-        }
+    val (widthDp, heightDp) = LocalGuidedContentSize.current
+    val demoHeight = guidedSessionDemoHeight(widthDp, heightDp)
+    Box(Modifier.fillMaxWidth().testTag("guided-demo-stage")){
         MonarchExerciseStage(exercise,catalog,mirror,height=demoHeight,play=playing,
             showExerciseName=false,onTogglePlayback=onToggle)
     }

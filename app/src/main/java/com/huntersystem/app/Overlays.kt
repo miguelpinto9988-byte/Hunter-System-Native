@@ -349,16 +349,10 @@ import kotlin.math.*
          }
      }
      if(canRecord){
-         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-             GuidedSessionButton("Interrumpir",GuidedSessionGlyph.PAUSE,Modifier.weight(1f)){
-                 running=false
-                 ui.attempt{s.interruptSession(date);ui.back()}
-             }
-             GuidedSessionButton("Detener por molestias",GuidedSessionGlyph.STOP,Modifier.weight(1.4f),
-                 ink=if(LocalHunter.current.isLight) Color(0xFF9A2543) else Color(0xFFFF8A9C)){
-                 running=false
-                 ui.open("pain",obj("date" to date))
-             }
+         GuidedSessionButton("Detener por molestias",GuidedSessionGlyph.STOP,Modifier.fillMaxWidth(),
+             ink=if(LocalHunter.current.isLight) Color(0xFF9A2543) else Color(0xFFFF8A9C)){
+             running=false
+             ui.open("pain",obj("date" to date))
          }
      }
  }
