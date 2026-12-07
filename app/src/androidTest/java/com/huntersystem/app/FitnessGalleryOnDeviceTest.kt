@@ -1,6 +1,9 @@
 package com.huntersystem.app
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -79,7 +82,14 @@ class FitnessGalleryOnDeviceTest {
   tab("plan","02-misiones")
   modal("mission","03-mision-del-dia",dated,"plan")
   modal("mission-calendar","04-calendario",base="plan")
-  modal("monarch-boss","05-desafio-monarca",base="plan")
+  for (boss in MonarchBoss.entries) {
+   val bounds=BitmapFactory.Options().apply { inJustDecodeBounds=true }
+   instr.targetContext.assets.open(boss.artwork).use { BitmapFactory.decodeStream(it,null,bounds) }
+   check(bounds.outWidth==1280 && bounds.outHeight==720) { "Invalid illustration: ${boss.artwork}" }
+   val label=if(boss==MonarchBoss.IGRIS) "05-desafio-monarca" else "05-desafio-${boss.name.lowercase()}"
+   modal("monarch-boss",label,obj("selectedBoss" to boss.name),"plan")
+   compose.onNodeWithContentDescription("Ilustración de ${boss.title}").assertIsDisplayed()
+  }
   modal("record","06-registro-series",dated,"plan")
   modal("series","07-tarjeta-de-carga",obj("date" to day,"itemIndex" to 0,"setIndex" to 0),"plan")
   modal("session","08-rutina-guiada",dated,"plan")

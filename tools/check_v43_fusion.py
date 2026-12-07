@@ -54,7 +54,7 @@ checks={
     and 'HunterMissionCompletedCard(ui,selected)' in read(src+"MonarchMissionsV42.kt"),
  "jefes y demostraciones sin conexión":all(
     (R/"app/src/main/assets"/asset).is_file()
-    for asset in ("profile-monarca/training.webp","monarch-boss/baruka.webp","monarch-boss/kargalgan.webp",
+    for asset in ("monarch-boss/igris.webp","monarch-boss/baruka.webp","monarch-boss/kargalgan.webp",
                   "monarch-boss/baran.webp","monarch-boss/beru.webp"))
     and bool(re.search(r"\bMonarchExerciseStage\(\s*exercise\s*,\s*store\.catalog\s*,\s*mirror\b",
                        read(src+"MonarchBossScreen.kt"))),

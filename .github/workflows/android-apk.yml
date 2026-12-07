@@ -221,12 +221,15 @@ jobs:
             assert data[:4]==b'RIFF' and data[8:12]==b'WEBP','WebP splash corrupto'
             print('Fondo Monarca empaquetado:',len(data),'bytes')
             boss_art=(
-              'profile-monarca/training.webp','monarch-boss/baruka.webp','monarch-boss/kargalgan.webp',
+              'monarch-boss/igris.webp','monarch-boss/baruka.webp','monarch-boss/kargalgan.webp',
               'monarch-boss/baran.webp','monarch-boss/beru.webp',
             )
             for asset in boss_art:
               raw=z.read('assets/'+asset)
               assert raw[:4]==b'RIFF' and raw[8:12]==b'WEBP',f'Arte de Monarca inválido: {asset}'
+              assert raw==(source/asset).read_bytes(),f'La APK no contiene la ilustración aprobada: {asset}'
+            assert set(p for p in names if p.startswith('assets/monarch-boss/') and not p.endswith('/'))=={'assets/'+asset for asset in boss_art},'Quedaron ilustraciones ajenas al nuevo conjunto'
+            assert z.read('assets/profile-monarca/training.webp')==(source/'profile-monarca/training.webp').read_bytes(),'Se alteró la ilustración del perfil'
             assert not any(p.startswith('assets/hunter-png/wallpapers/') for p in names),'Persisten fondos PNG de sombras'
             assert not any(p.startswith('assets/realm-art/') for p in names),'Persisten fondos SVG antiguos'
             assert not any(p.startswith('assets/hunter-png/icons/') for p in names),'Persisten iconos PNG antiguos'

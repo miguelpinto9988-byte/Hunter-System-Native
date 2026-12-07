@@ -19,7 +19,7 @@ internal enum class MonarchBoss(
     val repetitions:IntRange,
     val artwork:String
 ) {
-    IGRIS("Igris","Guardia del Umbral","Inicial",75..110,"profile-monarca/training.webp"),
+    IGRIS("Igris","Guardia del Umbral","Inicial",75..110,"monarch-boss/igris.webp"),
     BARUKA("Baruka","Puerta Roja","Intermedia",90..125,"monarch-boss/baruka.webp"),
     TUSK("Kargalgan (Tusk)","Chamán de los Altos Orcos","Avanzada",105..140,"monarch-boss/kargalgan.webp"),
     BARAN("Baran","Castillo Demoníaco","Élite",120..155,"monarch-boss/baran.webp"),
