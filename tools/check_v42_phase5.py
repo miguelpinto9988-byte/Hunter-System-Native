@@ -19,6 +19,7 @@ m = (src / "MonarchMissionsV42.kt").read_text(encoding="utf-8")
 screens = (src / "Screens.kt").read_text(encoding="utf-8")
 overlays = (src / "Overlays.kt").read_text(encoding="utf-8")
 store = (src / "NativeStore.kt").read_text(encoding="utf-8")
+survey = (src / "ProgressSurvey.kt").read_text(encoding="utf-8")
 gradle = (root / "app/build.gradle.kts").read_text(encoding="utf-8")
 # V43 hereda las verificaciones funcionales de Monarca V42.9.
 gradle = gradle.replace('versionName = "43.0-fusion-preview"', 'versionName = "42.9-monarca-fase10"').replace('versionName = "43.11-monarch-equipment-preview"', 'versionName = "42.9-monarca-fase10"')
@@ -64,10 +65,16 @@ check('role=Role.Checkbox' in m and 'stateDescription=' in m,
       "Los controles requieren información accesible")
 check('ui.open("reminders")' in m and 'ui.open("coach")' in m,
       "Recordatorios y acompañante no están conectados")
-check('ui.open("confirm-finish"' in overlays and
-      '"confirm-finish"->' in overlays and 's.finish(date)' in overlays,
-      "No se implantó la confirmación al finalizar la misión")
-check('ui.open("saved"' in overlays,
+daily_survey = 'ui.open("progress-survey",obj("scope" to "daily","date" to date))'
+check(daily_survey in m and daily_survey in overlays and
+      '"progress-survey"->ProgressSurveyScreen(ui,overlay.data)' in overlays and
+      'HButton("FINALIZAR Y GUARDAR"' in survey and
+      '"daily" -> store.finishWithSurvey(date.toString(), answer)' in survey and
+      'require(canFinish(date))' in store and
+      'if(l.b("complete"))return@synchronized false' in store,
+      "La misión debe confirmar una sola encuesta y guardar solo si puede finalizar")
+check('ui.open("saved", obj("title" to "Sesión y encuesta guardadas"' in survey and
+      '"saved"->{Heading(overlay.data.s("title"));HNotice(overlay.data.s("body"));HButton("Continuar"' in overlays,
       "La confirmación de guardado debe permanecer visible")
 check('fun log(date:String=today())' in store and
       'fun finish(date:String)' in store and
