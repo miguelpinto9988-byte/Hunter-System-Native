@@ -29,7 +29,7 @@ trap 'adb logcat -d > app/build/qa/monarca3d-device.log || true; adb exec-out sc
 probe="${MONARCA_DEMO_TEST_ID:-hs379-scapular}"
 shard_count="${MONARCA_QA_SHARD_COUNT:-1}"
 shard_index="${MONARCA_QA_SHARD_INDEX:-0}"
-total_expected=886
+total_expected=888
 classes="$(python3 tools/monarca3d/android_shard.py select "$total_expected" "$shard_count" "$shard_index")"
 printf '%s\n' "$classes" > app/build/qa/monarca3d-expected-methods.txt
 adb shell am instrument -w -r -e monarca_demo_id "$probe" -e class "$classes" "$device_id.test/androidx.test.runner.AndroidJUnitRunner" | tee app/build/qa/monarca3d-result.txt

@@ -55,6 +55,16 @@ class MonarcaDemoOnDeviceTest {
     }
 
     @Test
+    fun catalogFinishHammerGripRendersOffline() {
+        assertDemoRenders("hammer", requireCatalogFinish = true, requireGripFinish = true)
+    }
+
+    @Test
+    fun catalogFinishUnilateralGripRendersOffline() {
+        assertDemoRenders("singlepress", requireCatalogFinish = true, requireGripFinish = true)
+    }
+
+    @Test
     fun catalogFinishCoreRendersOffline() {
         assertDemoRenders("plank", requireCatalogFinish = true)
     }
