@@ -27,22 +27,7 @@ jobs:
           arch: x86_64
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            set -eu
-            pkg=com.huntersystem.app
-            mkdir -p app/build/tarjeta-qa
-            adb install app/build/outputs/apk/debug/app-debug.apk
-            adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            adb shell settings put global hide_error_dialogs 1
-            adb shell settings put secure anr_show_background 0
-            adb shell cmd connectivity airplane-mode enable
-            adb shell pm clear "$pkg"
-            adb shell am instrument -w -e class "$pkg.HunterCardArtOnDeviceTest" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee app/build/tarjeta-qa/instrumentacion.txt
-            for name in perfil panel; do
-              adb exec-out run-as "$pkg" cat "files/tarjeta-$name.png" > "app/build/tarjeta-qa/tarjeta-$name.png" || true
-            done
-            adb logcat -d -s AndroidRuntime > app/build/tarjeta-qa/AndroidRuntime.txt
-            grep -Eq '^OK \(2 tests\)' app/build/tarjeta-qa/instrumentacion.txt
+          script: bash tools/verify_monarca_card.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
