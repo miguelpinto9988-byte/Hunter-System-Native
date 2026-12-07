@@ -36,7 +36,7 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
                          play:Boolean=true, reset:Int=0, showExerciseName:Boolean=true,
                          onTogglePlayback:(()->Unit)?=null,thumbnail:Boolean=false,prefer3d:Boolean=true,
                          onPlaybackCompleted:((Boolean)->Unit)?=null,
-                         onPlaybackAvailable:((Boolean)->Unit)?=null){
+                         onPlaybackAvailable:((Boolean)->Unit)?=null,guidedPresentation:Boolean=false){
     val context=LocalContext.current
     val posters = remember(context, exercise.id) { MonarcaDemoPosters.find(context, exercise.id) }
     val reduced = LocalMonarchMotion.current.reduced
@@ -61,7 +61,7 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
     }.value
     val sequenceFraming = remember(parts) { parts?.map(ExerciseFraming::from).orEmpty() }
     val c=LocalHunter.current
-    val guided=onTogglePlayback!=null||thumbnail
+    val guided=guidedPresentation||onTogglePlayback!=null||thumbnail
     val frame=if(guided)GuidedSessionFrame else RoundedCornerShape(16.dp)
     val storyboard = posters?.takeIf { demo3d == null && clips == null }
     val canPlay=demo3d != null || (storyboard == null &&
