@@ -1,8 +1,138 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+function polishBody(model) {
+  const palette = new Map();
+  const garment = /^(Polo|Buzo) · /;
+  // Mark only hand/forearm vertices in bind space. Face and hair use the original shading.
+  function applyHandFinish(mesh, materials) {
+    const j=mesh.geometry.getAttribute('skinIndex'),w=mesh.geometry.getAttribute('skinWeight');
+    const position=mesh.geometry.getAttribute('position'),bones=mesh.skeleton?.bones;
+    if(!j || !w || !bones || !position)return 0;
+    const hand=new Set(bones.map((b,i)=>[/^(finger|wrist|lowerarm)/i.test(b.name),i]).filter(x=>x[0]).map(x=>x[1]));
+    const influence=new Float32Array(j.count);let count=0;
+    for(let i=0;i<j.count;i++){
+      if(position.getY(i)>=.66)continue;
+      let factor=0;
+      for(let k=0;k<4;k++) if(hand.has(j.getComponent(i,k)))factor+=w.getComponent(i,k);
+      influence[i]=Math.min(1,factor);
+      if(factor>.1)count++;
+    }
+    if(!count)return 0;
+    mesh.geometry=mesh.geometry.clone();
+    mesh.geometry.setAttribute('handDetailWeight',new THREE.BufferAttribute(influence,1));
+    const surface=base=>{
+      if(!base.isMeshStandardMaterial)return base;
+      if(palette.has(base))return palette.get(base);
+      const m=base.clone();
+      m.customProgramCacheKey=()=>'body-hand-surface-v1';
+      m.onBeforeCompile=s=>{
+        const varying='varying vec4 handBodySurface;\n';
+        s.vertexShader='attribute float handDetailWeight;\n'+varying+s.vertexShader.replace(
+          '#include <begin_vertex>','#include <begin_vertex>\nhandBodySurface=vec4(position,handDetailWeight);');
+        s.fragmentShader=varying+s.fragmentShader.replace('#include <color_fragment>',
+          '#include <color_fragment>\nvec3 handP=handBodySurface.xyz*138.0;\n'+
+          'float hm=smoothstep(.25,.84,handBodySurface.w)*(1.0-smoothstep(.54,.66,handBodySurface.y));\n'+
+          'float hdetail=1.0-smoothstep(.35,1.70,max(length(dFdx(handP)),length(dFdy(handP))));\n'+
+          'float handGrain=sin(handP.x+handP.y*.26)*sin(handP.z-handP.y*1.83);\n'+
+          'diffuseColor.rgb*=1.+(handGrain*hdetail*.027-.011)*hm;')
+          .replace('#include <roughnessmap_fragment>',
+          '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,max(roughnessFactor,.77),hm*.75);');
+      };
+      palette.set(base,m);return m;
+    };
+    mesh.material=Array.isArray(mesh.material)?materials.map(surface):surface(mesh.material);
+    return count;
+  }
+  function finish(base) {
+    const name=base?.name??'';
+    if (!base?.isMeshStandardMaterial || !garment.test(name)) return base;
+    if (palette.has(base)) return palette.get(base);
+    const m=base.clone(), polo=name.startsWith('Polo'), main=/petróleo|grafito/.test(name);
+    m.roughness=main?(polo?.90:.95):.82;m.metalness=0;
+    if (main) {
+      m.customProgramCacheKey=()=>polo?'body-cotton-v1':'body-knit-v1';
+      m.onBeforeCompile=s=>{
+        const scale=polo?'296.0':'245.0', amount=polo?'0.037':'0.028';
+        s.vertexShader='varying vec3 bodyFabricPosition;\n'+s.vertexShader.replace(
+          '#include <begin_vertex>','#include <begin_vertex>\nbodyFabricPosition=position;');
+        s.fragmentShader='varying vec3 bodyFabricPosition;\n'+s.fragmentShader.replace('#include <color_fragment>',
+          '#include <color_fragment>\nvec3 knit=bodyFabricPosition*'+scale+';\n'+
+          'float strands=sin(knit.x+knit.z*.44)*sin(knit.y*.81-knit.z*.33);\n'+
+          'float sf=1.0-smoothstep(.42,1.85,max(length(dFdx(knit)),length(dFdy(knit))));\n'+
+          'diffuseColor.rgb *= 1.0+strands*sf*'+amount+';')
+          .replace('#include <roughnessmap_fragment>',
+           '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+strands*sf*.023,.60,1.0);')
+          .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+            vec3 dPdx=dFdx(-vViewPosition), dPdy=dFdy(-vViewPosition);
+            vec3 r1=cross(dPdy,normal),r2=cross(normal,dPdx);
+            float det=dot(dPdx,r1)*faceDirection;
+            float h=strands*sf*.000028;
+            if(abs(det)>1e-7) normal=normalize(abs(det)*normal-sign(det)*(dFdx(h)*r1+dFdy(h)*r2));
+          `);
+      };
+    }
+    palette.set(base,m);return m;
+  }
+  const report={garments:0,handVertices:0};
+  model.traverse(mesh=>{
+    if(!mesh.isSkinnedMesh)return;
+    const materials=Array.isArray(mesh.material)?mesh.material:[mesh.material];
+    const hasGarment=materials.some(m=>garment.test(m?.name??''));
+    const onlySkin=materials.every(m=>/^Piel · |^Piel uniforme · /.test(m?.name??''));
+    if(hasGarment){
+      report.garments++;
+      mesh.material=Array.isArray(mesh.material)?materials.map(finish):finish(mesh.material);
+    }else if(onlySkin)report.handVertices+=applyHandFinish(mesh,materials);
+  });
+  return report;
+}
+
+// Exact-clip grip calibration. Never reuse motion or contacts on unverified geometry.
+const gripProfiles={"altfloorpress-f24996c19ed0.json":{"Press de suelo alterno":{"L":{"offset":[0,0.01,0.006],"digits":{"1":[2.06,1.91,1.33],"2":[1.94,1.6,1.33],"3":[2,1.85,0.83],"4":[1.56,1.85,1],"5":[0.94,1.66,0.92]}},"R":{"offset":[0,0.01,0.006],"digits":{"1":[2.06,1.91,1.33],"2":[1.94,1.6,1.33],"3":[2,1.85,0.83],"4":[1.56,1.85,1],"5":[0.94,1.66,0.92]}}}},"singlepress-af21ee09d3b2.json":{"Press de suelo unilateral":{"R":{"offset":[0,0.01,0.006],"digits":{"1":[2.06,1.91,1.33],"2":[1.94,1.6,1.33],"3":[2,1.85,0.83],"4":[1.56,1.85,1],"5":[0.94,1.66,0.92]}}}}};
+function calibratedGrip(model,profile) {
+  const nodes=[];model.traverse(o=>nodes.push(o));
+  const skin=nodes.find(o=>o.isSkinnedMesh && /^Piel uniforme/.test(o.material?.name??''));
+  if(!skin)return null;
+  const canonical=n=>n.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const inv=skin.skeleton.boneInverses,bones=skin.skeleton.bones;
+  const corrections=[];
+  for(const [side,info] of Object.entries(profile)){
+    const lookup=n=>bones.findIndex(o=>canonical(o.name)===canonical(n+'.'+side));
+    const ids=['wrist','finger3-1','finger2-1','finger5-1'].map(lookup);
+    if(ids.some(x=>x<0))continue;
+    const prop=nodes.find(o=>canonical(o.name)==='mancuerna'+(side==='L'?'izquierda':'derecha'));
+    const metal=prop?.children.find(o=>o.isSkinnedMesh&&/acero cepillado/.test(o.material?.name??''));
+    if(!metal)continue;
+    const [w,mid,l,r]=ids.map(i=>new THREE.Vector3().setFromMatrixPosition(inv[i].clone().invert()));
+    const fore=mid.clone().sub(w).normalize(),across=l.clone().sub(r);
+    across.addScaledVector(fore,-across.dot(fore)).normalize();
+    const palm=fore.clone().cross(across).normalize();
+    const center=new THREE.Vector3(),pos=metal.geometry.attributes.position,v=new THREE.Vector3();
+    for(let i=0;i<pos.count;i++)center.add(v.fromBufferAttribute(pos,i));center.divideScalar(pos.count);
+    if(center.sub(w).dot(palm)<0)palm.negate();
+    const shift=fore.multiplyScalar(info.offset[0]).addScaledVector(palm,info.offset[1]).addScaledVector(across,info.offset[2]);
+    for(const item of prop.children)if(item.isSkinnedMesh){
+      item.geometry=item.geometry.clone();const p=item.geometry.attributes.position;
+      for(let k=0;k<p.count;k++)p.setXYZ(k,p.getX(k)+shift.x,p.getY(k)+shift.y,p.getZ(k)+shift.z);
+      p.needsUpdate=true;item.geometry.computeBoundingBox();item.geometry.computeBoundingSphere();
+      item.boundingBox=null;item.boundingSphere=null;
+    }
+    for(const [finger,z] of Object.entries(info.digits))for(let j=0;j<z.length;j++){
+      const i=lookup('finger'+finger+'-'+(j+1));if(i<0)continue;
+      const bone=bones[i],parent=bones.indexOf(bone.parent);if(parent<0)continue;
+      const local=inv[parent].clone().multiply(inv[i].clone().invert());
+      const target=new THREE.Quaternion().setFromRotationMatrix(local).normalize().slerp(bone.quaternion,z[j]).normalize();
+      corrections.push([bone,target]);
+    }
+  }
+  return corrections.length?()=>{for(const [b,q] of corrections)b.quaternion.copy(q);}:null;
+}
+
 const q = new URLSearchParams(location.search);
 const filename = q.get('file') || '', clipName = q.get('clip') || '';
+const finishedLook=q.get('appearance')!=='original';
+const pressPolished=finishedLook&&filename==='altfloorpress-f24996c19ed0.json'&&clipName==='Press de suelo alterno';
 const asset = '[a-z0-9_-]+\\.json';
 const safeFile = new RegExp('^'+asset+'$');
 const handsCloseup = filename === "apertura-cierre-dedos-fb75602b1b79.json" && ["Apertura y cierre suave de manos", "Apertura y cierre suave de manos · pausa de control", "Apertura y cierre suave de manos · retorno lento"].includes(clipName);
@@ -108,7 +238,7 @@ function steer(angle) {
     return;
   }
   const vectors=[[.12,.22,1],[1,.19,.08],[.12,1,.16],[.10,.21,-1]];
-  const a=posePreset?.[0]===angle?posePreset[1]:bridgeOblique && angle===1?(frogSupportOblique?[.60,.85,.72]:[.85,.34,.64]):lungeOblique && angle===1?[.78,.18,.76]:curtsyDiagonal && angle===0?[.43,.18,.91]:(vectors[angle]||vectors[0]);
+  const a=pressPolished&&angle===0?[1,.44,.72]:posePreset?.[0]===angle?posePreset[1]:bridgeOblique && angle===1?(frogSupportOblique?[.60,.85,.72]:[.85,.34,.64]):lungeOblique && angle===1?[.78,.18,.76]:curtsyDiagonal && angle===0?[.43,.18,.91]:(vectors[angle]||vectors[0]);
   camera.position.copy(origin).addScaledVector(new THREE.Vector3(...a).normalize(),radius);
   controls.target.copy(origin);controls.update();
 }
@@ -156,29 +286,91 @@ async function initialize(){
   const gltf=await loader.parseAsync(assemble(data,chunks), new URL('./',location).href);
   clip=gltf.animations.find(a=>a.name===clipName);
   if(!clip)throw new Error('El clip no coincide');
-  model=gltf.scene;stage.add(model);
+  model=gltf.scene;
+  if(finishedLook){
+    const info=polishBody(model);
+    if(info.garments>0)document.documentElement.dataset.bodyFinish='on';
+  }
+  stage.add(model);
+  function microFinish(m,label,frequency,amount){
+    m.customProgramCacheKey=()=>label;
+    m.onBeforeCompile=s=>{
+      const v='varying vec3 pressSurface;\n';
+      s.vertexShader=v+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npressSurface=position;');
+      s.fragmentShader=v+s.fragmentShader.replace('#include <color_fragment>',
+        '#include <color_fragment>\nvec3 ps=pressSurface*'+frequency+';\n'+
+        'float fade=1.-smoothstep(.24,1.9,max(length(dFdx(ps)),length(dFdy(ps))));\n'+
+        'float stipple=cos(ps.x+sin(ps.y*.39))*sin(ps.y+cos(ps.z*.91))*cos(ps.z+ps.x*.42);\n'+
+        'diffuseColor.rgb*=1.+stipple*fade*'+amount+';');
+    };
+    return m;
+  }
+
+  if(finishedLook){
+    model.traverse(o=>{
+      if(!o.isMesh)return;
+      o.castShadow=true;
+      const tune=base=>{
+        const name=base?.name??'';
+        if(!/^(Mancuerna|Zapatilla|Banco|Colchoneta|Agarre) · /.test(name)||!base.isMeshStandardMaterial)return base;
+        const m=base.clone();
+        if(name.includes('acero cepillado')){m.metalness=.36;m.roughness=.43;m.color.set(0xb2b8bc);microFinish(m,'press-brushed-steel-r2','1850.0','0.13');}
+        if(name.includes('caucho')){m.metalness=0;m.roughness=.89;microFinish(m,'press-rubber-r2','1160.0','0.08');}
+        if(name.includes('entresuela')||name.includes('tapizado')){m.metalness=0;m.roughness=.89;}
+        if(name.startsWith('Colchoneta')){m.roughness=.93;microFinish(m,'catalog-mat-v1','1600.0','0.065');}
+        return m;
+      };
+      o.material=Array.isArray(o.material)?o.material.map(tune):tune(o.material);
+    });
+  }
+
   if(oneShot && Math.abs(clip.duration-oneShotDuration)>.035)throw new Error('La duración del movimiento finito no coincide');
   mixer=new THREE.AnimationMixer(model);
   action=mixer.clipAction(clip).setLoop(oneShot?THREE.LoopOnce:THREE.LoopRepeat,oneShot?1:Infinity);
   action.clampWhenFinished=oneShot;
   action.play();
-  const renderer=new THREE.WebGLRenderer({alpha:false,antialias:false,powerPreference:'low-power'});
+  const renderer=new THREE.WebGLRenderer({alpha:false,antialias:pressPolished,powerPreference:'low-power'});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));
-  renderer.setClearColor(0x171e29);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;
+  if(pressPolished){renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;}
+  renderer.setClearColor(finishedLook?0x1a2430:0x171e29);
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=finishedLook?1.15:1.22;
   document.body.append(renderer.domElement);
   renderer.domElement.addEventListener('webglcontextlost',()=>{document.title='monarca-error';presented=false;});
   camera=new THREE.PerspectiveCamera(43,1,.025,45);
   controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=!oneShot; // Retain the exact manual orbit during finite rewinds.controls.enablePan=false;
-  stage.add(new THREE.HemisphereLight(0xddeaff,0x526279,2.2));
-  const light=new THREE.DirectionalLight(0xffeee2,2.15);light.position.set(2,4,3);stage.add(light);
-  const rl=new THREE.DirectionalLight(0x8cb9ee,1.25);rl.position.set(-3,1.9,-2);stage.add(rl);
-  const floor=new THREE.GridHelper(8,24,0x506579,0x354350);floor.position.y=-.006;stage.add(floor);
+  let mat;
+  if(pressPolished){
+    stage.add(new THREE.HemisphereLight(0xe5effe,0x5a626e,1.86));
+    const key=new THREE.DirectionalLight(0xffeee0,2.22);key.position.set(2.6,4.5,2.0);stage.add(key);
+    key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.radius=2.3;key.shadow.bias=-.00034;key.shadow.normalBias=.012;
+    key.shadow.camera.left=-1.8;key.shadow.camera.right=1.8;key.shadow.camera.top=1.7;key.shadow.camera.bottom=-1.7;
+    key.shadow.camera.near=.1;key.shadow.camera.far=9;
+    const rim=new THREE.DirectionalLight(0xbed6f9,1.10);rim.position.set(-2,2,-2);stage.add(rim);
+    stage.fog=new THREE.Fog(0x1a2430,4.5,13);
+    const ground=new THREE.Mesh(new THREE.PlaneGeometry(130,130),new THREE.MeshStandardMaterial({color:0x273542,roughness:.94}));
+    ground.rotation.x=-Math.PI/2;ground.position.y=-.013;ground.receiveShadow=true;stage.add(ground);
+    const matSurface=microFinish(new THREE.MeshStandardMaterial({color:0x344955,roughness:.94}),'press-mat-r2','1830.0','0.065');
+    mat=new THREE.Mesh(new THREE.BoxGeometry(1, .010, 1),matSurface);mat.receiveShadow=true;mat.position.y=-.0065;stage.add(mat);
+  }else if(finishedLook){
+    stage.add(new THREE.HemisphereLight(0xe5effe,0x5a626e,1.86));
+    const key=new THREE.DirectionalLight(0xffeee0,2.22);
+    key.position.set(2.6,4.5,2.0);stage.add(key);
+    const rim=new THREE.DirectionalLight(0xbed6f9,1.10);rim.position.set(-2,2,-2);stage.add(rim);
+    const grid=new THREE.GridHelper(8,24,0x62798b,0x4a6070);
+    grid.material.transparent=true;grid.material.opacity=.26;grid.material.depthWrite=false;
+    grid.position.y=-.009;stage.add(grid);
+  }else{
+    stage.add(new THREE.HemisphereLight(0xddeaff,0x526279,2.2));
+    const light=new THREE.DirectionalLight(0xffeee2,2.15);light.position.set(2,4,3);stage.add(light);
+    const rl=new THREE.DirectionalLight(0x8cb9ee,1.25);rl.position.set(-3,1.9,-2);stage.add(rl);
+    const floor=new THREE.GridHelper(8,24,0x506579,0x354350);floor.position.y=-.006;stage.add(floor);
+  }
   const bounds=new THREE.Box3();
   const exactHighReach = filename==='press-hombros-repeticion-y-media-00c8fba14cc2.json' && clipName==='Press de hombros de una repetición y media';
   // Include both top positions when fitting this exact clip. At half height the
   // dumbbells are lower than the fit sample used by the usual neutral view.
   const exactChairSquat = filename==='sentadilla-a-silla-5a71fdfef371.json' && posePreset!==null;
-  const fitPhases = oneShot?[0,.16,.33,.5,.66,.83,1]:exactHighReach?[0,.314,.44,.707]:exactChairSquat?[0,.38,.50,.60]:[0,.44];
+  const fitPhases = pressPolished?[0,.13,.26,.39,.52,.65,.78,.91]:oneShot?[0,.16,.33,.5,.66,.83,1]:exactHighReach?[0,.314,.44,.707]:exactChairSquat?[0,.38,.50,.60]:[0,.44];
   for(const fraction of fitPhases){
     action.time=clip.duration*fraction;mixer.update(0);
     model.updateMatrixWorld(true);bounds.union(new THREE.Box3().setFromObject(model,oneShot));
@@ -188,11 +380,19 @@ async function initialize(){
   model.scale.x=config.mirror?-1:1;
   origin=bounds.getCenter(new THREE.Vector3());
   const size=bounds.getSize(new THREE.Vector3());
+  if(mat){
+    mat.scale.set(Math.max(size.x+.12,.92),1,Math.max(size.z+.14,1.92));
+    mat.position.x=origin.x;mat.position.z=origin.z;
+  }
   radius=Math.max(size.y*1.80,size.x*1.78,size.z*1.60,2.15);
+  if(pressPolished) radius*=.99;
   if (exactChairSquat) { radius *= 1.20; origin.y += .06; } // Keep head, chair and both shoes within the first view.
   if (oneShot) radius *= 1.13;
   if (exactHighReach) radius *= 1.09; // Preserve a margin over the dumbbells at full reach.
   controls.minDistance=(handsCloseup || pelvisCloseup || wristCloseup || wristDeviationCloseup || detailId || footFocus)?.38:radius*.42;controls.maxDistance=radius*3.0;steer(config.angle);
+  const profile=finishedLook&&Object.hasOwn(gripProfiles,filename)&&Object.hasOwn(gripProfiles[filename],clipName)?gripProfiles[filename][clipName]:null;
+  const finishGrip=profile?calibratedGrip(model,profile):null;
+  if(finishGrip)document.documentElement.dataset.gripFinish='on';
   let frame=0,last=0,dirty=true;
   requestRender=()=>{
     dirty=true;
@@ -215,6 +415,7 @@ async function initialize(){
         if(cursor===clip.duration){setFiniteEnd(true);config.playing=false;}
       }else mixer.update(dt*config.speed);
     }
+    if(finishGrip)finishGrip();
     controls.update();
     renderer.render(stage,camera);
     if(config.playing&&!frame)frame=requestAnimationFrame(render);

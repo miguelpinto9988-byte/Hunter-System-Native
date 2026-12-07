@@ -30,6 +30,36 @@ class MonarcaDemoOnDeviceTest {
     // Run on Android in airplane mode; inspect the in-process WebView rather than
     // waiting for an accessibility tree to become idle while a GL renderer runs.
     @Test
+    fun catalogFinishSquatRendersOffline() {
+        assertDemoRenders("squat", requireCatalogFinish = true)
+    }
+
+    @Test
+    fun catalogFinishFloorPressRendersOffline() {
+        assertDemoRenders("altfloorpress", requireCatalogFinish = true, requireGripFinish = true)
+    }
+
+    @Test
+    fun catalogFinishStageCardioRendersOffline() {
+        assertDemoRenders("vstep", requireCatalogFinish = true)
+    }
+
+    @Test
+    fun catalogFinishHandsMobilityRendersOffline() {
+        assertDemoRenders("fingers", requireCatalogFinish = true)
+    }
+
+    @Test
+    fun catalogFinishCableRendersOffline() {
+        assertDemoRenders("gym-cable-high-row23", requireCatalogFinish = true)
+    }
+
+    @Test
+    fun catalogFinishCoreRendersOffline() {
+        assertDemoRenders("plank", requireCatalogFinish = true)
+    }
+
+    @Test
     fun exactDemoRendersInsideTheRealExerciseDetail() {
         val requestedId = InstrumentationRegistry.getArguments().getString("monarca_demo_id")
         assertDemoRenders(requestedId)
@@ -4254,6 +4284,7 @@ class MonarcaDemoOnDeviceTest {
     private fun assertDemoRenders(
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
+        requireCatalogFinish: Boolean = false, requireGripFinish: Boolean = false,
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
@@ -4264,7 +4295,7 @@ class MonarcaDemoOnDeviceTest {
                 it.id in packaged &&
                 // The original test still requires a GLB-only fixture. The camera regression
                 // must test its exact ID even while the legacy safety fallback is retained.
-                (expectedAngle != null || (MonarcaDemoPosters.find(context, it.id) == null &&
+                (expectedAngle != null || requireCatalogFinish || (MonarcaDemoPosters.find(context, it.id) == null &&
                     ExerciseMotions.loadClips(context, it, store.catalog) == null))
         }) { "No matching covered exercise in the active native catalog: $requestedId" }
         val entry = packaged.getValue(exercise.id)
@@ -4272,7 +4303,7 @@ class MonarcaDemoOnDeviceTest {
         assertEquals("Catalog entry must use the expected initial camera", angle, entry.initialAngle)
         // A retired fixture intentionally uses a native storyboard with reduced motion.
         // Test its camera in normal motion, and its storyboard separately.
-        val reducedForProbe = expectedAngle == null || MonarcaDemoPosters.find(context, exercise.id) == null
+        val reducedForProbe = (!requireCatalogFinish && expectedAngle == null) || MonarcaDemoPosters.find(context, exercise.id) == null
         val morphProbe = expectedMorphPeak?.let {
             InstrumentationRegistry.getInstrumentation().context.assets.open("native-morph-probe.js")
                 .bufferedReader().use { reader -> reader.readText().trim() }
@@ -4312,6 +4343,8 @@ class MonarcaDemoOnDeviceTest {
                                     query.get('file') === ${org.json.JSONObject.quote(entry.file)} &&
                                     query.get('clip') === ${org.json.JSONObject.quote(entry.clip)} &&
                                     query.get('angle') === '${angle}' &&
+                                    (!${requireCatalogFinish} || document.documentElement.dataset.bodyFinish === "on") &&
+                                    (!${requireGripFinish} || document.documentElement.dataset.gripFinish === "on") &&
                                     canvas != null && canvas.width > 0 && canvas.height > 0 &&
                                     (!${narrowStage} || (canvas.width >= 302 && canvas.width <= 344));
                                 })()
