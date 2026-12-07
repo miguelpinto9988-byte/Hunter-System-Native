@@ -182,7 +182,7 @@ internal fun GuidedSessionStep(title:String,summary:String,kind:String){
 
 @Composable
 internal fun GuidedSessionDemo(
-    exercise:Exercise,catalog:Catalog,mirror:Boolean
+    exercise:Exercise,catalog:Catalog,mirror:Boolean,playing:Boolean,onToggle:()->Unit
 ){
     val screenHeight=LocalConfiguration.current.screenHeightDp
     BoxWithConstraints(Modifier.fillMaxWidth()){
@@ -192,8 +192,8 @@ internal fun GuidedSessionDemo(
             maxWidth<440.dp -> 232
             else -> 270
         }
-        MonarchExerciseStage(exercise,catalog,mirror,height=demoHeight,
-            showExerciseName=false,guidedPresentation=true)
+        MonarchExerciseStage(exercise,catalog,mirror,height=demoHeight,play=playing,
+            showExerciseName=false,onTogglePlayback=onToggle)
     }
 }
 

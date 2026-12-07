@@ -76,13 +76,13 @@ class GuidedSessionPauseControlsTest {
   compose.onNodeWithText("Siguiente").assertIsDisplayed().performClick()
   capture("tablet-02-ejercicio")
   compose.onNodeWithText("Sesión paso a paso").assertIsDisplayed()
-  compose.onNodeWithText("Interrumpir").assertIsDisplayed()
-  compose.onNodeWithText("Detener por molestias").assertIsDisplayed()
-  compose.onNodeWithContentDescription("Pausar demostración").assertDoesNotExist()
-  compose.onNodeWithContentDescription("Reanudar demostración").assertDoesNotExist()
-  compose.onAllNodesWithText("Interrumpir").assertCountEquals(1)
-  compose.onNodeWithText("Interrumpir").performClick()
+  compose.onNodeWithText("Interrumpir").assertDoesNotExist()
+  compose.onAllNodesWithText("Detener por molestias").assertCountEquals(1)
+  compose.onNodeWithContentDescription("Pausar demostración").assertIsDisplayed().performClick()
+  compose.onNodeWithContentDescription("Reanudar demostración").assertIsDisplayed().performClick()
+  compose.onNodeWithContentDescription("Pausar demostración").assertIsDisplayed()
+  compose.onNodeWithText("Detener por molestias").assertIsDisplayed().performClick()
   compose.waitForIdle()
-  compose.onNodeWithText("Sesión paso a paso").assertDoesNotExist()
+  compose.runOnIdle { check(ui.stack.lastOrNull()?.type=="pain") }
  }
 }
