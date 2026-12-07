@@ -379,7 +379,7 @@ private fun ProfileIdentity(fields: JSONObject, photo: String, set: (String, Str
     }
     ProfileModule("", "camera") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            val avatar = Modifier.size(56.dp).clip(CircleShape).border(1.dp, p.line, CircleShape)
+            val avatar = Modifier.size(56.dp).clip(CircleShape).border(1.dp, LocalProfilePalette.current.line, CircleShape)
             if (photo.isBlank()) ProfileArt(profileArt + "avatar.webp", avatar)
             else Avatar(photo, fields.s("name"), avatar)
             ProfileChoice("Elegir fotografía", Modifier.weight(1f), icon = "camera", onClick = pickPhoto)
