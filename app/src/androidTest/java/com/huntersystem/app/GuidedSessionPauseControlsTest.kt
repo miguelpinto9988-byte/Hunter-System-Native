@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -70,12 +71,17 @@ class GuidedSessionPauseControlsTest {
   fun modal(key:String,name:String,data:org.json.JSONObject=obj(),base:String="home")=
    capture(name){ui.go(base);ui.open(key,data)}
   val dated=obj("date" to day)
+  check(guidedSessionDemoHeight(840f, 1110f) > guidedSessionDemoHeight(340f, 410f))
+  check(guidedSessionDemoHeight(690f, 235f) < guidedSessionDemoHeight(340f, 410f))
+  check(guidedSessionDemoHeight(1600f, 1600f) <= 540)
   check(device.displayWidth >= 1000 && device.displayHeight >= 1500) { "Se necesita el tamaño configurado de tablet" }
   modal("session","tablet-01-calentamiento",dated,"plan")
   compose.onNodeWithText("Sesión paso a paso").assertIsDisplayed()
   compose.onNodeWithText("Siguiente").assertIsDisplayed().performClick()
   capture("tablet-02-ejercicio")
   compose.onNodeWithText("Sesión paso a paso").assertIsDisplayed()
+  val frame = compose.onNodeWithTag("guided-demo-stage").fetchSemanticsNode().boundsInRoot
+  check(frame.height > device.displayHeight * .24f) { "La demostración no creció en tablet: ${frame.height} px" }
   compose.onNodeWithText("Interrumpir").assertDoesNotExist()
   compose.onAllNodesWithText("Detener por molestias").assertCountEquals(1)
   compose.onNodeWithContentDescription("Pausar demostración").assertIsDisplayed().performClick()
