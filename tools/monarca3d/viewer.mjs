@@ -159,6 +159,42 @@ function classicCurlClearance(model) {
   };
 }
 
+// Parámetros medidos en la malla vestida, por archivo y clip exactos.
+const testedLegClearance={"mancuernas-0f1c8c1ac4f0.json":{"Peso muerto rumano con mancuernas":{"side":0,"front":0.08,"fade":[-0.22,0.015],"reverse":true}},"mancuernas-tempo-98841d0f1686.json":{"Peso muerto rumano con mancuernas · pausa de control":{"side":0,"front":0.08,"fade":[-0.22,0.015],"reverse":true},"Peso muerto rumano con mancuernas · retorno lento":{"side":0,"front":0.08,"fade":[-0.22,0.015],"reverse":true}},"remo-tempo-151fd814eccb.json":{"Remo inclinado con mancuernas · pausa de control":{"side":0.15,"front":0,"fade":[-0.38,-0.19],"reverse":true},"Remo inclinado con mancuernas · retorno lento":{"side":0.15,"front":0,"fade":[-0.38,-0.19],"reverse":true}},"remo-inclinado-db709f991a93.json":{"Remo inclinado con mancuernas":{"side":0.15,"front":0,"fade":[-0.38,-0.19],"reverse":true}},"elevacion-lateral-variantes-fe2935c5f6d1.json":{"Elevación lateral con pausa y descenso controlado":{"side":0.2,"front":0,"fade":[-0.1,0.14]},"Elevación lateral ligera":{"side":0.2,"front":0,"fade":[-0.1,0.14]},"Elevación lateral ligera · pausa de control":{"side":0.2,"front":0,"fade":[-0.1,0.14]},"Elevación lateral ligera · retorno lento":{"side":0.2,"front":0,"fade":[-0.1,0.14]}},"singlelateral-2b719381d6f2.json":{"Elevación lateral unilateral":{"side":0.2,"front":0,"fade":[-0.1,0.14]}},"elevacion-sentada-variantes-2fbbf1450800.json":{"Elevación lateral sentado":{"side":0.1,"front":0,"fade":[-0.1,0.14]},"Elevación lateral sentado · pausa de control":{"side":0.1,"front":0,"fade":[-0.1,0.14]},"Elevación lateral sentado · retorno lento":{"side":0.1,"front":0,"fade":[-0.1,0.14]}}};
+function bindLegClearance(model,clip,settings) {
+  const key=n=>n.replace(/[^a-zA-Z0-9]/g,'');
+  const bones=new Map();
+  model.traverse(n=>{ if(n.isBone)bones.set(key(n.name),n); });
+  const arms=[];
+  for(const [side,sign] of [['L',1],['R',-1]]){
+    const upper=bones.get('upperarm01'+side),wrist=bones.get('wrist'+side),hip=bones.get('upperleg01'+side);
+    if(!upper?.parent||!wrist||!hip)continue;
+    const track=clip.tracks.find(t=>t.name.endsWith('.quaternion')&&key(t.name.slice(0,-11))===key(upper.name));
+    if(track) arms.push({upper,wrist,hip,track:track.createInterpolant(),sign});
+  }
+  if(!arms.length)return null;
+  const wrist=new THREE.Vector3(),hip=new THREE.Vector3(),inv=new THREE.Quaternion();
+  const x=new THREE.Vector3(),z=new THREE.Vector3(),offset=new THREE.Quaternion(),temp=new THREE.Quaternion();
+  return time=>{
+    const originalX=model.scale.x;
+    model.scale.x=Math.abs(originalX);
+    for(const a of arms)a.upper.quaternion.fromArray(a.track.evaluate(time));
+    model.updateMatrixWorld(true);
+    for(const a of arms){
+      a.wrist.getWorldPosition(wrist);a.hip.getWorldPosition(hip);
+      let w=1-THREE.MathUtils.smoothstep(wrist.y-hip.y,...settings.fade);
+      if(settings.reverse)w=1-w;
+      a.upper.parent.getWorldQuaternion(inv).invert();
+      x.set(-1,0,0).applyQuaternion(inv).normalize();
+      z.set(0,0,a.sign).applyQuaternion(inv).normalize();
+      offset.setFromAxisAngle(z,settings.side*w);
+      temp.setFromAxisAngle(x,settings.front*w);
+      a.upper.quaternion.premultiply(offset.multiply(temp)).normalize();
+    }
+    model.scale.x=originalX;
+  };
+}
+
 const q = new URLSearchParams(location.search);
 const filename = q.get('file') || '', clipName = q.get('clip') || '';
 const finishedLook=q.get('appearance')!=='original';
@@ -431,6 +467,9 @@ async function initialize(){
     ].includes(clipName));
   const correctCurl = classicCurlClip ? classicCurlClearance(model) : null;
   if(correctCurl)document.documentElement.dataset.curlClearance='on';
+  const legSettings=testedLegClearance[filename]?.[clipName];
+  const preventLegOverlap=legSettings?bindLegClearance(model,clip,legSettings):null;
+  if(preventLegOverlap)document.documentElement.dataset.legClearance='on';
   if(finishGrip)document.documentElement.dataset.gripFinish='on';
   let frame=0,last=0,dirty=true;
   requestRender=()=>{
@@ -455,6 +494,7 @@ async function initialize(){
       }else mixer.update(dt*config.speed);
     }
     if(correctCurl)correctCurl();
+    if(preventLegOverlap)preventLegOverlap(action.time);
     if(finishGrip)finishGrip();
     controls.update();
     renderer.render(stage,camera);

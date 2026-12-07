@@ -76,6 +76,76 @@ class MonarcaDemoOnDeviceTest {
     }
 
     @Test
+    fun curlClearanceCandidateLeg1RendersOffline() {
+        assertDemoRenders("rdl", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg2RendersOffline() {
+        assertDemoRenders("rdl_pause", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg3RendersOffline() {
+        assertDemoRenders("rdl_slow", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg4RendersOffline() {
+        assertDemoRenders("bentrow", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg5RendersOffline() {
+        assertDemoRenders("bentrow_pause", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg6RendersOffline() {
+        assertDemoRenders("bentrow_slow", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg7RendersOffline() {
+        assertDemoRenders("lateral", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg8RendersOffline() {
+        assertDemoRenders("lateral_pause", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg9RendersOffline() {
+        assertDemoRenders("lateral_slow", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg10RendersOffline() {
+        assertDemoRenders("lateral-pause19", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg11RendersOffline() {
+        assertDemoRenders("singlelateral", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg12RendersOffline() {
+        assertDemoRenders("seatedlateral", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg13RendersOffline() {
+        assertDemoRenders("seatedlateral_pause", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg14RendersOffline() {
+        assertDemoRenders("seatedlateral_slow", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
     fun catalogFinishSquatRendersOffline() {
         assertDemoRenders("squat", requireCatalogFinish = true)
     }
@@ -4341,7 +4411,7 @@ class MonarcaDemoOnDeviceTest {
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
         requireCatalogFinish: Boolean = false, requireGripFinish: Boolean = false,
-        requireCurlClearance: Boolean = false,
+        requireCurlClearance: Boolean = false, requireLegClearance: Boolean = false,
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
@@ -4403,6 +4473,7 @@ class MonarcaDemoOnDeviceTest {
                                     (!${requireCatalogFinish} || document.documentElement.dataset.bodyFinish === "on") &&
                                     (!${requireGripFinish} || document.documentElement.dataset.gripFinish === "on") &&
                                     (!${requireCurlClearance} || document.documentElement.dataset.curlClearance === "on") &&
+                                    (!${requireLegClearance} || document.documentElement.dataset.legClearance === "on") &&
                                     canvas != null && canvas.width > 0 && canvas.height > 0 &&
                                     (!${narrowStage} || (canvas.width >= 302 && canvas.width <= 344));
                                 })()
