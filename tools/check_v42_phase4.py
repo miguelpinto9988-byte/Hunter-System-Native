@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from replace_catalog_v4120 import current_catalog_ids_are_exact
 import re
+from check_hunter_card_art import hunter_card_uses_profile
 import json
 
 root = Path(__file__).resolve().parents[1]
@@ -77,11 +78,7 @@ check('it.open("academy")' in dashboard and
 check('companionKey(ui.store.profile)' in dashboard and
       'fun MonarchDashboardCompanion(' in dashboard,
       "El panel de acompañante debe seguir usando el personaje seleccionado en Perfil")
-check('val hunterArtwork = profileMonarchHunterArtwork(' in dashboard and
-      'appearance.s("collection","hunter"),profile.s("gender"),rank)' in dashboard and
-      'fun profileMonarchHunterArtwork(collection:String,gender:String,rank:String)' in dashboard and
-      'val folder=if(safeRank=="e")"ui34" else "ui33"' in dashboard and
-      'return "$folder/hunter-$body-$safeRank.webp"' in dashboard,
+check(hunter_card_uses_profile(root),
       "La tarjeta Evolución Monarca debe mostrar al cazador elegido, también tras cambiar de rango")
 check("Modifier.clickable(role = Role.Button)" in dashboard,
       "Faltan indicadores de accesibilidad en las acciones")

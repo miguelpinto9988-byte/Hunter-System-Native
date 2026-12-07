@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json
 import re
+from check_hunter_card_art import hunter_card_uses_profile
 from pathlib import Path
 from replace_catalog_v4120 import current_catalog_ids_are_exact
 R=Path(__file__).resolve().parents[1]
@@ -15,9 +16,7 @@ checks={
  "identidad Eclipse":(R/(src+"EclipseVisuals.kt")).is_file(),
  "componentes Eclipse":(R/(src+"EclipseComponents.kt")).is_file(),
  "composición Monarca":(R/(src+"MonarchDashboardV42.kt")).is_file(),
- "cazador sin circulos en tarjeta de evolucion":'val hunterArtwork = profileMonarchHunterArtwork(' in read(src+"MonarchDashboardV42.kt")
-    and 'monarchHunterHeroArtwork(profile.s("gender"), rank)' not in read(src+"MonarchDashboardV42.kt")
-    and ('AssetImage(\n                            hunterArtwork' in read(src+"MonarchDashboardV42.kt") or 'AssetImage(hunterArtwork,' in read(src+"MonarchDashboardV42.kt") or 'HunterEvolutionImage(appearance.s("collection","hunter"),profile.s("gender"),rank,hunterArtwork,' in read(src+"MonarchDashboardV42.kt"))
+ "cazador sin circulos en tarjeta de evolucion":hunter_card_uses_profile(R)
     and 'drawCircle(' not in read(src+"MonarchDashboardV42.kt").split("fun MonarchDashboardHero(",1)[1].split("fun MonarchDashboardWelcome(",1)[0]
     and 'ui33/companion-$companion.webp' not in read(src+"MonarchDashboardV42.kt").split("fun MonarchDashboardHero(",1)[1].split("fun MonarchDashboardWelcome(",1)[0],
  "portal Eclipse retirado":'FusionEclipsePortal()' not in read(src+"Screens.kt") and not (R/"app/src/main/assets/eclipse/portal.webp").exists(),
@@ -89,7 +88,7 @@ checks={
              for f in (R/src).glob("*.kt"))
      and 'if(type=="evolution")return' in read(src+"Screens.kt")
      and 'HProgress(xpInLevel/300f)' in read(src+"MonarchDashboardV42.kt")
-     and 'HunterEvolutionImage(' in read(src+"MonarchDashboardV42.kt"),
+     and hunter_card_uses_profile(R),
  "contornos suaves V43.12":(R/"tools/check_monarch_outlines_v43.py").is_file()
     and 'fun Modifier.monarchOutline(' in read(src+"MonarchOutlineV43.kt")
     and 'fun Modifier.monarchPressable(' in read(src+"MonarchOutlineV43.kt")

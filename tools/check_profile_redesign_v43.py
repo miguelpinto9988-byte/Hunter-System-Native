@@ -2,6 +2,7 @@
 """Auditoría del rediseño de perfil V43.12 sin alterar persistencia ni navegación."""
 from pathlib import Path
 import json
+from check_hunter_card_art import hunter_card_uses_profile
 
 root=Path(__file__).resolve().parents[1]
 source=root/"app/src/main/java/com/huntersystem/app"
@@ -49,15 +50,13 @@ checks={
      for name in ("reader","regressor","hunter-male","hunter-female")
      for rank in "edcbas")
      and 'HunterEvolutionImage(' in pickers
-     and 'HunterEvolutionImage(' in dashboard,
+     and 'HunterEvolutionImage(' in read('HunterEvolutionArtworkV43.kt'),
  "8 escenarios HD":len(list((root/"app/src/main/assets/hunter-scenes-hd").glob("*.webp")))==8
      and all(key in pickers for key in (
       'biblioteca-lunar','palacio-submarino','reino-de-las-nubes',
       'ciudadela-boreal','trono-volcanico','santuario-de-bambu',
       'jardin-sagrado','templo-del-ocaso')),
- "panel usa selección guardada":'val hunterArtwork = profileMonarchHunterArtwork(' in dashboard
-     and 'appearance.s("collection","hunter")' in dashboard
-     and 'chosenSceneArtwork(selectedScene)' in dashboard,
+ "panel usa selección guardada":hunter_card_uses_profile(root),
  "guardar perfil nuevo y editado":'ui.profileSaved()' in host and 'require(input.b("confirmed"))' in profile
      and 'fun profileSaved()' in screens and 'tab="home"' in screens,
  "todos los campos permanecen":all(x in profile+fields for x in
