@@ -25,11 +25,11 @@ jobs:
           sudo chmod a+rw /dev/kvm
           bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
           python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --minimum 1214 --retired-minimum 168
-      - name: Validar veintitrés animaciones corregidas en modo avión
+      - name: Validar veinticuatro animaciones corregidas en modo avión
         uses: reactivecircus/android-emulator-runner@v2
         env:
           MONARCA_QA_METHOD_PREFIX: curlClearanceCandidate
-          MONARCA_QA_FILTERED_EXPECTED: "23"
+          MONARCA_QA_FILTERED_EXPECTED: "24"
         with:
           api-level: 35
           arch: x86_64

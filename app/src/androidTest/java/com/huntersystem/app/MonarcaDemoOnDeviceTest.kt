@@ -146,6 +146,11 @@ class MonarcaDemoOnDeviceTest {
     }
 
     @Test
+    fun curlClearanceCandidateComboRendersOffline() {
+        assertDemoRenders("pau-curlcombo", narrowStage = true, requireCatalogFinish = true, requireGripFinish = true, requireLegClearance = true)
+    }
+
+    @Test
     fun catalogFinishSquatRendersOffline() {
         assertDemoRenders("squat", requireCatalogFinish = true)
     }
