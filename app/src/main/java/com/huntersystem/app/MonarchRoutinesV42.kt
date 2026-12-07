@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.huntersystem.app.planning.TrainingHistory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,7 +71,8 @@ private fun routineReasons(s:NativeStore,r:JSONObject,p:JSONObject):List<String>
     return rs.distinct()
 }
 private fun routineMinutes(s:NativeStore,r:JSONObject,p:JSONObject)=
-    r.i("minutes",s.planner.minutes(r,p)).coerceAtLeast(0)
+    if(r.s("id").startsWith("monarca-routine-")) s.planner.minutes(r,p)
+    else (if(r.has("minutes")) r.i("minutes") else s.planner.minutes(r,p)).coerceAtLeast(0)
 
 /** Panel principal; incluye los canales originales y el editor existente. */
 @Composable fun MonarchRoutinesScreen(ui:NativeUi){
@@ -318,23 +320,13 @@ fun MonarchRoutineGenerator(ui:NativeUi,mode:String,onGenerated:(Int)->Unit){
                     info="Configura el equipamiento de gimnasio en Perfil para continuar."
                 else -> {
                     val p=s.adjusted().copyJson()
-                    // Nunca quitar restricciones existentes: solo añadir límites para esta generación.
-                    if(noImpact){
-                        val restrictions=p.o("restrictions").copyJson().put("noImpact",true)
-                        p.put("restrictions",restrictions)
-                    }
-                    if(noGear && mode=="offline"){
-                        p.put("equipment","body")
-                        p.put("bench",false)
-                        p.put("step",false)
-                        p.put("gymEquipment23",arr(emptyList<String>()))
-                        p.put("materials46",arr(p.a("materials46").strings().filter { it=="space" && cardioFormat.isNotBlank() && selected=="cardio" }))
-                    }
                     val category=selected
                     val requestedLevel=level.toInt()
                     val requestedMinutes=duration.toInt()
                     val requestedRevision=s.revision.intValue
                     val logs=s.logs.copyJson()
+                    val progress=MonarchProgressRepository(s)
+                    val history=TrainingHistory(efforts=progress.efforts(), interruptions=progress.interruptions())
                     val avoidImpact=noImpact
                     val onlyBody=noGear
                     val intervals=cardioFormat=="intervals" && category=="cardio"
@@ -345,7 +337,8 @@ fun MonarchRoutineGenerator(ui:NativeUi,mode:String,onGenerated:(Int)->Unit){
                         try {
                             val result=withContext(Dispatchers.Default){
                                 s.planner.generateRoutineOptions(mode,category,requestedLevel,
-                                    requestedMinutes,"default",p,logs,avoidImpact=avoidImpact,onlyBody=onlyBody,cardioIntervals=intervals,cardioContinuous=continuous)
+                                    requestedMinutes,"default",p,logs,avoidImpact=avoidImpact,onlyBody=onlyBody,
+                                    cardioIntervals=intervals,cardioContinuous=continuous,history=history)
                             }
                             if(s.revision.intValue!=requestedRevision){
                                 info="El perfil cambió mientras se generaban las rutinas. Vuelve a generar para usar la configuración actual."
@@ -379,7 +372,7 @@ fun MonarchRoutineCard(ui:NativeUi,r:JSONObject,p:JSONObject){
     val reasons=remember(r,s.revision.intValue){routineReasons(s,r,p)}
     val valid=reasons.isEmpty()
     val rows=r.a("items").objects()
-    val minutes=routineMinutes(s,r,p)
+    val minutes=remember(r,p) { routineMinutes(s,r,p) }
     val tag=r.s("focus3845")
     val tint=routineGroupColors[tag]?:when(r.s("category")){
         "Cardio"->routineGroupColors.getValue("cardio")
@@ -402,8 +395,13 @@ fun MonarchRoutineCard(ui:NativeUi,r:JSONObject,p:JSONObject){
             HText("◈ ${rows.size} ejercicios",size=15,color=c.muted)
             HText("${rows.sumOf{it.i("sets")}} series",size=15,color=c.muted)
         }
-        if (r.has("availableMinutes"))
-            HText("Tiempo disponible · ${r.i("availableMinutes")} min", size=13, color=c.muted)
+        if (r.has("availableMinutes")) {
+            val budget=r.i("availableMinutes")
+            HText("Tiempo disponible · $budget min", size=13, color=c.muted)
+            if (budget>0 && minutes>budget)
+                HText("La guía supera el tiempo elegido con tu configuración actual. Genera otra para ajustarla a ese límite.",
+                    size=13,color=c.muted)
+        }
         rows.take(4).forEachIndexed{index,row->
             val e=s.catalog.byId[row.s("id")]
             HText("${index+1}. ${e?.name?:row.s("id")}",size=15,maxLines=2)

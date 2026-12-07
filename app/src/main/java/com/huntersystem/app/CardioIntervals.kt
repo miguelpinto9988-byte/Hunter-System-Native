@@ -1,8 +1,6 @@
 package com.huntersystem.app
 
 import com.huntersystem.app.planning.Adaptation
-import com.huntersystem.app.planning.Category
-import com.huntersystem.app.planning.CategoryEffortPolicy
 import com.huntersystem.app.planning.ProfileSignature
 import org.json.JSONObject
 import java.time.LocalDate
@@ -28,26 +26,22 @@ internal fun guidedCardioRoutines(
     level: Int,
     duration: Int,
     profile: JSONObject,
-    logs: JSONObject,
     date: LocalDate,
     avoidImpact: Boolean,
     onlyBody: Boolean,
-    continuous: Boolean
+    continuous: Boolean,
+    adaptation: Adaptation
 ): List<JSONObject> {
     val catalog = planner.catalog
     val rules = planner.rules
     if (mode !in setOf("offline", "gym") || duration !in 10..60 || rules.reduced(profile)) return emptyList()
-    val adaptation = CategoryEffortPolicy.decide(
-        MonarchLegacyHistory.efforts(logs, catalog), date, Category.CARDIO,
-        MonarchLegacyHistory.interruptions(logs, catalog)
-    )
     val warmup = if (duration >= 15) 300 else 240
     val cooldown = 180
     val candidates = if (continuous) listOf("jog") else intervalExerciseIds
     return candidates.mapNotNull(catalog::originalExercise)
         .filter { exercise ->
             exercise.gym == (mode == "gym") &&
-                (!avoidImpact || !exercise.impact) &&
+                (!avoidImpact || !exercise.impact && !exercise.power) &&
                 (!onlyBody || (exercise.equipmentKeys - "space").isEmpty()) &&
                 canRunCardioSession(exercise, rules, profile, level, adaptation, continuous)
         }.mapNotNull { exercise ->
@@ -93,9 +87,11 @@ internal fun guidedCardioRoutines(
                 "mode3845" to mode, "gymOnly23" to exercise.gym, "gymRequirements23" to arr(exercise.gymRequirements),
                 "impact" to if (exercise.impact) "Con saltos" else "Sin saltos",
                 "availableMinutes" to duration, "unifiedPlanning" to true,
+                "optionalBodyOnly" to onlyBody, "optionalImpactLimited" to avoidImpact,
                 "cardioIntervals" to !continuous, "cardioContinuous" to continuous, "items" to arr(listOf(item)),
                 "sourceSequence" to obj("steps" to arr(steps))
             )
-            routine.put("minutes", planner.minutes(routine, profile))
+            val estimated = planner.minutes(routine, profile)
+            routine.takeIf { estimated in 1..duration }?.put("minutes", estimated)
         }
 }

@@ -314,6 +314,15 @@ class MonarchPlanningRulesTest {
             profile(), repo).first().ids.size)
         assertEquals(a.size, a.map { it.ids }.distinct().size)
     }
+    @Test fun optionalRoutineDoesNotGiveUpWhenOnlyShorterListsFit() {
+        val repo = FakeRepo((1..12).map { activity("synthetic-$it") })
+        val request = RoutineRequest(Category.UPPER, 30, RoutineLevel.BASIC, date, "budget")
+        val accepted = RoutineGenerator.generate(request, profile(), repo) { it.ids.size <= 3 }
+        assertTrue(accepted.isNotEmpty())
+        assertTrue(accepted.all { it.ids.size == 3 })
+        assertEquals(accepted, RoutineGenerator.generate(request, profile(), repo) { it.ids.size <= 3 })
+        assertTrue(RoutineGenerator.generate(request, profile(), repo) { false }.isEmpty())
+    }
     @Test fun routineFiltersNeverUseHigherLevelsOrMissingGear() {
         val repo = FakeRepo(listOf(activity("one"), activity("three", level = 3),
             activity("gym", gear = setOf("gym"))))

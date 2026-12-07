@@ -22,6 +22,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
 import androidx.compose.animation.core.*
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.*
@@ -47,7 +49,7 @@ class MainActivity:ComponentActivity(){
     }
   }
   LaunchedEffect(Unit){try{val s=withContext(Dispatchers.IO){Log.i("HunterStartup","Opening local catalog and saved state");HunterRepository.get(this@MainActivity).also{Log.i("HunterStartup","Catalog opened; saved state present: "+(it.profile!=null));if(it.readError==null)it.refreshWeek()}};Log.i("HunterStartup","Repository prepared");val controller=NativeUi(s);controller.message={toast(it)};controller.export={createBackup.launch("Hunter-System-Backup-${today()}.json")};controller.import={openBackup.launch(arrayOf("application/json","text/plain","application/octet-stream"))};controller.chooseAvatar={pickAvatar.launch("image/*")};controller.requestNotifications={if(android.os.Build.VERSION.SDK_INT>=33)notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)};controller.openUrl={url->runCatching{val uri=Uri.parse(url);require(uri.scheme=="https");startActivity(Intent(Intent.ACTION_VIEW,uri))}.onFailure{toast("No se pudo abrir el enlace")}};savedInstanceState?.getString("tab")?.let{if(it=="profile")controller.openProfile() else if(it in MonarchNavigation.routes&&s.profile!=null)controller.tab=it};savedInstanceState?.getString("library")?.let{if(s.profile!=null)controller.library=it};savedInstanceState?.getString("top")?.let{controller.top=it};if(savedInstanceState?.getBoolean("profileOpen")==true)controller.openProfile();ui=controller;repository=s;error=null;Log.i("HunterStartup","Controller attached");if(intent?.action==HunterAlarms.OPEN)controller.open("reminders");if(s.readError==null)HunterAlarms.sync(s);if(s.readError==null)CreatorFeedNative.schedule(this@MainActivity,s.state.b("creatorAuto",true)) }catch(e:CancellationException){throw e}catch(e:Exception){Log.e("HunterStartup","Startup failed",e);error=e.message?:"No se pudo abrir Hunter System"}}
- val s=repository;MonarchMotionProvider { if(s!=null){HunterTheme(s){HunterRoot(ui!!)}}else Box(Modifier.fillMaxSize()){
+ val s=repository;MonarchMotionProvider { if(s!=null){HunterTheme(s){FitnessSystemBars();HunterRoot(ui!!)}}else Box(Modifier.fillMaxSize()){
      MonarchBootScreen(error, animate=!slowLoading && error==null){recreate()}
      if(error==null) Text(
        if(slowLoading)"Cargando el catálogo y tus datos locales…" else "Iniciando Hunter System",
@@ -56,6 +58,19 @@ class MainActivity:ComponentActivity(){
      )
    } }
  }}
+ @Suppress("DEPRECATION")
+ @Composable
+ private fun FitnessSystemBars(){
+  val colors=LocalHunter.current
+  SideEffect {
+   window.statusBarColor=colors.bg.toArgb()
+   window.navigationBarColor=colors.panel.toArgb()
+   WindowCompat.getInsetsController(window,window.decorView).apply{
+    isAppearanceLightStatusBars=colors.isLight
+    isAppearanceLightNavigationBars=colors.isLight
+   }
+  }
+ }
  override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);if(intent.action==HunterAlarms.OPEN)ui?.open("reminders")}
  override fun onResume(){super.onResume();ui?.let{if(it.store.readError==null)runCatching{HunterAlarms.sync(it.store)}}}
  override fun onSaveInstanceState(outState:Bundle){ui?.let{outState.putString("tab",it.tab);outState.putString("library",it.library);outState.putString("top",it.top);outState.putBoolean("profileOpen",it.profileEditorOpen)};super.onSaveInstanceState(outState)}

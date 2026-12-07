@@ -35,7 +35,7 @@ checks={
     and 'AndroidView(' not in read(src+"HunterPngLibrary.kt")
     and 'hunterPixelPngResources' in read(src+"HunterPngLibrary.kt")
     and 'HunterPngIcon(' in read(src+"MonarchRoutinesV42.kt")
-    and 'HunterPngIcon(' in read(src+"MonarchProgressV42.kt")
+    and 'FitnessIcon("progress"' in read(src+"MonarchProgressV42.kt")
     and 'HunterPngIcon(' in read(src+"Screens.kt"),
  "navegacion inferior unica":not (R/(src+"HunterSideMenu.kt")).exists()
     and "ModalNavigationDrawer(" not in read(src+"MainActivity.kt")

@@ -52,6 +52,9 @@ class FitnessGalleryOnDeviceTest {
    compose.waitForIdle()
    device.waitForIdle(2000)
    Thread.sleep(650)
+   check(device.currentPackageName == instr.targetContext.packageName) {
+    "Expected app foreground for $name, got ${device.currentPackageName}"
+   }
    val bmp=checkNotNull(instr.uiAutomation.takeScreenshot())
    try {
     instr.targetContext.openFileOutput("gallery-$mode-$name.png",0).use {
@@ -108,6 +111,8 @@ class FitnessGalleryOnDeviceTest {
   modal("creator-refresh","29-recursos-creador")
   modal("delete-goal","30-confirmar-eliminar",obj("title" to "Objetivo de prueba"),"objectives")
   modal("confirm-import","31-confirmar-restauracion",obj("profile" to profile))
+  capture("32-rutinas-sin-conexion"){ui.go("routines");ui.library="offline"}
+  capture("33-rutinas-gimnasio"){ui.go("routines");ui.library="gym"}
 
  }
 }

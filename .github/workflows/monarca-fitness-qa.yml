@@ -18,7 +18,8 @@ jobs:
       - name: Contraste y flujo Monarca
         run: |
           bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest \
-            --tests '*HunterAppearanceV43Test' --tests '*MonarchBossChallengeTest'
+            --tests '*HunterAppearanceV43Test' --tests '*MonarchBossChallengeTest' \
+            --tests '*MonarchSinglePlannerIntegrationTest' --tests '*MonarchPlanningRulesTest'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

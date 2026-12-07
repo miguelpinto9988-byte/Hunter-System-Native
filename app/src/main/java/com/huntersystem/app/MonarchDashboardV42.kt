@@ -180,7 +180,7 @@ private fun MonarchMetricCard(ui: NativeUi, metric: MonarchMetric, modifier: Mod
     HPanel(modifier, onClick = { ui.go("stats") }, padding = 13, decor = false) {
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MonarchGlyph(metric.glyph, Modifier.size(23.dp), color = c.accent)
+            FitnessIcon(metric.glyph, Modifier.size(23.dp), tint = c.accent)
             HText(metric.title, size = 13, color = c.muted, maxLines = 2)
         }
         Heading(metric.value, size = 30)
@@ -300,7 +300,7 @@ private data class MonarchShortcut(val title:String, val description:String, val
 private fun MonarchShortcutCard(ui:NativeUi, shortcut:MonarchShortcut, modifier:Modifier) {
     val c = LocalHunter.current
     HPanel(modifier, onClick = { shortcut.action(ui) }, padding = 15, decor = false) {
-        MonarchGlyph(shortcut.glyph, Modifier.size(28.dp), color = c.accent)
+        FitnessIcon(shortcut.glyph, Modifier.size(28.dp), tint = c.accent)
         HText(shortcut.title, size = 17, bold = true, maxLines = 2)
         HText(shortcut.description, size = 13, color = c.muted, maxLines = 2)
     }

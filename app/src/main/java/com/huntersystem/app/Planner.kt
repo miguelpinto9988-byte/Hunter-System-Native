@@ -263,7 +263,29 @@ class Planner(val catalog:Catalog,val rules:Rules){
   return obj("kind" to "mobility","id" to e.id,"label" to e.name,"seconds" to seconds,
    "unit" to "sec","target" to seconds)
  }
- fun steps(day:JSONObject,p:JSONObject):List<JSONObject>{val items=day.a("items").objects();if(items.isEmpty())return emptyList();val out=mutableListOf<JSONObject>();val phase=if(day.b("unifiedPlanning") || items.any{it.b("unifiedPlanning")}) null
+ // Optional preferences narrow a snapshot only. Never grant equipment or erase profile safety flags.
+ private fun optionalRoutineProfile(p:JSONObject,onlyBody:Boolean,allowOpenSpace:Boolean,
+  avoidImpact:Boolean):JSONObject{
+  if(!onlyBody&&!avoidImpact)return p
+  return p.copyJson().apply {
+   if(onlyBody){
+    val materials=p.a("materials46").strings().filter { allowOpenSpace && it=="space" }
+    put("equipment","body").put("dumbbellsAvailable",false)
+     .put("bench",false).put("step",false).put("gymEquipment23",arr(emptyList<String>()))
+     .put("materials46",arr(materials))
+   }
+   if(avoidImpact)put("restrictions",p.o("restrictions").copyJson().put("noImpact",true))
+  }
+ }
+ fun steps(day:JSONObject,p:JSONObject):List<JSONObject>{
+  val renderedProfile=if(day.s("id").startsWith("monarca-routine-"))
+   optionalRoutineProfile(p,day.b("optionalBodyOnly"),
+    day.b("cardioIntervals")||day.b("cardioContinuous"),day.b("optionalImpactLimited"))
+  else p
+  return guidedSteps(day,renderedProfile)
+ }
+ private fun guidedSteps(day:JSONObject,p:JSONObject):List<JSONObject>{
+  val items=day.a("items").objects();if(items.isEmpty())return emptyList();val out=mutableListOf<JSONObject>();val phase=if(day.b("unifiedPlanning") || items.any{it.b("unifiedPlanning")}) null
    else phase(items,p);val sec=phaseSeconds(p)
   val source=day.optJSONObject("sourceSequence")
   val automatic = day.b("autoRoutineExtras") && source==null
@@ -294,18 +316,27 @@ class Planner(val catalog:Catalog,val rules:Rules){
  fun generateRoutineOptions(mode: String, type: String, requestedLevel: Int,
   duration: Int, variation: String, p: JSONObject, logs: JSONObject,
   date: LocalDate = LocalDate.now(), avoidImpact: Boolean = false,
-  onlyBody: Boolean = false, cardioIntervals: Boolean = false, cardioContinuous: Boolean = false): List<JSONObject> {
+  onlyBody: Boolean = false, cardioIntervals: Boolean = false, cardioContinuous: Boolean = false,
+  history: TrainingHistory? = null): List<JSONObject> {
+  if (duration !in setOf(10,15,20,30,45,60) || (mode == "gym" && onlyBody)) return emptyList()
   val category = CategoryMapper.normalize(type) ?: return emptyList()
-  val profile = MonarchProfileAdapter.from(p, date) ?: return emptyList()
+  val specializedCardio = (cardioIntervals || cardioContinuous) && category == Category.CARDIO
+  val effective = optionalRoutineProfile(p,onlyBody,specializedCardio,avoidImpact)
+  if (onlyBody && !effective.b("bodyAvailable",true)) return emptyList()
+  val profile = MonarchProfileAdapter.from(effective, date) ?: return emptyList()
   val routineLevel = RoutineLevel.values().getOrNull(requestedLevel) ?: return emptyList()
-  if (!rules.gate(p).ok) return emptyList()
-  if ((cardioIntervals || cardioContinuous) && category == Category.CARDIO)
-   return guidedCardioRoutines(this, mode, requestedLevel, duration, p, logs, date, avoidImpact, onlyBody, cardioContinuous)
-  val metadata = planningSource(p).verified().filter { row ->
+  if (!rules.gate(effective).ok) return emptyList()
+  val efforts = history?.efforts ?: MonarchLegacyHistory.efforts(logs,catalog)
+  val interruptions = history?.interruptions ?: MonarchLegacyHistory.interruptions(logs,catalog)
+  val adaptation = CategoryEffortPolicy.decide(efforts,date,category,interruptions)
+  if (specializedCardio)
+   return guidedCardioRoutines(this, mode, requestedLevel, duration, effective, date,
+    avoidImpact, onlyBody, cardioContinuous, adaptation)
+  val metadata = planningSource(effective).verified().filter { row ->
    val exercise = catalog.byId[row.id] ?: return@filter false
    (if (mode == "gym") exercise.gym else !exercise.gym) &&
     (!avoidImpact || !exercise.impact && !exercise.power) &&
-    (!onlyBody || row.equipment.isEmpty()) && rules.compatible(exercise, p)
+    (!onlyBody || row.equipment.isEmpty()) && rules.compatible(exercise, effective)
   }
   val source = object : ActivityRepositoryInterface {
    override val revision = "routine"
@@ -320,21 +351,29 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val offers = linkedMapOf<List<String>, JSONObject>()
   val request = RoutineRequest(category, duration, routineLevel, date, "$mode|$variation")
   return RoutineGenerator.generate(request, profile, source,
-   efforts = MonarchLegacyHistory.efforts(logs, catalog),
-   interruptions = MonarchLegacyHistory.interruptions(logs, catalog)) { proposal ->
+   efforts = efforts, interruptions = interruptions) { proposal ->
    val items = proposal.ids.map { id ->
     val exercise = catalog.byId.getValue(id)
-    libraryDose(exercise, p, kind).put("sets", 1)
+    libraryDose(exercise, effective, kind).put("sets", 1)
      .put("unifiedPlanning", true).put("noAutoLoad", true)
    }
    val exercises = proposal.ids.map { catalog.byId.getValue(it) }
-   val result = obj("items" to arr(items), "unifiedPlanning" to true, "autoRoutineExtras" to (kind=="strength"))
-   val estimated = minutes(result, p)
-   if (estimated !in 1..duration) return@generate false
    val key = ProfileSignature.stable("$date|$mode|$type|$requestedLevel|$duration|$variation",
     proposal.ids.joinToString("|"))
-   result.put("id", "monarca-routine-$key")
-   result.put("name", "${groupLabels[type]} · ${listOf("Básico", "Intermedio", "Avanzado")[requestedLevel]}")
+   val result = obj("id" to "monarca-routine-$key", "items" to arr(items),
+    "unifiedPlanning" to true, "autoRoutineExtras" to (kind=="strength"),
+    "optionalBodyOnly" to onlyBody, "optionalImpactLimited" to avoidImpact, "progressCategory" to category.code)
+   // Estimate the same finished proposal and restrictions that the guide will play.
+   val estimated = minutes(result, p)
+   if (estimated !in 1..duration) return@generate false
+   val group = when(category) {
+    Category.UPPER -> "upper"
+    Category.CENTRAL -> "core"
+    Category.LOWER -> "lower"
+    Category.CARDIO -> "cardio"
+    Category.MOBILITY -> "mobility"
+   }
+   result.put("name", "${groupLabels.getValue(group)} · ${listOf("Básico", "Intermedio", "Avanzado")[requestedLevel]}")
    result.put("category", kindLabel(kind)).put("focus3845", type).put("mode3845", mode)
    result.put("level", requestedLevel).put("minutes", estimated).put("availableMinutes", duration)
    result.put("gymOnly23", mode == "gym")

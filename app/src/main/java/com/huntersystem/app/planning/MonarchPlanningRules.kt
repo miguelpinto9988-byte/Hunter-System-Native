@@ -513,16 +513,23 @@ object RoutineGenerator {
         val seed = "${request.date}|${request.category.code}|${request.duration}|${request.level}|" +
             "${request.variation}|${ProfileSignature.of(profile)}"
         val distinct = linkedMapOf<List<String>, RoutineProposal>()
-        for (index in 0 until 36) {
-            if (distinct.size == maxProposals) break
-            val picked = DeterministicSelection.select(pool, count,
-                "$seed|$index",
-                goal, profile.experience, 0, baseLevel = technicalLimit, primaryGoal = profile.primaryGoal)
-            if (picked.isEmpty()) break
-            val ids = picked.map { it.id }
-            val proposal = RoutineProposal(ids, request.duration, "Propuesta opcional con filtros técnicos y materiales.")
-            val combination = ids.sorted()
-            if (combination !in distinct && accept(proposal)) distinct[combination] = proposal
+        // If no full-length option fits, try smaller lists instead of returning no compatible routine.
+        // Prefer the largest feasible list and bound the deterministic search at each size.
+        for (size in min(count, pool.map { it.familyId }.distinct().size) downTo 1) {
+            val tested = mutableSetOf<List<String>>()
+            for (index in 0 until 36) {
+                if (distinct.size == maxProposals) break
+                val picked = DeterministicSelection.select(pool, size,
+                    "$seed|$index",
+                    goal, profile.experience, 0, baseLevel = technicalLimit, primaryGoal = profile.primaryGoal)
+                if (picked.isEmpty()) break
+                val ids = picked.map { it.id }
+                val combination = ids.sorted()
+                if (!tested.add(combination)) continue
+                val proposal = RoutineProposal(ids, request.duration, "Propuesta opcional con filtros técnicos y materiales.")
+                if (accept(proposal)) distinct[combination] = proposal
+            }
+            if (distinct.isNotEmpty()) break
         }
         return distinct.values.toList()
     }

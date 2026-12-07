@@ -134,6 +134,60 @@ class MonarchSinglePlannerIntegrationTest {
 
     }
 
+    @Test fun optionalRoutineUsesSameRecoveryHistoryAsDailyAndGuide() {
+        val store = store()
+        val day = LocalDate.now()
+        val p = store.adjusted()
+        val category = Category.UPPER
+        val repo = MonarchProgressRepository(store)
+        repo.addEffort(day.minusDays(1), category, 9, completed = true)
+        assertEquals(Adaptation.RECOVER_ONE, CategoryEffortPolicy.decide(repo.efforts(),day,category,repo.interruptions()))
+        val before = store.day(day.toString()).toString()
+        val offers = store.planner.generateRoutineOptions("offline","upper",0,30,
+            "recovery",p,store.logs,day,
+            history=TrainingHistory(efforts=repo.efforts(),interruptions=repo.interruptions()))
+        assertTrue("Debe haber alternativas de baja exigencia en el catálogo de prueba", offers.isNotEmpty())
+        val source = MonarchActivitySource(store)
+        for (offer in offers) {
+            val items = offer.a("items").objects()
+            assertEquals(1, items.size)
+            val row = checkNotNull(source.byId(items.single().s("id")))
+            assertEquals(Intensity.LOW,row.intensity)
+            assertEquals(1,row.technicalLevel)
+            assertTrue(repo.canRunOptionalRoutine(day,offer))
+        }
+        assertFalse("No shared recovery signal in the old log",store.logs.has(day.minusDays(1).toString()))
+        assertEquals(before,store.day(day.toString()).toString())
+    }
+
+    @Test fun bodyOnlyOptionalRoutinesNeverGrantEquipmentOrBodyAvailability() {
+        val store = store()
+        val day = LocalDate.now()
+        val p = store.adjusted().copyJson().put("bodyAvailable",true)
+            .put("dumbbellsAvailable",true).put("equipment","db").put("bench",true)
+        val offers = store.planner.generateRoutineOptions("offline","upper",0,10,
+            "solo-corporal",p,store.logs,day,onlyBody=true,avoidImpact=true)
+        assertTrue(offers.isNotEmpty())
+        for (offer in offers) {
+            assertTrue(offer.b("optionalBodyOnly"))
+            assertTrue(offer.b("optionalImpactLimited"))
+            assertEquals(offer.i("minutes"),store.planner.minutes(offer,p))
+            assertTrue(offer.i("minutes") in 1..10)
+            for (step in store.planner.steps(offer,p)) {
+                val id = step.s("id")
+                if (id.isBlank()) continue
+                val exercise=store.catalog.byId.getValue(id)
+                assertTrue(id,exercise.equipmentKeys.isEmpty())
+                assertFalse(id,exercise.impact||exercise.power)
+            }
+        }
+        assertTrue(p.b("dumbbellsAvailable"))
+        assertFalse(p.o("restrictions").b("noImpact"))
+        val disabled = p.copyJson().put("bodyAvailable",false)
+        assertTrue(store.planner.generateRoutineOptions("offline","upper",0,10,
+            "solo-corporal",disabled,store.logs,day,onlyBody=true).isEmpty())
+    }
+
     @Test fun outdoorIntervalsRemainPlayableAndRespondToProfileRestrictions() {
         val store = store()
         val day = LocalDate.now()
@@ -152,6 +206,12 @@ class MonarchSinglePlannerIntegrationTest {
         assertTrue(store.planner.steps(routine, store.adjusted()).any {
             it.s("id") == "jog" && it.s("unit") == "sec"
         })
+        val history = TrainingHistory(efforts = listOf(
+            EffortObservation(day.minusDays(1), Category.CARDIO, 9, completed=true, interrupted=false)))
+        assertTrue(store.planner.generateRoutineOptions("offline", "cardio", 1, 15,
+            "test", store.adjusted(), store.logs, day, cardioIntervals = true, history=history).isEmpty())
+        assertTrue(store.planner.generateRoutineOptions("offline", "cardio", 1, 15,
+            "test", store.adjusted(), store.logs, day, cardioContinuous = true, history=history).isEmpty())
         configured.put("restrictions", obj("noImpact" to true))
         store.saveProfile(configured)
         assertFalse(repo.canRunOptionalRoutine(day, routine))

@@ -66,10 +66,11 @@ check('safeOnly' in routines and 's.rules.reasons(e,p)' in routines,
       "Falta filtro de compatibilidad con lesiones y restricciones.")
 check('s.rules.gate(s.adjusted())' in routines,
       "El generador debe bloquear los perfiles no aptos.")
-check('p.o("restrictions").copyJson().put("noImpact",true)' in routines,
+check('p.o("restrictions").copyJson().put("noImpact",true)' in planner and 'optionalImpactLimited' in planner,
       "Opción sin impacto debe añadir restricción, nunca eliminarla.")
-check('p.put("equipment","body")' in routines and
-      'p.put("gymEquipment23",arr(emptyList<String>()))' in routines,
+check('optionalRoutineProfile(p,onlyBody,specializedCardio,avoidImpact)' in planner and
+      'put("equipment","body").put("dumbbellsAvailable",false)' in planner and
+      '.put("gymEquipment23",arr(emptyList<String>()))' in planner,
       "El filtro sin material debe reducir equipo disponible.")
 check('s.profile?.s("equipment")!="gym"' in routines,
       "Modo gimnasio no debe generar si el perfil no declara gimnasio.")
@@ -85,7 +86,7 @@ check('s.revision.intValue!=requestedRevision' in routines,
       "No se debe incorporar una rutina generada con perfil desactualizado.")
 check('avoidImpact=avoidImpact' in routines and '(!avoidImpact || !exercise.impact && !exercise.power)' in planner,
       "No se aplica el filtro sin saltos ni potencia tras generar.")
-check('rules.compatible(exercise, p)' in planner,
+check('rules.compatible(exercise, effective)' in planner,
       "Es obligatorio revalidar los ejercicios generados.")
 check('rules.compatibleWithMission(e,p,item)' in store,
       "Se perdió la validación al asignar rutinas.")

@@ -12,7 +12,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 
 // Some old assets also supplied equipment labels. Keep the labels with the
@@ -63,7 +62,7 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
     val sequenceFraming = remember(parts) { parts?.map(ExerciseFraming::from).orEmpty() }
     val c=LocalHunter.current
     val guided=onTogglePlayback!=null||thumbnail
-    val frame=if(guided)GuidedSessionFrame else RoundedCornerShape(24.dp)
+    val frame=if(guided)GuidedSessionFrame else RoundedCornerShape(16.dp)
     val storyboard = posters?.takeIf { demo3d == null && clips == null }
     val canPlay=demo3d != null || (storyboard == null &&
         (parts?.any { !it.staticHold } ?: (motion?.staticHold==false)))
@@ -71,7 +70,7 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
     val hasPlaybackControl=onTogglePlayback!=null&&canPlay&&!LocalMonarchMotion.current.reduced
     val controlsWidth=if(hasPlaybackControl)56.dp else 0.dp
     Column(Modifier.fillMaxWidth().clip(frame)
-        .background(Brush.verticalGradient(listOf(c.surface,c.panel)))
+        .background(c.panel)
         .monarchOutline(frame)
         .padding(if(thumbnail)0.dp else if(guided)8.dp else 12.dp),
         verticalArrangement=Arrangement.spacedBy(if(guided)4.dp else 9.dp)){

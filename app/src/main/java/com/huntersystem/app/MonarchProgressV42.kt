@@ -17,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -103,12 +102,12 @@ object MonarchAnalytics {
 private fun MonarchSummaryTile(title:String,value:String,subtitle:String,modifier:Modifier=Modifier){
     val c=LocalHunter.current
     HPanel(modifier,padding=14,decor=false){
-        HunterPngIcon(when {
-            "SESI" in title.uppercase()->"training"
-            "SERIE" in title.uppercase()->"dumbbell"
-            "RACHA" in title.uppercase()->"streak"
-            else->"exercises"
-        },Modifier.size(52.dp),title)
+        FitnessIcon(when {
+            "SESI" in title.uppercase()->"routines"
+            "SERIE" in title.uppercase()->"book"
+            "RACHA" in title.uppercase()->"activity"
+            else->"book"
+        },Modifier.size(25.dp))
         Eyebrow(title.uppercase())
         Heading(value,size=31)
         HText(subtitle,size=12,color=c.muted)
@@ -123,7 +122,7 @@ private fun MonarchProgressTrend(data:MonarchAnalyticsSnapshot,showSets:Boolean)
     val maxValue=max(1,values.maxOrNull()?:1)
     val total=values.sum()
     HPanel(padding=16){
-        HunterPngIcon("progress",Modifier.size(58.dp),"Evolución registrada")
+        FitnessIcon("progress",Modifier.size(26.dp))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
             verticalAlignment=Alignment.CenterVertically){
             Heading(if(showSets)"Series registradas" else "Sesiones completadas",size=22)
@@ -148,9 +147,7 @@ private fun MonarchProgressTrend(data:MonarchAnalyticsSnapshot,showSets:Boolean)
                         Box(Modifier.fillMaxWidth(.72f)
                             .height((4f+animated*86f).dp)
                             .clip(RoundedCornerShape(topStart=7.dp,topEnd=7.dp))
-                            .background(if(value>0)Brush.verticalGradient(
-                                listOf(c.accent,c.secondary.copy(alpha=.55f)))
-                                else Brush.verticalGradient(listOf(c.input,c.input)))
+                            .background(if(value>0)c.accent else c.input)
                             .semantics { contentDescription="${bucket.title}: $value ${if(showSets)"series" else "sesiones"}" })
                     }
                     Spacer(Modifier.height(6.dp))
@@ -175,7 +172,7 @@ private fun MonarchKindDistribution(data:MonarchAnalyticsSnapshot){
     )
     val total=groups.sumOf{it.second}
     HPanel(padding=18){
-        HunterPngIcon("milestone",Modifier.size(57.dp),"Modalidades de entrenamiento")
+        FitnessIcon("activity",Modifier.size(26.dp))
         Heading("Sesiones por modalidad",size=22)
         if(total==0)HText("No hay sesiones completadas clasificadas en este período.",
             size=14,color=c.muted)
@@ -299,7 +296,7 @@ fun MonarchProgressScreen(ui:NativeUi){
     val c=LocalHunter.current
     SceneColumn(ui){
         Eyebrow("CENTRO DE EVOLUCIÓN · MONARCA")
-        HunterPngIcon("achievement",Modifier.size(70.dp),"Centro de evolución")
+        FitnessIcon("progress",Modifier.size(30.dp))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
             verticalAlignment=Alignment.CenterVertically){
             Column {

@@ -33,6 +33,8 @@ internal fun FitnessIcon(key:String,modifier:Modifier,tint:Color=LocalHunter.cur
             "trophy"->"M7 3h10v6a5 5 0 0 1 -10 0zM7 5H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1 -4 4M12 14v5m-4 2h8"
             "back"->"M15 5l-7 7 7 7"
             "close"->"M6 6l12 12M18 6L6 18"
+            "progress"->"M3 3v18h18M7 16v-4m5 4V8m5 8V5"
+            "activity"->"M2 12h5l3-7 4 14 3-7h5"
             "warning"->"M12 3l10 17H2z M12 9v4m0 3v.2"
             else->"M9 5l7 7-7 7"
         }
