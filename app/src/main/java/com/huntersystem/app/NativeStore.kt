@@ -109,7 +109,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   val log=logs.optJSONObject(date)
   val guided=state.o("guidedSessions")
   val cursor=guided.optJSONObject(date)
-  if(log!=null||cursor!=null) {
+  if(log!=null||cursor!=null||old.a("tasks").objects().any{it.b("done")}) {
    val snapshots=state.a("replannedProfileSessions")
    snapshots.put(obj("date" to date,"oldDay" to old.copyJson(),"log" to log?.copyJson(),"guide" to cursor?.copyJson()))
    state.put("replannedProfileSessions",snapshots)
@@ -324,7 +324,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
  fun fraction(l:JSONObject?):Double{if(l==null)return 0.0;val tasks=l.a("missionTasks").objects();val items=l.a("items").objects();val total=tasks.size+items.size;if(total==0)return 0.0;return (tasks.count{it.b("done")}.toDouble()+items.sumOf{x->if(x.b("archived")||x.s("progressStatus")=="SKIPPED")0.0 else if(MonarchLegacyHistory.completed(x))1.0 else min(1.0,x.a("actual").objects().count{it.b("done")}.toDouble()/max(1,x.i("sets")))} )/total}
  fun stats():JSONObject{val entries=logs.entries().filter{it.first<=today()}.mapNotNull{(d,l)->(l as? JSONObject)?.let{d to it}};val completed=entries.filter{it.second.b("complete")&&
    it.second.a("items").objects().any(MonarchLegacyHistory::completed)};var series=0;var reps=0.0;var seconds=0.0;var volume=0.0;var exercises=0
-  for((_,l)in entries)for(x in l.a("items").objects()){val e=catalog.byId[x.s("id")]?:continue;var count=0;for(a in x.a("actual").objects())if(a.b("done")){series++;count++;val n=a.n("value")*(if(e.sides&&(x.s("side").isBlank()||x.s("side")=="both"))2 else 1);if(x.s("unit",e.unit)=="sec")seconds+=n else{reps+=n;volume+=n*a.n("kg")}};if(count>0)exercises++}
+  for(l in entries.map{it.second}+replannedSessionLogs())for(x in l.a("items").objects()){val e=catalog.byId[x.s("id")]?:continue;var count=0;for(a in x.a("actual").objects())if(a.b("done")){series++;count++;val n=a.n("value")*(if(e.sides&&(x.s("side").isBlank()||x.s("side")=="both"))2 else 1);if(x.s("unit",e.unit)=="sec")seconds+=n else{reps+=n;volume+=n*a.n("kg")}};if(count>0)exercises++}
   val dates=completed.map{it.first}.toSet();var cursor=if(today() in dates)today() else plus(today(),-1);var streak=0;while(cursor in dates){streak++;cursor=plus(cursor,-1)};val xp=entries.sumOf{(_,l)->floor(fraction(l)*when(l.s("kind")){"strength","mixed"->100;"cardio"->70;"recovery"->40;else->20}).toInt()};return obj("days" to completed.size,"series" to series,"reps" to reps,"seconds" to seconds,"volume" to volume,"exerciseCount" to exercises,"streak" to streak,"xp" to xp,"level" to 1+xp/300)
  }
  fun addGoal(title:String,repeat:String){require(title.isNotBlank());val goals=state.a("goals");goals.put(obj("id" to "goal-"+System.currentTimeMillis(),"title" to title.take(200),"text" to title.take(200),"repeat" to repeat,"dates" to JSONArray()));state.put("goals",goals);save()}
