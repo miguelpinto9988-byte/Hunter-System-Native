@@ -24,7 +24,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2]
+        # Match the full pre-release coverage while keeping emulator sessions shorter.
+        shard: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,7 +69,7 @@ jobs:
           python3 tools/monarca3d/check_no_up_next_art.py app/build/outputs/apk/debug/app-debug.apk
       - name: Abrir una demostración 3D en la ficha real, en modo avión
         env:
-          MONARCA_QA_SHARD_COUNT: "3"
+          MONARCA_QA_SHARD_COUNT: "6"
           MONARCA_QA_SHARD_INDEX: ${{ matrix.shard }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
