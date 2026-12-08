@@ -416,6 +416,11 @@ class MonarcaDemoOnDeviceTest {
     }
 
     @Test
+    fun curlClearanceCandidateFigureEightGripRendersOffline() {
+        assertDemoRenders("new46-figureeight", expectedAngle = 1, narrowStage = true, requireCatalogFinish = true, requireGym = true, requireFigureEightGrip = true)
+    }
+
+    @Test
     fun curlClearanceCandidateHipContact01RendersOffline() {
         assertDemoRenders("gym-thrust-bb23", narrowStage = true, requireCatalogFinish = true, requireGym = true, requireHipBarContact = true)
     }
@@ -4731,6 +4736,7 @@ class MonarcaDemoOnDeviceTest {
         requireLoopWindow: Boolean = false, requireWideFrame: Boolean = false,
         requireFrontOblique: Boolean = false, requirePortraitFit: Boolean = false,
         requireHipBarContact: Boolean = false,
+        requireFigureEightGrip: Boolean = false,
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
@@ -4799,6 +4805,7 @@ class MonarcaDemoOnDeviceTest {
                                     (!${requireWideFrame} || document.documentElement.dataset.gymWideFraming === "true") &&
                                     (!${requireFrontOblique} || document.documentElement.dataset.frontOblique === "on") &&
                                     (!${requirePortraitFit} || document.documentElement.dataset.portraitFit === "on") &&
+                                    (!${requireFigureEightGrip} || document.documentElement.dataset.figureEightGrip === "on") &&
                                     (!${requireHipBarContact} || document.documentElement.dataset.hipBarContact === "on") &&
                                     (!${requireGym} || (document.documentElement.dataset.gymBackdrop === "on" &&
                                       Number(document.documentElement.dataset.gymClearance) > 1 &&
