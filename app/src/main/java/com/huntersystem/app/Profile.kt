@@ -3,6 +3,7 @@ package com.huntersystem.app
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -206,7 +207,7 @@ internal class ProfileRegistration(private val ui:NativeUi) {
 @Composable
 fun ProfileScreen(ui:NativeUi) {
  val session=remember(ui) { ProfileRegistration(ui) }
- var supplementary by remember { mutableStateOf<String?>(null) }
+ var supplementary by rememberSaveable { mutableStateOf<String?>(null) }
  ComposeHunterProfile(ui,session,supplementary!=null){ supplementary=it }
  supplementary?.let { mode -> ProfileSupplement(ui,session,mode){supplementary=null} }
 }

@@ -32,6 +32,7 @@ import java.io.ByteArrayOutputStream
 
 class MainActivity:ComponentActivity(){
  private var ui:NativeUi?=null
+ private var pendingWindows:Bundle?=null
  private val createBackup=registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->if(uri!=null)lifecycleScope.launch{runCatching{withContext(Dispatchers.IO){contentResolver.openOutputStream(uri,"wt")!!.use{it.write(ui!!.store.export().toByteArray())}}}.onSuccess{toast("Copia guardada")}.onFailure{toast("No se pudo exportar: ${it.message}")}}}
  private val openBackup=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)lifecycleScope.launch{runCatching{withContext(Dispatchers.IO){contentResolver.openInputStream(uri)!!.use{JSONObject(readBounded(it,40*1024*1024).toString(Charsets.UTF_8))}.let{ui!!.store.validateBackup(it)}}}.onSuccess{ui?.open("confirm-import",it)}.onFailure{toast("No se pudo leer la copia: ${it.message}")}}}
  private val pickAvatar=registerForActivityResult(ActivityResultContracts.GetContent()){uri->if(uri!=null)lifecycleScope.launch{runCatching{withContext(Dispatchers.IO){val bytes=contentResolver.openInputStream(uri)!!.use{readBounded(it,20*1024*1024)};val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds);require(bounds.outWidth>0&&bounds.outHeight>0);val sample=BitmapFactory.Options().apply{inSampleSize=(maxOf(bounds.outWidth,bounds.outHeight)/1024).coerceAtLeast(1)};val bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.size,sample)?:error("Imagen inválida");val scale=512f/maxOf(bitmap.width,bitmap.height);val result=if(scale<1)Bitmap.createScaledBitmap(bitmap,(bitmap.width*scale).toInt(),(bitmap.height*scale).toInt(),true) else bitmap;val out=ByteArrayOutputStream();result.compress(Bitmap.CompressFormat.PNG,100,out);if(result!==bitmap)result.recycle();bitmap.recycle();"data:image/png;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP)}}.onSuccess{ui?.pendingAvatar=it}.onFailure{toast("No se pudo abrir la imagen")}}}
@@ -39,6 +40,7 @@ class MainActivity:ComponentActivity(){
  private fun toast(message:String){Toast.makeText(this,message,Toast.LENGTH_LONG).show()}
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
+  pendingWindows=savedInstanceState?.getBundle(NativeNavigationSnapshot.KEY)
   setContent{var repository by remember{mutableStateOf<NativeStore?>(null)};var error by remember{mutableStateOf<String?>(null)};
   var slowLoading by remember{mutableStateOf(false)}
   LaunchedEffect(Unit) {
@@ -48,7 +50,7 @@ class MainActivity:ComponentActivity(){
       slowLoading=true
     }
   }
-  LaunchedEffect(Unit){try{val s=withContext(Dispatchers.IO){Log.i("HunterStartup","Opening local catalog and saved state");HunterRepository.get(this@MainActivity).also{Log.i("HunterStartup","Catalog opened; saved state present: "+(it.profile!=null));if(it.readError==null)it.refreshWeek()}};Log.i("HunterStartup","Repository prepared");val controller=NativeUi(s);controller.message={toast(it)};controller.export={createBackup.launch("Hunter-System-Backup-${today()}.json")};controller.import={openBackup.launch(arrayOf("application/json","text/plain","application/octet-stream"))};controller.chooseAvatar={pickAvatar.launch("image/*")};controller.requestNotifications={if(android.os.Build.VERSION.SDK_INT>=33)notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)};controller.openUrl={url->runCatching{val uri=Uri.parse(url);require(uri.scheme=="https");startActivity(Intent(Intent.ACTION_VIEW,uri))}.onFailure{toast("No se pudo abrir el enlace")}};savedInstanceState?.getString("tab")?.let{if(it=="profile")controller.openProfile() else if(it in MonarchNavigation.routes&&s.profile!=null)controller.tab=it};savedInstanceState?.getString("library")?.let{if(s.profile!=null)controller.library=it};savedInstanceState?.getString("top")?.let{controller.top=it};if(savedInstanceState?.getBoolean("profileOpen")==true)controller.openProfile();ui=controller;repository=s;error=null;Log.i("HunterStartup","Controller attached");if(intent?.action==HunterAlarms.OPEN)controller.open("reminders");if(s.readError==null)HunterAlarms.sync(s);if(s.readError==null)CreatorFeedNative.schedule(this@MainActivity,s.state.b("creatorAuto",true)) }catch(e:CancellationException){throw e}catch(e:Exception){Log.e("HunterStartup","Startup failed",e);error=e.message?:"No se pudo abrir Hunter System"}}
+  LaunchedEffect(Unit){try{val s=withContext(Dispatchers.IO){Log.i("HunterStartup","Opening local catalog and saved state");HunterRepository.get(this@MainActivity).also{Log.i("HunterStartup","Catalog opened; saved state present: "+(it.profile!=null));if(it.readError==null)it.refreshWeek()}};Log.i("HunterStartup","Repository prepared");val controller=NativeUi(s);controller.message={toast(it)};controller.export={createBackup.launch("Hunter-System-Backup-${today()}.json")};controller.import={openBackup.launch(arrayOf("application/json","text/plain","application/octet-stream"))};controller.chooseAvatar={pickAvatar.launch("image/*")};controller.requestNotifications={if(android.os.Build.VERSION.SDK_INT>=33)notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)};controller.openUrl={url->runCatching{val uri=Uri.parse(url);require(uri.scheme=="https");startActivity(Intent(Intent.ACTION_VIEW,uri))}.onFailure{toast("No se pudo abrir el enlace")}};val snapshot=pendingWindows;if(snapshot!=null){NativeNavigationSnapshot.restore(controller,snapshot)}else{savedInstanceState?.getString("tab")?.let{if(it=="profile")controller.openProfile() else if(it in MonarchNavigation.routes&&s.profile!=null)controller.tab=it};savedInstanceState?.getString("library")?.let{if(s.profile!=null)controller.library=it};savedInstanceState?.getString("top")?.let{controller.top=it};if(savedInstanceState?.getBoolean("profileOpen")==true)controller.openProfile();};pendingWindows=null;ui=controller;repository=s;error=null;Log.i("HunterStartup","Controller attached");if(savedInstanceState==null&&intent?.action==HunterAlarms.OPEN)controller.open("reminders");if(s.readError==null)HunterAlarms.sync(s);if(s.readError==null)CreatorFeedNative.schedule(this@MainActivity,s.state.b("creatorAuto",true)) }catch(e:CancellationException){throw e}catch(e:Exception){Log.e("HunterStartup","Startup failed",e);error=e.message?:"No se pudo abrir Hunter System"}}
  val s=repository;MonarchMotionProvider { if(s!=null){HunterTheme(s){FitnessSystemBars();HunterRoot(ui!!)}}else Box(Modifier.fillMaxSize()){
      MonarchBootScreen(error, animate=!slowLoading && error==null){recreate()}
      if(error==null) Text(
@@ -73,7 +75,11 @@ class MainActivity:ComponentActivity(){
  }
  override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);if(intent.action==HunterAlarms.OPEN)ui?.open("reminders")}
  override fun onResume(){super.onResume();ui?.let{if(it.store.readError==null)runCatching{HunterAlarms.sync(it.store)}}}
- override fun onSaveInstanceState(outState:Bundle){ui?.let{outState.putString("tab",it.tab);outState.putString("library",it.library);outState.putString("top",it.top);outState.putBoolean("profileOpen",it.profileEditorOpen)};super.onSaveInstanceState(outState)}
+ override fun onSaveInstanceState(outState:Bundle){
+  val captured=ui?.let(NativeNavigationSnapshot::capture)?:pendingWindows
+  captured?.let{outState.putBundle(NativeNavigationSnapshot.KEY,it)}
+  super.onSaveInstanceState(outState)
+ }
 }
 @Composable
 fun HunterRoot(ui:NativeUi){
