@@ -1,6 +1,15 @@
 package com.huntersystem.app
 
 import android.graphics.BitmapFactory
+import android.graphics.Rect
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import kotlinx.coroutines.delay
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -73,6 +82,34 @@ private class ProfilePalette(val dark:Boolean) {
     val onAccent=colors.onAccent
 }
 private val LocalProfilePalette=staticCompositionLocalOf{ProfilePalette(false)}
+private val LocalProfileFieldScroll = staticCompositionLocalOf<ScrollState?> { null }
+
+@Composable
+private fun profileFieldVisibility(): Modifier {
+    val scroll = LocalProfileFieldScroll.current ?: return Modifier
+    val view = LocalView.current
+    val margin = with(LocalDensity.current) { 12.dp.toPx() }
+    var focused by remember { mutableStateOf(false) }
+    val placement = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    LaunchedEffect(focused, scroll, view) {
+        if (!focused) return@LaunchedEffect
+        val density = view.resources.displayMetrics.density
+        val location = IntArray(2)
+        repeat(16) {
+            delay(110)
+            val coordinates = placement[0]?.takeIf { it.isAttached } ?: return@repeat
+            val visible = Rect().also(view::getWindowVisibleDisplayFrame)
+            if (view.height - visible.height() < (80 * density)) return@repeat
+            view.getLocationOnScreen(location)
+            val fieldBottom = location[1] + coordinates.positionInRoot().y + coordinates.size.height
+            val overlap = fieldBottom + margin - visible.bottom
+            if (overlap > 1f) scroll.scrollBy(overlap)
+        }
+    }
+    return Modifier
+        .onGloballyPositioned { placement[0] = it }
+        .onFocusChanged { focused = it.hasFocus }
+}
 
 @Composable
 internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistration,
@@ -128,8 +165,10 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
             Column(Modifier.fillMaxSize().padding(start = left, end = right, top = top, bottom = bottom)
                 .clip(cut).background(palette.bottom).border(1.dp,palette.line,cut)) {
                 key(step) {
+                    val fieldsScroll = rememberScrollState()
+                    CompositionLocalProvider(LocalProfileFieldScroll provides fieldsScroll) {
                     // Only the scrollable fields avoid the keyboard; the art, panel and footer retain their layout.
-                    Column(Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(8.dp),
+                    Column(Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(fieldsScroll).padding(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ProfileHeader(step, titleSize)
                         when (step) {
@@ -148,6 +187,7 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
                             }
                         }
                         if (issue.isNotBlank()) Text(issue, color = if (palette.dark) Color(0xFFFFB7C0) else Color(0xFF972143))
+                    }
                     }
                 }
                 HorizontalDivider(color = palette.line)
@@ -322,7 +362,7 @@ private fun ProfilePicker(title: String, options: List<Pair<String, String>>, va
 private fun ProfileInput(label: String, placeholder: String, value: String, keyboard: KeyboardType = KeyboardType.Text,
     multiline: Boolean = false, change: (String) -> Unit) {
     val p = LocalProfilePalette.current
-    OutlinedTextField(value, change, Modifier.fillMaxWidth(), label = { Text(label, fontSize = 12.sp) },
+    OutlinedTextField(value, change, Modifier.fillMaxWidth().then(profileFieldVisibility()), label = { Text(label, fontSize = 12.sp) },
         placeholder = { Text(placeholder, fontSize = 12.sp) },
         textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
         singleLine = !multiline, minLines = if (multiline) 2 else 1,
@@ -346,7 +386,7 @@ private fun ProfileIdentityField(label: String, placeholder: String, icon: Strin
                     if (required) Text("*", color = if (p.dark) Color(0xFFFF98A8) else Color(0xFFAC3045), fontSize = 13.sp)
                 }
                 val shape = RoundedCornerShape(6.dp)
-                BasicTextField(value, change, Modifier.fillMaxWidth().semantics { contentDescription = label },
+                BasicTextField(value, change, Modifier.fillMaxWidth().then(profileFieldVisibility()).semantics { contentDescription = label },
                     singleLine = true, textStyle = TextStyle(color = p.ink, fontSize = 13.sp),
                     keyboardOptions = KeyboardOptions(keyboardType = keyboard), cursorBrush = SolidColor(p.highlight),
                     decorationBox = { editor ->
