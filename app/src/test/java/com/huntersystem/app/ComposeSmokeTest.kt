@@ -156,6 +156,20 @@ class ComposeSmokeTest {
   }
   compose.onNodeWithText("Bienvenido, Alex").assertExists()
  }
+ @Test(timeout=120000) fun missionScreenShowsExactMainCountAndEveryRow() {
+  compose.runOnIdle{ui.go("plan")}
+  for(count in 5..7){
+   val day=compose.runOnIdle{
+    store.saveProfile(store.profile!!.copyJson().put("trainingMode","challenges").put("minutes",30)
+     .put("dailyMissions",count).put("routineExerciseCount",2).put("weeklyCategories",arr(List(7){0})))
+    store.day(today())
+   }
+   compose.onNodeWithText("$count ejercicios principales",substring=true).assertExists()
+   day.a("items").objects().filterNot{it.b("cardioExtra")}.forEach{
+    compose.onAllNodesWithText(store.catalog.byId.getValue(it.s("id")).name).onFirst().assertExists()
+   }
+  }
+ }
  @Test(timeout=120000) fun generatedRoutineShowsAllSevenRowsAndEmitsExactSelection() {
   compose.runOnIdle {
    store.saveProfile(store.profile!!.copyJson().put("minutes",30).put("routineExerciseCount",5))
