@@ -1,3 +1,23 @@
+// Cut only exact clips to measured phase pairs; interpolate the new boundary samples.
+const exactLoopWindows={"piloto-561-7612e2b7b4d1.json":["Hip thrust en máquina Smith",27,261],"piloto-562-d5e0c653233c.json":["Hip thrust en máquina Smith · pausa de dos segundos",27,353],"piloto-563-211eb47a9e5c.json":["Hip thrust en máquina Smith · retorno de tres segundos",26,337],"piloto-613-cea981d4b92b.json":["Subida continua en escaladora de peldaños",21,194],"piloto-614-b7403b46bc4f.json":["Subida continua en escaladora de peldaños · pausa de dos segundos",29,314],"piloto-615-26405f0c8390.json":["Subida continua en escaladora de peldaños · retorno de tres segundos",59,361]};
+function cropEquivalentLoop(clip,beginIndex,endIndex){
+  const begin=beginIndex/60,end=endIndex/60;
+  const tracks=clip.tracks.map(tr=>{
+    const n=tr.getValueSize();
+    if(!Number.isInteger(n) || n<=0)throw new Error('Pista inválida');
+    const evaluator=tr.createInterpolant();
+    const ts=[0], vs=[...evaluator.evaluate(begin)];
+    for(let j=0;j<tr.times.length;j++){
+      const t=tr.times[j];
+      if(t<=begin+1e-6||t>=end-1e-6)continue;
+      ts.push(t-begin);vs.push(...tr.values.subarray(j*n,(j+1)*n));
+    }
+    ts.push(end-begin);vs.push(...evaluator.evaluate(end));
+    return new tr.constructor(tr.name,ts,vs,tr.getInterpolation());
+  });
+  return new THREE.AnimationClip(clip.name,end-begin,tracks,clip.blendMode);
+}
+
 function bakePullThroughGrip(model, source){
   const lookup=name=>model.getObjectByName(name);
   const handle=lookup('Polea_·_empuñadura');
@@ -52,11 +72,17 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-function addCatalogGym(stage,bounds,finishedLook) {
+function addCatalogGym(stage,bounds,finishedLook,framingRadius) {
   const room = new THREE.Group();
   // Keep all backdrop equipment outside the model's own swept framing bounds.
   const farthest=Math.max(Math.abs(bounds.min.x),Math.abs(bounds.min.z),Math.abs(bounds.max.x),Math.abs(bounds.max.z));
-  const setback=Math.max(0,farthest-2.65);
+  const center=bounds.getCenter(new THREE.Vector3());
+  const cameraReach=framingRadius+Math.max(Math.abs(center.x),Math.abs(center.z));
+  const baselineSetback=Math.max(0,farthest-2.65);
+  // Extra room only for wide views: put the nearest decorative station behind the preset camera.
+  const setback=cameraReach>8.5+baselineSetback?Math.max(baselineSetback,cameraReach+0.7-5.6):baselineSetback;
+  document.documentElement.dataset.gymWideFraming=String(setback>baselineSetback);
+
   const shiftWall=(g,i)=>{g.rotation.y=i*Math.PI/2;g.position.set(-Math.sin(g.rotation.y)*setback,0,-Math.cos(g.rotation.y)*setback);};
   const span=23+2*setback;
   const mat = color => new THREE.MeshStandardMaterial({color, roughness:.84});
@@ -573,6 +599,11 @@ async function initialize(){
   clip=gltf.animations.find(a=>a.name===clipName);
   if(!clip)throw new Error('El clip no coincide');
   model=gltf.scene;
+  const loopWindow=exactLoopWindows[filename];
+  if(!oneShot&&loopWindow?.[0]===clip.name){
+    clip=cropEquivalentLoop(clip,loopWindow[1],loopWindow[2]);
+    document.documentElement.dataset.loopWindow='on';
+  }
   const exactPullGrip={'piloto-553-d13da12101bc.json':'Extensión de cadera entre piernas en polea','piloto-554-69d84a80f5f3.json':'Extensión de cadera entre piernas en polea · pausa de dos segundos','piloto-555-36f6c4c8a60b.json':'Extensión de cadera entre piernas en polea · retorno de tres segundos'};
   if(exactPullGrip[filename]===clip.name){
     clip=bakePullThroughGrip(model,clip);
@@ -665,7 +696,6 @@ async function initialize(){
     model.updateMatrixWorld(true);bounds.union(new THREE.Box3().setFromObject(model,oneShot||exactFullFrame));
   }
   if(bounds.isEmpty())throw new Error('Modelo sin malla');
-  addCatalogGym(stage,bounds,finishedLook);
   renderer.setClearColor(0x26333e);
   action.time=0;mixer.update(0);
   model.scale.x=config.mirror?-1:1;
@@ -681,6 +711,7 @@ async function initialize(){
   if (exactChairSquat) { radius *= 1.20; origin.y += .06; } // Keep head, chair and both shoes within the first view.
   if (oneShot) radius *= 1.13;
   if (exactHighReach) radius *= 1.09; // Preserve a margin over the dumbbells at full reach.
+  addCatalogGym(stage,bounds,finishedLook,radius);
   controls.minDistance=(handsCloseup || pelvisCloseup || wristCloseup || wristDeviationCloseup || detailId || footFocus)?.38:radius*.42;controls.maxDistance=radius*3.0;steer(config.angle);
   const profile=finishedLook&&Object.hasOwn(gripProfiles,filename)&&Object.hasOwn(gripProfiles[filename],clipName)?gripProfiles[filename][clipName]:null;
   const finishGrip=profile?calibratedGrip(model,profile):null;

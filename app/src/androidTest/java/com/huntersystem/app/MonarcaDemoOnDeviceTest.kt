@@ -211,6 +211,51 @@ class MonarcaDemoOnDeviceTest {
     }
 
     @Test
+    fun curlClearanceCandidateStage01RendersOffline() {
+        assertDemoRenders("gym-stepmill30", narrowStage = true, requireGym = true, requireLoopWindow = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStage02RendersOffline() {
+        assertDemoRenders("gym-stepmill30-hold30", narrowStage = true, requireGym = true, requireLoopWindow = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStage03RendersOffline() {
+        assertDemoRenders("gym-stepmill30-ecc30", narrowStage = true, requireGym = true, requireLoopWindow = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStage04RendersOffline() {
+        assertDemoRenders("gym-smiththrust30", narrowStage = true, requireGym = true, requireLoopWindow = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStage05RendersOffline() {
+        assertDemoRenders("gym-smiththrust30-hold30", narrowStage = true, requireGym = true, requireLoopWindow = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStage06RendersOffline() {
+        assertDemoRenders("gym-smiththrust30-ecc30", narrowStage = true, requireGym = true, requireLoopWindow = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStage07RendersOffline() {
+        assertDemoRenders("new46-shuttle", narrowStage = true, requireGym = true, requireWideFrame = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStage08RendersOffline() {
+        assertDemoRenders("new46-tdrill", narrowStage = true, requireGym = true, requireWideFrame = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStage09RendersOffline() {
+        assertDemoRenders("new46-sprintbrake", narrowStage = true, requireGym = true, requireWideFrame = true)
+    }
+
+    @Test
     fun catalogFinishSquatRendersOffline() {
         assertDemoRenders("squat", requireCatalogFinish = true)
     }
@@ -4478,6 +4523,7 @@ class MonarcaDemoOnDeviceTest {
         requireCatalogFinish: Boolean = false, requireGripFinish: Boolean = false,
         requireCurlClearance: Boolean = false, requireLegClearance: Boolean = false, requireGym: Boolean = false,
         requirePullGrip: Boolean = false, requireFullFrame: Boolean = false,
+        requireLoopWindow: Boolean = false, requireWideFrame: Boolean = false,
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
@@ -4542,6 +4588,8 @@ class MonarcaDemoOnDeviceTest {
                                     (!${requireLegClearance} || document.documentElement.dataset.legClearance === "on") &&
                                     (!${requirePullGrip} || document.documentElement.dataset.pullGripContinuity === "on") &&
                                     (!${requireFullFrame} || document.documentElement.dataset.fullFrame === "on") &&
+                                    (!${requireLoopWindow} || document.documentElement.dataset.loopWindow === "on") &&
+                                    (!${requireWideFrame} || document.documentElement.dataset.gymWideFraming === "true") &&
                                     (!${requireGym} || (document.documentElement.dataset.gymBackdrop === "on" &&
                                       Number(document.documentElement.dataset.gymClearance) > 1 &&
                                       Number(document.documentElement.dataset.gymDrawMeshes) < 25)) &&
