@@ -156,6 +156,34 @@ class ComposeSmokeTest {
   }
   compose.onNodeWithText("Bienvenido, Alex").assertExists()
  }
+ @Test(timeout=120000) fun generatedRoutineShowsAllSevenRowsAndEmitsExactSelection() {
+  compose.runOnIdle {
+   store.saveProfile(store.profile!!.copyJson().put("minutes",30).put("routineExerciseCount",5))
+   ui.go("routines")
+   ui.library="offline"
+  }
+  val scroll=compose.onNode(hasScrollAction())
+  fun reveal(text:String) {
+   scroll.performScrollToNode(hasText(text))
+   compose.onNodeWithText(text).assertExists()
+  }
+  reveal("◇  Tren superior")
+  compose.onNodeWithText("◇  Tren superior").performClick()
+  for(count in 5..7){
+   reveal("$count ejercicios")
+   compose.onNodeWithText("$count ejercicios").performClick()
+   reveal("✦  GENERAR RUTINAS COMPATIBLES")
+   compose.onNodeWithText("✦  GENERAR RUTINAS COMPATIBLES").performClick()
+   compose.waitUntil(15000) {
+    compose.onAllNodesWithText("con $count ejercicios principales.",substring=true).fetchSemanticsNodes().isNotEmpty()
+   }
+   val routine=compose.runOnIdle{ui.generated.getValue("offline").first()}
+   val end=routine.a("items").objects().last()
+   val name=store.catalog.byId.getValue(end.s("id")).name
+   scroll.performScrollToNode(hasText("$count. $name"))
+   compose.onAllNodesWithText("$count. $name").onFirst().assertExists()
+  }
+ }
  @Test(timeout=90000) fun generatedRoutineAssignmentPreservesDisplayedItems(){
   // El diseño Monarca 42 cambió la selección visual; ejercitamos el generador real y la asignación.
   lateinit var displayed:JSONObject

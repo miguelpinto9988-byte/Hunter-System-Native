@@ -202,6 +202,10 @@ fun MonarchMissionContent(ui:NativeUi,date:String) {
             if(date<today())HNotice("Historial de solo lectura. Los días anteriores no pueden modificarse.")
             if(log?.b("complete")==true)HNotice("✓ Misión completada y guardada.")
             if(log?.b("pain")==true)HNotice("Sesión detenida por molestias. Consulta tu perfil antes de entrenar.")
+            val extras=items.count{it.b("cardioExtra")}
+            if(items.isNotEmpty())HText("${items.size-extras} ejercicios principales"+
+                if(extras>0)" · $extras de cardio extra" else "",size=14,color=c.muted)
+            day.s("mainCountNote").takeIf{it.isNotBlank()}?.let{HNotice(it)}
             day.s("blocked381").takeIf{it.isNotBlank()}?.let{HNotice(it)}
             val adapted=items.firstOrNull{it.optJSONObject("groupAdaptation")!=null}
             adapted?.o("groupAdaptation")?.let{a->

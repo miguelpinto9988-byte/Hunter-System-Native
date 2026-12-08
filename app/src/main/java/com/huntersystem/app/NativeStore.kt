@@ -165,6 +165,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   if(reuseTodayPin && old!=null && date==today() && old.s("kind")==kind && old.s("progressCategory")==category?.code &&
    old.s("progressSettingsHash").isNotBlank() &&
    old.s("progressSettingsHash")==result.s("progressSettingsHash") &&
+   old.s("mainCountNote")==result.s("mainCountNote") &&
    old.a("items").objects().map{it.s("id")}==result.a("items").objects().map{it.s("id")})
    return old.copyJson().put("progressCatalogHash",result.s("progressCatalogHash"))
     .put("autoRoutineExtras",result.b("autoRoutineExtras"))
@@ -185,7 +186,8 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
    "progressSettingsHash" to result.s("progressSettingsHash"),
    "progressCatalogHash" to result.s("progressCatalogHash"),
    "progressEquivalentFrom" to result.o("progressEquivalentFrom"),
-   "planningNote" to result.s("planningNote","Plan local conservador."))
+   "planningNote" to result.s("planningNote","Plan local conservador."),
+   "mainCountNote" to result.s("mainCountNote"))
  }
  private fun removeRetiredItems(day:JSONObject):JSONObject {
   if(activeLog(logs.optJSONObject(day.s("date"))))return day
@@ -194,7 +196,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   if(available.size==items.size)return day
   return day.copyJson().put("items",arr(available)).apply{remove("sourceSequence")}
  }
- fun refreshWeek(replanToday:Boolean=false){if(profile==null||readError!=null)return;val monday=LocalDate.now().minusDays((LocalDate.now().dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var c=cycles.objects().firstOrNull{it.s("start")==monday};if(c==null){c=obj("index" to cycles.length()+1,"start" to monday,"days" to JSONArray(),"reviews" to JSONArray());cycles.put(c);state.put("cycles",cycles)};val q=adjusted();val key="monarca-planner-v2|hunter-performance-intervals|"+ExerciseUnitRevision.REVISION+"|"+planner.profileKey(q)+"|"+today()+"|"+hash(logs.toString()).toString(36)+"|"+MonarchProgressRepository(this).planningRevisionKey();if(c.s("nativeKey")==key&&!replanToday)return
+ fun refreshWeek(replanToday:Boolean=false){if(profile==null||readError!=null)return;val monday=LocalDate.now().minusDays((LocalDate.now().dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var c=cycles.objects().firstOrNull{it.s("start")==monday};if(c==null){c=obj("index" to cycles.length()+1,"start" to monday,"days" to JSONArray(),"reviews" to JSONArray());cycles.put(c);state.put("cycles",cycles)};val q=adjusted();val key="monarca-planner-v2|hunter-performance-intervals|main-count-v1|"+ExerciseUnitRevision.REVISION+"|"+planner.profileKey(q)+"|"+today()+"|"+hash(logs.toString()).toString(36)+"|"+MonarchProgressRepository(this).planningRevisionKey();if(c.s("nativeKey")==key&&!replanToday)return
   if(c.a("reviews").objects().lastOrNull()?.s("action")=="pausar")return
   val days=c.a("days").objects().associateBy{it.s("date")};val planned=allDays().filter{it.s("date")>=today()&&locked(it)&&!(replanToday&&it.s("date")==today())}.flatMap{d->d.a("items").objects().mapNotNull{x->catalog.byId[x.s("id")]?.let{PlanRow(d.s("date"),it.oldFamily,it.group,it.pattern,x.i("sets").coerceAtMost(6))}}}.toMutableList();val used=mutableSetOf<String>();val newDays=(0L..6L).map{offset->val date=plus(monday,offset);val old=days[date];val d=when{
    old==null->makeDay(date,planned,used)

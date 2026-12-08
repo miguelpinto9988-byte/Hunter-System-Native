@@ -481,8 +481,8 @@ object DailyMissionPlanner {
 
 }
 data class RoutineRequest(val category: Category, val duration: Int, val level: RoutineLevel,
-                          val date: LocalDate, val variation: String) {
-    init { require(duration in setOf(10, 15, 20, 30, 45, 60)) }
+                          val date: LocalDate, val variation: String, val requestedCount: Int? = null) {
+    init { require(duration in setOf(10, 15, 20, 30, 45, 60)); require(requestedCount == null || requestedCount in 1..7) }
 }
 data class RoutineProposal(val ids: List<String>, val duration: Int, val explanation: String)
 object RoutineGenerator {
@@ -495,7 +495,8 @@ object RoutineGenerator {
         val adaptation = CategoryEffortPolicy.decide(efforts, request.date, request.category, interruptions)
         val count = when {
             adaptation == Adaptation.RECOVER_ONE -> 1
-            adaptation == Adaptation.REDUCE_TWO -> 2
+            adaptation == Adaptation.REDUCE_TWO -> minOf(request.requestedCount ?: 2, 2)
+            request.requestedCount != null -> request.requestedCount
             request.duration <= 15 -> 3
             request.duration <= 20 -> 4
             request.duration <= 30 -> 5
@@ -515,14 +516,16 @@ object RoutineGenerator {
         val distinct = linkedMapOf<List<String>, RoutineProposal>()
         // If no full-length option fits, try smaller lists instead of returning no compatible routine.
         // Prefer the largest feasible list and bound the deterministic search at each size.
-        for (size in min(count, pool.map { it.familyId }.distinct().size) downTo 1) {
+        val compatibleCount = pool.map { it.familyId }.distinct().size
+        val minimumCount = if (request.requestedCount == null) 1 else count
+        for (size in min(count, compatibleCount) downTo minimumCount) {
             val tested = mutableSetOf<List<String>>()
             for (index in 0 until 36) {
                 if (distinct.size == maxProposals) break
                 val picked = DeterministicSelection.select(pool, size,
                     "$seed|$index",
                     goal, profile.experience, 0, baseLevel = technicalLimit, primaryGoal = profile.primaryGoal)
-                if (picked.isEmpty()) break
+                if (picked.size != size) break
                 val ids = picked.map { it.id }
                 val combination = ids.sorted()
                 if (!tested.add(combination)) continue

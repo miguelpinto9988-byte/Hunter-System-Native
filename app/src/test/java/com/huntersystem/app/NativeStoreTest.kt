@@ -68,6 +68,22 @@ class NativeStoreTest {
  @Test fun changedRestrictionsBlockMarkingAnIncompatibleManualMission(){val s=store();val routine=obj("id" to "manual-floor","name" to "Press","category" to "Fuerza","items" to arr(listOf(obj("id" to "press","sets" to 2,"target" to 8,"rest" to 60))));s.assign(routine,today());s.saveProfile(profile().put("restrictions",obj("noFloor" to true)));try{s.toggleMission(today(),0);fail("No debe confirmar un ejercicio incompatible")}catch(_:IllegalArgumentException){};assertFalse(s.logs.o(today()).a("items").getJSONObject(0).b("missionState"));assertEquals(0,s.stats().i("series"))}
 
 
+ @Test(timeout=60000) fun choosingFiveSixSevenInEitherModeKeepsDistinctMainExercises(){
+  val s=store()
+  for (mode in listOf("routines","challenges")) for (count in 5..7){
+   val p=profile().put("trainingMode",mode).put("minutes",30)
+    .put("weeklyCategories",arr(List(7){0})).put("dailyMissions",if(mode=="challenges")count else 2)
+    .put("routineExerciseCount",if(mode=="routines")count else 2)
+   s.saveProfile(p)
+   val day=s.day(today())
+   val rows=day.a("items").objects().filterNot{it.b("cardioExtra")}
+   assertEquals("$mode / $count: "+day.s("mainCountNote"),count,rows.size)
+   assertEquals(count,rows.map{s.catalog.byId.getValue(it.s("id")).family}.toSet().size)
+   assertTrue(s.planner.minutes(day,s.adjusted())<=30)
+   val exercises=s.planner.steps(day,s.adjusted()).filter{it.s("kind")=="exercise"}
+   assertTrue(rows.all{row->exercises.any{it.s("id")==row.s("id")}})
+  }
+ }
  @Test fun profileRoutineUsesExerciseCountWithoutChangingMissionCount(){
   val s=NativeStore(context)
   val p=profile().put("trainingMode","routines").put("minutes",30)

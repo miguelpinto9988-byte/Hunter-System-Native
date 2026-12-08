@@ -314,6 +314,16 @@ class MonarchPlanningRulesTest {
             profile(), repo).first().ids.size)
         assertEquals(a.size, a.map { it.ids }.distinct().size)
     }
+    @Test fun explicitRoutineQuantityIsExactOrHasNoOffer() {
+        val repo = FakeRepo((1..12).map { activity("synthetic-$it") })
+        for (count in 5..7) {
+            val request = RoutineRequest(Category.UPPER, 30, RoutineLevel.BASIC, date, "exact", count)
+            val result = RoutineGenerator.generate(request, profile(), repo)
+            assertTrue(result.isNotEmpty())
+            assertTrue(result.all { it.ids.size == count && it.ids.toSet().size == count })
+            assertTrue(RoutineGenerator.generate(request, profile(), repo) { it.ids.size < count }.isEmpty())
+        }
+    }
     @Test fun optionalRoutineDoesNotGiveUpWhenOnlyShorterListsFit() {
         val repo = FakeRepo((1..12).map { activity("synthetic-$it") })
         val request = RoutineRequest(Category.UPPER, 30, RoutineLevel.BASIC, date, "budget")

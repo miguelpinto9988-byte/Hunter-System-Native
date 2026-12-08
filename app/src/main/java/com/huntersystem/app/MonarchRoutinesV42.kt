@@ -256,6 +256,8 @@ fun MonarchRoutineGenerator(ui:NativeUi,mode:String,onGenerated:(Int)->Unit){
     var selected by rememberSaveable(mode){mutableStateOf("")}
     var duration by rememberSaveable(mode){mutableStateOf((s.profile?.i("minutes",30)?.takeIf { it in listOf(10,15,20,30,45,60) }?:30).toString())}
     var level by rememberSaveable(mode){mutableStateOf(level(s.profile?:JSONObject()).toString())}
+    val defaultCount=s.profile?.let{it.i("routineExerciseCount",it.i("dailyMissions",3))}?.coerceIn(1,7)?:3
+    var exerciseCount by rememberSaveable(mode,defaultCount){mutableStateOf(defaultCount.toString())}
     var noImpact by rememberSaveable(mode){mutableStateOf(false)}
     var noGear by rememberSaveable(mode){mutableStateOf(false)}
     var cardioFormat by rememberSaveable(mode){mutableStateOf("")}
@@ -291,6 +293,11 @@ fun MonarchRoutineGenerator(ui:NativeUi,mode:String,onGenerated:(Int)->Unit){
         }
         Eyebrow("02  ·  TIEMPO OBJETIVO")
         Chips(listOf(10,15,20,30,45,60).map { it.toString() to "$it min" },duration){duration=it}
+        if(selected!="cardio" || cardioFormat.isBlank()){
+            Eyebrow("CANTIDAD DE EJERCICIOS")
+            Chips((1..7).map{it.toString() to "$it ejercicios"},exerciseCount){exerciseCount=it}
+            HText("Solo ejercicios principales; no incluye los complementos.",size=14,color=c.muted)
+        }
         Eyebrow("03  ·  NIVEL TÉCNICO")
         Chips(routineLevels,level){level=it}
         Eyebrow("04  ·  CONTROL DEL EQUIPAMIENTO E IMPACTO")
@@ -323,6 +330,7 @@ fun MonarchRoutineGenerator(ui:NativeUi,mode:String,onGenerated:(Int)->Unit){
                     val category=selected
                     val requestedLevel=level.toInt()
                     val requestedMinutes=duration.toInt()
+                    val requestedCount=exerciseCount.toInt()
                     val requestedRevision=s.revision.intValue
                     val logs=s.logs.copyJson()
                     val progress=MonarchProgressRepository(s)
@@ -338,16 +346,23 @@ fun MonarchRoutineGenerator(ui:NativeUi,mode:String,onGenerated:(Int)->Unit){
                             val result=withContext(Dispatchers.Default){
                                 s.planner.generateRoutineOptions(mode,category,requestedLevel,
                                     requestedMinutes,"default",p,logs,avoidImpact=avoidImpact,onlyBody=onlyBody,
-                                    cardioIntervals=intervals,cardioContinuous=continuous,history=history)
+                                    cardioIntervals=intervals,cardioContinuous=continuous,history=history,
+                                    requestedCount=requestedCount)
                             }
                             if(s.revision.intValue!=requestedRevision){
                                 info="El perfil cambió mientras se generaban las rutinas. Vuelve a generar para usar la configuración actual."
                             }else if(result.isEmpty()){
-                                info="No hay combinaciones compatibles para el nivel, material y duración solicitados. Prueba otros filtros o revisa Perfil."
+                                info=if(intervals||continuous)
+                                    "No hay combinaciones compatibles para este formato, material y duración."
+                                else "No hay una combinación compatible con $requestedCount ejercicios principales en $requestedMinutes min. Ajusta el tiempo o revisa los filtros."
                             }else{
                                 ui.generated[mode]=result
                                 onGenerated(requestedLevel)
-                                info="${result.size} rutinas generadas. Encontrarás las tarjetas debajo de los filtros."
+                                val actual=result.first().a("items").length()
+                                info=if(!intervals&&!continuous&&actual<requestedCount)
+                                    "Por recuperación se incluyeron $actual de $requestedCount ejercicios principales."
+                                else if(intervals||continuous) "${result.size} rutinas generadas."
+                                else "${result.size} rutinas generadas con $actual ejercicios principales."
                             }
                         }catch(e:Exception){
                             info=e.message?:"No fue posible generar la sesión."
@@ -402,12 +417,10 @@ fun MonarchRoutineCard(ui:NativeUi,r:JSONObject,p:JSONObject){
                 HText("La guía supera el tiempo elegido con tu configuración actual. Genera otra para ajustarla a ese límite.",
                     size=13,color=c.muted)
         }
-        rows.take(4).forEachIndexed{index,row->
+        rows.forEachIndexed{index,row->
             val e=s.catalog.byId[row.s("id")]
             HText("${index+1}. ${e?.name?:row.s("id")}",size=15,maxLines=2)
         }
-        if(rows.size>4)HText("+ ${rows.size-4} ejercicios adicionales",
-            size=14,color=c.muted)
         if(!valid){
             HText("No asignable: "+reasons.take(2).joinToString("; "),
                 size=14,color=c.muted)

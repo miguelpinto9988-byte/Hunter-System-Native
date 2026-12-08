@@ -78,10 +78,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val index=localDate.dayOfWeek.value-1
   val week=baseProfile.weekly.toMutableList()
   week[index]=requested.ordinal
-  val timeUnit=when(kind){"strength"->5;"cardio"->4;else->3}
-  val timeLimit=(p.i("minutes",20).coerceIn(10,90)/timeUnit).coerceIn(1,7)
-  val profile=baseProfile.copy(weekly=week,
-   dailyLimit=min(baseProfile.dailyLimit,timeLimit))
+  val profile=baseProfile.copy(weekly=week)
   val source=planningSource(p)
   val history=observations?:MonarchLegacyHistory.efforts(logs,catalog)
   val lastUse=mutableMapOf<String, String>()
@@ -105,16 +102,17 @@ class Planner(val catalog:Catalog,val rules:Rules){
     +(rules.score(e,p,kind,emptyList())/5.0).coerceIn(-25.0,25.0).roundToInt()
    ).coerceIn(-90,65)
   }
-  val candidateFresh=source.all().any{item->
+  val candidateFresh=source.all().asSequence().filter{item->
    item.category==requested &&
     catalog.byId[item.id]?.family !in usedBases &&
     com.huntersystem.app.planning.EligibilityPolicy.compatible(item,profile)
-  }
+  }.map{it.familyId}.distinct().count()>=profile.dailyLimit
   val excluded=if(candidateFresh)source.all().filter{item->
     catalog.byId[item.id]?.let{e->e.family in usedBases}?:true
   }.map{it.id}.toSet() else emptySet()
   val coordinated=TrainingSessionCoordinator.plan(localDate,profile,source,
-   TrainingHistory(history,participation,interruptions,phases),pinned,priority,excluded,seed)
+   TrainingHistory(history,participation,interruptions,phases),
+   pinned?.takeIf{it.ids.size==profile.dailyLimit},priority,excluded,seed)
   val mission=coordinated.mission
   val adaptation=coordinated.adaptation
   val stop=gate.reduced||rules.active(p)||
@@ -174,17 +172,37 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val challenges = trainingProfile!=null && profile.mode=="misiones" && p.s("trainingMode")=="challenges"
   val autoRoutineExtras = kind=="strength" && !challenges
   val dateCategory = requested.code
-  for(item in doseOptions){
-   val tentative=obj("items" to arr(items+item),"unifiedPlanning" to true,"autoRoutineExtras" to autoRoutineExtras,"progressCategory" to dateCategory,"date" to date)
-   if(steps(tentative,p).sumOf{it.i("seconds").toLong()}<=budget)items+=item
+  fun fits(rows:List<JSONObject>):Boolean {
+   val tentative=obj("items" to arr(rows),"unifiedPlanning" to true,"autoRoutineExtras" to autoRoutineExtras,
+    "progressCategory" to dateCategory,"date" to date)
+   return steps(tentative,p).sumOf{it.i("seconds").toLong()}<=budget
+  }
+  val compact=doseOptions.map{it.copyJson().put("sets",1)}
+  when {
+   fits(doseOptions)->items.addAll(doseOptions)
+   fits(compact)->items.addAll(compact)
+   else->for(item in compact)if(fits(items+item))items+=item
+  }
+  val mainCountNote = when {
+   items.size>=profile.dailyLimit || items.isEmpty() -> ""
+   limited || stop -> "Hoy: ${items.size} de ${profile.dailyLimit} ejercicios principales por recuperación."
+   items.size<doseOptions.size -> "Caben ${items.size} de ${profile.dailyLimit} ejercicios principales en ${profile.minutes} min, con sus descansos."
+   else -> "Solo hay ${items.size} de ${profile.dailyLimit} ejercicios principales compatibles con tu perfil."
+  }
+  val cardioExtras=mutableListOf<JSONObject>()
+  if(challenges && kind=="strength" && items.isNotEmpty() && !stop && !limited){
+   val proposals=challengeCardio(items,p,profile,source,date)
+   for(extra in proposals)if(fits(items+cardioExtras+extra))cardioExtras+=extra
+   if(cardioExtras.isEmpty() && proposals.isNotEmpty() && fits(compact+proposals.first())){
+    items.clear();items.addAll(compact)
+    cardioExtras+=proposals.first()
+   }
   }
   for(item in items){val e=catalog.byId[item.s("id")]?:continue
    planned+=PlanRow(date,e.oldFamily,e.group,e.pattern,item.i("sets").coerceAtMost(6))}
-  val cardioExtras = if (challenges && kind=="strength" && items.isNotEmpty() && !stop && !limited)
-   challengeCardio(items,p,profile,source,date) else emptyList()
   return obj("items" to arr(items+cardioExtras),"effective" to kind,"requested" to kind,
    "autoRoutineExtras" to autoRoutineExtras,
-   "count" to items.size,"progressCategory" to requested.code,
+   "count" to items.size,"mainCountNote" to mainCountNote,"progressCategory" to requested.code,
    "progressSettingsHash" to mission.profileHash,
    "progressCatalogHash" to mission.catalogHash,
    "progressEquivalentFrom" to JSONObject(mission.equivalentFrom),
@@ -322,7 +340,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   duration: Int, variation: String, p: JSONObject, logs: JSONObject,
   date: LocalDate = LocalDate.now(), avoidImpact: Boolean = false,
   onlyBody: Boolean = false, cardioIntervals: Boolean = false, cardioContinuous: Boolean = false,
-  history: TrainingHistory? = null): List<JSONObject> {
+  history: TrainingHistory? = null, requestedCount: Int? = null): List<JSONObject> {
   if (duration !in setOf(10,15,20,30,45,60) || (mode == "gym" && onlyBody)) return emptyList()
   val category = CategoryMapper.normalize(type) ?: return emptyList()
   val specializedCardio = (cardioIntervals || cardioContinuous) && category == Category.CARDIO
@@ -354,7 +372,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
    else -> "strength"
   }
   val offers = linkedMapOf<List<String>, JSONObject>()
-  val request = RoutineRequest(category, duration, routineLevel, date, "$mode|$variation")
+  val count=(requestedCount ?: p.optInt("routineExerciseCount").takeIf{it in 1..7})?.coerceIn(1,7)
+  val request = RoutineRequest(category, duration, routineLevel, date, "$mode|$variation", count)
   return RoutineGenerator.generate(request, profile, source,
    efforts = efforts, interruptions = interruptions) { proposal ->
    val items = proposal.ids.map { id ->
