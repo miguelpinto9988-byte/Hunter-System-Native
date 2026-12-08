@@ -32,13 +32,13 @@ jobs:
         run: |
           cat > /tmp/monarca-native-runtime.init.gradle <<'GRADLE'
           settingsEvaluated { settings ->
-              settings.dependencyResolutionManagement.repositories.exclusiveContent {
-                  forRepository {
-                      maven {
-                          name = 'GoogleCloudCentralMirror'
-                          url = new URI('https://maven-central.storage-download.googleapis.com/maven2/')
-                      }
-                  }
+              def repositories = settings.dependencyResolutionManagement.repositories
+              def mirror = repositories.maven {
+                  name = 'GoogleCloudCentralMirror'
+                  url = new URI('https://maven-central.storage-download.googleapis.com/maven2/')
+              }
+              repositories.exclusiveContent {
+                  forRepositories(mirror)
                   filter { includeModule('org.robolectric', 'nativeruntime-dist-compat') }
               }
           }
