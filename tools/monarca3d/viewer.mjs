@@ -914,7 +914,7 @@ async function initialize(){
   if (exactChairSquat) { radius *= 1.20; origin.y += .06; } // Keep head, chair and both shoes within the first view.
   if (oneShot) radius *= 1.13;
   if (exactHighReach) radius *= 1.09; // Preserve a margin over the dumbbells at full reach.
-  addCatalogGym(stage,bounds,finishedLook,radius);
+  if(!(filename==="mancuernas-0f1c8c1ac4f0.json" && clipName==="Curl con mancuernas")) addCatalogGym(stage,bounds,finishedLook,radius);
   controls.minDistance=(handsCloseup || pelvisCloseup || wristCloseup || wristDeviationCloseup || detailId || footFocus)?.38:radius*.42;controls.maxDistance=radius*3.0;steer(config.angle);
   const profile=finishedLook&&Object.hasOwn(gripProfiles,filename)&&Object.hasOwn(gripProfiles[filename],clipName)?gripProfiles[filename][clipName]:null;
   const finishGrip=profile?calibratedGrip(model,profile):null;

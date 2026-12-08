@@ -1,7 +1,7 @@
 name: Monarca 3D - Botón Ver y píxeles reales
 on:
   push:
-    branches: [feature/monarca-blue-viewer-gym-on]
+    branches: [feature/monarca-blue-viewer-gym-off]
 permissions:
   contents: read
 jobs:
