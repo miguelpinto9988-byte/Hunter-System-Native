@@ -59,6 +59,7 @@ private val formats = listOf("rounds" to "Por rondas", "exercise" to "Por ejerci
 private val themes = listOf("light" to "Blanco", "dark" to "Negro")
 private val rests = listOf(30, 60, 90).map { "$it" to "$it segundos" }
 private val times = listOf(10, 15, 20, 30, 45, 60).map { "$it" to "$it minutos" }
+private val routineCounts = (1..7).map { "$it" to if (it == 1) "1 ejercicio" else "$it ejercicios" }
 private val missions = (1..7).map { "$it" to if (it == 1) "1 misión" else "$it misiones" }
 
 private class ProfilePalette(val dark:Boolean) {
@@ -417,6 +418,8 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
                 ProfilePicker("Organización", formats, fields.s("blockMode22"), "cycle", Modifier.weight(1f)) { set("blockMode22", it) }
             }
             ProfilePicker("Tiempo disponible", times, fields.s("minutes"), "clock") { set("minutes", it) }
+            ProfilePicker("Cantidad de ejercicios", routineCounts, fields.s("routineExerciseCount"), "flag") { set("routineExerciseCount", it) }
+            ProfileNote("No cuenta el cardio ni la movilidad automáticos. El tiempo y las restricciones pueden reducir la cantidad.")
         } else {
             ProfilePicker("Cantidad de misiones", missions, fields.s("dailyMissions"), "flag") { set("dailyMissions", it) }
             ProfileNote("Las misiones pueden incluir actividades ligeras, aprendizaje y descansos.")
@@ -603,6 +606,7 @@ private fun ProfileReview(fields: JSONObject, gear: JSONObject, week: List<Int>,
         if (routine) {
             add(label("blockMode22", formats))
             add(label("minutes", times))
+            add("Cantidad de ejercicios · ${label("routineExerciseCount", routineCounts)}")
         } else add(label("dailyMissions", missions))
         add("Descanso configurado · ${label("restSeconds", rests)}")
         week.forEachIndexed { index, group -> add("${dayNames[index]} · ${categories[group]}") }
