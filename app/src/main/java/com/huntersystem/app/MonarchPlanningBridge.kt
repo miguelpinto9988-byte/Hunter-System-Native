@@ -16,7 +16,7 @@ class MonarchActivitySource(
     private val catalog: Catalog, private val rules: Rules, private val adjusted: JSONObject
 ) : ActivityRepositoryInterface {
     constructor(store: NativeStore) : this(store.catalog, store.rules, store.adjusted())
-    override val revision: String = "native-v4120-" + ExerciseUnitRevision.REVISION + "-cardio-v1-" + catalog.automaticExercises.size
+    override val revision: String = "native-v4120-" + ExerciseUnitRevision.REVISION + "-cardio-v2-" + catalog.automaticExercises.size
     private fun metadata(e: Exercise): ActivityMetadata? {
         val classification = catalog.classification(e.id) ?: return null
         val category = classification.category

@@ -176,7 +176,7 @@ fun ExercisesScreen(ui: NativeUi) {
     var restricted by remember { mutableStateOf(false) }
     val levels = listOf("Inicial", "Intermedio", "Avanzado")
     val families = remember(focus, category, store.catalog) {
-        store.catalog.libraryExercises.mapNotNull { exercise ->
+        store.catalog.exercises.mapNotNull { exercise ->
             store.catalog.classification(exercise.id)?.takeIf { focus.includes(exercise, it.category) }
         }
             .filter { category.isBlank() || it.category.code == category }
@@ -188,13 +188,13 @@ fun ExercisesScreen(ui: NativeUi) {
         restricted, store.revision.intValue) {
         val term = normalize(query)
         val profile = if (restricted && store.profile != null) store.adjusted() else null
-        store.catalog.libraryExercises.filter { exercise ->
+        store.catalog.exercises.filter { exercise ->
             val classification = store.catalog.classification(exercise.id)
             focus.includes(exercise, classification?.category) &&
                 store.catalog.matchesExercise(exercise,term) &&
                 (category.isBlank() || classification?.category?.code == category) &&
                 (group.isBlank() || classification?.family == group) &&
-                (difficulty.isBlank() || exercise.raw.i("level").toString() == difficulty) &&
+                (difficulty.isBlank() || (CardioProgression.placementLevel(exercise) ?: exercise.raw.i("level")).toString() == difficulty) &&
                 (!restricted || profile != null && classification != null && store.rules.compatible(exercise, profile)) &&
                 when (gear) {
                     "" -> true
@@ -212,7 +212,7 @@ fun ExercisesScreen(ui: NativeUi) {
         item {
             Eyebrow("MONARCA ECLIPSE · V41.20")
             Heading("Catálogo de ejercicios")
-            HText("${store.catalog.libraryExercises.size} fichas", size = 14, color = LocalHunter.current.muted)
+            HText("${store.catalog.exercises.size} fichas", size = 14, color = LocalHunter.current.muted)
         }
         item {
             HInput(query, { query = it }, "Buscar ejercicio")
@@ -260,7 +260,7 @@ fun ExercisesScreen(ui: NativeUi) {
             val showBase = groupExercises.any { it.id == exercise.id }
             var showVariants by rememberSaveable(family) { mutableStateOf(false) }
             HPanel(padding = 18) {
-                val levelLabel = levels[exercise.raw.i("level").coerceIn(0, 2)]
+                val levelLabel = levels[(CardioProgression.placementLevel(exercise) ?: exercise.raw.i("level")).coerceIn(0, 2)]
                 val classification = store.catalog.classification(exercise.id)
                 Eyebrow(listOf(exercise.sport, trainingCategoryLabels[classification?.category].orEmpty(),
                     classification?.family.orEmpty(), levelLabel)

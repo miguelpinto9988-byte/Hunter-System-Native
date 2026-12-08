@@ -46,7 +46,7 @@ internal fun guidedCardioRoutines(
             val work = when {
                 continuous -> minOf(availableWork, if (level == 2) 25 * 60 else 15 * 60)
                 exercise.id == "new46-shuttle" -> 10
-                exercise.id == "jumpjack_easy" -> 15
+                exercise.id == "jumpjack_short" -> 15
                 rope || exercise.impact -> listOf(15, 20, 25)[level]
                 else -> listOf(20, 30, 45)[level]
             }
@@ -56,7 +56,7 @@ internal fun guidedCardioRoutines(
                 else -> 60
             }
             val rounds = if (continuous) 1 else minOf((availableWork + recovery) / (work + recovery),
-                if (exercise.id == "new46-shuttle") 4 else listOf(6, 8, 10)[level])
+                if (exercise.id in setOf("new46-shuttle","jumpjack_short")) 4 else listOf(6, 8, 10)[level])
             if (work <= 0 || !continuous && rounds < 2) return@mapNotNull null
             val id = exercise.id
             val starter = CardioProgression.warmup(catalog, rules, profile) {

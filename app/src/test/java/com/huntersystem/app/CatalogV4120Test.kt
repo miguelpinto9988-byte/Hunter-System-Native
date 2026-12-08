@@ -7,8 +7,10 @@ import java.io.File
 class CatalogV4120Test {
     private val catalog = Catalog(loader = { File("src/main/assets", it).readText() })
 
-    @Test fun allCsvRowsAreVisibleAndNoRowIsArchived() {
-        val current = catalog.exercises
+    @Test fun allCsvRowsRemainReadableEvenWhenLightCardioLeavesTheActiveLibrary() {
+        val current = catalog.originalExercises.filter { it.raw.s("catalogSource")=="V41.20" }
+        assertFalse(catalog.exercises.any { it.id=="walk" || it.id=="jog_easy" })
+        assertNotNull(catalog.originalExercise("walk"))
         assertEquals(1214, current.size)
         assertEquals(1214, current.map { it.id }.toSet().size)
         assertTrue(current.all { it.raw.s("catalogSource") == "V41.20" })

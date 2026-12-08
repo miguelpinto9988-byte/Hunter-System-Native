@@ -60,7 +60,8 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null){
  // Record lookups preserve real names and units; legacy entries are never classified or listed.
  val byId=legacy+originalById+aliases.mapValues { (_,id) -> originalById[id] ?: legacy.getValue(id) }
  internal fun originalExercise(id:String)=originalById[id]
- internal val libraryExercises=originalExercises
+ // Láminas de la biblioteca V41.20, incluidas fichas históricas con renderizador vectorial.
+ internal val libraryExercises=originalExercises.filter { it.raw.s("catalogSource")=="V41.20" }
  internal val historicalExercises=originalExercises
  val expansionExercises=emptyList<Exercise>()
  val sportExercises=emptyList<Exercise>()
@@ -73,7 +74,8 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null){
  private val classifications=originalExercises.mapNotNull{exercise->
   ExerciseTaxonomy.classify(exercise){originalById[it]}?.let{exercise.id to it}
  }.toMap()
- val exercises=originalExercises
+ // Búsqueda pública y alta manual solo exponen el catálogo activo.
+ val exercises=originalExercises.filter(CardioProgression::visible)
  internal val automaticExercises=exercises.filter { exercise ->
   val category=classifications[exercise.id]?.category
   category!=null && !blockedNewSelection(exercise) && !exercise.raw.b("requiresSupervision") &&
@@ -95,7 +97,7 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null){
  val editorial=JSONObject(text("editorial.json"));val design=JSONObject(text("design.json"));val defaultState=JSONObject(text("default-state.json"));val profileForm=JSONArray(text("profile-form.json"))
  internal fun equipmentLabel(key:String)=catalogEquipmentLabels[key] ?: materials.s(key,key)
  internal val originalEquipmentOptions by lazy {
-  libraryExercises.flatMap{it.equipmentKeys}.distinct()
+  exercises.flatMap{it.equipmentKeys}.distinct()
    .map{it to equipmentLabel(it)}.sortedBy{normalize(it.second)}
  }
  init {

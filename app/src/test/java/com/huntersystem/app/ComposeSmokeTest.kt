@@ -67,7 +67,14 @@ class ComposeSmokeTest {
  @Test(timeout=60000) fun opensTheSingleActiveCatalog(){
   compose.runOnIdle { ui.go("book") }
   compose.onNodeWithText("Catálogo de ejercicios").assertExists()
-  compose.onNodeWithText("1214 fichas").assertExists()
+  compose.onNodeWithText("${store.catalog.exercises.size} fichas").assertExists()
+  Assert.assertTrue(store.catalog.exercises.none { it.id == "walk" || it.id == "jog_easy" })
+  Assert.assertTrue(store.catalog.byId.getValue("walk").name.isNotBlank())
+  val list = compose.onNodeWithTag("exerciseCatalog")
+  list.performScrollToNode(hasSetTextAction())
+  compose.onNode(hasSetTextAction()).performTextInput("Caminata continua en casa")
+  list.performScrollToNode(hasText("0 ejercicios"))
+  compose.onNodeWithText("0 ejercicios").assertExists()
   compose.onNodeWithText("Catálogo 2.000").assertDoesNotExist()
  }
  @Test(timeout=60000) fun firstLaunchProfileCanRender(){

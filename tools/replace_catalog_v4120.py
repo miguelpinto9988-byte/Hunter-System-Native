@@ -5,6 +5,8 @@ from pathlib import Path
 P=Path(__file__).resolve().parents[1]
 A=P/'app/src/main/assets'
 SOURCE=P/'tools/data/HunterSystem_V41.20_Catalogo_Completo.csv'
+CARDIO_ADDITIONS = ('cardio-cross-jack', 'cardio-star-jump')
+CARDIO_NAMES = {'jog': 'Trote en el lugar', 'jog_short': 'Trote en el lugar · intervalos breves'}
 def load(f):return json.loads((A/f).read_text(encoding='utf8'))
 def save(path,data):path.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
 def rows():
@@ -51,12 +53,21 @@ def import_csv():
 def check(apk=None):
  master=rows(); expected=[r['id'] for r in master]
  def audit(read,names):
-  a=json.loads(read('catalog.json'));assert [x['id'] for x in a]==expected
+  a=json.loads(read('catalog.json'))
+  base=a[:len(expected)]
+  extra=a[len(expected):]
+  assert [x['id'] for x in base]==expected
   assert len(expected)==len(set(expected))==1214
+  assert [x['id'] for x in extra]==list(CARDIO_ADDITIONS)
+  index=json.loads(read('monarca3d/index.json'))
+  for x in extra:
+   assert x['catalogSource']=='MONARCA-CARDIO-118' and x['demoFlavor']=='monarca3d',x['id']
+   assert x['category']=='Cardio' and x['unit'] in ('sec','reps'),x['id']
+   assert index[x['id']]['clip']==x['id'] and index[x['id']]['file'].endswith('.json'),x['id']
   assert {x['id'] for x in a if x.get('reactivatedV4120')}=={r['id'] for r in master if r['estado']=='Archivado'}
   assert {x['id'] for x in a if x['catalogAssignmentV4120']=='technical'}=={r['id'] for r in master if r['asignacion']=='Consulta técnica'}
-  for x,r in zip(a,master):
-   assert (x['name'],x['group'],x['category'],x['baseId'])==(r['ejercicio'],r['grupo_muscular'],r['categoria'],r['id_base']),x['id']
+  for x,r in zip(base,master):
+   assert (x['name'],x['group'],x['category'],x['baseId'])==(CARDIO_NAMES.get(x['id'],r['ejercicio']),r['grupo_muscular'],r['categoria'],r['id_base']),x['id']
    assert x['unit']=={'Segundos':'sec','Repeticiones':'reps'}[r['unidad']],x['id']
    if x.get('unitBeforeReview')=='sec':
     assert x['unit']=='reps' and x.get('repetitionCounting') and x['repetitionCounting'] in x['cue'],x['id']
@@ -66,14 +77,14 @@ def check(apk=None):
    for item in routine['items']:
     if item['id'] in expected_units and 'unit' in item and not routine.get('sourceSequence'):
      assert item['unit']==expected_units[item['id']],(routine['id'],item['id'])
-  h=json.loads(read('legacy-history-index.json'));assert not set(expected)&set(h);assert len(h)==3837
+  h=json.loads(read('legacy-history-index.json'));assert not set(expected_units)&set(h);assert len(h)==3837
   equipment=json.loads(read('catalog-required-equipment.json'))
   assert set(equipment)<=set(expected) and equipment['towelrow']==['towel']
   assert equipment['home-ham-slide23']==['towel']
   historical_apparatus=json.loads(read('legacy-history-apparatus.json'))
   assert set(historical_apparatus)<=set(h) and historical_apparatus['hx_cardio_0006']['illustrationType']=='Intervalo compuesto'
   for f in ('catalog-update-v41-20.json','catalog-sports.json','catalog-hunter2000-extra.json','performance-exercises.json'):assert f not in names,f
-  print('V41.20: 1214 active CSV IDs, 36 restored; 3837 legacy IDs for records only')
+  print('V41.20: 1214 source records, 36 restored; 2 native 3D cardio additions; 3837 legacy records')
  if apk:
   import zipfile
   with zipfile.ZipFile(apk) as z:audit(lambda x:z.read('assets/'+x),{x.removeprefix('assets/') for x in z.namelist() if x.startswith('assets/')})

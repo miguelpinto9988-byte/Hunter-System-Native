@@ -36,19 +36,53 @@ class CardioProgressionIntegrationTest {
     private fun ids(routines: List<JSONObject>) =
         routines.flatMap{ it.a("items").objects() }.map{it.s("id")}.toSet()
 
+    @Test fun retiredCardioIsInvisibleButOldIdsAndTheirDemosStayReadable() {
+        val catalog = planner.catalog
+        val hidden = setOf("walk", "fastmarch", "seatedmarch", "seatedpunch", "box",
+            "sidestep", "stepjack", "jog_easy", "jumpjack_easy")
+        val active = catalog.exercises.map { it.id }.toSet()
+        assertFalse(active.any { it in hidden })
+        assertFalse(catalog.automaticExercises.any { it.id in hidden })
+        val index = JSONObject(catalog.text("monarca3d/index.json"))
+        assertTrue(hidden.all { catalog.byId[it] != null && index.has(it) })
+        assertTrue(setOf("jog","boxinterval","shadowcombo","new46-burpee","highknees","new46-shuttle")
+            .all { it in active && index.has(it) })
+        assertEquals("Trote en el lugar",catalog.byId.getValue("jog").name)
+        assertEquals("sec",catalog.byId.getValue("walk").unit)
+    }
+
     @Test fun generatorOffersTrotThenJacksThenShuttle() {
         val beginner = ids(intervals(0,profile("basic")))
         val intermediate = ids(intervals(1,profile("intermediate")))
         val advanced = ids(intervals(2,profile("advanced")))
         assertTrue(beginner.toString(), "jog" in beginner)
         assertFalse("jumpjack" in beginner)
-        assertTrue("jumpjack_easy" in beginner)
+        assertTrue("jumpjack_short" in beginner)
         assertTrue(intermediate.toString(), "jumpjack" in intermediate)
         assertFalse("new46-shuttle" in intermediate)
         assertTrue(advanced.toString(), "new46-shuttle" in advanced)
         for (exerciseId in beginner+intermediate+advanced) {
             assertTrue(CardioProgression.allowsWork(planner.catalog.byId.getValue(exerciseId)))
         }
+    }
+
+    @Test fun newJumpsUseDistinctClipsAndNeverOverrideNoImpactOrSpace() {
+        val catalog = planner.catalog
+        val index = JSONObject(catalog.text("monarca3d/index.json"))
+        val cross = catalog.byId.getValue("cardio-cross-jack")
+        val star = catalog.byId.getValue("cardio-star-jump")
+        assertNotEquals(index.getJSONObject(cross.id).s("file"),index.getJSONObject(star.id).s("file"))
+        for (jump in listOf(cross,star)) {
+            assertEquals(jump.id,index.getJSONObject(jump.id).s("clip"))
+            assertTrue(jump.impact)
+            assertFalse(planner.rules.compatible(jump,profile("advanced")
+                .put("materials46",JSONArray())))
+            assertFalse(planner.rules.compatible(jump,profile("advanced")
+                .put("restrictions",obj("noImpact" to true))))
+        }
+        assertTrue(cross.id in ids(intervals(1,profile("intermediate"))))
+        assertFalse(star.id in ids(intervals(1,profile("intermediate"))))
+        assertTrue(star.id in ids(intervals(2,profile("advanced"))))
     }
 
     @Test fun shuttlePreservesSpaceConesAndImpactRestrictions() {
@@ -86,7 +120,7 @@ class CardioProgressionIntegrationTest {
         assertFalse(planner.rules.compatible(technicalSkip,fresh))
         val learner = fresh.copyJson().put("difficulty","basic")
         assertFalse(planner.rules.compatible(squatJump,learner))
-        val easyJack = planner.catalog.byId.getValue("jumpjack_easy")
+        val easyJack = planner.catalog.byId.getValue("jumpjack_short")
         for (level in listOf("basic","intermediate","advanced")) {
             for (rank in listOf("E","D","C","B","A","S")) {
                 val samePermission = fresh.copyJson().put("difficulty",level).put("hunterRank",rank)
