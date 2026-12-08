@@ -14,6 +14,8 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import java.time.LocalTime
@@ -198,20 +200,22 @@ object HunterAlarms {
 class HunterAlarmReceiver:BroadcastReceiver(){
  override fun onReceive(context:Context,intent:Intent){
   val pending=goAsync()
-  Thread({
+  // NativeStore exposes mutable JSON owned by the UI thread. Alarm migration
+  // and reads must use the same thread as session checkpoints.
+  Handler(Looper.getMainLooper()).post {
    try{
     val store=HunterRepository.get(context.applicationContext)
-    if(store.readError!=null)return@Thread
+    if(store.readError!=null)return@post
     HunterAlarms.migrate(store)
     when(intent.action){
      HunterAlarms.FIRE -> {
-      val id=intent.getStringExtra("id")?:return@Thread
-      val alarm=HunterAlarms.list(store).firstOrNull{it.id==id&&it.enabled}?:return@Thread
+      val id=intent.getStringExtra("id")?:return@post
+      val alarm=HunterAlarms.list(store).firstOrNull{it.id==id&&it.enabled}?:return@post
       HunterAlarms.notify(context,alarm)
       if(!intent.getBooleanExtra("snoozed",false))HunterAlarms.sync(store)
      }
      HunterAlarms.SNOOZE -> {
-      val id=intent.getStringExtra("id")?:return@Thread
+      val id=intent.getStringExtra("id")?:return@post
       HunterAlarms.clearNotification(context,id)
       if(HunterAlarms.list(store).any{it.id==id&&it.enabled})HunterAlarms.snooze(context,id)
      }
@@ -219,6 +223,6 @@ class HunterAlarmReceiver:BroadcastReceiver(){
      else -> HunterAlarms.sync(store)
     }
    }finally{pending.finish()}
-  },"hunter-alarm-dispatch").start()
+  }
  }
 }
