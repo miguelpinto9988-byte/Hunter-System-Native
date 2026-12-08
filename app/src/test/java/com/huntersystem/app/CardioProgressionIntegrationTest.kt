@@ -40,7 +40,7 @@ class CardioProgressionIntegrationTest {
         val catalog = planner.catalog
         val hidden = setOf("walk", "fastmarch", "seatedmarch", "seatedpunch", "box",
             "sidestep", "stepjack", "jog_easy", "jumpjack_easy")
-        val active = catalog.exercises.map { it.id }.toSet()
+        val active = catalog.activeExercises.map { it.id }.toSet()
         assertFalse(active.any { it in hidden })
         assertFalse(catalog.automaticExercises.any { it.id in hidden })
         val index = JSONObject(catalog.text("monarca3d/index.json"))
