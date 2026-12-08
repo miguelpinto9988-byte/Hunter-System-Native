@@ -20,7 +20,12 @@ class ParityTest {
    for (row in test.a("rows").objects()) {
     val e = historical[row.s("id")] ?: c.byId.getValue(row.s("id"))
     val label = p.s("difficulty") + "/" + e.id
-    assertEquals(label, row.a("reasons").strings(), r.groupReasons(e, p))
+    // Landing skill is no longer a blanket preference. Explicit technical prerequisites
+    // still live in materialReasons (e.g. skipping A), and impact opt-out is still enforced.
+    val expectedReasons = row.a("reasons").strings().filterNot {
+     it == "Confirma primero tu control de aterrizaje en Perfil"
+    }
+    assertEquals(label, expectedReasons, r.groupReasons(e, p))
     for ((i, kind) in listOf("strength", "cardio", "recovery").withIndex()) {
      val levelAdjustment = if (e.id == "lowhop") -16.0 * (kotlin.math.abs(level(p) - 1) - level(p)) else 0.0
      val stronger = if (e.id == "lowhop" && kind == "strength" && !r.reduced(p) && level(p) > 0) 35.0 else 0.0
