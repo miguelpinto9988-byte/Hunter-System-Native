@@ -26,8 +26,10 @@ checks={
  "persistencia y plan":'store.saveProfile(p,appearance,ui.pendingAvatar)' in profile and
      'save();refreshWeek()' in store and 'saveProfile(p:JSONObject' in store,
  "recuperacion mantiene prioridad":'store.readError!=null -> MonarchRecoveryScreen(ui,store.readError!!)' in main,
- "orientacion conserva editor":'putBoolean("profileOpen",it.profileEditorOpen)' in main and
-     'getBoolean("profileOpen")' in main,
+ "orientacion conserva editor":'NativeNavigationSnapshot::capture' in main and
+     'NativeNavigationSnapshot.restore(controller,snapshot)' in main and
+     'putBoolean("profileOpen", ui.profileEditorOpen)' in (src/"NativeNavigationSnapshot.kt").read_text(encoding="utf-8") and
+     'ui.profileEditorOpen = stored.getBoolean("profileOpen")' in (src/"NativeNavigationSnapshot.kt").read_text(encoding="utf-8"),
 }
 failures=[name for name,ok in checks.items() if not ok]
 for name,ok in checks.items():
