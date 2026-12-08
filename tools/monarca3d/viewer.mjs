@@ -856,7 +856,7 @@ async function initialize(){
   action=mixer.clipAction(clip).setLoop(oneShot?THREE.LoopOnce:THREE.LoopRepeat,oneShot?1:Infinity);
   action.clampWhenFinished=oneShot;
   action.play();
-  const renderer=new THREE.WebGLRenderer({alpha:false,antialias:pressPolished,powerPreference:'low-power'});
+  const renderer=new THREE.WebGLRenderer({alpha:false,preserveDrawingBuffer:true,antialias:pressPolished,powerPreference:'low-power'});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));
   if(pressPolished){renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;}
   renderer.setClearColor(finishedLook?0x1a2430:0x171e29);
