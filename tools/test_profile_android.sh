@@ -12,6 +12,7 @@ trap 'adb logcat -d -s HunterStartup HunterProfile AndroidRuntime "*:S" > "$repo
 bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
 adb install app/build/outputs/apk/debug/app-debug.apk
 adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell settings put secure show_ime_with_hard_keyboard 1
 adb shell cmd connectivity airplane-mode enable
 test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
 
@@ -24,7 +25,7 @@ run_suite() {
 
 result=0
 run_suite ProfileOnDeviceTest 1 || result=1
-for name in 1-claro 2-claro 3-claro 3-oscuro 4-oscuro; do
+for name in 1-claro 1-teclado 2-claro 3-claro 3-oscuro 4-oscuro; do
   capture="profile-$name.png"
   if ! adb exec-out run-as "$pkg" cat "files/$capture" > "$report/$capture"; then
     rm -f "$report/$capture"

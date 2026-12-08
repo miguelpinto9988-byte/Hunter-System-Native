@@ -1,0 +1,40 @@
+name: Monarca Eclipse - Teclado y tamaño de pantalla
+on:
+  push:
+    branches: [feature/monarca-keyboard-stable]
+permissions:
+  contents: read
+jobs:
+  profile-android:
+    name: Comprobar el formulario renderizado en Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Permitir aceleracion de emulador
+        run: |
+          sudo chmod 666 /dev/kvm || true
+      - name: Ejecutar perfil Compose en Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: adb shell settings put secure show_ime_with_hard_keyboard 1 && bash tools/test_profile_android.sh
+      - name: Guardar informes de prueba
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monarca-perfil-android-informes
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+            app/build/qa/
+          if-no-files-found: ignore
+          retention-days: 14

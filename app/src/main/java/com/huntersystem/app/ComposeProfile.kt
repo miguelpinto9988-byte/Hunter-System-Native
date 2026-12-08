@@ -109,7 +109,7 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
 
     val palette = ProfilePalette(fields.s("theme") == "dark")
     CompositionLocalProvider(LocalProfilePalette provides palette) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF081527)).imePadding()) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF081527))) {
             ProfileArt(profileArt + backgrounds[step.coerceAtMost(3)] + ".webp", Modifier.matchParentSize(), ContentScale.FillBounds)
             val left = maxWidth * if (step == 0) .263f else .287f
             val right = maxWidth * .025f
