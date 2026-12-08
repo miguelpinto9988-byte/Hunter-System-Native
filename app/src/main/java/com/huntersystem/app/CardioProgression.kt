@@ -5,13 +5,16 @@ import org.json.JSONObject
 
 /** Escalera única de cardio activo. El material retirado sigue disponible para registros y cierre. */
 internal object CardioProgression {
+    const val nativeAdditionSource = "MONARCA-CARDIO-118"
+    private val nativeAdditionTiers = mapOf("cardio-cross-jack" to 1, "cardio-star-jump" to 2)
+    val nativeAdditionIds: Set<String> = nativeAdditionTiers.keys
     private val basic = setOf("jog", "fastfeet", "boxinterval", "gym-bike30", "gym-recumbent30",
         "gym-elliptical30", "squatstep")
     private val intermediate = setOf("jumpjack", "shuffle", "shadowcombo", "new46-jumpropealt",
         "new46-jumpropeside", "rope", "mountain", "gym-airbike30", "gym-row-erg23", "gym-skierg30",
-        "gym-stepmill30", "new46-ropealternating", "new46-ropecircles", "new46-ropedouble", "cardio-cross-jack")
+        "gym-stepmill30", "new46-ropealternating", "new46-ropecircles", "new46-ropedouble")
     private val advanced = setOf("new46-shuttle", "new46-tdrill", "highknees", "shuffle-touch19",
-        "new46-mountainfast", "new46-burpee", "new46-backrun", "new46-sprintbrake", "cardio-star-jump")
+        "new46-mountainfast", "new46-burpee", "new46-backrun", "new46-sprintbrake")
     private val gentleOnlyFamilies = setOf("march", "slowmarch", "walk", "fastmarch", "stepjack",
         "stepjackinterval", "seatedmarch", "seatedmarchinterval", "seatedstep", "seatedpunch",
         "box", "boxupper", "heelback", "heeldig", "kneeliftcardio", "sidestep", "sidestepinterval",
@@ -19,7 +22,7 @@ internal object CardioProgression {
         "home-lateralstepover30", "gym-treadmill23")
     private val warmupIds = listOf("jog", "fastfeet", "gym-bike30", "gym-recumbent30",
         "gym-elliptical30", "gym-row-erg23", "gym-airbike30", "gym-skierg30")
-    val intervalIds = basic + intermediate + advanced + "jumpjack_short"
+    val intervalIds = basic + intermediate + advanced + nativeAdditionIds + "jumpjack_short"
     private val counted = setOf("squatstep", "new46-burpee", "new46-jumpropealt",
         "new46-jumpropeside", "new46-sprintbrake")
     val continuousIds = listOf("jog", "gym-bike30", "gym-recumbent30", "gym-elliptical30")
@@ -30,6 +33,7 @@ internal object CardioProgression {
     fun tier(exercise: Exercise): Int? = when {
         !visible(exercise) -> null
         exercise.id == "jumpjack_short" -> 0
+        exercise.id in nativeAdditionTiers -> nativeAdditionTiers.getValue(exercise.id)
         exercise.oldFamily in basic -> 0
         exercise.oldFamily in intermediate -> 1
         exercise.oldFamily in advanced -> 2
