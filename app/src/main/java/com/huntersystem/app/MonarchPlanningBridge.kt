@@ -39,7 +39,8 @@ class MonarchActivitySource(
             if (e.equipment == "gym" || e.gym) add("gym")
         }.filterNot { it == "body" }.toSet()
         val intensity = if (category == Category.CARDIO && CardioProgression.allowsWork(e))
-            CardioProgression.intensity(e) else when (e.raw.s("intensity", e.meta.s("intensity")).lowercase()) {
+            CardioProgression.intensity(e) else if (e.id in setOf("squatjump","lowhop"))
+            Intensity.MODERATE else when (e.raw.s("intensity", e.meta.s("intensity")).lowercase()) {
             "low", "baja", "suave" -> Intensity.LOW
             "moderate", "moderada", "media", "medium" -> Intensity.MODERATE
             "high", "alta" -> Intensity.HIGH

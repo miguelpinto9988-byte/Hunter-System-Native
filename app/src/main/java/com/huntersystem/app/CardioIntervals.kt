@@ -46,6 +46,7 @@ internal fun guidedCardioRoutines(
             val work = when {
                 continuous -> minOf(availableWork, if (level == 2) 25 * 60 else 15 * 60)
                 exercise.id == "new46-shuttle" -> 10
+                exercise.id == "jumpjack_easy" -> 15
                 rope || exercise.impact -> listOf(15, 20, 25)[level]
                 else -> listOf(20, 30, 45)[level]
             }

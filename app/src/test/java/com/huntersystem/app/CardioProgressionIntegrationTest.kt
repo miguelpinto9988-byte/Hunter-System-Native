@@ -42,6 +42,7 @@ class CardioProgressionIntegrationTest {
         val advanced = ids(intervals(2,profile("advanced")))
         assertTrue(beginner.toString(), "jog" in beginner)
         assertFalse("jumpjack" in beginner)
+        assertTrue("jumpjack_easy" in beginner)
         assertTrue(intermediate.toString(), "jumpjack" in intermediate)
         assertFalse("new46-shuttle" in intermediate)
         assertTrue(advanced.toString(), "new46-shuttle" in advanced)
@@ -72,6 +73,36 @@ class CardioProgressionIntegrationTest {
         val safe = p.copyJson().put("restrictions",obj("noImpact" to true))
         val protected = planner.steps(routine,safe)
         assertEquals("fastfeet",protected.first().s("id"))
+    }
+
+    @Test fun jumpOptionDefaultsOnButNeverOverridesLowImpactOrTechnicalRequirements() {
+        val fresh = profile("advanced").put("capabilities46",JSONArray())
+        val jog = planner.catalog.byId.getValue("jog")
+        val squatJump = planner.catalog.byId.getValue("squatjump")
+        val technicalSkip = planner.catalog.byId.getValue("new46-askip")
+        assertTrue(JumpPreference.permits(fresh))
+        assertTrue(planner.rules.compatible(jog,fresh))
+        assertTrue(planner.rules.compatible(squatJump,fresh))
+        assertFalse(planner.rules.compatible(technicalSkip,fresh))
+        val learner = fresh.copyJson().put("difficulty","basic")
+        assertFalse(planner.rules.compatible(squatJump,learner))
+        val easyJack = planner.catalog.byId.getValue("jumpjack_easy")
+        for (level in listOf("basic","intermediate","advanced")) {
+            for (rank in listOf("E","D","C","B","A","S")) {
+                val samePermission = fresh.copyJson().put("difficulty",level).put("hunterRank",rank)
+                assertTrue("level=$level rank=$rank",planner.rules.compatible(easyJack,samePermission))
+                samePermission.put("restrictions",obj("noImpact" to true))
+                assertFalse(planner.rules.compatible(easyJack,samePermission))
+            }
+        }
+        val optedOut = fresh.copyJson().put("restrictions",obj("noImpact" to true))
+        assertFalse(planner.rules.compatible(jog,optedOut))
+        assertFalse(planner.rules.compatible(squatJump,optedOut))
+        val restricted = fresh.copyJson().put("physicalLimits",obj("noImpact" to true))
+        assertFalse(planner.rules.compatible(jog,restricted))
+        assertTrue(ids(intervals(2,optedOut)).all { !planner.catalog.byId.getValue(it).impact })
+        val starter = CardioProgression.warmup(planner.catalog,planner.rules,optedOut)
+        assertEquals("fastfeet",starter?.id)
     }
 
     @Test fun countedCardioRemainsRepsAndDoesNotEnterTimedIntervals() {
