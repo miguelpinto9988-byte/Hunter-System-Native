@@ -69,7 +69,7 @@ class Rules(val catalog:Catalog){
   reject(raw.a("zones").strings().any{it in affected},"Zona declarada afectada")
   reject(!JumpPreference.permits(p)&&e.impact,"Saltos excluidos")
   reject(r.b("noFloor")&&floor,"Trabajo en suelo excluido");reject(r.b("noOverhead")&&overhead,"Elevación sobre la cabeza excluida");reject(r.b("noKnee")&&knee,"Flexión de rodilla excluida");reject(r.b("noWrist")&&hand,"Apoyo sobre manos excluido");reject(r.b("noLoad")&&external,"Carga externa excluida");reject(r.b("seatedOnly")&&!seated,"Solo movimientos sentado");reject(r.b("noSpine")&&spine,"Flexión o giro de tronco excluido")
-  if(!risk){reject(!mode(p).ok,"Pendiente de indicaciones individuales");reject(raw.i("level")>(if(mode(p).reduced)0 else if(level(p)==0)1 else 2),"Nivel superior al seleccionado");reject(mode(p).reduced&&raw.s("impact")=="Con saltos","Saltos excluidos");return out}
+  if(!risk){reject(!mode(p).ok,"Pendiente de indicaciones individuales");reject((if(mode(p).reduced)raw.i("level") else CardioProgression.placementLevel(e)?:raw.i("level"))>(if(mode(p).reduced)0 else if(level(p)==0)1 else 2),"Nivel superior al seleccionado");reject(mode(p).reduced&&raw.s("impact")=="Con saltos","Saltos excluidos");return out}
   reject(e.validationBlocked||!e.isBaseVariant||raw.b("compositeSequence")||raw.i("level")>1||raw.s("impact")=="Con saltos","Ejercicio fuera del filtro de baja exigencia")
   reject("knee" in affected&&(knee||(!seated&&floor)||Regex("rodillas apoyadas|cuatro apoyos|cuadrupedia|arrodillad").containsMatchIn(txt)),"Rodilla implicada")
   reject("ankle" in affected&&(Regex("puente de gl[uú]teos|elevaci[oó]n de talones|heel raise|calf raise").containsMatchIn(txt)||!seated&&!floor||standing),"Tobillo implicado")
