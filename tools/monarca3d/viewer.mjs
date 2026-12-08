@@ -1,10 +1,55 @@
-// Exact barbell hip thrusts only. The Smith bar stays on its original vertical guides.
+// Local adjustment for the right-hand pass: keep the bell coupled to the grip, not to the body.
+function bakeFigureEightGrip(model, clip) {
+ const root=model.getObjectByName('Pesa_rusa_·_traslación'),w=model.getObjectByName('wristR');
+ if(!root||!w) throw new Error('Figure-eight grip nodes are missing');
+ const p=clip.tracks.find(k=>k.name===root.name+'.position'),q=clip.tracks.find(k=>k.name===root.name+'.quaternion');
+ if(!p||!q) throw new Error('Figure-eight grip tracks are missing');
+ const mix=new THREE.AnimationMixer(model),act=mix.clipAction(clip).setLoop(THREE.LoopOnce,1).play();
+ function pose(t){act.time= Math.min(t,clip.duration-1e-7);mix.update(0);model.updateMatrixWorld(true)}
+ function anchor(phase){
+   pose(phase*clip.duration);
+   const wq=w.getWorldQuaternion(new THREE.Quaternion()).invert();
+   return {p:w.worldToLocal(root.getWorldPosition(new THREE.Vector3())),q:wq.multiply(root.getWorldQuaternion(new THREE.Quaternion()))};
+ }
+ const from=anchor(.803), to=anchor(.825), time=Array.from(new Set([...p.times,...q.times,...Array.from({length:Math.ceil(clip.duration*240)+1},(_,i)=>Math.min(i/240,clip.duration))])).sort((a,b)=>a-b);
+ const ps=p.createInterpolant(),qs=q.createInterpolant(),vals=[],ro=[];const smooth=(v)=>{v=Math.min(1,Math.max(0,v));return v*v*(3-2*v)};
+ for(const t of time){
+  const f=t/clip.duration, origP=new THREE.Vector3().fromArray(ps.evaluate(t)), origQ=new THREE.Quaternion().fromArray(qs.evaluate(t)).normalize();
+  if(f>.787&&f<.849){
+   pose(t);
+   const u=smooth((f-.803)/.022), a=smooth((f-.787)/.018)*smooth((.849-f)/.030);
+   const anchorP=from.p.clone().lerp(to.p,u), anchorQ=from.q.clone().slerp(to.q,u);
+   const targetP=root.parent.worldToLocal(w.localToWorld(anchorP));
+   const targetQ=root.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(w.getWorldQuaternion(new THREE.Quaternion()).multiply(anchorQ));
+   origP.lerp(targetP,a);origQ.slerp(targetQ,a);
+  }
+  vals.push(...origP.toArray());ro.push(...origQ.toArray());
+ }
+ mix.stopAllAction();mix.uncacheRoot(model);
+ const added=.045;
+ const warp=(t)=>t+added*smooth((t/clip.duration-.795)/.040);
+ const fixed=clip.tracks.map(t=>t===p?new THREE.VectorKeyframeTrack(t.name,time,vals):t===q?new THREE.QuaternionKeyframeTrack(t.name,time,ro):t.clone());
+ // Add roughly one percent of a cycle locally, without modifying the limb poses.
+ for(const track of fixed){track.times=track.times.map(warp);}
+ return new THREE.AnimationClip(clip.name,clip.duration+added,fixed);
+}
+// Barbell and hip thrust machine contacts; each mechanism retains its fixed guides or pivots.
 function bakeHipBarContact(model,clip) {
   const all=[];model.traverse(x=>all.push(x));
-  const pad=all.find(x=>/Barra_olímpica_·_almohadilla_central/.test(x.name));
+  const pad=all.find(x=>/(?:Barra_olímpica_·_almohadilla_central|Máquina_de_glúteos_·_almohadilla_de_cadera)/.test(x.name));
   const pants=all.filter(x=>x.isSkinnedMesh&&/^Buzo/.test(x.material?.name??''));
   if(!pad?.isMesh||!pants.length)throw new Error('Piezas de empuje de cadera no encontradas');
   const load=pad.parent;
+  const machine=pad.name.startsWith('Máquina_de_glúteos');
+  const metalRadius=machine?.018:.014;
+  const arms=machine?['','001'].map(s=>{
+    const get=n=>model.getObjectByName('Máquina_de_glúteos_·_'+n+s);
+    const sleeve=get('camisa_del_brazo'), rod=get('vástago'), pivot=get('pivote');
+    if(!sleeve?.isMesh||!rod?.isMesh||!pivot?.isMesh)throw Error('Falta un brazo de la máquina');
+    const length=x=>{x.geometry.computeBoundingBox();return x.geometry.boundingBox.getSize(new THREE.Vector3()).y;};
+    return {sleeve,rod,pivot,sleeveLen:length(sleeve),rodLen:length(rod)};
+  }):[];
+  const tracks=new Map(arms.flatMap(({sleeve,rod})=>[sleeve,rod]).map(o=>[o,{position:[],quaternion:[],scale:[]}]));
   const rail=all.find(x=>/Smith_·_guía_vertical$/.test(x.name));
   const hands=['L','R'].map(s=>{
     const w=model.getObjectByName('wrist'+s),a=model.getObjectByName('lowerarm01'+s);
@@ -54,14 +99,14 @@ function bakeHipBarContact(model,clip) {
       if(weight<.7)continue;
       skin.getVertexPosition(k,v);skin.localToWorld(v);
       if(Math.abs(v.x)<.224||Math.abs(v.x)>.56)continue;
-      const score=Math.abs(Math.hypot(v.y-axis.y,v.z-axis.z)-.014);
+      const score=Math.abs(Math.hypot(v.y-axis.y,v.z-axis.z)-metalRadius);
       if(score<bestScore){bestScore=score;best=v.clone();}
     }
     if(!best)throw Error('No se encontró un dedo de apoyo en la barra');
     item.contact=item.w.worldToLocal(best.clone());
     item.gripX=Math.max(.235,Math.min(.48,Math.abs(best.x)))*Math.sign(best.x);
     const radial=new THREE.Vector3(0,best.y-axis.y,best.z-axis.z).normalize();
-    item.radial=radial.multiplyScalar(.015);
+    item.radial=radial.multiplyScalar(metalRadius+.001);
   }
   const aim=(j,src,dst)=>{
     const delta=new THREE.Quaternion().setFromUnitVectors(src.normalize(),dst.normalize());
@@ -96,6 +141,21 @@ function bakeHipBarContact(model,clip) {
     model.updateMatrixWorld(true);
     load.position.copy(load.parent.worldToLocal(p(load).add(delta)));
     positions.push(...load.position.toArray());
+    if(machine)for(const {sleeve,rod,pivot,sleeveLen,rodLen} of arms){
+      const anchor=p(pivot), end=new THREE.Vector3(anchor.x,y+.003,z);
+      const toward=end.clone().sub(anchor),dist=toward.length();toward.normalize();
+      const sleeveStart=.038,rodStart=Math.max(sleeveStart,dist-rodLen);
+      if(dist<.30||sleeveStart+sleeveLen-rodStart<.028)throw Error('Recorrido fuera de la guía telescópica');
+      const worldQ=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),toward);
+      const pack=(o,from,len,stretch)=>{
+        const a0=tracks.get(o),worldPos=anchor.clone().addScaledVector(toward,from+len/2);
+        a0.position.push(...o.parent.worldToLocal(worldPos).toArray());
+        a0.quaternion.push(...q(o.parent).invert().multiply(worldQ).toArray());
+        a0.scale.push(o.scale.x,stretch,o.scale.z);
+      };
+      pack(sleeve,sleeveStart,sleeveLen,1);
+      pack(rod,rodStart,dist-rodStart,(dist-rodStart)/rodLen);
+    }
     for(const {u,a,w,contact,gripX,radial} of hands){
       const wrist=p(w),elbow=p(a),origin=p(u),keep=q(w);
       const v1=origin.distanceTo(elbow),v2=elbow.distanceTo(wrist);
@@ -118,13 +178,18 @@ function bakeHipBarContact(model,clip) {
   }
   mix.stopAllAction();mix.uncacheRoot(model);
   const keys=new Set([...rot.keys()].map(b=>b.name+'.quaternion'));keys.add(load.name+'.position');
-  const tracks=clip.tracks.filter(x=>!keys.has(x.name));
-  tracks.push(new THREE.VectorKeyframeTrack(load.name+'.position',t,positions));
-  for(const [b,vals] of rot)tracks.push(new THREE.QuaternionKeyframeTrack(b.name+'.quaternion',t,vals));
-  return new THREE.AnimationClip(clip.name,clip.duration,tracks,clip.blendMode);
+  for(const o of tracks.keys())for(const name of ['position','quaternion','scale'])keys.add(o.name+'.'+name);
+  const outputTracks=clip.tracks.filter(x=>!keys.has(x.name));
+  outputTracks.push(new THREE.VectorKeyframeTrack(load.name+'.position',t,positions));
+  for(const [b,vals] of rot)outputTracks.push(new THREE.QuaternionKeyframeTrack(b.name+'.quaternion',t,vals));
+  for(const [o,value] of tracks)for(const name of ['position','quaternion','scale']){
+    const Track=name==='quaternion'?THREE.QuaternionKeyframeTrack:THREE.VectorKeyframeTrack;
+    outputTracks.push(new Track(o.name+'.'+name,t,value[name]));
+  }
+  return new THREE.AnimationClip(clip.name,clip.duration,outputTracks,clip.blendMode);
 }
 
-const hipBarContactChoices={"piloto-558-4e32c686f210.json":"Hip thrust con barra y banco","piloto-559-3998119e2fab.json":"Hip thrust con barra y banco · con pausa de dos segundos","piloto-560-43dd36af4eb3.json":"Hip thrust con barra y banco · con retorno de tres segundos","piloto-561-7612e2b7b4d1.json":"Hip thrust en máquina Smith","piloto-562-d5e0c653233c.json":"Hip thrust en máquina Smith · pausa de dos segundos","piloto-563-211eb47a9e5c.json":"Hip thrust en máquina Smith · retorno de tres segundos"};
+const hipBarContactChoices={"piloto-558-4e32c686f210.json":"Hip thrust con barra y banco","piloto-559-3998119e2fab.json":"Hip thrust con barra y banco · con pausa de dos segundos","piloto-560-43dd36af4eb3.json":"Hip thrust con barra y banco · con retorno de tres segundos","piloto-561-7612e2b7b4d1.json":"Hip thrust en máquina Smith","piloto-562-d5e0c653233c.json":"Hip thrust en máquina Smith · pausa de dos segundos","piloto-563-211eb47a9e5c.json":"Hip thrust en máquina Smith · retorno de tres segundos","piloto-564-e7146931fe3d.json":"Hip thrust en máquina de glúteo","piloto-565-00ea95caffb0.json":"Hip thrust en máquina de glúteo · pausa de dos segundos","piloto-566-bf0ec48e75f0.json":"Hip thrust en máquina de glúteo · retorno de tres segundos"};
 // Cut only exact clips to measured phase pairs; interpolate the new boundary samples.
 const exactLoopWindows={"piloto-561-7612e2b7b4d1.json":["Hip thrust en máquina Smith",27,261],"piloto-562-d5e0c653233c.json":["Hip thrust en máquina Smith · pausa de dos segundos",27,353],"piloto-563-211eb47a9e5c.json":["Hip thrust en máquina Smith · retorno de tres segundos",26,337],"piloto-613-cea981d4b92b.json":["Subida continua en escaladora de peldaños",21,194],"piloto-614-b7403b46bc4f.json":["Subida continua en escaladora de peldaños · pausa de dos segundos",29,314],"piloto-615-26405f0c8390.json":["Subida continua en escaladora de peldaños · retorno de tres segundos",59,361]};
 function cropEquivalentLoop(clip,beginIndex,endIndex){
@@ -730,6 +795,7 @@ async function initialize(){
   clip=gltf.animations.find(a=>a.name===clipName);
   if(!clip)throw new Error('El clip no coincide');
   model=gltf.scene;
+  if(filename==="piloto-714-abcf43010afe.json" && clip.name==="Paso de kettlebell en figura de ocho"){clip=bakeFigureEightGrip(model,clip);document.documentElement.dataset.figureEightGrip="on";}
   if(hipBarContactChoices[filename]===clip.name){
     clip=bakeHipBarContact(model,clip);
     document.documentElement.dataset.hipBarContact="on";
