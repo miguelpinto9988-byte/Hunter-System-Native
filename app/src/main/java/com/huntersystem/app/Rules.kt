@@ -41,8 +41,9 @@ class Rules(val catalog:Catalog){
   if(!p.b("bodyAvailable",true)&&e.equipment=="body"&&req?.strings().orEmpty().all { it=="body" })out+="Peso corporal desactivado en Perfil"
   if(req==null)out+="Requisitos de material no disponibles" else for(k in req.strings())if(when(k){"db"->!p.b("dumbbellsAvailable",gear in listOf("db","gym"));"gym"->gear!="gym";"cardio"->!hasCardio;"bench"->!p.b("bench")&&k !in gym;"step"->!p.b("step");"towel"->k !in mats;else->if(e.hunter2000||e.sport.isNotBlank()||raw.has("catalogAssignmentV4120")||raw.b("historicalRecordOnly"))k !in mats&&k !in gym else gear!="gym"||k !in gym})out+="Falta material: "+(if(k!="towel"&&e.sport.isBlank()&&!e.hunter2000)k else catalog.materials.s(k,k))
   if(e.gym&&gear!="gym"||e.equipment=="gym"&&gear!="gym"||e.equipment=="db"&&!p.b("dumbbellsAvailable",gear in listOf("db","gym")))out+="Equipo no configurado"
-  if(raw.i("progressionTierNative")>maxPlanningLevel&&!mode(p).reduced&&!catalog.editorial.o("goalPlans").o(p.s("finalTarget")).b("gentle"))out+="Nivel superior al seleccionado"
-  if(e.planningLevel>maxPlanningLevel)out+="Nivel de planificación superior al seleccionado"
+  val cardioPlacement=CardioProgression.placementLevel(e)
+  if((cardioPlacement?:raw.i("progressionTierNative"))>maxPlanningLevel&&!mode(p).reduced&&!catalog.editorial.o("goalPlans").o(p.s("finalTarget")).b("gentle"))out+="Nivel superior al seleccionado"
+  if((cardioPlacement?:e.planningLevel)>maxPlanningLevel)out+="Nivel de planificación superior al seleccionado"
   if(raw.s("catalogAssignmentV4120")=="conditional"){
    val skill=raw.s("catalogSkillV4120")
    if(skill.isBlank()||skill !in caps)out+="Confirma primero la técnica en Perfil"
@@ -53,7 +54,7 @@ class Rules(val catalog:Catalog){
     out+="Falta declarar el peso de las mancuernas disponibles"
   }
   if(raw.b("pack46")&&raw.has("materials46")){
-   if(raw.i("level")>maxPlanningLevel)out+="Nivel superior al seleccionado"
+   if((cardioPlacement?:raw.i("level"))>maxPlanningLevel)out+="Nivel superior al seleccionado"
    for(k in raw.a("materials46").strings()){
     val has=when(k){"db"->p.b("dumbbellsAvailable",gear in listOf("db","gym"));"bench"->p.b("bench")||"bench" in gym;"step"->p.b("step");"barbell","cable"->gear=="gym"&&k in gym;else->k in mats}
     if(!has)out+="Falta material: "+catalog.materials.s(k,k)

@@ -218,30 +218,36 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val tags=PersonalGoalInterpreter.interpret(profile.customGoal).tags
   val rows=source.compatible(profile,Category.CARDIO,technical).filter { meta ->
    val exercise=catalog.byId[meta.id] ?: return@filter false
-   exercise.unit=="sec" && !exercise.power && !exercise.impact &&
-    exercise.role=="conditioning" && used.none{it.family==exercise.family || warmKey(it)==warmKey(exercise)} &&
+   CardioProgression.allowsWork(exercise) &&
+    (exercise.role=="conditioning" || exercise.unit=="reps") && used.none{it.family==exercise.family || warmKey(it)==warmKey(exercise)} &&
     rules.compatible(exercise,p)
   }
   val seed="$date|cardio-extra|${ProfileSignature.of(profile)}"
   val count=if(technical==3)1+Math.floorMod(ProfileSignature.stable(seed,"count").hashCode(),2) else 1
+  val priority=rows.associate { it.id to (CardioProgression.tier(catalog.byId.getValue(it.id)) ?: 0)*70 }
   return DeterministicSelection.select(rows,count,seed,tags,profile.experience,0,
-   baseLevel=technical,primaryGoal=profile.primaryGoal).map { choice ->
+   historicalPriority=priority,baseLevel=technical,primaryGoal=profile.primaryGoal).map { choice ->
    val exercise=catalog.byId.getValue(choice.id)
-   val duration=listOf(20,25,30)[technical-1]
-   cap(exercise,p,obj("id" to choice.id,"sets" to 1,"target" to duration,"rest" to rest(p),
-    "unit" to "sec","cardioExtra" to true,"unifiedPlanning" to true,"noAutoLoad" to true,
+   val target=when {
+    exercise.unit=="reps" -> if(exercise.impact)4 else 8
+    exercise.impact -> listOf(15,20,25)[technical-1]
+    else -> listOf(20,25,30)[technical-1]
+   }
+   cap(exercise,p,obj("id" to choice.id,"sets" to 1,"target" to target,
+    "rest" to if(exercise.impact)maxOf(60,rest(p)) else rest(p),
+    "unit" to exercise.unit,"cardioExtra" to true,"unifiedPlanning" to true,"noAutoLoad" to true,
     "typeId" to choice.typeId,"technicalLevel" to choice.technicalLevel,"progressStatus" to "PENDING"))
   }
  }
- private fun routineCardioChoices(day:JSONObject,items:List<JSONObject>,p:JSONObject):List<Exercise>{
+ private fun routineCooldown(day:JSONObject,items:List<JSONObject>,p:JSONObject,opening:Exercise?):Exercise?{
   val ids=listOf("walk","fastmarch","stepjack","heeldig","sidestep","seatedmarch","seatedstep")
-  val used=items.mapNotNull{catalog.byId[it.s("id")]}
+  val used=items.mapNotNull{catalog.byId[it.s("id")]}+listOfNotNull(opening)
   val seed=day.s("date",day.s("id",items.joinToString("|"){it.s("id")}))
   return ids.asSequence().filterNot(catalog::isWithdrawn).mapNotNull(catalog.byId::get)
    .filter{e->e.type=="cardio" && e.unit=="sec" && !e.impact && !e.power &&
      !e.raw.b("requiresSupervision") && used.none{it.family==e.family || warmKey(it)==warmKey(e)} &&
      rules.compatible(e,p)}
-   .sortedBy{ProfileSignature.stable(seed,it.id)}.distinctBy(::warmKey).take(2).toList()
+   .sortedBy{ProfileSignature.stable(seed,it.id)}.firstOrNull()
  }
  // Mobility is a timed guide step, not a logged exercise or a replacement for a rest.
  private fun transitionMobility(day: JSONObject, p: JSONObject, exercises: List<Exercise>, round: Int): JSONObject? {
@@ -289,9 +295,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
    else phase(items,p);val sec=phaseSeconds(p)
   val source=day.optJSONObject("sourceSequence")
   val automatic = day.b("autoRoutineExtras") && source==null
-  val cardio = if(automatic) routineCardioChoices(day, items, p) else emptyList()
-  val opening = if(automatic) cardio.firstOrNull() else phase
-  val closing = if(automatic) cardio.getOrNull(1) else phase
+  val opening = if(automatic) CardioProgression.warmup(catalog,rules,p) else phase
+  val closing = if(automatic) routineCooldown(day,items,p,opening) else phase
   fun addPhase(e:Exercise?,kind:String,label:String,seconds:Int){
    if(e!=null)out+=obj("kind" to kind,"id" to e.id,"label" to "$label · ${e.name}",
     "seconds" to seconds,"unit" to "sec","target" to seconds)

@@ -36,7 +36,8 @@ internal val Exercise.isPreparation: Boolean
 
 internal fun Exercise.isMainTraining(category: Category?): Boolean =
     category != Category.MOBILITY && this.category != "Movilidad" &&
-        !isPreparation && oldFamily !in staticExerciseFamilies
+        !isPreparation && oldFamily !in staticExerciseFamilies &&
+        (category != Category.CARDIO || CardioProgression.allowsWork(this))
 
 internal val Exercise.isExplosiveMovement: Boolean
     get() = power || oldFamily in setOf("new46-sprintbrake", "new46-resistedsprint")

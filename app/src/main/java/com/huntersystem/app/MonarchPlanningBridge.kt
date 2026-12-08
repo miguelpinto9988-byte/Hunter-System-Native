@@ -16,7 +16,7 @@ class MonarchActivitySource(
     private val catalog: Catalog, private val rules: Rules, private val adjusted: JSONObject
 ) : ActivityRepositoryInterface {
     constructor(store: NativeStore) : this(store.catalog, store.rules, store.adjusted())
-    override val revision: String = "native-v4120-" + ExerciseUnitRevision.REVISION + "-" + catalog.automaticExercises.size
+    override val revision: String = "native-v4120-" + ExerciseUnitRevision.REVISION + "-cardio-v1-" + catalog.automaticExercises.size
     private fun metadata(e: Exercise): ActivityMetadata? {
         val classification = catalog.classification(e.id) ?: return null
         val category = classification.category
@@ -26,7 +26,8 @@ class MonarchActivitySource(
             e.meta.has("level") -> e.planningLevel + 1
             else -> 0 // sin metadatos: nivel 0 bloqueado
         }.takeIf { it in 0..5 } ?: 0
-        val levelValue = if (declaredLevel == 0) 0 else maxOf(
+        val cardioPlacement = if (category == Category.CARDIO) CardioProgression.placementLevel(e) else null
+        val levelValue = if (declaredLevel == 0) 0 else if (cardioPlacement != null) cardioPlacement + 1 else maxOf(
             declaredLevel, e.planningLevel + 1, e.raw.i("progressionTierNative") + 1,
             if (e.raw.b("pack46")) e.raw.i("level") + 1 else 1
         ).coerceAtMost(5)
@@ -37,7 +38,8 @@ class MonarchActivitySource(
             if (e.equipment == "db") add("db")
             if (e.equipment == "gym" || e.gym) add("gym")
         }.filterNot { it == "body" }.toSet()
-        val intensity = when (e.raw.s("intensity", e.meta.s("intensity")).lowercase()) {
+        val intensity = if (category == Category.CARDIO && CardioProgression.allowsWork(e))
+            CardioProgression.intensity(e) else when (e.raw.s("intensity", e.meta.s("intensity")).lowercase()) {
             "low", "baja", "suave" -> Intensity.LOW
             "moderate", "moderada", "media", "medium" -> Intensity.MODERATE
             "high", "alta" -> Intensity.HIGH
@@ -58,7 +60,8 @@ class MonarchActivitySource(
         val familyId = category.code + "/" + classification.family
         val typeId = familyId + "/" + classification.type
         val eligibility = (declaredMaterials != null || e.raw.optJSONArray("materials46") != null) &&
-            rules.compatible(e, adjusted, maxPlanningLevel = 2)
+            rules.compatible(e, adjusted, maxPlanningLevel = 2) &&
+            (category != Category.CARDIO || CardioProgression.allowsWork(e))
         return ActivityMetadata(e.id, category, familyId, typeId, levelValue, intensity, allowedGear,
             e.raw.s("modality", "no_especificada"),
             e.raw.b("requiresSupervision") || e.raw.b("supervisionRequired") ||
@@ -750,4 +753,3 @@ class MonarchProgressRepository(
         true
     }
 }
-
