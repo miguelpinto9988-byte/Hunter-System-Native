@@ -102,8 +102,11 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null){
    .map{it to equipmentLabel(it)}.sortedBy{normalize(it.second)}
  }
  init {
-  require(originalExercises.size==1214 && originalById.size==1214)
-  require(originalExercises.all{it.raw.s("catalogSource")=="V41.20"})
+  val additions=CardioProgression.nativeAdditionIds
+  require(originalExercises.size==1214+additions.size && originalById.size==originalExercises.size)
+  require(originalExercises.filter { it.raw.s("catalogSource")==CardioProgression.nativeAdditionSource }
+   .map { it.id }.toSet()==additions)
+  require(libraryExercises.size==1214)
   require(originalById.keys.none{it in legacy})
  }
 }
