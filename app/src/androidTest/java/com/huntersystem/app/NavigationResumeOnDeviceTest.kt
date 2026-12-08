@@ -24,7 +24,7 @@ class NavigationResumeOnDeviceTest {
         val s=store
         if(s.profile==null)s.saveProfile(obj(
             "name" to "QA reanudación", "age" to 30, "difficulty" to "basic",
-            "trainingMode" to "routines", "equipment" to "body", "bodyAvailable" to true,
+            "trainingMode" to "routines", "equipment" to "body", "bodyAvailable" to true, "modalities" to arr(listOf("body")),
             "minutes" to 30, "restSeconds" to 60, "blockMode22" to "exercise",
             "weeklyCategories" to arr(List(7){2}),
             "weekPlan" to arr(List(7){"train"}),"weekFocus" to arr(List(7){"lower"})
@@ -35,9 +35,10 @@ class NavigationResumeOnDeviceTest {
         seed()
         val s=store
         val date=today()
-        val generated=checkNotNull(s.day(date).a("items").objects().firstOrNull { row ->
-            !row.b("cardioExtra") && s.catalog.byId[row.s("id")]?.let { e -> s.rules.compatible(e,s.adjusted()) } == true
-        }) { "The QA profile must have an eligible principal exercise" }
+        val exercise=checkNotNull(s.catalog.byId.values.firstOrNull { e ->
+            s.catalog.classification(e.id)!=null && s.rules.compatible(e,s.adjusted())
+        }) { "The QA profile must have a compatible exercise" }
+        val generated=obj("id" to exercise.id,"sets" to 2,"reps" to 10)
         s.customize(date,listOf(generated.copyJson().put("sets",2)),emptyList(),"Rutina de reanudación QA")
         val built=s.planner.steps(s.day(date),s.adjusted())
         assertEquals("exercise",built[0].s("kind"))
