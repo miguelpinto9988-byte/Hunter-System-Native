@@ -3,6 +3,7 @@ package com.huntersystem.app
 import android.graphics.Color
 import android.graphics.Rect
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import androidx.core.view.ViewCompat
@@ -61,20 +62,32 @@ class ProfileOnDeviceTest {
                 }
                 return size
             }
-            fun visibleFrameHeight(): Int {
-                var height = 0
+            fun visibleFrame(): Rect {
+                val frame = Rect()
                 scenario.onActivity { activity ->
-                    val frame = Rect()
                     activity.window.decorView.getWindowVisibleDisplayFrame(frame)
-                    height = frame.height()
                 }
-                return height
+                return frame
             }
-            fun checkKeyboard(fieldLabel: String, captureName: String) {
+            val edits = By.clazz("android.widget.EditText")
+            fun editableFields() = device.findObjects(edits).sortedBy { it.visibleBounds.top }
+            // Compose exposes labels and editable accessibility nodes separately.
+            fun inputBelow(label: String): androidx.test.uiautomator.UiObject2? {
+                val labelNode = device.findObject(By.text(label)) ?: return null
+                val bounds = labelNode.visibleBounds
+                return editableFields().firstOrNull {
+                    val edit = it.visibleBounds
+                    edit.top >= bounds.bottom - 2 && edit.width() > 40 && edit.height() > 26
+                }
+            }
+            fun checkKeyboard(fieldLabel: String, captureName: String, verifyEntry: Boolean = false,
+                locate: () -> androidx.test.uiautomator.UiObject2?) {
                 val beforeKeyboard = contentSize()
-                val fullVisibleHeight = visibleFrameHeight()
+                val fullVisibleHeight = visibleFrame().height()
                 assertTrue("Profile must be laid out before focusing", beforeKeyboard.second > 0)
-                val input = checkNotNull(device.wait(Until.findObject(By.desc(fieldLabel).clazz("android.widget.EditText")), 5_000))
+                val input = checkNotNull(locate()) {
+                    "Missing field $fieldLabel; edit rectangles: ${editableFields().map { it.visibleBounds }}"
+                }
                 input.click()
                 val startWait = SystemClock.elapsedRealtime()
                 var sawKeyboard = false
@@ -83,38 +96,48 @@ class ProfileOnDeviceTest {
                         sawKeyboard = ViewCompat.getRootWindowInsets(activity.window.decorView)
                             ?.isVisible(WindowInsetsCompat.Type.ime()) == true
                     }
-                    sawKeyboard = sawKeyboard || fullVisibleHeight - visibleFrameHeight() > beforeKeyboard.second / 5
+                    sawKeyboard = sawKeyboard || fullVisibleHeight - visibleFrame().height() > beforeKeyboard.second / 5
                     if (!sawKeyboard) SystemClock.sleep(125)
                 }
                 assertTrue("Keyboard did not open for $fieldLabel", sawKeyboard)
-                SystemClock.sleep(350) // Check settled geometry, not the opening animation.
-                assertEquals("A real keyboard must not shrink the app", beforeKeyboard, contentSize())
+                SystemClock.sleep(350)
+                assertEquals("A real keyboard must not shrink the app: $fieldLabel", beforeKeyboard, contentSize())
+                if (verifyEntry) {
+                    val focusedEdit = By.clazz("android.widget.EditText").focused(true)
+                    val focused = checkNotNull(device.wait(Until.findObject(focusedEdit), 4_000))
+                    val shown = focused.visibleBounds
+                    assertTrue("The lower input must stay visible above the keyboard: $shown",
+                        shown.height() > 26 && shown.bottom <= visibleFrame().bottom + 3)
+                    assertTrue("Failed to type a digit in the lower field", device.pressKeyCode(KeyEvent.KEYCODE_7))
+                    val readBack = device.wait(Until.findObject(By.clazz("android.widget.EditText").focused(true).textContains("7")), 4_000)
+                    assertTrue("Typed digit did not reach the focused decimal field", readBack != null)
+                }
                 capture(captureName)
+                android.util.Log.i("HunterProfile", "Keyboard verified: $fieldLabel; size=$beforeKeyboard")
                 device.pressBack()
+                val closeWait = SystemClock.elapsedRealtime()
+                while (fullVisibleHeight - visibleFrame().height() > beforeKeyboard.second / 5 &&
+                    SystemClock.elapsedRealtime() - closeWait < 4_000) SystemClock.sleep(125)
                 device.waitForIdle()
                 assertEquals("Closing the keyboard must preserve the viewport", beforeKeyboard, contentSize())
             }
-            checkKeyboard("Nombre del cazador", "1-teclado-letras")
-            checkKeyboard("Edad en años", "1-teclado")
-            val weight = By.desc("Peso (kg) · Opcional").clazz("android.widget.EditText")
-            repeat(5) {
-                if (!device.hasObject(weight)) {
-                    device.swipe(device.displayWidth * 3 / 4, device.displayHeight * 3 / 5,
-                        device.displayWidth * 3 / 4, device.displayHeight * 2 / 5, 30)
-                    device.waitForIdle()
-                }
+            checkKeyboard("Nombre del cazador", "1-teclado-letras") { editableFields().getOrNull(0) }
+            checkKeyboard("Edad en años", "1-teclado") { editableFields().getOrNull(1) }
+            val weightLabel = "Peso (kg) · Opcional"
+            fun scrollForm(forward: Boolean) {
+                val low = device.displayHeight * 3 / 5
+                val high = device.displayHeight * 2 / 5
+                device.swipe(device.displayWidth * 3 / 4, if (forward) low else high,
+                    device.displayWidth * 3 / 4, if (forward) high else low, 30)
+                device.waitForIdle()
             }
-            checkKeyboard("Peso (kg) · Opcional", "1-teclado-decimal")
-            // Return to the form header before filling the two required inputs.
-            repeat(4) {
-                if (!device.hasObject(By.desc("Nombre del cazador").clazz("android.widget.EditText"))) {
-                    device.swipe(device.displayWidth * 3 / 4, device.displayHeight * 2 / 5,
-                        device.displayWidth * 3 / 4, device.displayHeight * 3 / 5, 30)
-                    device.waitForIdle()
-                }
-            }
-            checkNotNull(device.findObject(By.desc("Nombre del cazador").clazz("android.widget.EditText"))).text = "Auditoría Android"
-            checkNotNull(device.findObject(By.desc("Edad en años").clazz("android.widget.EditText"))).text = "14"
+            repeat(6) { if (inputBelow(weightLabel) == null) scrollForm(true) }
+            checkKeyboard(weightLabel, "1-teclado-decimal", verifyEntry = true) { inputBelow(weightLabel) }
+            repeat(6) { if (!device.hasObject(By.text("Nombre del cazador"))) scrollForm(false) }
+            val requiredInputs = editableFields()
+            assertTrue("The two required inputs are not visible again", requiredInputs.size >= 2)
+            requiredInputs[0].text = "Auditoría Android"
+            requiredInputs[1].text = "14"
             awaitText("SIGUIENTE ›").click()
             awaitText("PASO 2 DE 4")
             capture("2-claro")
