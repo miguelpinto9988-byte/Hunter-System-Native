@@ -42,6 +42,8 @@ jobs:
             adb logcat -d -s MonarcaDemo3d chromium AndroidRuntime > app/build/qa/catalog-ver.log
             adb exec-out run-as com.huntersystem.app cat files/catalog-ver-a.png > app/build/qa/catalog-ver-a.png
             adb exec-out run-as com.huntersystem.app cat files/catalog-ver-b.png > app/build/qa/catalog-ver-b.png
+            adb exec-out run-as com.huntersystem.app cat files/catalog-ver-full-a.png > app/build/qa/catalog-ver-full-a.png
+            adb exec-out run-as com.huntersystem.app cat files/catalog-ver-full-b.png > app/build/qa/catalog-ver-full-b.png
             adb exec-out run-as com.huntersystem.app cat files/catalog-ver-hierarchy.xml > app/build/qa/catalog-ver-hierarchy.xml
             adb exec-out run-as com.huntersystem.app cat files/catalog-ver-missing.png > app/build/qa/catalog-ver-missing.png
             grep -Eq '^OK \(1 test\)' app/build/qa/catalog-ver.txt

@@ -17,6 +17,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -110,8 +113,63 @@ class MonarcaCatalogViewerOnDeviceTest {
             assertTrue("Catalog WebView is not ready: $current", current.title == MonarcaDemoAssets.READY_TITLE && current.frameReady)
             assertTrue("Dialog WebView is not hardware accelerated: $current", current.hardware)
 
-            val b = current.bounds
+            val b = Rect(current.bounds)
             b.inset(b.width() / 6, b.height() / 6)
+            fun js(expression: String): String? {
+                val value = AtomicReference<String?>()
+                val done = CountDownLatch(1)
+                scenario.onActivity {
+                    val view = WindowInspector.getGlobalWindowViews().asSequence()
+                        .mapNotNull { root -> root.findViewWithTag<WebView>(MonarcaDemoAssets.VIEW_TAG) }.firstOrNull()
+                    if (view == null) done.countDown() else view.evaluateJavascript(expression) {
+                        value.set(it)
+                        done.countDown()
+                    }
+                }
+                return if (done.await(3, TimeUnit.SECONDS)) value.get() else null
+            }
+            fun glPixels(label: String): String {
+                js("""
+                    (() => {
+                      const c=document.querySelector("canvas");
+                      if (!c) return "no canvas";
+                      const gl=c.getContext("webgl2");
+                      if (!gl) return "no webgl2";
+                      const rect=c.getBoundingClientRect();
+                      window.__catalogVerPixels=null;
+                      window.monarcaSetControls({});
+                      requestAnimationFrame(()=>{
+                        const w=gl.drawingBufferWidth, h=gl.drawingBufferHeight;
+                        const x=Math.floor(w/6), y=Math.floor(h/6);
+                        const sw=w-2*x, sh=h-2*y;
+                        const bytes=new Uint8Array(sw*sh*4);
+                        gl.readPixels(x,y,sw,sh,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+                        const colors=new Map();
+                        let hash=2166136261;
+                        for(let i=0;i<bytes.length;i+=4){
+                          const shade=((bytes[i]&240)<<8)|((bytes[i+1]&240)<<4)|(bytes[i+2]&240);
+                          colors.set(shade,1+(colors.get(shade)||0));
+                          hash=Math.imul(hash^bytes[i],16777619);
+                          hash=Math.imul(hash^bytes[i+1],16777619);
+                          hash=Math.imul(hash^bytes[i+2],16777619);
+                        }
+                        window.__catalogVerPixels={w,h,sw,sh,rect:{x:rect.x,y:rect.y,w:rect.width,h:rect.height},
+                          error:gl.getError(),state:document.title,gym:document.documentElement.dataset.gymBackdrop,
+                          contextLost:gl.isContextLost(),preserved:gl.getContextAttributes().preserveDrawingBuffer,
+                          colors:colors.size,hash,common:[...colors.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6)};
+                      });
+                      return "armed";
+                    })()
+                """.trimIndent())
+                val deadline = SystemClock.elapsedRealtime() + 5000
+                var current: String?
+                do {
+                    current = js("window.__catalogVerPixels")
+                    if (current?.startsWith("{") == true) break
+                    SystemClock.sleep(100)
+                } while (SystemClock.elapsedRealtime() < deadline)
+                return (current ?: "no response").also { Log.i("MonarcaDemo3d", "Catalog WebGL $label: $it") }
+            }
             fun sample(name: String): List<Int> {
                 val image = checkNotNull(inst.uiAutomation.takeScreenshot())
                 try {
@@ -120,6 +178,9 @@ class MonarcaCatalogViewerOnDeviceTest {
                     val right = b.right.coerceIn(left + 1, image.width)
                     val bottom = b.bottom.coerceIn(top + 1, image.height)
                     assertTrue("Catalog viewer visible crop is unexpectedly small: $b", right - left >= 80 && bottom - top >= 80)
+                    inst.targetContext.openFileOutput("catalog-ver-full-$name.png", 0).use {
+                        image.compress(Bitmap.CompressFormat.PNG, 100, it)
+                    }
                     val small = Bitmap.createBitmap(image, left, top, right - left, bottom - top)
                     try {
                         inst.targetContext.openFileOutput("catalog-ver-$name.png", 0).use {
@@ -134,11 +195,16 @@ class MonarcaCatalogViewerOnDeviceTest {
             fun delta(a: Int, b: Int, shift: Int) = abs(((a shr shift) and 255) - ((b shr shift) and 255))
             // Real composited pixels should not be one blue color, and the athlete must actually move.
             SystemClock.sleep(450) // Let Android's compositor settle before sampling.
+            val glFirst = glPixels("a")
             val first = sample("a")
-            assertTrue("Catalog viewer rendered an almost solid background",
-                first.map { it and 0x00f0f0f0 }.distinct().size > 25)
             SystemClock.sleep(850)
+            val glSecond = glPixels("b")
             val second = sample("b")
+            val firstColors = first.map { it and 0x00f0f0f0 }.distinct().size
+            val secondColors = second.map { it and 0x00f0f0f0 }.distinct().size
+            Log.i("MonarcaDemo3d", "Screen crop=$b; screen colors $firstColors -> $secondColors")
+            assertTrue("Catalog viewer rendered almost solid: $firstColors / $secondColors; GL: $glFirst / $glSecond",
+                firstColors > 25 && secondColors > 25)
             val changed = first.zip(second).count { (a, b) -> delta(a, b, 16) + delta(a, b, 8) + delta(a, b, 0) > 30 }
             Log.i("MonarcaDemo3d", "Catalog Ver real pixels changed $changed of ${first.size}")
             assertTrue("The Android compositor did not display a moving athlete: $changed changed of ${first.size}",
