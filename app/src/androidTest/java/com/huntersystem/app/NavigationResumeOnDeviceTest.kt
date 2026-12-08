@@ -35,7 +35,9 @@ class NavigationResumeOnDeviceTest {
         seed()
         val s=store
         val date=today()
-        val generated=checkNotNull(s.day(date).a("items").optJSONObject(0)) { "The QA profile must have an eligible exercise" }
+        val generated=checkNotNull(s.day(date).a("items").objects().firstOrNull { row ->
+            !row.b("cardioExtra") && s.catalog.byId[row.s("id")]?.let { e -> s.rules.compatible(e,s.adjusted()) } == true
+        }) { "The QA profile must have an eligible principal exercise" }
         s.customize(date,listOf(generated.copyJson().put("sets",2)),emptyList(),"Rutina de reanudación QA")
         val built=s.planner.steps(s.day(date),s.adjusted())
         assertEquals("exercise",built[0].s("kind"))
