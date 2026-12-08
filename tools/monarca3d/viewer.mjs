@@ -861,10 +861,19 @@ async function initialize(){
   if(pressPolished){renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;}
   renderer.setClearColor(finishedLook?0x1a2430:0x171e29);
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=finishedLook?1.15:1.22;
-  document.body.append(renderer.domElement);
+  // Keep the off-screen GL buffer and the composited Android presentation separate.
+  // WebView can draw a completely valid GL frame without presenting its GPU canvas.
+  const display=document.createElement('canvas');
+  display.dataset.monarcaDisplay="on";
+  const pixels=display.getContext('2d',{alpha:false,willReadFrequently:true});
+  if(!pixels) throw new Error('No se pudo crear la superficie de presentación');
+  const gl=renderer.getContext();
+  let presentation,rgba,row;
+  renderer.domElement.style.display='none';
+  document.body.append(renderer.domElement,display);
   renderer.domElement.addEventListener('webglcontextlost',()=>{document.title='monarca-error';presented=false;});
   camera=new THREE.PerspectiveCamera(43,1,.025,45);
-  controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=!oneShot; // Retain the exact manual orbit during finite rewinds.controls.enablePan=false;
+  controls=new OrbitControls(camera,display);controls.enableDamping=!oneShot; // Retain the exact manual orbit during finite rewinds.controls.enablePan=false;
   let mat;
   if(pressPolished){
     stage.add(new THREE.HemisphereLight(0xe5effe,0x5a626e,1.86));
@@ -957,6 +966,17 @@ async function initialize(){
     if(finishGrip)finishGrip();
     controls.update();
     renderer.render(stage,camera);
+    if(presentation){
+      const stride=presentation.width*4;
+      gl.readPixels(0,0,presentation.width,presentation.height,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+      for(let y=0;y<Math.floor(presentation.height/2);y++){
+        const top=y*stride,bottom=(presentation.height-y-1)*stride;
+        row.set(rgba.subarray(top,top+stride));
+        rgba.copyWithin(top,bottom,bottom+stride);
+        rgba.set(row,bottom);
+      }
+      pixels.putImageData(presentation,0,0);
+    }
     // Present the terminal pose before Compose switches from Pause to Replay.
     // Hold it for one compositor frame without advancing the animation clock.
     if(reachedEnd) requestAnimationFrame(()=>{
@@ -968,7 +988,22 @@ async function initialize(){
   }
   const resize=()=>{
     const w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;
-    if(w&&h){camera.aspect=w/h;if(portraitFit)camera.zoom=Math.min(1,camera.aspect/(filename==="altfloorpress-f24996c19ed0.json"?.94:1.62));camera.updateProjectionMatrix();renderer.setSize(w,h,false);requestRender();}
+    if(w&&h){
+      camera.aspect=w/h;
+      if(portraitFit)camera.zoom=Math.min(1,camera.aspect/(filename==="altfloorpress-f24996c19ed0.json"?.94:1.62));
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(devicePixelRatio,1.15,1024/Math.max(w,h)));
+      renderer.setSize(w,h,false);
+      const surfaceWidth=gl.drawingBufferWidth,surfaceHeight=gl.drawingBufferHeight;
+      display.style.width=w+'px';display.style.height=h+'px';
+      if(!presentation||presentation.width!==surfaceWidth||presentation.height!==surfaceHeight){
+        display.width=surfaceWidth;display.height=surfaceHeight;
+        presentation=pixels.createImageData(surfaceWidth,surfaceHeight);
+        rgba=new Uint8Array(presentation.data.buffer);
+        row=new Uint8Array(surfaceWidth*4);
+      }
+      requestRender();
+    }
   };
   controls.addEventListener('change',requestRender);
   window.addEventListener('resize',resize);
