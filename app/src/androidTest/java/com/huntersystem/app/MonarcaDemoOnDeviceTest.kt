@@ -272,12 +272,12 @@ class MonarcaDemoOnDeviceTest {
 
     @Test
     fun curlClearanceCandidateCamera04RendersOffline() {
-        assertDemoRenders("gym-rope-tricep23-pause23", narrowStage = true, requireGym = true, requireFrontOblique = true)
+        assertDemoRenders("gym-rope-tricep23-pause23", expectedAngle = 1, narrowStage = true, requireGym = true, requireFrontOblique = true)
     }
 
     @Test
     fun curlClearanceCandidateCamera05RendersOffline() {
-        assertDemoRenders("gym-rope-tricep23-tempo23", narrowStage = true, requireGym = true, requireFrontOblique = true)
+        assertDemoRenders("gym-rope-tricep23-tempo23", expectedAngle = 1, narrowStage = true, requireGym = true, requireFrontOblique = true)
     }
 
     @Test
