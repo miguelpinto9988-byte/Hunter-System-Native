@@ -470,6 +470,10 @@ function setFiniteEnd(value){
   ended=value;
   if(presented)document.title=ended?'monarca-ended':'monarca-ready';
 }
+const frontObliqueChoices={"piloto-683-984789519e42.json":["Pase de pecho con balón medicinal a pared"],"gym-rope-tricep23-9a0b4859cbc7.json":["Extensión de tríceps con cuerda en polea","Extensión de tríceps con cuerda en polea · con pausa de dos segundos","Extensión de tríceps con cuerda en polea · con retorno de tres segundos"],"gym-cable-one-tricep23-3c694868a114.json":["Extensión unilateral de tríceps en polea","Extensión unilateral de tríceps en polea · con pausa de dos segundos","Extensión unilateral de tríceps en polea · con retorno de tres segundos"],"piloto-687-d909a0b18d94.json":["Lanzamiento rotacional de balón a pared"]};
+const frontOblique=frontObliqueChoices[filename]?.includes(clipName);
+const portraitFitChoices={"dead-bug-ritmos-7c0c33966dc4.json":["Dead bug con extensión controlada","Extensión alterna de brazo y pierna · pausa de control","Extensión alterna de brazo y pierna · retorno lento"],"deadbug-639f99b51e8f.json":["Extensión alterna de brazo y pierna"],"altfloorpress-f24996c19ed0.json":["Press de suelo alterno"]};
+const portraitFit=portraitFitChoices[filename]?.includes(clipName);
 const posePreset=Object.prototype.hasOwnProperty.call(exactPosePresets,filename) && exactPosePresets[filename][2].includes(clipName)?exactPosePresets[filename]:null;
 const safeHash = /^[a-f0-9]{64}$/;
 const startupAngle = q.getAll('angle');
@@ -550,7 +554,7 @@ function steer(angle) {
     return;
   }
   const vectors=[[.12,.22,1],[1,.19,.08],[.12,1,.16],[.10,.21,-1]];
-  const a=pressPolished&&angle===0?[1,.44,.72]:posePreset?.[0]===angle?posePreset[1]:bridgeOblique && angle===1?(frogSupportOblique?[.60,.85,.72]:[.85,.34,.64]):lungeOblique && angle===1?[.78,.18,.76]:curtsyDiagonal && angle===0?[.43,.18,.91]:(vectors[angle]||vectors[0]);
+  const a=frontOblique&&angle===0?[.92,.29,.46]:pressPolished&&angle===0?[1,.44,.72]:posePreset?.[0]===angle?posePreset[1]:bridgeOblique && angle===1?(frogSupportOblique?[.60,.85,.72]:[.85,.34,.64]):lungeOblique && angle===1?[.78,.18,.76]:curtsyDiagonal && angle===0?[.43,.18,.91]:(vectors[angle]||vectors[0]);
   camera.position.copy(origin).addScaledVector(new THREE.Vector3(...a).normalize(),radius);
   controls.target.copy(origin);controls.update();
 }
@@ -609,6 +613,8 @@ async function initialize(){
     clip=bakePullThroughGrip(model,clip);
     document.documentElement.dataset.pullGripContinuity='on';
   }
+  if(frontOblique)document.documentElement.dataset.frontOblique="on";
+  if(portraitFit)document.documentElement.dataset.portraitFit="on";
   if(finishedLook){
     const info=polishBody(model);
     if(info.garments>0)document.documentElement.dataset.bodyFinish='on';
@@ -757,7 +763,7 @@ async function initialize(){
   }
   const resize=()=>{
     const w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;
-    if(w&&h){camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);requestRender();}
+    if(w&&h){camera.aspect=w/h;if(portraitFit)camera.zoom=Math.min(1,camera.aspect/(filename==="altfloorpress-f24996c19ed0.json"?.94:1.62));camera.updateProjectionMatrix();renderer.setSize(w,h,false);requestRender();}
   };
   controls.addEventListener('change',requestRender);
   window.addEventListener('resize',resize);

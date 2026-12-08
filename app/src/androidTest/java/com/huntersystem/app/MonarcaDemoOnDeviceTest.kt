@@ -256,6 +256,71 @@ class MonarcaDemoOnDeviceTest {
     }
 
     @Test
+    fun curlClearanceCandidateCamera01RendersOffline() {
+        assertDemoRenders("new46-mbchest", narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateCamera02RendersOffline() {
+        assertDemoRenders("new46-mbrotation", narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateCamera03RendersOffline() {
+        assertDemoRenders("gym-rope-tricep23", narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateCamera04RendersOffline() {
+        assertDemoRenders("gym-rope-tricep23-pause23", narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateCamera05RendersOffline() {
+        assertDemoRenders("gym-rope-tricep23-tempo23", narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateCamera06RendersOffline() {
+        assertDemoRenders("gym-cable-one-tricep23", narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateCamera07RendersOffline() {
+        assertDemoRenders("gym-cable-one-tricep23-pause23", narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateCamera08RendersOffline() {
+        assertDemoRenders("gym-cable-one-tricep23-tempo23", narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateCamera09RendersOffline() {
+        assertDemoRenders("altfloorpress", narrowStage = true, requireGym = true, requirePortraitFit = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateCamera10RendersOffline() {
+        assertDemoRenders("deadbug", narrowStage = true, requireGym = true, requirePortraitFit = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateCamera11RendersOffline() {
+        assertDemoRenders("deadbug-control18", narrowStage = true, requireGym = true, requirePortraitFit = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateCamera12RendersOffline() {
+        assertDemoRenders("deadbug_pause", narrowStage = true, requireGym = true, requirePortraitFit = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateCamera13RendersOffline() {
+        assertDemoRenders("deadbug_slow", narrowStage = true, requireGym = true, requirePortraitFit = true)
+    }
+
+    @Test
     fun catalogFinishSquatRendersOffline() {
         assertDemoRenders("squat", requireCatalogFinish = true)
     }
@@ -4524,6 +4589,7 @@ class MonarcaDemoOnDeviceTest {
         requireCurlClearance: Boolean = false, requireLegClearance: Boolean = false, requireGym: Boolean = false,
         requirePullGrip: Boolean = false, requireFullFrame: Boolean = false,
         requireLoopWindow: Boolean = false, requireWideFrame: Boolean = false,
+        requireFrontOblique: Boolean = false, requirePortraitFit: Boolean = false,
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
@@ -4590,6 +4656,8 @@ class MonarcaDemoOnDeviceTest {
                                     (!${requireFullFrame} || document.documentElement.dataset.fullFrame === "on") &&
                                     (!${requireLoopWindow} || document.documentElement.dataset.loopWindow === "on") &&
                                     (!${requireWideFrame} || document.documentElement.dataset.gymWideFraming === "true") &&
+                                    (!${requireFrontOblique} || document.documentElement.dataset.frontOblique === "on") &&
+                                    (!${requirePortraitFit} || document.documentElement.dataset.portraitFit === "on") &&
                                     (!${requireGym} || (document.documentElement.dataset.gymBackdrop === "on" &&
                                       Number(document.documentElement.dataset.gymClearance) > 1 &&
                                       Number(document.documentElement.dataset.gymDrawMeshes) < 25)) &&
