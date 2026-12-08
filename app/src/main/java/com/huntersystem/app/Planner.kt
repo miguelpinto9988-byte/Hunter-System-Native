@@ -372,7 +372,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    else -> "strength"
   }
   val offers = linkedMapOf<List<String>, JSONObject>()
-  val count=(requestedCount ?: p.optInt("routineExerciseCount").takeIf{it in 1..7})?.coerceIn(1,7)
+  val count=requestedCount?.coerceIn(1,7)
   val request = RoutineRequest(category, duration, routineLevel, date, "$mode|$variation", count)
   return RoutineGenerator.generate(request, profile, source,
    efforts = efforts, interruptions = interruptions) { proposal ->
