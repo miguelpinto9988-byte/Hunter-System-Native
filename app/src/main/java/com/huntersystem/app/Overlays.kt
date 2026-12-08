@@ -23,7 +23,29 @@ import org.json.JSONArray
 import java.time.LocalDate
 import kotlin.math.*
 
-@Composable fun OverlayRoot(ui:NativeUi,overlay:Overlay){val c=LocalHunter.current;Dialog(onDismissRequest={ui.back()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
+@Composable
+fun OverlayRoot(ui: NativeUi, overlay: Overlay) {
+ if (overlay.type == "exercise") {
+  // Exercise WebGL ran in the secondary Dialog but its canvas never reached the screen.
+  // The player stays in the activity's window; sibling overlays retain their original Dialog.
+  androidx.activity.compose.BackHandler { ui.back() }
+  Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+   Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = .45f)).clickable(
+    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+    indication = null, onClickLabel = "Cerrar ficha", onClick = { ui.back() }
+   ))
+   OverlayBody(ui, overlay)
+  }
+ } else {
+  Dialog(onDismissRequest = { ui.back() },
+   properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = true)) {
+   OverlayBody(ui, overlay)
+  }
+ }
+}
+@Composable
+private fun OverlayBody(ui: NativeUi, overlay: Overlay) {
+ val c = LocalHunter.current
  val frame=if(overlay.type=="session")GuidedSessionFrame else RoundedCornerShape(HunterDesignSystem.Dimensions.cornerDialog)
  Box(Modifier.fillMaxWidth().fillMaxHeight(.96f).padding(horizontal=10.dp,vertical=8.dp).clip(frame).background(c.bg).monarchOutline(frame)){
  HunterFlatBackground(Modifier.matchParentSize())
@@ -82,7 +104,7 @@ import kotlin.math.*
  else->HNotice("Selecciona una sección para continuar.")
  }}}
  }
- }}}}
+ }}}
 @Composable fun ExerciseDetail(ui:NativeUi,id:String,originalCatalog:Boolean=false){val s=ui.store;val e=(if(originalCatalog)s.catalog.originalExercise(id) else s.catalog.byId[id])?:return;val c=LocalHunter.current;var mirror by remember(id){mutableStateOf(false)}
  var play by remember(id){mutableStateOf(true)}
  var demoPlayable by remember(id){mutableStateOf(false)}

@@ -21,11 +21,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
-/** Exercise the real catalog button, Compose Dialog and Android compositor. */
+/** Exercise the real catalog button, exercise overlay and Android compositor. */
 @RunWith(AndroidJUnit4::class)
 class MonarcaCatalogViewerOnDeviceTest {
     @Test
-    fun verDemostracionShowsMovingPixelsInTheRealCatalogDialog() {
+    fun verDemostracionShowsMovingPixelsInTheRealCatalogOverlay() {
         val inst = InstrumentationRegistry.getInstrumentation()
         val store = NativeStore(inst.targetContext)
         val exercise = checkNotNull(store.catalog.originalExercise("curl"))
@@ -77,10 +77,10 @@ class MonarcaCatalogViewerOnDeviceTest {
                 if (latest?.title == MonarcaDemoAssets.READY_TITLE && latest.frameReady) break
                 SystemClock.sleep(120)
             } while (SystemClock.elapsedRealtime() < expiry)
-            val current = checkNotNull(latest) { "No WebView found in real Ver dialog" }
+            val current = checkNotNull(latest) { "No WebView found in real Ver overlay" }
             Log.i("MonarcaDemo3d", "Catalog Ver: provider=${WebView.getCurrentWebViewPackage()?.versionName} viewer=$current")
-            assertTrue("Wrong window: $current", current.isDialog)
-            assertTrue("Dialog WebView is not ready: $current", current.title == MonarcaDemoAssets.READY_TITLE && current.frameReady)
+            assertTrue("Catalog WebGL must share the activity window: $current", !current.isDialog)
+            assertTrue("Catalog WebView is not ready: $current", current.title == MonarcaDemoAssets.READY_TITLE && current.frameReady)
             assertTrue("Dialog WebView is not hardware accelerated: $current", current.hardware)
 
             val b = current.bounds
@@ -106,6 +106,7 @@ class MonarcaCatalogViewerOnDeviceTest {
             }
             fun delta(a: Int, b: Int, shift: Int) = abs(((a shr shift) and 255) - ((b shr shift) and 255))
             // Real composited pixels should not be one blue color, and the athlete must actually move.
+            SystemClock.sleep(450) // Let Android's compositor settle before sampling.
             val first = sample("a")
             assertTrue("Catalog viewer rendered an almost solid background",
                 first.map { it and 0x00f0f0f0 }.distinct().size > 25)
