@@ -59,18 +59,24 @@ jobs:
           disable-animations: true
           script: |
             mkdir -p app/build/qa
+            adb shell wm size 480x960
+            adb shell wm density 160
             adb shell svc wifi disable
             adb shell cmd connectivity airplane-mode enable
             test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            for id in cardio-cross-jack cardio-star-jump; do
-              adb shell am instrument -w -r -e monarca_demo_id "$id" -e class com.huntersystem.app.MonarcaDemoOnDeviceTest#exactDemoRendersInsideTheRealExerciseDetail com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee "app/build/qa/$id.txt"
-              grep -q 'OK (1 test)' "app/build/qa/$id.txt" || exit 1
-            done
+            adb shell am instrument -w -r -e monarca_catalog_probe cardio-cross-jack -e class com.huntersystem.app.MonarcaCatalogViewerOnDeviceTest#verDemostracionShowsMovingPixelsInTheRealCatalogOverlay com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee app/build/qa/cardio-cross-jack.txt
+            grep -q 'OK (1 test)' app/build/qa/cardio-cross-jack.txt
+            adb exec-out run-as com.huntersystem.app.progressqa cat files/catalog-ver-full-a.png > app/build/qa/cardio-cross-jack-a.png
+            adb exec-out run-as com.huntersystem.app.progressqa cat files/catalog-ver-full-b.png > app/build/qa/cardio-cross-jack-b.png
+            adb shell am instrument -w -r -e monarca_catalog_probe cardio-star-jump -e class com.huntersystem.app.MonarcaCatalogViewerOnDeviceTest#verDemostracionShowsMovingPixelsInTheRealCatalogOverlay com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee app/build/qa/cardio-star-jump.txt
+            grep -q 'OK (1 test)' app/build/qa/cardio-star-jump.txt
+            adb exec-out run-as com.huntersystem.app.progressqa cat files/catalog-ver-full-a.png > app/build/qa/cardio-star-jump-a.png
+            adb exec-out run-as com.huntersystem.app.progressqa cat files/catalog-ver-full-b.png > app/build/qa/cardio-star-jump-b.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: monarca-cardio-android-offline
-          path: app/build/qa/cardio-*.txt
+          path: app/build/qa/cardio-*
           if-no-files-found: ignore
