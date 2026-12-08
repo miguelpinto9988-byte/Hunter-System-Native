@@ -32,7 +32,8 @@ internal val Exercise.isRedundantCardioVariant: Boolean
     get() = !isBaseVariant && oldFamily in cardioMachineFamilies && raw.s("variant") in setOf("pause", "controlled")
 
 internal val Exercise.isPreparation: Boolean
-    get() = role == "activation" || oldFamily in preparationFamilies || role == "skill"
+    get() = role == "activation" ||
+        (oldFamily in preparationFamilies && !CardioProgression.isReactivated(this)) || role == "skill"
 
 internal fun Exercise.isMainTraining(category: Category?): Boolean =
     category != Category.MOBILITY && this.category != "Movilidad" &&

@@ -38,7 +38,7 @@ class CardioProgressionIntegrationTest {
 
     @Test fun retiredCardioIsInvisibleButOldIdsAndTheirDemosStayReadable() {
         val catalog = planner.catalog
-        val hidden = setOf("walk", "fastmarch", "seatedmarch", "seatedpunch", "box",
+        val hidden = setOf("walk", "fastmarch", "seatedmarch", "seatedpunch_easy", "box",
             "sidestep", "stepjack", "jog_easy", "jumpjack_easy")
         val active = catalog.activeExercises.map { it.id }.toSet()
         assertFalse(active.any { it in hidden })
@@ -83,6 +83,43 @@ class CardioProgressionIntegrationTest {
         assertTrue(cross.id in ids(intervals(1,profile("intermediate"))))
         assertFalse(star.id in ids(intervals(1,profile("intermediate"))))
         assertTrue(star.id in ids(intervals(2,profile("advanced"))))
+    }
+
+    @Test fun usefulBoxingReturnsWithoutRestoringGentleEntries() {
+        val catalog = planner.catalog
+        val active = catalog.activeExercises.map { it.id }.toSet()
+        assertTrue(active.containsAll(setOf("seatedpunch","boxupper","boxinterval","shadowcombo",
+            "jumpjack","jumpjack_short","highknees","squatstep","squatstep_short")))
+        assertTrue(active.intersect(setOf("walk","fastmarch","stepjack","stepjackinterval",
+            "seatedpunch_easy","seatedpunch_short","shadowcombo_easy","heelback_easy")).isEmpty())
+        assertTrue(catalog.automaticExercises.any { it.id=="seatedpunch" })
+        val seated = profile("basic").put("restrictions",obj("seatedOnly" to true,"noImpact" to true))
+            .put("materials46",arr(listOf("chair")))
+        val seatedRoutines = intervals(0,seated)
+        assertEquals(setOf("seatedpunch"),ids(seatedRoutines))
+        assertEquals("seatedpunch",planner.steps(seatedRoutines.single(),seated).first().s("id"))
+        assertTrue(ids(intervals(0,profile("basic"))).contains("boxinterval"))
+        assertTrue(ids(intervals(1,profile("intermediate"))).containsAll(setOf("boxupper","shadowcombo")))
+        assertFalse(planner.rules.compatible(catalog.byId.getValue("seatedpunch"),
+            seated.copyJson().put("materials46",JSONArray())))
+    }
+
+    @Test fun newCardioKeepsDistinctMotionsTiersAndUnits() {
+        val catalog = planner.catalog
+        val index = JSONObject(catalog.text("monarca3d/index.json"))
+        val newIds = listOf("cardio-box-jab-upper","cardio-heel-flick-run","cardio-knee-hop","cardio-squat-front-punch")
+        assertEquals(newIds.size,newIds.map { index.getJSONObject(it).s("file") }.distinct().size)
+        assertTrue(newIds.all { index.getJSONObject(it).s("clip")==it })
+        val intermediate = ids(intervals(1,profile("intermediate")))
+        assertTrue(intermediate.containsAll(listOf("cardio-box-jab-upper","cardio-heel-flick-run")))
+        assertFalse("cardio-knee-hop" in intermediate)
+        assertTrue("cardio-knee-hop" in ids(intervals(2,profile("advanced"))))
+        val noImpact = ids(intervals(2,profile("advanced"),avoidImpact=true))
+        assertTrue("cardio-box-jab-upper" in noImpact)
+        assertFalse("cardio-heel-flick-run" in noImpact || "cardio-knee-hop" in noImpact)
+        val squatJab = catalog.byId.getValue("cardio-squat-front-punch")
+        assertTrue(CardioProgression.allowsWork(squatJab))
+        assertEquals("reps",planner.libraryDose(squatJab,profile("basic"),"cardio").s("unit"))
     }
 
     @Test fun shuttlePreservesSpaceConesAndImpactRestrictions() {

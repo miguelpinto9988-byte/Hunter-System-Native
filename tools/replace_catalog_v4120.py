@@ -5,8 +5,19 @@ from pathlib import Path
 P=Path(__file__).resolve().parents[1]
 A=P/'app/src/main/assets'
 SOURCE=P/'tools/data/HunterSystem_V41.20_Catalogo_Completo.csv'
-CARDIO_ADDITIONS = ('cardio-cross-jack', 'cardio-star-jump')
-CARDIO_NAMES = {'jog': 'Trote en el lugar', 'jog_short': 'Trote en el lugar · intervalos breves'}
+CARDIO_ADDITIONS = (
+ 'cardio-cross-jack', 'cardio-star-jump',
+ 'cardio-box-jab-upper', 'cardio-heel-flick-run', 'cardio-knee-hop', 'cardio-squat-front-punch',
+)
+CARDIO_NAMES = {
+ 'jog': 'Trote en el lugar',
+ 'jog_short': 'Trote en el lugar · intervalos breves',
+ 'seatedpunch': 'Boxeo al aire sentado por intervalos',
+ 'boxinterval': 'Boxeo al aire rápido por intervalos',
+ 'shadowcombo': 'Boxeo al aire con pasos continuos',
+ 'shadowcombo_short': 'Boxeo al aire con pasos continuos · intervalos breves',
+ 'boxupper': 'Boxeo al aire con ganchos ascendentes',
+}
 def load(f):return json.loads((A/f).read_text(encoding='utf8'))
 def save(path,data):path.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
 def rows():
@@ -84,7 +95,7 @@ def check(apk=None):
   historical_apparatus=json.loads(read('legacy-history-apparatus.json'))
   assert set(historical_apparatus)<=set(h) and historical_apparatus['hx_cardio_0006']['illustrationType']=='Intervalo compuesto'
   for f in ('catalog-update-v41-20.json','catalog-sports.json','catalog-hunter2000-extra.json','performance-exercises.json'):assert f not in names,f
-  print('V41.20: 1214 source records, 36 restored; 2 native 3D cardio additions; 3837 legacy records')
+  print(f'V41.20: 1214 source records, 36 restored; {len(extra)} native 3D cardio additions; 3837 legacy records')
  if apk:
   import zipfile
   with zipfile.ZipFile(apk) as z:audit(lambda x:z.read('assets/'+x),{x.removeprefix('assets/') for x in z.namelist() if x.startswith('assets/')})
