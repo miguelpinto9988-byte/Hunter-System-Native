@@ -193,15 +193,18 @@ class MonarchSinglePlannerIntegrationTest {
         val day = LocalDate.now()
         val configured = store.profile!!.copyJson().put("difficulty", "intermediate")
             .put("equipment", "body").put("bodyAvailable", true)
+            .put("intensityPreference", "moderada")
             .put("weeklyCategories", arr(List(7) { Category.CARDIO.ordinal }))
             .put("materials46", arr(listOf("space"))).put("capabilities46", arr(listOf("landing")))
         store.saveProfile(configured)
-        val routine = store.planner.generateRoutineOptions("offline", "cardio", 1, 15,
-            "test", store.adjusted(), store.logs, day, cardioIntervals = true).single()
+        val intervals = store.planner.generateRoutineOptions("offline", "cardio", 1, 15,
+            "test", store.adjusted(), store.logs, day, cardioIntervals = true)
+        val routine = intervals.single { it.a("items").objects().single().s("id") == "jog" }
+        assertTrue(intervals.any { it.a("items").objects().single().s("id") == "jumpjack" })
         val continuous = store.planner.generateRoutineOptions("offline", "cardio", 1, 15,
             "test", store.adjusted(), store.logs, day, cardioContinuous = true).single()
         val repo = MonarchProgressRepository(store)
-        assertTrue(repo.canRunOptionalRoutine(day, routine))
+        assertTrue(intervals.all { repo.canRunOptionalRoutine(day, it) })
         assertTrue(repo.canRunOptionalRoutine(day, continuous))
         assertTrue(store.planner.steps(routine, store.adjusted()).any {
             it.s("id") == "jog" && it.s("unit") == "sec"
