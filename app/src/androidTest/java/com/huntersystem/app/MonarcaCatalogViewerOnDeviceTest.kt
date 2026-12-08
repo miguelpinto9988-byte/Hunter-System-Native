@@ -32,7 +32,8 @@ class MonarcaCatalogViewerOnDeviceTest {
     fun verDemostracionShowsMovingPixelsInTheRealCatalogOverlay() {
         val inst = InstrumentationRegistry.getInstrumentation()
         val store = NativeStore(inst.targetContext)
-        val exercise = checkNotNull(store.catalog.originalExercise("curl"))
+        val exerciseId = InstrumentationRegistry.getArguments().getString("monarca_catalog_probe") ?: "curl"
+        val exercise = checkNotNull(store.catalog.activeExercises.firstOrNull { it.id == exerciseId })
         val device = UiDevice.getInstance(inst)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var ui: NativeUi

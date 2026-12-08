@@ -1,0 +1,105 @@
+name: Monarca - QA variedad de cardio
+on:
+  push:
+    branches: [feature/monarca-cardio-variety]
+permissions:
+  contents: read
+jobs:
+  catalog-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Android 36
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Recuperar SDK de pruebas de Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/monarca-robolectric-m2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
+          key: ${{ runner.os }}-monarca-robolectric-android-35-i7
+      - name: Verificar el catálogo visible y el mismo motor
+        env:
+          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
+        run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests "com.huntersystem.app.CardioProgressionIntegrationTest" --tests "com.huntersystem.app.MonarchSinglePlannerIntegrationTest" --tests "com.huntersystem.app.ComposeSmokeTest.opensTheSingleActiveCatalog" --tests "com.huntersystem.app.CatalogV4120Test"
+  android-new-cardio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar Android 36 y el emulador
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "system-images;android-35;google_apis;x86_64"
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Compilar y auditar el catálogo con cuatro clips
+        run: |
+          bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
+          python3 tools/replace_catalog_v4120.py --apk app/build/outputs/apk/debug/app-debug.apk
+          python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --minimum 1220 --retired-minimum 168
+      - name: Abrir las nuevas demostraciones en Android sin red
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            mkdir -p app/build/qa
+            adb shell wm size 480x960
+            adb shell wm density 160
+            adb shell svc wifi disable
+            adb shell cmd connectivity airplane-mode enable
+            test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w -r -e monarca_catalog_probe cardio-box-jab-upper -e class com.huntersystem.app.MonarcaCatalogViewerOnDeviceTest#verDemostracionShowsMovingPixelsInTheRealCatalogOverlay com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee app/build/qa/cardio-box-jab-upper.txt
+            grep -q 'OK (1 test)' app/build/qa/cardio-box-jab-upper.txt
+            adb exec-out run-as com.huntersystem.app.progressqa cat files/catalog-ver-full-a.png > app/build/qa/cardio-box-jab-upper-a.png
+            adb exec-out run-as com.huntersystem.app.progressqa cat files/catalog-ver-full-b.png > app/build/qa/cardio-box-jab-upper-b.png
+            adb shell am instrument -w -r -e monarca_catalog_probe cardio-heel-flick-run -e class com.huntersystem.app.MonarcaCatalogViewerOnDeviceTest#verDemostracionShowsMovingPixelsInTheRealCatalogOverlay com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee app/build/qa/cardio-heel-flick-run.txt
+            grep -q 'OK (1 test)' app/build/qa/cardio-heel-flick-run.txt
+            adb exec-out run-as com.huntersystem.app.progressqa cat files/catalog-ver-full-a.png > app/build/qa/cardio-heel-flick-run-a.png
+            adb exec-out run-as com.huntersystem.app.progressqa cat files/catalog-ver-full-b.png > app/build/qa/cardio-heel-flick-run-b.png
+            adb shell am instrument -w -r -e monarca_catalog_probe cardio-knee-hop -e class com.huntersystem.app.MonarcaCatalogViewerOnDeviceTest#verDemostracionShowsMovingPixelsInTheRealCatalogOverlay com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee app/build/qa/cardio-knee-hop.txt
+            grep -q 'OK (1 test)' app/build/qa/cardio-knee-hop.txt
+            adb exec-out run-as com.huntersystem.app.progressqa cat files/catalog-ver-full-a.png > app/build/qa/cardio-knee-hop-a.png
+            adb exec-out run-as com.huntersystem.app.progressqa cat files/catalog-ver-full-b.png > app/build/qa/cardio-knee-hop-b.png
+            adb shell am instrument -w -r -e monarca_catalog_probe cardio-squat-front-punch -e class com.huntersystem.app.MonarcaCatalogViewerOnDeviceTest#verDemostracionShowsMovingPixelsInTheRealCatalogOverlay com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee app/build/qa/cardio-squat-front-punch.txt
+            grep -q 'OK (1 test)' app/build/qa/cardio-squat-front-punch.txt
+            adb exec-out run-as com.huntersystem.app.progressqa cat files/catalog-ver-full-a.png > app/build/qa/cardio-squat-front-punch-a.png
+            adb exec-out run-as com.huntersystem.app.progressqa cat files/catalog-ver-full-b.png > app/build/qa/cardio-squat-front-punch-b.png
+            adb shell am instrument -w -r -e monarca_catalog_probe seatedpunch -e class com.huntersystem.app.MonarcaCatalogViewerOnDeviceTest#verDemostracionShowsMovingPixelsInTheRealCatalogOverlay com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee app/build/qa/seatedpunch.txt
+            grep -q 'OK (1 test)' app/build/qa/seatedpunch.txt
+            adb exec-out run-as com.huntersystem.app.progressqa cat files/catalog-ver-full-a.png > app/build/qa/seatedpunch-a.png
+            adb exec-out run-as com.huntersystem.app.progressqa cat files/catalog-ver-full-b.png > app/build/qa/seatedpunch-b.png
+            adb shell am instrument -w -r -e monarca_catalog_probe boxupper -e class com.huntersystem.app.MonarcaCatalogViewerOnDeviceTest#verDemostracionShowsMovingPixelsInTheRealCatalogOverlay com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee app/build/qa/boxupper.txt
+            grep -q 'OK (1 test)' app/build/qa/boxupper.txt
+            adb exec-out run-as com.huntersystem.app.progressqa cat files/catalog-ver-full-a.png > app/build/qa/boxupper-a.png
+            adb exec-out run-as com.huntersystem.app.progressqa cat files/catalog-ver-full-b.png > app/build/qa/boxupper-b.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monarca-cardio-android-offline
+          path: app/build/qa/*
+          if-no-files-found: ignore
