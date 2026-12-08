@@ -1,0 +1,40 @@
+name: Monarca Eclipse - Reanudar ventanas y sesión
+on:
+  push:
+    branches: [feature/monarca-resume-windows]
+permissions:
+  contents: read
+jobs:
+  restart-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          sudo chmod a+rw /dev/kvm
+          bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Follow real Dashboard → Mission → Guided Session and recreate the task
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash tools/test_navigation_resume_android.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monarca-navigation-resume-results
+          path: app/build/qa/navigation-resume*
+          if-no-files-found: ignore
