@@ -136,6 +136,9 @@ class MonarcaCatalogViewerOnDeviceTest {
                       const gl=c.getContext("webgl2");
                       if (!gl) return "no webgl2";
                       const rect=c.getBoundingClientRect();
+                      const bh=document.body.getBoundingClientRect().height;
+                      const hh=document.documentElement.getBoundingClientRect().height;
+                      const top=document.elementFromPoint(rect.width/2,rect.height/2)?.tagName;
                       window.__catalogVerPixels=null;
                       window.monarcaSetControls({});
                       requestAnimationFrame(()=>{
@@ -154,7 +157,7 @@ class MonarcaCatalogViewerOnDeviceTest {
                           hash=Math.imul(hash^bytes[i+2],16777619);
                         }
                         window.__catalogVerPixels={w,h,sw,sh,rect:{x:rect.x,y:rect.y,w:rect.width,h:rect.height},
-                          error:gl.getError(),state:document.title,gym:document.documentElement.dataset.gymBackdrop,
+                          error:gl.getError(),state:document.title,gym:document.documentElement.dataset.gymBackdrop,bodyHeight:bh,htmlHeight:hh,top,
                           contextLost:gl.isContextLost(),preserved:gl.getContextAttributes().preserveDrawingBuffer,
                           colors:colors.size,hash,common:[...colors.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6)};
                       });
@@ -202,7 +205,7 @@ class MonarcaCatalogViewerOnDeviceTest {
             val second = sample("b")
             val firstRect = org.json.JSONObject(glFirst).getJSONObject("rect")
             val secondRect = org.json.JSONObject(glSecond).getJSONObject("rect")
-            assertTrue("The visible canvas must have height in both frames: $firstRect / $secondRect",
+            assertTrue("The visible canvas needs height in both frames: $firstRect / $secondRect",
                 firstRect.getDouble("h") > 150 && secondRect.getDouble("h") > 150)
             val firstColors = first.map { it and 0x00f0f0f0 }.distinct().size
             val secondColors = second.map { it and 0x00f0f0f0 }.distinct().size
