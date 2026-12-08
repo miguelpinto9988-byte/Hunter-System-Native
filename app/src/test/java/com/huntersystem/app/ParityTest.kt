@@ -9,7 +9,37 @@ class ParityTest {
  fun rows(n:String)=JSONArray(javaClass.classLoader!!.getResource("$n-golden.json")!!.readText()).objects()
  fun canonical(v:Any?):Any?=when(v){is JSONObject->v.entries().associate{it.first to canonical(it.second)}.toSortedMap();is JSONArray->(0 until v.length()).map{canonical(v.opt(it))};is Number->v.toDouble();JSONObject.NULL->null;else->v}
  // The fixtures compare historical definitions. Alias resolution has its own catalog test.
- @Test fun classificationAndDoses(){val historical=c.originalExercises.associateBy{it.id};val selected=listOf("chair","goblet","row").map{c.byId[it]!!};for(test in rows("groups").filter{it.o("p").i("age") in 18..64}){val p=test.o("p");for(row in test.a("rows").objects()){val e=historical[row.s("id")]?:c.byId.getValue(row.s("id"));val label=p.s("difficulty")+"/"+e.id;assertEquals(label,row.a("reasons").strings(),r.groupReasons(e,p));for((i,kind)in listOf("strength","cardio","recovery").withIndex()){val levelAdjustment=if(e.id=="lowhop") -16.0*(kotlin.math.abs(level(p)-1)-level(p)) else 0.0;val stronger=if(e.id=="lowhop" && kind=="strength" && !r.reduced(p) && level(p)>0) 35.0 else 0.0;assertEquals(label,row.a("scores").optDouble(i)+levelAdjustment+stronger,r.score(e,p,kind,selected),.001);val x=obj("id" to row.s("id"),"sets" to 3,"target" to 40,"rest" to 10,"safetyNote" to "BASE");assertEquals(label,canonical(row.a("doses").getJSONObject(i)),canonical(r.groupDose(e,p,kind,x,JSONObject(),"2026-10-20")))}}}}
+ @Test fun classificationAndDoses() {
+  val historical = c.originalExercises.associateBy { it.id }
+  val selected = listOf("chair", "goblet", "row").map { c.byId.getValue(it) }
+  // The Spanish catalog deliberately made these two boxing movements more demanding.
+  // Keep the untouched JavaScript fixtures as the baseline for all other definitions.
+  val reviewedBoxing = mapOf("seatedpunch" to 0, "boxupper" to 1)
+  for (test in rows("groups").filter { it.o("p").i("age") in 18..64 }) {
+   val p = test.o("p")
+   for (row in test.a("rows").objects()) {
+    val e = historical[row.s("id")] ?: c.byId.getValue(row.s("id"))
+    val label = p.s("difficulty") + "/" + e.id
+    assertEquals(label, row.a("reasons").strings(), r.groupReasons(e, p))
+    for ((i, kind) in listOf("strength", "cardio", "recovery").withIndex()) {
+     val levelAdjustment = if (e.id == "lowhop") -16.0 * (kotlin.math.abs(level(p) - 1) - level(p)) else 0.0
+     val stronger = if (e.id == "lowhop" && kind == "strength" && !r.reduced(p) && level(p) > 0) 35.0 else 0.0
+     val reviewedFrom = reviewedBoxing[e.id]
+     if (reviewedFrom != null) assertEquals(label, 2, e.meta.i("conditioning"))
+     val boxingAdjustment = if (reviewedFrom != null && kind == "cardio" && !r.reduced(p)) {
+      (2 - reviewedFrom) * 18.0
+     } else 0.0
+     assertEquals(label, row.a("scores").optDouble(i) + levelAdjustment + stronger + boxingAdjustment,
+      r.score(e, p, kind, selected), .001)
+     val x = obj("id" to row.s("id"), "sets" to 3, "target" to 40, "rest" to 10, "safetyNote" to "BASE")
+     val expected = row.a("doses").getJSONObject(i).copyJson()
+     if (reviewedFrom != null && kind == "cardio" && !r.reduced(p, r.gate(p)) &&
+      p.n("trainingScale", 1.0) >= 1.0 && level(p) == 2) expected.put("target", 45)
+     assertEquals(label, canonical(expected), canonical(r.groupDose(e, p, kind, x, JSONObject(), "2026-10-20")))
+    }
+   }
+  }
+ }
  @Test fun historicalCompatibilityPools(){
   for(test in rows("groups").filter{it.o("p").i("age") in 18..64}){
    val profile=test.o("p")

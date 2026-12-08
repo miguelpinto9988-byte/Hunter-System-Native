@@ -33,10 +33,15 @@ class ExerciseTaxonomyTest {
     }
 
 
-    @Test fun csvIsTheOnlySelectionLibraryAndRetiredIdsRemainReadable() {
-        val displayed = catalog.libraryExercises.map { it.id }.toSet()
+    @Test fun csvAndExplicitNativeAdditionsShareOneLibraryAndRetiredIdsRemainReadable() {
+        val displayed = catalog.activeExercises.map { it.id }.toSet()
+        val csv = catalog.libraryExercises.map { it.id }.toSet()
         val automatic = catalog.automaticExercises.map { it.id }.toSet()
-        assertEquals(1214, displayed.size)
+        assertEquals(1214, csv.size)
+        assertEquals(CardioProgression.nativeAdditionIds, catalog.exercises.map { it.id }.toSet() - csv)
+        assertTrue(displayed.containsAll(CardioProgression.nativeAdditionIds))
+        assertFalse("walk" in displayed)
+        assertNotNull(catalog.byId["walk"])
         assertEquals(36, catalog.libraryExercises.count { it.raw.b("reactivatedV4120") })
         assertTrue(displayed.containsAll(automatic))
         for (id in listOf("gym-bike30-ecc30", "performance-outdoor-run", "hx_core_0193", "sport-futbol-sole")) {
@@ -55,7 +60,7 @@ class ExerciseTaxonomyTest {
         val planner = Planner(catalog, rules)
         val home = profile.copyJson().put("difficulty", "intermediate")
             .put("materials46", arr(listOf("space", "jumprope")))
-            .put("capabilities46", arr(listOf("landing")))
+            .put("capabilities46", arr(listOf("landing"))).put("intensityPreference", "moderada")
         fun offers(p: org.json.JSONObject, mode: String, avoidImpact: Boolean = false, intervals: Boolean = true) =
             planner.generateRoutineOptions(mode, "cardio", 1, 15, "test", p, obj(), today,
                 avoidImpact = avoidImpact, cardioIntervals = intervals)
@@ -63,20 +68,31 @@ class ExerciseTaxonomyTest {
         val ids = outdoors.flatMap { it.a("items").objects() }.map { it.s("id") }
         assertTrue("jog" in ids)
         assertTrue("performance-outdoor-run" !in ids)
-        assertTrue("new46-jumpropealt" in ids)
-        assertTrue(offers(home, "offline", avoidImpact = true).isEmpty())
-        assertTrue(offers(home.copyJson().put("capabilities46", arr(emptyList<String>())), "offline").isEmpty())
+        val jumpRope = catalog.byId.getValue("new46-jumpropealt")
+        assertFalse("new46-jumpropealt" in ids)
+        assertEquals("reps", planner.libraryDose(jumpRope, home, "cardio").s("unit"))
+        assertTrue(rules.compatible(jumpRope, home))
+        assertFalse(rules.compatible(jumpRope, home.copyJson().put("materials46", arr(listOf("space")))))
+        val lowImpact = offers(home, "offline", avoidImpact = true)
+            .flatMap { it.a("items").objects() }.map { catalog.byId.getValue(it.s("id")) }
+        assertTrue(lowImpact.isNotEmpty())
+        assertTrue(lowImpact.all { !it.impact && !it.power })
+        assertTrue("new46-askip" in ids)
+        val withoutLanding = offers(home.copyJson().put("capabilities46", arr(emptyList<String>())), "offline")
+            .flatMap { it.a("items").objects() }.map { it.s("id") }
+        assertTrue("jog" in withoutLanding)
+        assertFalse("new46-askip" in withoutLanding)
         val gym = home.copyJson().put("equipment", "gym").put("gymEquipment23", arr(listOf("rower")))
         val gymIntervals = offers(gym, "gym", avoidImpact = true)
         assertEquals(listOf("gym-row-erg23"), gymIntervals.flatMap { it.a("items").objects() }.map { it.s("id") })
         assertTrue(offers(gym, "gym", intervals = false).isNotEmpty())
-        for (routine in outdoors + gymIntervals) {
-            val steps = planner.steps(routine, home)
+        for ((routine, compatibleProfile) in outdoors.map { it to home } + gymIntervals.map { it to gym }) {
+            val steps = planner.steps(routine, compatibleProfile)
             assertEquals("preparation", steps.first().s("kind"))
             assertEquals("cooldown", steps.last().s("kind"))
             assertTrue(steps.count { it.s("kind") == "exercise" } >= 2)
             assertTrue(steps.filter { it.s("kind") == "exercise" }.all { it.s("unit") == "sec" })
-            assertTrue(planner.minutes(routine, home) <= 15)
+            assertTrue(planner.minutes(routine, compatibleProfile) <= 15)
         }
         assertEquals(Category.MOBILITY, catalog.classification("new46-bentcalfstretch")?.category)
         assertEquals(Category.MOBILITY, catalog.classification("new46-hip9090lift")?.category)
@@ -107,7 +123,8 @@ class ExerciseTaxonomyTest {
         assertEquals("jog", steps[1].s("id"))
         assertEquals(420, steps[1].i("seconds"))
         assertEquals(15, planner.minutes(routine, home))
-        assertTrue(running(0, home).isEmpty())
+        val beginner = home.copyJson().put("difficulty", "basic")
+        assertEquals("jog", running(0, beginner).single().a("items").objects().single().s("id"))
         assertTrue(running(1, home, avoidImpact = true).isEmpty())
         assertTrue(running(1, home.copyJson().put("materials46", arr(emptyList<String>()))).isEmpty())
     }
@@ -134,13 +151,16 @@ class ExerciseTaxonomyTest {
         assertTrue(catalog.byId.getValue("hx_lower_0002").raw.b("sourceOnly"))
         assertTrue(catalog.blockedNewSelection(deadlift))
         assertNull(planner.planningSource(gym).byId(deadlift.id))
-        gym.put("gymEquipment23", arr(listOf("skierg")))
+        gym.put("gymEquipment23", arr(listOf("skierg"))).put("intensityPreference", "moderada")
         fun intervals(p: org.json.JSONObject) =
             planner.generateRoutineOptions("gym", "cardio", 1, 15, "test", p, obj(), today,
                 avoidImpact = true, cardioIntervals = true)
         val routine = intervals(gym).single()
         assertEquals("gym-skierg30", routine.a("items").objects().single().s("id"))
         assertTrue(planner.steps(routine, gym).any { it.s("id") == "gym-skierg30" && it.s("unit") == "sec" })
+        assertTrue(intervals(gym.copyJson().put("intensityPreference", "baja")).none {
+            it.a("items").objects().any { item -> item.s("id") == "gym-skierg30" }
+        })
         assertTrue(intervals(gym.copyJson().put("gymEquipment23", arr(listOf("bike")))).none {
             it.a("items").objects().any { item -> item.s("id") == "gym-skierg30" }
         })

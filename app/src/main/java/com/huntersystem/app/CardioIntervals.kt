@@ -11,6 +11,8 @@ internal fun canRunCardioSession(
     exercise: Exercise, rules: Rules, profile: JSONObject, level: Int, adaptation: Adaptation,
     continuous: Boolean = false
 ): Boolean = exercise.id in (if (continuous) CardioProgression.continuousIds else CardioProgression.intervalIds) &&
+    // Sustained running needs a declared clear space; short in-place intervals do not.
+    (!continuous || exercise.id != "jog" || "space" in profile.a("materials46").strings()) &&
     exercise.unit == "sec" && CardioProgression.allowsWork(exercise) && (CardioProgression.tier(exercise) ?: 3) <= level &&
     !(CardioProgression.tier(exercise) != 0 && profile.s("intensityPreference", "baja") in setOf("low", "baja")) &&
     !rules.reduced(profile) && adaptation != Adaptation.RECOVER_ONE &&

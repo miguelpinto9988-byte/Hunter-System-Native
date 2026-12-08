@@ -57,9 +57,9 @@ class RoutineComplementsTest {
             equipment=setOf("body"),dailyLimit=5)
         val source=object: ActivityRepositoryInterface {
             override val revision="cardio-fixture"
-            override fun all()=listOf("walk","fastmarch","sidestep").map { id ->
+            override fun all()=listOf("jog","fastfeet","gym-bike30","walk").map { id ->
                 ActivityMetadata(id,Category.CARDIO,"family-$id","type-$id",1,
-                    Intensity.LOW,if(id=="sidestep")setOf("machine") else emptySet(),"fixture",
+                    Intensity.LOW,if(id=="gym-bike30")setOf("gym","bike") else emptySet(),"fixture",
                     false,true,workUnit=VolumeUnit.SECONDS)
             }
         }
@@ -69,7 +69,7 @@ class RoutineComplementsTest {
         assertEquals(1,extra.size)
         assertTrue(extra.single().b("cardioExtra"))
         assertEquals("sec",extra.single().s("unit"))
-        assertNotEquals("sidestep",extra.single().s("id"))
+        assertTrue(extra.single().s("id") in setOf("jog","fastfeet"))
         assertEquals(extra.toString(),planner.challengeCardio(main,p,adapted,source,date.toString()).toString())
         assertTrue(planner.challengeCardio(emptyList(),p,adapted,source,date.toString()).isEmpty())
     }

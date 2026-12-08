@@ -221,6 +221,18 @@ class ExerciseEquipmentTest {
         }
         val retired = RetiredDemoAudit(context)
         for (exercise in equipmentExercises) {
+            if (exercise.raw.s("demoFlavor") == "monarca3d") {
+                // Native rig clips carry no external apparatus; space is a safety requirement.
+                assertEquals(exercise.id, emptySet<String>(), exercise.equipmentKeys - "space")
+                val demo = checkNotNull(MonarcaDemoAssets.find(context, exercise.id)) { exercise.id }
+                assertEquals(exercise.id, demo.clip)
+                val descriptor = context.assets.open("monarca3d/models/${demo.file}").bufferedReader()
+                    .use { org.json.JSONObject(it.readText()) }
+                val model = org.json.JSONObject(descriptor.getString("json"))
+                assertEquals(exercise.id, listOf(demo.clip),
+                    model.a("animations").objects().map { it.s("name") })
+                continue
+            }
             val motion = if (retired.isRetired(exercise.id)) retired.retiredVectorSource(exercise)
                 else checkNotNull(ExerciseMotions.load(context,exercise)) { exercise.id }
             val framing = ExerciseFraming.from(motion)
