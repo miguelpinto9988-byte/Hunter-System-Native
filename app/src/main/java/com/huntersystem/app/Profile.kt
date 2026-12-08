@@ -24,6 +24,7 @@ private val profileChoiceIds=mapOf(
  "objective" to objectives.keys,
  "trainingMode" to setOf("challenges","routines"),
  "dailyMissions" to (1..7).map(Int::toString).toSet(),
+ "routineExerciseCount" to (1..7).map(Int::toString).toSet(),
  "restSeconds" to setOf("30","60","90"),
  "blockMode22" to setOf("rounds","exercise"),
  "minutes" to setOf("10","15","20","30","45","60"),
@@ -59,6 +60,7 @@ internal class ProfileRegistration(private val ui:NativeUi) {
    "finalGoal" to original?.s("custom_goal",original.s("finalGoal")).orEmpty(),
    "trainingMode" to (original?.s("trainingMode","challenges")?:"challenges"),
    "dailyMissions" to (original?.i("dailyMissions",3)?:3).toString(),
+   "routineExerciseCount" to (original?.i("routineExerciseCount", original.i("dailyMissions",3))?:3).coerceIn(1,7).toString(),
    "minutes" to (original?.i("minutes",30)?:30).toString(),
    "restSeconds" to (original?.i("restSeconds",60)?:60).toString(),
    "blockMode22" to (original?.s("blockMode22","rounds")?:"rounds"),
@@ -175,7 +177,7 @@ internal class ProfileRegistration(private val ui:NativeUi) {
    p.put("goalGroup",when(objective){"strength"->"build";"endurance"->"fitness";"mobility"->"movement";else->"habit"})
   }
   p.put("profileObjective",objective).put("manualGoalGroupNative",true)
-  for(key in listOf("minutes","restSeconds","dailyMissions"))p.put(key,value(key).toInt())
+  for(key in listOf("minutes","restSeconds","dailyMissions","routineExerciseCount"))p.put(key,value(key).toInt())
   p.put("intensityPreference",if(gear["moderatePlan"]==true)"moderada" else "baja")
   p.put("frequency",week.count { it!=5 }).put("weeklyCategories",arr(week))
   val legacyWeek=(0..6).map { index -> week[(index+6)%7] }

@@ -48,10 +48,11 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   }
  }
  fun saveProfile(p:JSONObject,appearance:JSONObject?=null,avatar:String?=null){
+  val previousPlanning=profile?.let{adjusted()}
   val q=p.copyJson()
   validateProfileMeasures(q)
   require(q.s("name").isNotBlank()){"Escribe tu nombre de cazador"}
-  q.put("name",q.s("name").take(40));q.put("finalGoal",q.s("finalGoal",q.s("custom_goal")));q.put("minutes",q.i("minutes",20));q.put("dailyMissions",q.i("dailyMissions",3).coerceIn(1,7));q.put("frequency",q.i("frequency",2));q.put("experience",if(level(q)==0)"beginner" else "regular");q.put("load",q.n("load").coerceIn(0.0,200.0));q.put("trainingScale",q.n("trainingScale",1.0).coerceIn(.4,1.0))
+  q.put("name",q.s("name").take(40));q.put("finalGoal",q.s("finalGoal",q.s("custom_goal")));q.put("minutes",q.i("minutes",20));q.put("dailyMissions",q.i("dailyMissions",3).coerceIn(1,7));q.put("routineExerciseCount",q.i("routineExerciseCount",q.i("dailyMissions",3)).coerceIn(1,7));q.put("frequency",q.i("frequency",2));q.put("experience",if(level(q)==0)"beginner" else "regular");q.put("load",q.n("load").coerceIn(0.0,200.0));q.put("trainingScale",q.n("trainingScale",1.0).coerceIn(.4,1.0))
   if(q.a("weekPlan").length()!=7)q.put("weekPlan",arr(listOf("rest","train","rest","train","rest","rest","rest")));if(q.a("weekFocus").length()!=7)q.put("weekFocus",arr(List(7){"upper"}))
   val goalText=q.s("finalGoal",q.s("custom_goal"))
   val interpreted=q.put("finalGoal",goalText).put("custom_goal",goalText)
@@ -87,9 +88,42 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   }
   state.put("monarcaPlanningV2",planning)
   state.put("profile",interpreted);appearance?.let{state.put("appearance33",it.copyJson())};avatar?.let{state.put("avatar",it)}
+  val replanToday=previousPlanning!=null&&todayPlanningChanged(previousPlanning,adjusted())&&logs.optJSONObject(today())?.b("complete")!=true
   // Confirmed work remains immutable; pending incompatible records are archived in place.
-  val ap=adjusted();for((date,v)in logs.entries()){val l=v as? JSONObject?:continue;if(date<today()||l.b("complete"))continue;for(x in l.a("items").objects()){val e=catalog.byId[x.s("id")]?:continue;if(!rules.compatibleWithMission(e,ap,x)){x.put("archived",true);x.put("archiveReason","Perfil actualizado: revisar compatibilidad antes de continuar.")}}}
-  save();refreshWeek()
+  val ap=adjusted();for((date,v)in logs.entries()){val l=v as? JSONObject?:continue;if(date<today()||l.b("complete")||(replanToday&&date==today()))continue;for(x in l.a("items").objects()){val e=catalog.byId[x.s("id")]?:continue;if(!rules.compatibleWithMission(e,ap,x)){x.put("archived",true);x.put("archiveReason","Perfil actualizado: revisar compatibilidad antes de continuar.")}}}
+  save();refreshWeek(replanToday)
+ }
+ private fun todayPlanningChanged(previous:JSONObject,next:JSONObject):Boolean {
+  val date=LocalDate.parse(today())
+  if(MonarchProfileAdapter.from(previous)?.category(date)!=MonarchProfileAdapter.from(next)?.category(date))return true
+  val selected=listOf("difficulty","trainingMode","minutes","restSeconds","blockMode22")
+  return selected.any{previous.opt(it)?.toString()!=next.opt(it)?.toString()}||
+   profileTrainingItemLimit(previous)!=profileTrainingItemLimit(next)
+ }
+ // Keep the overwritten plan, exact recorded sets and the guide cursor separate
+ // from the new session. This avoids stale row/event indexes and double count.
+ internal fun replannedSessionLogs():List<JSONObject> =
+  state.a("replannedProfileSessions").objects().mapNotNull{it.optJSONObject("log")}
+ private fun archiveReplacedToday(date:String,old:JSONObject,newDay:JSONObject) {
+  val logs=state.o("logs")
+  val log=logs.optJSONObject(date)
+  val guided=state.o("guidedSessions")
+  val cursor=guided.optJSONObject(date)
+  if(log!=null||cursor!=null||old.a("tasks").objects().any{it.b("done")}) {
+   val snapshots=state.a("replannedProfileSessions")
+   snapshots.put(obj("date" to date,"oldDay" to old.copyJson(),"log" to log?.copyJson(),"guide" to cursor?.copyJson()))
+   state.put("replannedProfileSessions",snapshots)
+  }
+  logs.remove(date)
+  guided.remove(date)
+  // A change of plan is never permission to clear an existing safety hold.
+  if(log!=null&&listOf("pain","interrupted","fatigue").any{log.b(it)}) {
+   val replacement=createLogFromDay(date,newDay)
+   for(field in listOf("pain","interrupted","fatigue","notes","rpe"))if(log.has(field))replacement.put(field,log.opt(field))
+   logs.put(date,replacement)
+  }
+  state.put("logs",logs)
+  state.put("guidedSessions",guided)
  }
  fun activeLog(l:JSONObject?)=l!=null&&(l.b("complete")||l.b("manual")||
   l.b("pain")||l.b("fatigue")||l.b("interrupted")||l.b("selfReported")||l.i("rpe") in 1..10||
@@ -99,7 +133,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
    it.a("actual").objects().any{a->a.b("done")}})
  fun locked(day:JSONObject)=day.b("customized")||day.b("reviewReducedNative")||day.has("routineId")||day.b("creatorAssigned")||day.b("manual")||activeLog(logs.optJSONObject(day.s("date")))||(state.o("guidedSessions").optJSONObject(day.s("date"))?.length()?:0)>0||day.a("tasks").objects().any{it.b("done")}
  fun allDays()=state.a("cycles").objects().flatMap{it.a("days").objects()}
- fun makeDay(date:String,planned:MutableList<PlanRow> = mutableListOf(),used:Set<String> = emptySet()):JSONObject{
+ fun makeDay(date:String,planned:MutableList<PlanRow> = mutableListOf(),used:Set<String> = emptySet(),reuseTodayPin:Boolean=true):JSONObject{
   val p=profile?:return obj("date" to date,"kind" to "rest","items" to JSONArray(),"tasks" to JSONArray(),"title" to "Completa tu perfil")
   val localDate=LocalDate.parse(date)
   val adapted=MonarchProfileAdapter.from(this)
@@ -114,7 +148,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   val choice=p.a("weekPlan").optString(weekday(date),"rest")
   val progress=MonarchProgressRepository(this)
   val old=allDays().firstOrNull{it.s("date")==date}
-  val pinned=old?.takeIf{date==today()&&it.s("kind")!="rest"&&it.a("items").length()>0&&
+  val pinned=if(!reuseTodayPin)null else old?.takeIf{date==today()&&it.s("kind")!="rest"&&it.a("items").length()>0&&
    it.s("progressCategory").isNotBlank()&&it.s("progressSettingsHash").isNotBlank()}?.let{
    com.huntersystem.app.planning.DailyMission(localDate,category,
     it.s("progressSettingsHash"),it.s("progressCatalogHash"),
@@ -128,7 +162,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
    logs,date,used,planned,trainingProfile=adapted,
    observations=progress.efforts(),phases=progress.phases(),pinned=pinned,
    participation=progress.participation(),interruptions=progress.interruptions())
-  if(old!=null && date==today() && old.s("kind")==kind && old.s("progressCategory")==category?.code &&
+  if(reuseTodayPin && old!=null && date==today() && old.s("kind")==kind && old.s("progressCategory")==category?.code &&
    old.s("progressSettingsHash").isNotBlank() &&
    old.s("progressSettingsHash")==result.s("progressSettingsHash") &&
    old.a("items").objects().map{it.s("id")}==result.a("items").objects().map{it.s("id")})
@@ -160,11 +194,12 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   if(available.size==items.size)return day
   return day.copyJson().put("items",arr(available)).apply{remove("sourceSequence")}
  }
- fun refreshWeek(){if(profile==null||readError!=null)return;val monday=LocalDate.now().minusDays((LocalDate.now().dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var c=cycles.objects().firstOrNull{it.s("start")==monday};if(c==null){c=obj("index" to cycles.length()+1,"start" to monday,"days" to JSONArray(),"reviews" to JSONArray());cycles.put(c);state.put("cycles",cycles)};val q=adjusted();val key="monarca-planner-v2|hunter-performance-intervals|"+ExerciseUnitRevision.REVISION+"|"+planner.profileKey(q)+"|"+today()+"|"+hash(logs.toString()).toString(36)+"|"+MonarchProgressRepository(this).planningRevisionKey();if(c.s("nativeKey")==key)return
+ fun refreshWeek(replanToday:Boolean=false){if(profile==null||readError!=null)return;val monday=LocalDate.now().minusDays((LocalDate.now().dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var c=cycles.objects().firstOrNull{it.s("start")==monday};if(c==null){c=obj("index" to cycles.length()+1,"start" to monday,"days" to JSONArray(),"reviews" to JSONArray());cycles.put(c);state.put("cycles",cycles)};val q=adjusted();val key="monarca-planner-v2|hunter-performance-intervals|"+ExerciseUnitRevision.REVISION+"|"+planner.profileKey(q)+"|"+today()+"|"+hash(logs.toString()).toString(36)+"|"+MonarchProgressRepository(this).planningRevisionKey();if(c.s("nativeKey")==key&&!replanToday)return
   if(c.a("reviews").objects().lastOrNull()?.s("action")=="pausar")return
-  val days=c.a("days").objects().associateBy{it.s("date")};val planned=allDays().filter{it.s("date")>=today()&&locked(it)}.flatMap{d->d.a("items").objects().mapNotNull{x->catalog.byId[x.s("id")]?.let{PlanRow(d.s("date"),it.oldFamily,it.group,it.pattern,x.i("sets").coerceAtMost(6))}}}.toMutableList();val used=mutableSetOf<String>();val newDays=(0L..6L).map{offset->val date=plus(monday,offset);val old=days[date];val d=when{
+  val days=c.a("days").objects().associateBy{it.s("date")};val planned=allDays().filter{it.s("date")>=today()&&locked(it)&&!(replanToday&&it.s("date")==today())}.flatMap{d->d.a("items").objects().mapNotNull{x->catalog.byId[x.s("id")]?.let{PlanRow(d.s("date"),it.oldFamily,it.group,it.pattern,x.i("sets").coerceAtMost(6))}}}.toMutableList();val used=mutableSetOf<String>();val newDays=(0L..6L).map{offset->val date=plus(monday,offset);val old=days[date];val d=when{
    old==null->makeDay(date,planned,used)
    date<today()->old
+   replanToday&&date==today()->makeDay(date,planned,used,reuseTodayPin=false).also{archiveReplacedToday(date,old,it)}
    locked(old)->removeRetiredItems(old)
    else->makeDay(date,planned,used)
   };used+=d.a("items").objects().mapNotNull{catalog.byId[it.s("id")]?.family};d};c.put("days",arr(newDays));newDays.firstOrNull{it.s("date")==today()}?.let{
@@ -173,9 +208,10 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
  }
  fun day(date:String)=allDays().firstOrNull{it.s("date")==date}?:previews.getOrPut(date){makeDay(date)}
  fun mutableDay(date:String):JSONObject{LocalDate.parse(date);allDays().firstOrNull{it.s("date")==date}?.let{return it};val start=LocalDate.parse(date).minusDays((LocalDate.parse(date).dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var cycle=cycles.objects().firstOrNull{it.s("start")==start};if(cycle==null){cycle=obj("start" to start,"index" to cycles.length()+1,"days" to arr((0L..6L).map{day(plus(start,it)).copyJson()}));cycles.put(cycle);state.put("cycles",cycles)};return cycle.a("days").objects().first{it.s("date")==date}}
- fun log(date:String=today()):JSONObject{require(date==today()){ "El registro de series está disponible en la fecha de hoy" };logs.optJSONObject(date)?.let{return it};val d=day(date);val l=obj("date" to date,"kind" to d.s("kind"),"trainingGroup" to (GroupEvolution.sessionGroup(d,profile,catalog)?:""),"items" to arr(d.a("items").objects().map{x->(catalog.byId[x.s("id")]?.let{ExerciseUnitRevision.stampCurrent(x,it)}?:x.copyJson()).put("actual",arr((0 until x.i("sets")).map{obj("done" to false,"value" to x.i("target"),"kg" to 0)}))}),"progressCategory" to d.a("items").objects().mapNotNull{
+ fun log(date:String=today()):JSONObject{require(date==today()){ "El registro de series está disponible en la fecha de hoy" };logs.optJSONObject(date)?.let{return it};val l=createLogFromDay(date,day(date));val logs=state.o("logs");logs.put(date,l);state.put("logs",logs);save();return l}
+ private fun createLogFromDay(date:String,d:JSONObject)=obj("date" to date,"kind" to d.s("kind"),"trainingGroup" to (GroupEvolution.sessionGroup(d,profile,catalog)?:""),"items" to arr(d.a("items").objects().map{x->(catalog.byId[x.s("id")]?.let{ExerciseUnitRevision.stampCurrent(x,it)}?:x.copyJson()).put("actual",arr((0 until x.i("sets")).map{obj("done" to false,"value" to x.i("target"),"kg" to 0)}))}),"progressCategory" to d.a("items").objects().mapNotNull{
     if(it.b("cardioExtra"))null else catalog.classification(it.s("id"))?.category
-   }.distinct().singleOrNull()?.code.orEmpty(),"missionTasks" to d.a("tasks").copyJson(),"complete" to false,"pain" to false,"notes" to "");val logs=state.o("logs");logs.put(date,l);state.put("logs",logs);save();return l}
+   }.distinct().singleOrNull()?.code.orEmpty(),"missionTasks" to d.a("tasks").copyJson(),"complete" to false,"pain" to false,"notes" to "")
  fun toggleMission(date:String,index:Int){val l=log(date);require(!l.b("complete")&&!l.b("pain")){"La sesión está cerrada"};val x=l.a("items").getJSONObject(index);require(!x.b("archived")){x.s("archiveReason")};val e=catalog.byId[x.s("id")]?:error("Ejercicio desconocido");require(rules.compatibleWithMission(e,adjusted(),x)){"Revisa la compatibilidad del ejercicio en Perfil"};x.put("missionState",!x.b("missionState"));x.put("progressStatus",if(x.b("missionState"))"COMPLETED" else "PENDING");save()}
  fun setMissionStatus(date:String,index:Int,status:com.huntersystem.app.planning.ParticipationStatus,note:String?=null){
   val l=log(date)
@@ -288,7 +324,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
  fun fraction(l:JSONObject?):Double{if(l==null)return 0.0;val tasks=l.a("missionTasks").objects();val items=l.a("items").objects();val total=tasks.size+items.size;if(total==0)return 0.0;return (tasks.count{it.b("done")}.toDouble()+items.sumOf{x->if(x.b("archived")||x.s("progressStatus")=="SKIPPED")0.0 else if(MonarchLegacyHistory.completed(x))1.0 else min(1.0,x.a("actual").objects().count{it.b("done")}.toDouble()/max(1,x.i("sets")))} )/total}
  fun stats():JSONObject{val entries=logs.entries().filter{it.first<=today()}.mapNotNull{(d,l)->(l as? JSONObject)?.let{d to it}};val completed=entries.filter{it.second.b("complete")&&
    it.second.a("items").objects().any(MonarchLegacyHistory::completed)};var series=0;var reps=0.0;var seconds=0.0;var volume=0.0;var exercises=0
-  for((_,l)in entries)for(x in l.a("items").objects()){val e=catalog.byId[x.s("id")]?:continue;var count=0;for(a in x.a("actual").objects())if(a.b("done")){series++;count++;val n=a.n("value")*(if(e.sides&&(x.s("side").isBlank()||x.s("side")=="both"))2 else 1);if(x.s("unit",e.unit)=="sec")seconds+=n else{reps+=n;volume+=n*a.n("kg")}};if(count>0)exercises++}
+  for(l in entries.map{it.second}+replannedSessionLogs())for(x in l.a("items").objects()){val e=catalog.byId[x.s("id")]?:continue;var count=0;for(a in x.a("actual").objects())if(a.b("done")){series++;count++;val n=a.n("value")*(if(e.sides&&(x.s("side").isBlank()||x.s("side")=="both"))2 else 1);if(x.s("unit",e.unit)=="sec")seconds+=n else{reps+=n;volume+=n*a.n("kg")}};if(count>0)exercises++}
   val dates=completed.map{it.first}.toSet();var cursor=if(today() in dates)today() else plus(today(),-1);var streak=0;while(cursor in dates){streak++;cursor=plus(cursor,-1)};val xp=entries.sumOf{(_,l)->floor(fraction(l)*when(l.s("kind")){"strength","mixed"->100;"cardio"->70;"recovery"->40;else->20}).toInt()};return obj("days" to completed.size,"series" to series,"reps" to reps,"seconds" to seconds,"volume" to volume,"exerciseCount" to exercises,"streak" to streak,"xp" to xp,"level" to 1+xp/300)
  }
  fun addGoal(title:String,repeat:String){require(title.isNotBlank());val goals=state.a("goals");goals.put(obj("id" to "goal-"+System.currentTimeMillis(),"title" to title.take(200),"text" to title.take(200),"repeat" to repeat,"dates" to JSONArray()));state.put("goals",goals);save()}

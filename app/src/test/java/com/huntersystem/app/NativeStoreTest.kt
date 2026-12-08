@@ -67,4 +67,63 @@ class NativeStoreTest {
 
  @Test fun changedRestrictionsBlockMarkingAnIncompatibleManualMission(){val s=store();val routine=obj("id" to "manual-floor","name" to "Press","category" to "Fuerza","items" to arr(listOf(obj("id" to "press","sets" to 2,"target" to 8,"rest" to 60))));s.assign(routine,today());s.saveProfile(profile().put("restrictions",obj("noFloor" to true)));try{s.toggleMission(today(),0);fail("No debe confirmar un ejercicio incompatible")}catch(_:IllegalArgumentException){};assertFalse(s.logs.o(today()).a("items").getJSONObject(0).b("missionState"));assertEquals(0,s.stats().i("series"))}
 
+
+ @Test fun profileRoutineUsesExerciseCountWithoutChangingMissionCount(){
+  val s=NativeStore(context)
+  val p=profile().put("trainingMode","routines").put("minutes",30)
+   .put("routineExerciseCount",1).put("dailyMissions",4).put("weeklyCategories",arr(List(7){0}))
+  s.saveProfile(p)
+  assertEquals(1,MonarchProfileAdapter.from(s)!!.dailyLimit)
+  assertEquals(1,s.day(today()).a("items").objects().count{!it.b("cardioExtra")})
+  s.saveProfile(p.copyJson().put("trainingMode","challenges"))
+  assertEquals(4,MonarchProfileAdapter.from(s)!!.dailyLimit)
+  assertEquals(1,s.profile!!.i("routineExerciseCount"))
+ }
+
+ @Test fun profileReplanChangesStartedSessionAndKeepsRecordedWork(){
+  val s=NativeStore(context)
+  val date=today()
+  val lower=profile().put("trainingMode","routines").put("minutes",30)
+   .put("weeklyCategories",arr(List(7){2}))
+  s.saveProfile(lower)
+  assertEquals("Tren inferior",s.day(date).s("title").substringBefore(" ·"))
+  val l=s.log(date)
+  val id=l.a("items").getJSONObject(0).s("id")
+  l.a("items").getJSONObject(0).a("actual").getJSONObject(0).put("done",true)
+  val before=l.toString()
+  val cursor=obj("index" to 1,"remaining" to 12)
+  s.state.put("guidedSessions",obj(date to cursor))
+  val series=s.stats().i("series")
+  assertEquals(1,series)
+  s.saveProfile(lower.copyJson().put("weeklyCategories",arr(List(7){0})))
+  assertEquals("Tren superior",s.day(date).s("title").substringBefore(" ·"))
+  assertEquals(before,s.replannedSessionLogs().single().toString())
+  assertEquals(cursor.toString(),s.state.a("replannedProfileSessions").getJSONObject(0).o("guide").toString())
+  assertNull(s.state.o("guidedSessions").optJSONObject(date))
+  assertFalse(s.log(date).a("items").objects().any{it.s("id")==id})
+  assertEquals(series,s.stats().i("series"))
+  val reopened=NativeStore(context)
+  assertEquals(series,reopened.stats().i("series"))
+  assertEquals(before,reopened.replannedSessionLogs().single().toString())
+ }
+
+ @Test fun profileReplanDoesNotReplaceFinishedSessionsOrClearPain(){
+  val s=store()
+  val date=today()
+  val changed=s.profile!!.copyJson().put("weeklyCategories",arr(List(7){2}))
+  s.pain(date,"Molestia durante la rutina")
+  s.saveProfile(changed)
+  assertEquals("Tren inferior",s.day(date).s("title").substringBefore(" ·"))
+  val kept=s.log(date)
+  assertTrue(kept.b("pain"))
+  assertEquals("Molestia durante la rutina",kept.s("notes"))
+  kept.put("complete",true)
+  s.save()
+  val before=s.day(date).toString()
+  val finished=kept.toString()
+  s.saveProfile(changed.copyJson().put("weeklyCategories",arr(List(7){0})))
+  assertEquals(before,s.day(date).toString())
+  assertEquals(finished,s.log(date).toString())
+ }
+
 }
