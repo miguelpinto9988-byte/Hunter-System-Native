@@ -122,6 +122,26 @@ class CardioProgressionIntegrationTest {
         assertEquals("reps",planner.libraryDose(squatJab,profile("basic"),"cardio").s("unit"))
     }
 
+    @Test fun addedFloorOptionsRespectWristAndLandingRestrictions() {
+        val catalog = planner.catalog
+        val index = JSONObject(catalog.text("monarca3d/index.json"))
+        val stepback = catalog.byId.getValue("cardio-stepback-thrust")
+        val cross = catalog.byId.getValue("cardio-cross-body-climber")
+        val additions = listOf(stepback,cross)
+        assertEquals(2,additions.map { index.getJSONObject(it.id).s("file") }.distinct().size)
+        assertTrue(additions.all { index.getJSONObject(it.id).s("clip")==it.id })
+        val noImpact = profile("advanced").put("restrictions",obj("noImpact" to true))
+        assertTrue(planner.rules.compatible(stepback,noImpact))
+        assertTrue(planner.rules.compatible(cross,noImpact))
+        val noWrist = profile("advanced").put("restrictions",obj("noWrist" to true))
+        assertFalse(planner.rules.compatible(stepback,noWrist))
+        assertFalse(planner.rules.compatible(cross,noWrist))
+        assertTrue(CardioProgression.allowsWork(stepback))
+        assertEquals("reps",planner.libraryDose(stepback,noImpact,"cardio").s("unit"))
+        assertTrue(cross.id in ids(intervals(1,profile("intermediate"))))
+        assertFalse(stepback.id in ids(intervals(1,profile("intermediate"))))
+    }
+
     @Test fun shuttlePreservesSpaceConesAndImpactRestrictions() {
         val p = profile("advanced").apply { put("materials46",arr(listOf("space"))) }
         assertFalse("new46-shuttle" in ids(intervals(2,p)))

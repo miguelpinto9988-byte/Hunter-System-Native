@@ -9,7 +9,8 @@ internal object CardioProgression {
     private val nativeAdditionTiers = mapOf(
         "cardio-cross-jack" to 1, "cardio-star-jump" to 2,
         "cardio-box-jab-upper" to 1, "cardio-heel-flick-run" to 1,
-        "cardio-knee-hop" to 2, "cardio-squat-front-punch" to 0
+        "cardio-knee-hop" to 2, "cardio-squat-front-punch" to 0,
+        "cardio-stepback-thrust" to 1, "cardio-cross-body-climber" to 1
     )
     private val reactivatedTiers = mapOf("seatedpunch" to 0, "boxupper" to 1)
     fun isReactivated(exercise: Exercise): Boolean = exercise.id in reactivatedTiers
@@ -31,7 +32,7 @@ internal object CardioProgression {
         "gym-elliptical30", "gym-row-erg23", "gym-airbike30", "gym-skierg30", "seatedpunch")
     val intervalIds = basic + intermediate + advanced + nativeAdditionIds + reactivatedTiers.keys + setOf("jumpjack_short", "squatstep_short")
     private val counted = setOf("squatstep", "new46-burpee", "new46-jumpropealt",
-        "new46-jumpropeside", "new46-sprintbrake", "cardio-squat-front-punch")
+        "new46-jumpropeside", "new46-sprintbrake", "cardio-squat-front-punch", "cardio-stepback-thrust")
     val continuousIds = listOf("jog", "gym-bike30", "gym-recumbent30", "gym-elliptical30")
 
     fun visible(exercise: Exercise): Boolean = isReactivated(exercise) ||

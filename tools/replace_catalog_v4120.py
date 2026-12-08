@@ -8,6 +8,7 @@ SOURCE=P/'tools/data/HunterSystem_V41.20_Catalogo_Completo.csv'
 CARDIO_ADDITIONS = (
  'cardio-cross-jack', 'cardio-star-jump',
  'cardio-box-jab-upper', 'cardio-heel-flick-run', 'cardio-knee-hop', 'cardio-squat-front-punch',
+ 'cardio-stepback-thrust', 'cardio-cross-body-climber',
 )
 CARDIO_NAMES = {
  'jog': 'Trote en el lugar',
