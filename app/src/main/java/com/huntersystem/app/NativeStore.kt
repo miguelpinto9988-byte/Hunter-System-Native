@@ -88,29 +88,42 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   }
   state.put("monarcaPlanningV2",planning)
   state.put("profile",interpreted);appearance?.let{state.put("appearance33",it.copyJson())};avatar?.let{state.put("avatar",it)}
-  val replanToday=previousPlanning!=null&&planner.profileKey(previousPlanning)!=planner.profileKey(adjusted())&&clearUnstartedToday(previousPlanning)
+  val replanToday=previousPlanning!=null&&todayPlanningChanged(previousPlanning,adjusted())&&logs.optJSONObject(today())?.b("complete")!=true
   // Confirmed work remains immutable; pending incompatible records are archived in place.
-  val ap=adjusted();for((date,v)in logs.entries()){val l=v as? JSONObject?:continue;if(date<today()||l.b("complete"))continue;for(x in l.a("items").objects()){val e=catalog.byId[x.s("id")]?:continue;if(!rules.compatibleWithMission(e,ap,x)){x.put("archived",true);x.put("archiveReason","Perfil actualizado: revisar compatibilidad antes de continuar.")}}}
+  val ap=adjusted();for((date,v)in logs.entries()){val l=v as? JSONObject?:continue;if(date<today()||l.b("complete")||(replanToday&&date==today()))continue;for(x in l.a("items").objects()){val e=catalog.byId[x.s("id")]?:continue;if(!rules.compatibleWithMission(e,ap,x)){x.put("archived",true);x.put("archiveReason","Perfil actualizado: revisar compatibilidad antes de continuar.")}}}
   save();refreshWeek(replanToday)
  }
- private fun clearUnstartedToday(previousPlanning:JSONObject):Boolean {
-  val date=today()
-  val day=allDays().firstOrNull{it.s("date")==date}?:return true
+ private fun todayPlanningChanged(previous:JSONObject,next:JSONObject):Boolean {
+  val date=LocalDate.parse(today())
+  if(MonarchProfileAdapter.from(previous)?.category(date)!=MonarchProfileAdapter.from(next)?.category(date))return true
+  val selected=listOf("difficulty","trainingMode","minutes","restSeconds","blockMode22")
+  return selected.any{previous.opt(it)?.toString()!=next.opt(it)?.toString()}||
+   profileTrainingItemLimit(previous)!=profileTrainingItemLimit(next)
+ }
+ // Keep the overwritten plan, exact recorded sets and the guide cursor separate
+ // from the new session. This avoids stale row/event indexes and double count.
+ internal fun replannedSessionLogs():List<JSONObject> =
+  state.a("replannedProfileSessions").objects().mapNotNull{it.optJSONObject("log")}
+ private fun archiveReplacedToday(date:String,old:JSONObject,newDay:JSONObject) {
+  val logs=state.o("logs")
   val log=logs.optJSONObject(date)
-  if(day.b("customized")||day.has("routineId")||day.b("creatorAssigned")||day.b("manual")||
-   day.a("tasks").objects().any{it.b("done")}||activeLog(log))return false
-  if(log?.a("items")?.objects()?.any{item->item.a("actual").objects().any{set->
-   set.n("kg")>0||set.n("value",item.n("target"))!=item.n("target")}}==true)return false
   val guided=state.o("guidedSessions")
   val cursor=guided.optJSONObject(date)
-  if(cursor!=null){
-   val initialSeconds=planner.steps(day,previousPlanning).firstOrNull()?.i("seconds")?:0
-   if(cursor.i("index")>0||cursor.i("remaining",initialSeconds)<initialSeconds)return false
+  if(log!=null||cursor!=null) {
+   val snapshots=state.a("replannedProfileSessions")
+   snapshots.put(obj("date" to date,"oldDay" to old.copyJson(),"log" to log?.copyJson(),"guide" to cursor?.copyJson()))
+   state.put("replannedProfileSessions",snapshots)
   }
-  // Opening a form or guide creates an empty draft, not a performed session.
   logs.remove(date)
   guided.remove(date)
-  return true
+  // A change of plan is never permission to clear an existing safety hold.
+  if(log!=null&&listOf("pain","interrupted","fatigue").any{log.b(it)}) {
+   val replacement=createLogFromDay(date,newDay)
+   for(field in listOf("pain","interrupted","fatigue","notes","rpe"))if(log.has(field))replacement.put(field,log.opt(field))
+   logs.put(date,replacement)
+  }
+  state.put("logs",logs)
+  state.put("guidedSessions",guided)
  }
  fun activeLog(l:JSONObject?)=l!=null&&(l.b("complete")||l.b("manual")||
   l.b("pain")||l.b("fatigue")||l.b("interrupted")||l.b("selfReported")||l.i("rpe") in 1..10||
@@ -183,20 +196,22 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
  }
  fun refreshWeek(replanToday:Boolean=false){if(profile==null||readError!=null)return;val monday=LocalDate.now().minusDays((LocalDate.now().dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var c=cycles.objects().firstOrNull{it.s("start")==monday};if(c==null){c=obj("index" to cycles.length()+1,"start" to monday,"days" to JSONArray(),"reviews" to JSONArray());cycles.put(c);state.put("cycles",cycles)};val q=adjusted();val key="monarca-planner-v2|hunter-performance-intervals|"+ExerciseUnitRevision.REVISION+"|"+planner.profileKey(q)+"|"+today()+"|"+hash(logs.toString()).toString(36)+"|"+MonarchProgressRepository(this).planningRevisionKey();if(c.s("nativeKey")==key&&!replanToday)return
   if(c.a("reviews").objects().lastOrNull()?.s("action")=="pausar")return
-  val days=c.a("days").objects().associateBy{it.s("date")};val planned=allDays().filter{it.s("date")>=today()&&locked(it)}.flatMap{d->d.a("items").objects().mapNotNull{x->catalog.byId[x.s("id")]?.let{PlanRow(d.s("date"),it.oldFamily,it.group,it.pattern,x.i("sets").coerceAtMost(6))}}}.toMutableList();val used=mutableSetOf<String>();val newDays=(0L..6L).map{offset->val date=plus(monday,offset);val old=days[date];val d=when{
+  val days=c.a("days").objects().associateBy{it.s("date")};val planned=allDays().filter{it.s("date")>=today()&&locked(it)&&!(replanToday&&it.s("date")==today())}.flatMap{d->d.a("items").objects().mapNotNull{x->catalog.byId[x.s("id")]?.let{PlanRow(d.s("date"),it.oldFamily,it.group,it.pattern,x.i("sets").coerceAtMost(6))}}}.toMutableList();val used=mutableSetOf<String>();val newDays=(0L..6L).map{offset->val date=plus(monday,offset);val old=days[date];val d=when{
    old==null->makeDay(date,planned,used)
    date<today()->old
+   replanToday&&date==today()->makeDay(date,planned,used,reuseTodayPin=false).also{archiveReplacedToday(date,old,it)}
    locked(old)->removeRetiredItems(old)
-   else->makeDay(date,planned,used,reuseTodayPin=!(replanToday&&date==today()))
+   else->makeDay(date,planned,used)
   };used+=d.a("items").objects().mapNotNull{catalog.byId[it.s("id")]?.family};d};c.put("days",arr(newDays));newDays.firstOrNull{it.s("date")==today()}?.let{
    MonarchProgressRepository(this).syncVolumeBlocks(LocalDate.parse(today()),it)
   };c.put("nativeKey",key);c.put("profile",profile!!.copyJson());c.put("dynamicVersion381","38.49");c.put("decision","Generación dinámica de sesiones: calendario, objetivo, historial y restricciones. Se conservan sesiones registradas.");save()
  }
  fun day(date:String)=allDays().firstOrNull{it.s("date")==date}?:previews.getOrPut(date){makeDay(date)}
  fun mutableDay(date:String):JSONObject{LocalDate.parse(date);allDays().firstOrNull{it.s("date")==date}?.let{return it};val start=LocalDate.parse(date).minusDays((LocalDate.parse(date).dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var cycle=cycles.objects().firstOrNull{it.s("start")==start};if(cycle==null){cycle=obj("start" to start,"index" to cycles.length()+1,"days" to arr((0L..6L).map{day(plus(start,it)).copyJson()}));cycles.put(cycle);state.put("cycles",cycles)};return cycle.a("days").objects().first{it.s("date")==date}}
- fun log(date:String=today()):JSONObject{require(date==today()){ "El registro de series está disponible en la fecha de hoy" };logs.optJSONObject(date)?.let{return it};val d=day(date);val l=obj("date" to date,"kind" to d.s("kind"),"trainingGroup" to (GroupEvolution.sessionGroup(d,profile,catalog)?:""),"items" to arr(d.a("items").objects().map{x->(catalog.byId[x.s("id")]?.let{ExerciseUnitRevision.stampCurrent(x,it)}?:x.copyJson()).put("actual",arr((0 until x.i("sets")).map{obj("done" to false,"value" to x.i("target"),"kg" to 0)}))}),"progressCategory" to d.a("items").objects().mapNotNull{
+ fun log(date:String=today()):JSONObject{require(date==today()){ "El registro de series está disponible en la fecha de hoy" };logs.optJSONObject(date)?.let{return it};val l=createLogFromDay(date,day(date));val logs=state.o("logs");logs.put(date,l);state.put("logs",logs);save();return l}
+ private fun createLogFromDay(date:String,d:JSONObject)=obj("date" to date,"kind" to d.s("kind"),"trainingGroup" to (GroupEvolution.sessionGroup(d,profile,catalog)?:""),"items" to arr(d.a("items").objects().map{x->(catalog.byId[x.s("id")]?.let{ExerciseUnitRevision.stampCurrent(x,it)}?:x.copyJson()).put("actual",arr((0 until x.i("sets")).map{obj("done" to false,"value" to x.i("target"),"kg" to 0)}))}),"progressCategory" to d.a("items").objects().mapNotNull{
     if(it.b("cardioExtra"))null else catalog.classification(it.s("id"))?.category
-   }.distinct().singleOrNull()?.code.orEmpty(),"missionTasks" to d.a("tasks").copyJson(),"complete" to false,"pain" to false,"notes" to "");val logs=state.o("logs");logs.put(date,l);state.put("logs",logs);save();return l}
+   }.distinct().singleOrNull()?.code.orEmpty(),"missionTasks" to d.a("tasks").copyJson(),"complete" to false,"pain" to false,"notes" to "")
  fun toggleMission(date:String,index:Int){val l=log(date);require(!l.b("complete")&&!l.b("pain")){"La sesión está cerrada"};val x=l.a("items").getJSONObject(index);require(!x.b("archived")){x.s("archiveReason")};val e=catalog.byId[x.s("id")]?:error("Ejercicio desconocido");require(rules.compatibleWithMission(e,adjusted(),x)){"Revisa la compatibilidad del ejercicio en Perfil"};x.put("missionState",!x.b("missionState"));x.put("progressStatus",if(x.b("missionState"))"COMPLETED" else "PENDING");save()}
  fun setMissionStatus(date:String,index:Int,status:com.huntersystem.app.planning.ParticipationStatus,note:String?=null){
   val l=log(date)

@@ -1,0 +1,40 @@
+name: Monarca Eclipse - Perfil y replanificación
+on:
+  push:
+    branches: [feature/monarca-routine-count-replan]
+permissions:
+  contents: read
+jobs:
+  profile-routines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare Android SDK
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Verify routine quantity and same-day replan
+        env:
+          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
+        run: >
+          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest
+          --tests 'com.huntersystem.app.NativeStoreTest.profileRoutineUsesExerciseCountWithoutChangingMissionCount'
+          --tests 'com.huntersystem.app.NativeStoreTest.profileReplanChangesStartedSessionAndKeepsRecordedWork'
+          --tests 'com.huntersystem.app.NativeStoreTest.profileReplanDoesNotReplaceFinishedSessionsOrClearPain'
+          --tests 'com.huntersystem.app.NativeStoreTest.changedRestrictionsBlockMarkingAnIncompatibleManualMission'
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monarca-replan-profile-test-results
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
