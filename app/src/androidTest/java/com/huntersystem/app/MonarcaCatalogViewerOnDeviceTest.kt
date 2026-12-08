@@ -9,6 +9,7 @@ import android.webkit.WebView
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,10 +32,12 @@ class MonarcaCatalogViewerOnDeviceTest {
         val exercise = checkNotNull(store.catalog.originalExercise("curl"))
         val device = UiDevice.getInstance(inst)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var ui: NativeUi
             scenario.onActivity { activity ->
-                val ui = NativeUi(store)
+                ui = NativeUi(store)
                 activity.setContent {
-                    MonarchMotionProvider {
+                    CompositionLocalProvider(LocalMonarchMotion provides
+                        MonarchMotionSettings(reduced = false, userReduced = false, systemReduced = false, setReduced = {})) {
                         HunterTheme(store) {
                             Box(Modifier.fillMaxSize()) { ExercisesScreen(ui) }
                             ui.stack.lastOrNull()?.let { OverlayRoot(ui, it) }
@@ -52,7 +55,21 @@ class MonarcaCatalogViewerOnDeviceTest {
                     button = device.wait(Until.findObject(By.desc("Abrir ejercicio: ${exercise.name}")), 1_250)
                 }
             }
-            (button ?: error("Catalog Ver button for ${exercise.name} is missing")).click()
+            var opened = false
+            repeat(3) {
+                if (!opened) {
+                    val tap = device.findObject(By.desc("Abrir ejercicio: ${exercise.name}"))
+                        ?: button ?: error("Catalog Ver button for ${exercise.name} is missing")
+                    tap.click()
+                    SystemClock.sleep(350)
+                    scenario.onActivity {
+                        opened = ui.stack.lastOrNull()?.let { overlay ->
+                            overlay.type == "exercise" && overlay.data.s("id") == exercise.id
+                        } == true
+                    }
+                }
+            }
+            assertTrue("Tapping Ver did not open the exercise overlay", opened)
 
             data class Viewer(val title: String?, val bounds: Rect, val isDialog: Boolean, val hardware: Boolean, val frameReady: Boolean)
             fun readViewer(): Viewer? {
@@ -77,6 +94,16 @@ class MonarcaCatalogViewerOnDeviceTest {
                 if (latest?.title == MonarcaDemoAssets.READY_TITLE && latest.frameReady) break
                 SystemClock.sleep(120)
             } while (SystemClock.elapsedRealtime() < expiry)
+            if (latest == null) {
+                inst.targetContext.openFileOutput("catalog-ver-hierarchy.xml", 0).use { device.dumpWindowHierarchy(it) }
+                inst.uiAutomation.takeScreenshot()?.let { image ->
+                    try {
+                        inst.targetContext.openFileOutput("catalog-ver-missing.png", 0).use {
+                            image.compress(Bitmap.CompressFormat.PNG, 100, it)
+                        }
+                    } finally { image.recycle() }
+                }
+            }
             val current = checkNotNull(latest) { "No WebView found in real Ver overlay" }
             Log.i("MonarcaDemo3d", "Catalog Ver: provider=${WebView.getCurrentWebViewPackage()?.versionName} viewer=$current")
             assertTrue("Catalog WebGL must share the activity window: $current", !current.isDialog)

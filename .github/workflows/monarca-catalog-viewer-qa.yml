@@ -35,7 +35,6 @@ jobs:
             mkdir -p app/build/qa
             adb shell wm size 480x960
             adb shell wm density 160
-            adb shell settings put global animator_duration_scale 1
             adb shell cmd connectivity airplane-mode enable
             adb install app/build/outputs/apk/debug/app-debug.apk
             adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
@@ -43,6 +42,8 @@ jobs:
             adb logcat -d -s MonarcaDemo3d chromium AndroidRuntime > app/build/qa/catalog-ver.log
             adb exec-out run-as com.huntersystem.app cat files/catalog-ver-a.png > app/build/qa/catalog-ver-a.png
             adb exec-out run-as com.huntersystem.app cat files/catalog-ver-b.png > app/build/qa/catalog-ver-b.png
+            adb exec-out run-as com.huntersystem.app cat files/catalog-ver-hierarchy.xml > app/build/qa/catalog-ver-hierarchy.xml
+            adb exec-out run-as com.huntersystem.app cat files/catalog-ver-missing.png > app/build/qa/catalog-ver-missing.png
             grep -Eq '^OK \(1 test\)' app/build/qa/catalog-ver.txt
       - uses: actions/upload-artifact@v4
         if: always()
