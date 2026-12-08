@@ -321,6 +321,131 @@ class MonarcaDemoOnDeviceTest {
     }
 
     @Test
+    fun curlClearanceCandidateStation01RendersOffline() {
+        assertDemoRenders("gym-reversedeck30", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation02RendersOffline() {
+        assertDemoRenders("gym-face-pull23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation03RendersOffline() {
+        assertDemoRenders("gym-face-pull23-pause23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation04RendersOffline() {
+        assertDemoRenders("gym-face-pull23-tempo23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation05RendersOffline() {
+        assertDemoRenders("gym-lat-wide23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation06RendersOffline() {
+        assertDemoRenders("gym-lat-neutral23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation07RendersOffline() {
+        assertDemoRenders("gym-lat-neutral23-pause23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation08RendersOffline() {
+        assertDemoRenders("gym-lat-neutral23-tempo23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation09RendersOffline() {
+        assertDemoRenders("gym-lat-under23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation10RendersOffline() {
+        assertDemoRenders("gym-lat-under23-pause23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation11RendersOffline() {
+        assertDemoRenders("gym-lat-under23-tempo23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation12RendersOffline() {
+        assertDemoRenders("gym-straight-pull23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation13RendersOffline() {
+        assertDemoRenders("gym-cable-high-row23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation14RendersOffline() {
+        assertDemoRenders("gym-cable-row23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation15RendersOffline() {
+        assertDemoRenders("gym-cable-row23-pause23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation16RendersOffline() {
+        assertDemoRenders("gym-cable-row23-tempo23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation17RendersOffline() {
+        assertDemoRenders("gym-cable-one-row23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation18RendersOffline() {
+        assertDemoRenders("gym-cable-one-row23-pause23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateStation19RendersOffline() {
+        assertDemoRenders("gym-cable-one-row23-tempo23", expectedAngle = 0, narrowStage = true, requireGym = true, requireFrontOblique = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateHipContact01RendersOffline() {
+        assertDemoRenders("gym-thrust-bb23", narrowStage = true, requireCatalogFinish = true, requireGym = true, requireHipBarContact = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateHipContact02RendersOffline() {
+        assertDemoRenders("gym-thrust-bb23-pause23", narrowStage = true, requireCatalogFinish = true, requireGym = true, requireHipBarContact = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateHipContact03RendersOffline() {
+        assertDemoRenders("gym-thrust-bb23-tempo23", narrowStage = true, requireCatalogFinish = true, requireGym = true, requireHipBarContact = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateHipContact04RendersOffline() {
+        assertDemoRenders("gym-smiththrust30", narrowStage = true, requireCatalogFinish = true, requireGym = true, requireHipBarContact = true, requireLoopWindow = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateHipContact05RendersOffline() {
+        assertDemoRenders("gym-smiththrust30-hold30", narrowStage = true, requireCatalogFinish = true, requireGym = true, requireHipBarContact = true, requireLoopWindow = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateHipContact06RendersOffline() {
+        assertDemoRenders("gym-smiththrust30-ecc30", narrowStage = true, requireCatalogFinish = true, requireGym = true, requireHipBarContact = true, requireLoopWindow = true)
+    }
+
+    @Test
     fun catalogFinishSquatRendersOffline() {
         assertDemoRenders("squat", requireCatalogFinish = true)
     }
@@ -4590,6 +4715,7 @@ class MonarcaDemoOnDeviceTest {
         requirePullGrip: Boolean = false, requireFullFrame: Boolean = false,
         requireLoopWindow: Boolean = false, requireWideFrame: Boolean = false,
         requireFrontOblique: Boolean = false, requirePortraitFit: Boolean = false,
+        requireHipBarContact: Boolean = false,
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
@@ -4658,6 +4784,7 @@ class MonarcaDemoOnDeviceTest {
                                     (!${requireWideFrame} || document.documentElement.dataset.gymWideFraming === "true") &&
                                     (!${requireFrontOblique} || document.documentElement.dataset.frontOblique === "on") &&
                                     (!${requirePortraitFit} || document.documentElement.dataset.portraitFit === "on") &&
+                                    (!${requireHipBarContact} || document.documentElement.dataset.hipBarContact === "on") &&
                                     (!${requireGym} || (document.documentElement.dataset.gymBackdrop === "on" &&
                                       Number(document.documentElement.dataset.gymClearance) > 1 &&
                                       Number(document.documentElement.dataset.gymDrawMeshes) < 25)) &&

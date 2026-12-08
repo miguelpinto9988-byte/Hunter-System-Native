@@ -29,7 +29,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           MONARCA_QA_METHOD_PREFIX: curlClearanceCandidate
-          MONARCA_QA_FILTERED_EXPECTED: "58"
+          MONARCA_QA_FILTERED_EXPECTED: "83"
         with:
           api-level: 35
           arch: x86_64

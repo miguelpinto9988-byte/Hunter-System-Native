@@ -1,3 +1,130 @@
+// Exact barbell hip thrusts only. The Smith bar stays on its original vertical guides.
+function bakeHipBarContact(model,clip) {
+  const all=[];model.traverse(x=>all.push(x));
+  const pad=all.find(x=>/Barra_olímpica_·_almohadilla_central/.test(x.name));
+  const pants=all.filter(x=>x.isSkinnedMesh&&/^Buzo/.test(x.material?.name??''));
+  if(!pad?.isMesh||!pants.length)throw new Error('Piezas de empuje de cadera no encontradas');
+  const load=pad.parent;
+  const rail=all.find(x=>/Smith_·_guía_vertical$/.test(x.name));
+  const hands=['L','R'].map(s=>{
+    const w=model.getObjectByName('wrist'+s),a=model.getObjectByName('lowerarm01'+s);
+    if(!w||!a?.parent?.parent)throw Error('Brazo del empuje no encontrado');
+    return {w,a,u:a.parent.parent,hip:model.getObjectByName('upperleg01'+s),shoulder:model.getObjectByName('upperarm01'+s)};
+  });
+  pad.geometry.computeBoundingBox();
+  const box=pad.geometry.boundingBox.clone(),localCenter=box.getCenter(new THREE.Vector3());
+  const q=o=>o.getWorldQuaternion(new THREE.Quaternion()),p=o=>o.getWorldPosition(new THREE.Vector3()), v=new THREE.Vector3();
+  const mix=new THREE.AnimationMixer(model),act=mix.clipAction(clip).setLoop(THREE.LoopOnce,1);
+  act.clampWhenFinished=true;act.play();
+  const skin=all.find(x=>x.isSkinnedMesh&&/^Piel uniforme/.test(x.material?.name??''));
+  const skinIndex=skin.geometry.attributes.skinIndex, skinWeight=skin.geometry.attributes.skinWeight;
+  // Pick a distal contact landmark on either hand in the original middle of the
+  // cycle, then measure it in wrist space instead of pinning the bare wrist.
+  act.time=clip.duration*.50;mix.update(0);model.updateMatrixWorld(true);
+  const axis=pad.localToWorld(localCenter.clone());
+  const fingerPoses=new Map();
+  for(const item of hands){
+    const side=item.w.name.at(-1);
+    const finger=(n,k)=>all.find(b=>b.isBone&&b.name.replace(/[^a-zA-Z0-9]/g,'')==='finger'+n+k+side);
+    const across=p(finger(2,1)).sub(p(finger(5,1))).normalize();
+    const fingerForward=p(finger(3,2)).sub(p(finger(3,1))).normalize();
+    const palm=fingerForward.clone().cross(across).normalize();
+    const knuckle=p(finger(3,1)),toBar=new THREE.Vector3(knuckle.x,axis.y,axis.z).sub(knuckle).normalize();
+    if(palm.dot(toBar)<0)palm.negate();
+    for(let j=2;j<=5;j++)for(let k=1;k<=3;k++){
+      const b=finger(j,k);if(!b)throw Error('Falta el hueso de un dedo');
+      const local=across.clone().applyQuaternion(q(b.parent).invert());
+      const dir=(k===3?p(b).sub(p(finger(j,2))):p(finger(j,k+1)).sub(p(b))).normalize();
+      const sign=across.clone().cross(dir).dot(palm)>0?1:-1;
+      const angle=([.27,.55,.42][k-1])*(j===5?.73:1);
+      const dest=new THREE.Quaternion().setFromAxisAngle(local,angle*sign).multiply(b.quaternion).normalize();
+      b.quaternion.copy(dest);b.updateWorldMatrix(false,true);
+      fingerPoses.set(b,dest);
+    }
+  }
+  for(const item of hands){
+    const side=item.w.name.at(-1);
+    let best=null,bestScore=Infinity;
+    for(let k=0;k<skinIndex.count;k++){
+      let weight=0;
+      for(let j=0;j<4;j++){
+        const bone=skin.skeleton.bones[skinIndex.getComponent(k,j)]?.name;
+        if(bone?.startsWith('finger')&&bone.endsWith(side)&&/[23][LR]$/.test(bone))weight+=skinWeight.getComponent(k,j);
+      }
+      if(weight<.7)continue;
+      skin.getVertexPosition(k,v);skin.localToWorld(v);
+      if(Math.abs(v.x)<.224||Math.abs(v.x)>.56)continue;
+      const score=Math.abs(Math.hypot(v.y-axis.y,v.z-axis.z)-.014);
+      if(score<bestScore){bestScore=score;best=v.clone();}
+    }
+    if(!best)throw Error('No se encontró un dedo de apoyo en la barra');
+    item.contact=item.w.worldToLocal(best.clone());
+    item.gripX=Math.max(.235,Math.min(.48,Math.abs(best.x)))*Math.sign(best.x);
+    const radial=new THREE.Vector3(0,best.y-axis.y,best.z-axis.z).normalize();
+    item.radial=radial.multiplyScalar(.015);
+  }
+  const aim=(j,src,dst)=>{
+    const delta=new THREE.Quaternion().setFromUnitVectors(src.normalize(),dst.normalize());
+    j.quaternion.copy(q(j.parent).invert().multiply(delta).multiply(q(j))).normalize();
+    j.updateWorldMatrix(false,true);
+  };
+  const t=[],positions=[],rot=new Map([...hands.flatMap(({u,a,w})=>[u,a,w]),...fingerPoses.keys()].map(b=>[b,[]]));
+  const count=Math.ceil(clip.duration*30-1e-3);
+  for(let k=0;k<=count;k++){
+    const time=k===count?clip.duration:k/30;
+    act.time=Math.min(clip.duration-1e-6,time);mix.update(0);model.updateMatrixWorld(true);
+    t.push(time);
+    const hip=p(hands[0].hip).add(p(hands[1].hip)).multiplyScalar(.5);
+    const shoulder=p(hands[0].shoulder).add(p(hands[1].shoulder)).multiplyScalar(.5);
+    const center=pad.localToWorld(localCenter.clone());
+    const size=box.clone().applyMatrix4(pad.matrixWorld).getSize(new THREE.Vector3());
+    const radius=Math.max(size.y,size.z)*.5, half=.5*size.x;
+    const z=rail?p(rail).z:hip.z+.02*Math.sign(shoulder.z-hip.z);
+    let y=-Infinity;
+    for(const mesh of pants)for(let i=0;i<mesh.geometry.attributes.position.count;i++){
+      mesh.getVertexPosition(i,v);mesh.localToWorld(v);
+      const dz=v.z-z;
+      if(Math.abs(v.x-center.x)<half&&Math.abs(dz)<radius)y=Math.max(y,v.y+Math.sqrt(radius*radius-dz*dz));
+    }
+    if(!Number.isFinite(y))throw new Error('No se encontró la superficie de cadera');
+    const delta=new THREE.Vector3(0,y+.003-center.y,z-center.z);
+    // Keep the source pose intact between frames: WebGL's mixer may skip writing
+    // an unchanged property when adjacent keys describe the same pose.
+    const originalLoad=load.position.clone();
+    const originalRot=[...rot.keys()].map(j=>[j,j.quaternion.clone()]);
+    for(const [b,r] of fingerPoses){b.quaternion.copy(r);rot.get(b).push(...r.toArray());}
+    model.updateMatrixWorld(true);
+    load.position.copy(load.parent.worldToLocal(p(load).add(delta)));
+    positions.push(...load.position.toArray());
+    for(const {u,a,w,contact,gripX,radial} of hands){
+      const wrist=p(w),elbow=p(a),origin=p(u),keep=q(w);
+      const v1=origin.distanceTo(elbow),v2=elbow.distanceTo(wrist);
+      const worldContact=w.localToWorld(contact.clone()).sub(wrist);
+      const contactTarget=new THREE.Vector3(gripX,y+.003,z).add(radial);
+      const direction=contactTarget.sub(worldContact).sub(origin),len=THREE.MathUtils.clamp(direction.length(),Math.abs(v1-v2)+1e-5,v1+v2-1e-5);
+      direction.normalize();
+      const hint=elbow.clone().sub(origin);hint.addScaledVector(direction,-hint.dot(direction)).normalize();
+      const x=(v1*v1-v2*v2+len*len)/(2*len);
+      const bend=origin.clone().addScaledVector(direction,x).addScaledVector(hint,Math.sqrt(Math.max(0,v1*v1-x*x)));
+      const pin=origin.clone().addScaledVector(direction,len);
+      aim(u,elbow.clone().sub(origin),bend.sub(origin));
+      const actual=p(a);aim(a,p(w).sub(actual),pin.sub(actual));
+      w.quaternion.copy(q(w.parent).invert().multiply(keep)).normalize();
+      for(const joint of [u,a,w])rot.get(joint).push(...joint.quaternion.toArray());
+    }
+  load.position.copy(originalLoad);
+    for(const [j,q0] of originalRot)j.quaternion.copy(q0);
+    model.updateMatrixWorld(true);
+  }
+  mix.stopAllAction();mix.uncacheRoot(model);
+  const keys=new Set([...rot.keys()].map(b=>b.name+'.quaternion'));keys.add(load.name+'.position');
+  const tracks=clip.tracks.filter(x=>!keys.has(x.name));
+  tracks.push(new THREE.VectorKeyframeTrack(load.name+'.position',t,positions));
+  for(const [b,vals] of rot)tracks.push(new THREE.QuaternionKeyframeTrack(b.name+'.quaternion',t,vals));
+  return new THREE.AnimationClip(clip.name,clip.duration,tracks,clip.blendMode);
+}
+
+const hipBarContactChoices={"piloto-558-4e32c686f210.json":"Hip thrust con barra y banco","piloto-559-3998119e2fab.json":"Hip thrust con barra y banco · con pausa de dos segundos","piloto-560-43dd36af4eb3.json":"Hip thrust con barra y banco · con retorno de tres segundos","piloto-561-7612e2b7b4d1.json":"Hip thrust en máquina Smith","piloto-562-d5e0c653233c.json":"Hip thrust en máquina Smith · pausa de dos segundos","piloto-563-211eb47a9e5c.json":"Hip thrust en máquina Smith · retorno de tres segundos"};
 // Cut only exact clips to measured phase pairs; interpolate the new boundary samples.
 const exactLoopWindows={"piloto-561-7612e2b7b4d1.json":["Hip thrust en máquina Smith",27,261],"piloto-562-d5e0c653233c.json":["Hip thrust en máquina Smith · pausa de dos segundos",27,353],"piloto-563-211eb47a9e5c.json":["Hip thrust en máquina Smith · retorno de tres segundos",26,337],"piloto-613-cea981d4b92b.json":["Subida continua en escaladora de peldaños",21,194],"piloto-614-b7403b46bc4f.json":["Subida continua en escaladora de peldaños · pausa de dos segundos",29,314],"piloto-615-26405f0c8390.json":["Subida continua en escaladora de peldaños · retorno de tres segundos",59,361]};
 function cropEquivalentLoop(clip,beginIndex,endIndex){
@@ -470,7 +597,7 @@ function setFiniteEnd(value){
   ended=value;
   if(presented)document.title=ended?'monarca-ended':'monarca-ready';
 }
-const frontObliqueChoices={"piloto-683-984789519e42.json":["Pase de pecho con balón medicinal a pared"],"gym-rope-tricep23-9a0b4859cbc7.json":["Extensión de tríceps con cuerda en polea","Extensión de tríceps con cuerda en polea · con pausa de dos segundos","Extensión de tríceps con cuerda en polea · con retorno de tres segundos"],"gym-cable-one-tricep23-3c694868a114.json":["Extensión unilateral de tríceps en polea","Extensión unilateral de tríceps en polea · con pausa de dos segundos","Extensión unilateral de tríceps en polea · con retorno de tres segundos"],"piloto-687-d909a0b18d94.json":["Lanzamiento rotacional de balón a pared"]};
+const frontObliqueChoices={"piloto-683-984789519e42.json":["Pase de pecho con balón medicinal a pared"],"gym-rope-tricep23-9a0b4859cbc7.json":["Extensión de tríceps con cuerda en polea","Extensión de tríceps con cuerda en polea · con pausa de dos segundos","Extensión de tríceps con cuerda en polea · con retorno de tres segundos"],"gym-cable-one-tricep23-3c694868a114.json":["Extensión unilateral de tríceps en polea","Extensión unilateral de tríceps en polea · con pausa de dos segundos","Extensión unilateral de tríceps en polea · con retorno de tres segundos"],"piloto-687-d909a0b18d94.json":["Lanzamiento rotacional de balón a pared"],"gym-reversedeck30-5b8cf65d1200.json":["Apertura posterior en máquina pec deck"],"gym-face-pull23-0ef95c80fedc.json":["Face pull con cuerda en polea","Face pull con cuerda en polea · con pausa de dos segundos","Face pull con cuerda en polea · con retorno de tres segundos"],"gym-lat-wide23-c91faf64fa29.json":["Jalón al pecho con agarre ancho"],"gym-lat-neutral23-867cc20d63e6.json":["Jalón al pecho con agarre neutro","Jalón al pecho con agarre neutro · con pausa de dos segundos","Jalón al pecho con agarre neutro · con retorno de tres segundos"],"gym-lat-under23-00efd9a1db66.json":["Jalón al pecho con agarre supino","Jalón al pecho con agarre supino · con pausa de dos segundos","Jalón al pecho con agarre supino · con retorno de tres segundos"],"gym-straight-pull23-2269f1342e1b.json":["Jalón con brazos rectos en polea"],"gym-cable-high-row23-e209ea3238c9.json":["Remo alto sentado en polea"],"gym-cable-row23-b2151534f3b9.json":["Remo sentado en polea con agarre neutro","Remo sentado en polea con agarre neutro · con pausa de dos segundos","Remo sentado en polea con agarre neutro · con retorno de tres segundos"],"gym-cable-one-row23-f1fdad756526.json":["Remo unilateral en polea de pie","Remo unilateral en polea de pie · con pausa de dos segundos","Remo unilateral en polea de pie · con retorno de tres segundos"]};
 const frontOblique=frontObliqueChoices[filename]?.includes(clipName);
 const portraitFitChoices={"dead-bug-ritmos-7c0c33966dc4.json":["Dead bug con extensión controlada","Extensión alterna de brazo y pierna · pausa de control","Extensión alterna de brazo y pierna · retorno lento"],"deadbug-639f99b51e8f.json":["Extensión alterna de brazo y pierna"],"altfloorpress-f24996c19ed0.json":["Press de suelo alterno"]};
 const portraitFit=portraitFitChoices[filename]?.includes(clipName);
@@ -603,6 +730,10 @@ async function initialize(){
   clip=gltf.animations.find(a=>a.name===clipName);
   if(!clip)throw new Error('El clip no coincide');
   model=gltf.scene;
+  if(hipBarContactChoices[filename]===clip.name){
+    clip=bakeHipBarContact(model,clip);
+    document.documentElement.dataset.hipBarContact="on";
+  }
   const loopWindow=exactLoopWindows[filename];
   if(!oneShot&&loopWindow?.[0]===clip.name){
     clip=cropEquivalentLoop(clip,loopWindow[1],loopWindow[2]);
