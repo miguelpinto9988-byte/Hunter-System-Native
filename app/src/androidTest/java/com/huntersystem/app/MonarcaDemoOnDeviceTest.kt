@@ -176,6 +176,41 @@ class MonarcaDemoOnDeviceTest {
     }
 
     @Test
+    fun curlClearanceCandidateAudit01RendersOffline() {
+        assertDemoRenders("gym-pullthrough30", narrowStage = true, requireGym = true, requirePullGrip = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateAudit02RendersOffline() {
+        assertDemoRenders("gym-pullthrough30-hold30", narrowStage = true, requireGym = true, requirePullGrip = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateAudit03RendersOffline() {
+        assertDemoRenders("gym-pullthrough30-ecc30", narrowStage = true, requireGym = true, requirePullGrip = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateAudit04RendersOffline() {
+        assertDemoRenders("elite4120-muscle-up", narrowStage = true, requireGym = true, requireFullFrame = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateAudit05RendersOffline() {
+        assertDemoRenders("elite4120-dragonflag-full", narrowStage = true, requireGym = true, requireFullFrame = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateAudit06RendersOffline() {
+        assertDemoRenders("new46-dragonflag", narrowStage = true, requireGym = true, requireFullFrame = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateAudit07RendersOffline() {
+        assertDemoRenders("new46-kbswing", narrowStage = true, requireGym = true, requireFullFrame = true)
+    }
+
+    @Test
     fun catalogFinishSquatRendersOffline() {
         assertDemoRenders("squat", requireCatalogFinish = true)
     }
@@ -4442,6 +4477,7 @@ class MonarcaDemoOnDeviceTest {
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
         requireCatalogFinish: Boolean = false, requireGripFinish: Boolean = false,
         requireCurlClearance: Boolean = false, requireLegClearance: Boolean = false, requireGym: Boolean = false,
+        requirePullGrip: Boolean = false, requireFullFrame: Boolean = false,
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
@@ -4504,6 +4540,8 @@ class MonarcaDemoOnDeviceTest {
                                     (!${requireGripFinish} || document.documentElement.dataset.gripFinish === "on") &&
                                     (!${requireCurlClearance} || document.documentElement.dataset.curlClearance === "on") &&
                                     (!${requireLegClearance} || document.documentElement.dataset.legClearance === "on") &&
+                                    (!${requirePullGrip} || document.documentElement.dataset.pullGripContinuity === "on") &&
+                                    (!${requireFullFrame} || document.documentElement.dataset.fullFrame === "on") &&
                                     (!${requireGym} || (document.documentElement.dataset.gymBackdrop === "on" &&
                                       Number(document.documentElement.dataset.gymClearance) > 1 &&
                                       Number(document.documentElement.dataset.gymDrawMeshes) < 25)) &&

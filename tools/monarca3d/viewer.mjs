@@ -1,3 +1,53 @@
+function bakePullThroughGrip(model, source){
+  const lookup=name=>model.getObjectByName(name);
+  const handle=lookup('Polea_·_empuñadura');
+  const defs=['L','R'].map(side=>{
+    const w=lookup('wrist'+side),a=lookup('lowerarm01'+side);
+    return {w,a,u:a?.parent?.parent};
+  });
+  if(!handle || defs.some(({w,a,u})=>!w||!a||!u))throw new Error('Esqueleto de polea inesperado');
+  const mix=new THREE.AnimationMixer(model);
+  const act=mix.clipAction(source).setLoop(THREE.LoopOnce,1); act.play();
+  const q=o=>o.getWorldQuaternion(new THREE.Quaternion());
+  const p=o=>o.getWorldPosition(new THREE.Vector3());
+  const aim=(joint,src,dst)=>{
+    const delta=new THREE.Quaternion().setFromUnitVectors(src.normalize(),dst.normalize());
+    joint.quaternion.copy(q(joint.parent).invert().multiply(delta).multiply(q(joint))).normalize();
+    joint.updateWorldMatrix(false,true);
+  };
+  const times=[], updated=new Map(defs.flatMap(({u,a,w})=>[u,a,w]).map(b=>[b,[]]));
+  const count=Math.ceil(source.duration*30-0.001);
+  for(let i=0;i<=count;i++){
+    const t=(i===count)?source.duration:i/30;
+    act.time=Math.min(t,source.duration-1e-6);mix.update(0);model.updateMatrixWorld(true);
+    times.push(t);
+    for(const d of defs){
+      const {w,a,u}=d;
+      const wrist=p(w),shoulder=p(u),elbow=p(a);
+      const local=handle.worldToLocal(wrist.clone());
+      if(!d.lock)d.lock={relative:q(handle).invert().multiply(q(w)),point:local.clone()};
+      const anchor=d.lock.point.clone();anchor.y=local.y;anchor.x-=.01;
+      const wristTarget=handle.localToWorld(anchor);
+      const d1=shoulder.distanceTo(elbow),d2=elbow.distanceTo(wrist);
+      const dir=wristTarget.sub(shoulder),len=THREE.MathUtils.clamp(dir.length(),Math.abs(d1-d2)+1e-5,d1+d2-1e-5);dir.normalize();
+      const hint=elbow.clone().sub(shoulder);hint.addScaledVector(dir,-hint.dot(dir)).normalize();
+      const x=(d1*d1-d2*d2+len*len)/(2*len);
+      const elbowTarget=shoulder.clone().addScaledVector(dir,x).addScaledVector(hint,Math.sqrt(Math.max(0,d1*d1-x*x)));
+      const pin=shoulder.clone().addScaledVector(dir,len);
+      aim(u,elbow.clone().sub(shoulder),elbowTarget.sub(shoulder));
+      const newElbow=p(a);
+      aim(a,p(w).sub(newElbow),pin.sub(newElbow));
+      w.quaternion.copy(q(w.parent).invert().multiply(q(handle)).multiply(d.lock.relative)).normalize();
+      for(const joint of [u,a,w])updated.get(joint).push(...joint.quaternion.toArray());
+    }
+  }
+  mix.stopAllAction();mix.uncacheRoot(model);
+  const names=new Set([...updated.keys()].map(b=>b.name+'.quaternion'));
+  const tracks=source.tracks.filter(tr=>!names.has(tr.name));
+  for(const [b,keyframes] of updated)tracks.push(new THREE.QuaternionKeyframeTrack(b.name+'.quaternion',times,keyframes));
+  return new THREE.AnimationClip(source.name,source.duration,tracks,source.blendMode);
+}
+
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -523,6 +573,11 @@ async function initialize(){
   clip=gltf.animations.find(a=>a.name===clipName);
   if(!clip)throw new Error('El clip no coincide');
   model=gltf.scene;
+  const exactPullGrip={'piloto-553-d13da12101bc.json':'Extensión de cadera entre piernas en polea','piloto-554-69d84a80f5f3.json':'Extensión de cadera entre piernas en polea · pausa de dos segundos','piloto-555-36f6c4c8a60b.json':'Extensión de cadera entre piernas en polea · retorno de tres segundos'};
+  if(exactPullGrip[filename]===clip.name){
+    clip=bakePullThroughGrip(model,clip);
+    document.documentElement.dataset.pullGripContinuity='on';
+  }
   if(finishedLook){
     const info=polishBody(model);
     if(info.garments>0)document.documentElement.dataset.bodyFinish='on';
@@ -603,10 +658,11 @@ async function initialize(){
   // Include both top positions when fitting this exact clip. At half height the
   // dumbbells are lower than the fit sample used by the usual neutral view.
   const exactChairSquat = filename==='sentadilla-a-silla-5a71fdfef371.json' && posePreset!==null;
-  const fitPhases = pressPolished?[0,.13,.26,.39,.52,.65,.78,.91]:oneShot?[0,.16,.33,.5,.66,.83,1]:exactHighReach?[0,.314,.44,.707]:exactChairSquat?[0,.38,.50,.60]:[0,.44];
+  const exactFullFrame={"piloto-695-f8f8355b4fb0.json":"Dragon flag completo","piloto-711-479f24194702.json":"Muscle-up estricto en barra","piloto-696-e49aa9156b7c.json":"Descenso de dragon flag con rodillas flexionadas","piloto-500-c25ba56f26fd.json":"Balanceo de kettlebell a dos manos"}[filename]===clipName;
+  const fitPhases = exactFullFrame?[0,.08,.16,.24,.32,.40,.48,.56,.64,.72,.80,.88,.96]:pressPolished?[0,.13,.26,.39,.52,.65,.78,.91]:oneShot?[0,.16,.33,.5,.66,.83,1]:exactHighReach?[0,.314,.44,.707]:exactChairSquat?[0,.38,.50,.60]:[0,.44];
   for(const fraction of fitPhases){
     action.time=clip.duration*fraction;mixer.update(0);
-    model.updateMatrixWorld(true);bounds.union(new THREE.Box3().setFromObject(model,oneShot));
+    model.updateMatrixWorld(true);bounds.union(new THREE.Box3().setFromObject(model,oneShot||exactFullFrame));
   }
   if(bounds.isEmpty())throw new Error('Modelo sin malla');
   addCatalogGym(stage,bounds,finishedLook);
@@ -620,6 +676,7 @@ async function initialize(){
     mat.position.x=origin.x;mat.position.z=origin.z;
   }
   radius=Math.max(size.y*1.80,size.x*1.78,size.z*1.60,2.15);
+  if(exactFullFrame) { radius*=1.08; document.documentElement.dataset.fullFrame='on'; }
   if(pressPolished) radius*=.99;
   if (exactChairSquat) { radius *= 1.20; origin.y += .06; } // Keep head, chair and both shoes within the first view.
   if (oneShot) radius *= 1.13;
