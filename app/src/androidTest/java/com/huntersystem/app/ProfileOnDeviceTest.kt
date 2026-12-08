@@ -70,30 +70,51 @@ class ProfileOnDeviceTest {
                 }
                 return height
             }
-            val beforeKeyboard = contentSize()
-            val fullVisibleHeight = visibleFrameHeight()
-            assertTrue("Profile must be laid out before focusing", beforeKeyboard.second > 0)
-            // Tap the actual age field to open the system numeric keyboard.
-            fields[1].click()
-            val startWait = SystemClock.elapsedRealtime()
-            var sawKeyboard = false
-            while (!sawKeyboard && SystemClock.elapsedRealtime() - startWait < 10_000) {
-                scenario.onActivity { activity ->
-                    sawKeyboard = ViewCompat.getRootWindowInsets(activity.window.decorView)
-                        ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            fun checkKeyboard(fieldLabel: String, captureName: String) {
+                val beforeKeyboard = contentSize()
+                val fullVisibleHeight = visibleFrameHeight()
+                assertTrue("Profile must be laid out before focusing", beforeKeyboard.second > 0)
+                val input = checkNotNull(device.wait(Until.findObject(By.desc(fieldLabel).clazz("android.widget.EditText")), 5_000))
+                input.click()
+                val startWait = SystemClock.elapsedRealtime()
+                var sawKeyboard = false
+                while (!sawKeyboard && SystemClock.elapsedRealtime() - startWait < 10_000) {
+                    scenario.onActivity { activity ->
+                        sawKeyboard = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                            ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                    }
+                    sawKeyboard = sawKeyboard || fullVisibleHeight - visibleFrameHeight() > beforeKeyboard.second / 5
+                    if (!sawKeyboard) SystemClock.sleep(125)
                 }
-                sawKeyboard = sawKeyboard || fullVisibleHeight - visibleFrameHeight() > beforeKeyboard.second / 5
-                if (!sawKeyboard) SystemClock.sleep(125)
+                assertTrue("Keyboard did not open for $fieldLabel", sawKeyboard)
+                SystemClock.sleep(350) // Check settled geometry, not the opening animation.
+                assertEquals("A real keyboard must not shrink the app", beforeKeyboard, contentSize())
+                capture(captureName)
+                device.pressBack()
+                device.waitForIdle()
+                assertEquals("Closing the keyboard must preserve the viewport", beforeKeyboard, contentSize())
             }
-            assertTrue("Numeric keyboard did not open", sawKeyboard)
-            SystemClock.sleep(350) // Check settled geometry, not the opening animation.
-            assertEquals("A real keyboard must not shrink the app", beforeKeyboard, contentSize())
-            capture("1-teclado")
-            device.pressBack()
-            awaitText("SIGUIENTE ›")
-            assertEquals("Closing the keyboard must preserve the viewport", beforeKeyboard, contentSize())
-            fields[0].text = "Auditoría Android"
-            fields[1].text = "14"
+            checkKeyboard("Nombre del cazador", "1-teclado-letras")
+            checkKeyboard("Edad en años", "1-teclado")
+            val weight = By.desc("Peso (kg) · Opcional").clazz("android.widget.EditText")
+            repeat(5) {
+                if (!device.hasObject(weight)) {
+                    device.swipe(device.displayWidth * 3 / 4, device.displayHeight * 3 / 5,
+                        device.displayWidth * 3 / 4, device.displayHeight * 2 / 5, 30)
+                    device.waitForIdle()
+                }
+            }
+            checkKeyboard("Peso (kg) · Opcional", "1-teclado-decimal")
+            // Return to the form header before filling the two required inputs.
+            repeat(4) {
+                if (!device.hasObject(By.desc("Nombre del cazador").clazz("android.widget.EditText"))) {
+                    device.swipe(device.displayWidth * 3 / 4, device.displayHeight * 2 / 5,
+                        device.displayWidth * 3 / 4, device.displayHeight * 3 / 5, 30)
+                    device.waitForIdle()
+                }
+            }
+            checkNotNull(device.findObject(By.desc("Nombre del cazador").clazz("android.widget.EditText"))).text = "Auditoría Android"
+            checkNotNull(device.findObject(By.desc("Edad en años").clazz("android.widget.EditText"))).text = "14"
             awaitText("SIGUIENTE ›").click()
             awaitText("PASO 2 DE 4")
             capture("2-claro")
