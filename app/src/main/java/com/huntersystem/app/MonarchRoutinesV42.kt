@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -181,7 +182,7 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
             (!safeOnly||routineReasons(s,r,p).isEmpty())
         }
     }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal=18.dp),
+    LazyColumn(Modifier.fillMaxSize().testTag("routineLibrary").padding(horizontal=18.dp),
         verticalArrangement=Arrangement.spacedBy(15.dp),
         contentPadding=PaddingValues(top=18.dp,bottom=35.dp)){
         item{Header(ui)}
@@ -295,7 +296,9 @@ fun MonarchRoutineGenerator(ui:NativeUi,mode:String,onGenerated:(Int)->Unit){
         Chips(listOf(10,15,20,30,45,60).map { it.toString() to "$it min" },duration){duration=it}
         if(selected!="cardio" || cardioFormat.isBlank()){
             Eyebrow("CANTIDAD DE EJERCICIOS")
-            Chips((1..7).map{it.toString() to "$it ejercicios"},exerciseCount){exerciseCount=it}
+            (1..7).chunked(3).forEach { group ->
+                Chips(group.map{it.toString() to if(it==1) "1 ejercicio" else "$it ejercicios"},exerciseCount){exerciseCount=it}
+            }
             HText("Solo ejercicios principales; no incluye los complementos.",size=14,color=c.muted)
         }
         Eyebrow("03  ·  NIVEL TÉCNICO")
@@ -352,6 +355,7 @@ fun MonarchRoutineGenerator(ui:NativeUi,mode:String,onGenerated:(Int)->Unit){
                             if(s.revision.intValue!=requestedRevision){
                                 info="El perfil cambió mientras se generaban las rutinas. Vuelve a generar para usar la configuración actual."
                             }else if(result.isEmpty()){
+                                ui.generated[mode]=emptyList()
                                 info=if(intervals||continuous)
                                     "No hay combinaciones compatibles para este formato, material y duración."
                                 else "No hay una combinación compatible con $requestedCount ejercicios principales en $requestedMinutes min. Ajusta el tiempo o revisa los filtros."

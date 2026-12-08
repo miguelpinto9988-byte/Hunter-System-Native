@@ -176,7 +176,7 @@ class ComposeSmokeTest {
    ui.go("routines")
    ui.library="offline"
   }
-  val scroll=compose.onNode(hasScrollAction())
+  val scroll=compose.onNodeWithTag("routineLibrary")
   fun reveal(text:String) {
    scroll.performScrollToNode(hasText(text))
    compose.onNodeWithText(text).assertExists()
@@ -185,9 +185,9 @@ class ComposeSmokeTest {
   compose.onNodeWithText("◇  Tren superior").performClick()
   for(count in 5..7){
    reveal("$count ejercicios")
-   compose.onNodeWithText("$count ejercicios").performClick()
+   compose.onNodeWithText("$count ejercicios").performScrollTo().performClick()
    reveal("✦  GENERAR RUTINAS COMPATIBLES")
-   compose.onNodeWithText("✦  GENERAR RUTINAS COMPATIBLES").performClick()
+   compose.onNodeWithText("✦  GENERAR RUTINAS COMPATIBLES").performScrollTo().performClick()
    compose.waitUntil(15000) {
     compose.onAllNodesWithText("con $count ejercicios principales.",substring=true).fetchSemanticsNodes().isNotEmpty()
    }
