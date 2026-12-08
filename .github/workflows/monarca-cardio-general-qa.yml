@@ -1,0 +1,58 @@
+name: Monarca - QA general de la 120
+on:
+  push:
+    branches: [feature/monarca-cardio-general-qa]
+permissions:
+  contents: read
+jobs:
+  full-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Android 36
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Recuperar SDK de Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/monarca-robolectric-m2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
+          key: ${{ runner.os }}-monarca-robolectric-android-35-i7
+      - name: Ejecutar toda la batería legítima de tests debug
+        env:
+          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
+        run: |
+          cat > /tmp/monarca-native-runtime.init.gradle <<'GRADLE'
+          settingsEvaluated { settings ->
+              def repositories = settings.dependencyResolutionManagement.repositories
+              def mirror = repositories.maven {
+                  name = 'GoogleCloudCentralMirror'
+                  url = new URI('https://maven-central.storage-download.googleapis.com/maven2/')
+              }
+              repositories.exclusiveContent {
+                  forRepositories(mirror)
+                  filter { includeModule('org.robolectric', 'nativeruntime-dist-compat') }
+              }
+          }
+          GRADLE
+          bash gradlew --no-daemon --max-workers=2 --init-script /tmp/monarca-native-runtime.init.gradle :app:testDebugUnitTest
+      - name: Prevalidaciones del lanzamiento
+        run: |
+          set -euo pipefail
+          for n in {1..10}; do python3 "tools/check_v42_phase${n}.py"; done
+          python3 tools/check_v43_fusion.py
+          python3 tools/check_bottom_navigation_only.py
+          python3 tools/check_standalone_profile.py
+          python3 tools/replace_catalog_v4120.py
+          python3 tools/check_hunter_alarms.py
+          python3 tools/check_profile_redesign_v43.py
