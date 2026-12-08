@@ -446,6 +446,21 @@ class MonarcaDemoOnDeviceTest {
     }
 
     @Test
+    fun curlClearanceCandidateHipContact07RendersOffline() {
+        assertDemoRenders("gym-thrustmachine30", expectedAngle = 1, narrowStage = true, requireCatalogFinish = true, requireGym = true, requireHipBarContact = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateHipContact08RendersOffline() {
+        assertDemoRenders("gym-thrustmachine30-hold30", expectedAngle = 1, narrowStage = true, requireCatalogFinish = true, requireGym = true, requireHipBarContact = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateHipContact09RendersOffline() {
+        assertDemoRenders("gym-thrustmachine30-ecc30", expectedAngle = 1, narrowStage = true, requireCatalogFinish = true, requireGym = true, requireHipBarContact = true)
+    }
+
+    @Test
     fun catalogFinishSquatRendersOffline() {
         assertDemoRenders("squat", requireCatalogFinish = true)
     }
