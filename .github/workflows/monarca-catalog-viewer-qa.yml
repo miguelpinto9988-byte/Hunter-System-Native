@@ -1,0 +1,54 @@
+name: Monarca 3D - Botón Ver y píxeles reales
+on:
+  push:
+    branches: [feature/monarca-fix-ver-release]
+permissions:
+  contents: read
+jobs:
+  catalog-ver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar SDK y emulador
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDK_MANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDK_MANAGER" --licenses >/dev/null || true
+          "$SDK_MANAGER" "platforms;android-36" "build-tools;36.0.0"
+          sudo chmod a+rw /dev/kvm
+          bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Tocar Ver en el catálogo y comprobar los píxeles en Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            mkdir -p app/build/qa
+            adb shell wm size 480x960
+            adb shell wm density 160
+            adb shell cmd connectivity airplane-mode enable
+            adb install app/build/outputs/apk/debug/app-debug.apk
+            adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            bash -eo pipefail -c 'adb shell am instrument -w -e class com.huntersystem.app.MonarcaCatalogViewerOnDeviceTest com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner | tee app/build/qa/catalog-ver.txt'
+            adb logcat -d -s MonarcaDemo3d chromium AndroidRuntime > app/build/qa/catalog-ver.log
+            adb exec-out run-as com.huntersystem.app cat files/catalog-ver-a.png > app/build/qa/catalog-ver-a.png
+            adb exec-out run-as com.huntersystem.app cat files/catalog-ver-b.png > app/build/qa/catalog-ver-b.png
+            adb exec-out run-as com.huntersystem.app cat files/catalog-ver-full-a.png > app/build/qa/catalog-ver-full-a.png
+            adb exec-out run-as com.huntersystem.app cat files/catalog-ver-full-b.png > app/build/qa/catalog-ver-full-b.png
+            adb exec-out run-as com.huntersystem.app cat files/catalog-ver-hierarchy.xml > app/build/qa/catalog-ver-hierarchy.xml
+            adb exec-out run-as com.huntersystem.app cat files/catalog-ver-missing.png > app/build/qa/catalog-ver-missing.png
+            grep -Eq '^OK \(1 test\)' app/build/qa/catalog-ver.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monarca-catalogo-ver-android
+          path: app/build/qa/

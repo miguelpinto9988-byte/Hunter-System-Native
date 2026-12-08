@@ -968,7 +968,7 @@ async function initialize(){
   }
   const resize=()=>{
     const w=document.documentElement.clientWidth,h=document.documentElement.clientHeight;
-    if(w&&h){camera.aspect=w/h;if(portraitFit)camera.zoom=Math.min(1,camera.aspect/(filename==="altfloorpress-f24996c19ed0.json"?.94:1.62));camera.updateProjectionMatrix();renderer.setSize(w,h,false);requestRender();}
+    if(w&&h){camera.aspect=w/h;if(portraitFit)camera.zoom=Math.min(1,camera.aspect/(filename==="altfloorpress-f24996c19ed0.json"?.94:1.62));camera.updateProjectionMatrix();document.documentElement.style.height=h+"px";document.body.style.height=h+"px";renderer.setSize(w,h,true);requestRender();}
   };
   controls.addEventListener('change',requestRender);
   window.addEventListener('resize',resize);

@@ -89,6 +89,12 @@ class MonarchActivitySource(
 }
 
 /** Traduce los índices históricos domingo=0 a lunes=0, sin reescribir perfiles guardados. */
+internal fun profileTrainingItemLimit(profile: JSONObject): Int {
+    val missions = profile.i("dailyMissions", 3)
+    return (if (profile.s("trainingMode") in listOf("routines", "rutinas"))
+        profile.i("routineExerciseCount", missions) else missions).coerceIn(1, 7)
+}
+
 object MonarchProfileAdapter {
     fun from(store: NativeStore): TrainingProfile? {
         val p = store.profile ?: return null
@@ -163,7 +169,7 @@ object MonarchProfileAdapter {
         return runCatching {
             TrainingProfile(experience, since, week, declared, restrictions,
                 p.s("intensityPreference", "baja") in listOf("low", "baja"),
-                p.i("dailyMissions", 3).coerceIn(1, 7),
+                profileTrainingItemLimit(p),
                 p.i("minutes", 20).coerceAtLeast(1),
                 p.s("custom_goal", p.s("finalGoal")), p.s("profileObjective", p.s("goal", "general")),
                 if (p.s("trainingMode") in listOf("routines", "rutinas")) "rutinas" else "misiones",
