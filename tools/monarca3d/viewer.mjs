@@ -865,6 +865,8 @@ async function initialize(){
   renderer.domElement.addEventListener('webglcontextlost',()=>{document.title='monarca-error';presented=false;});
   camera=new THREE.PerspectiveCamera(43,1,.025,45);
   controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=!oneShot; // Retain the exact manual orbit during finite rewinds.controls.enablePan=false;
+  const holdLateralBackdrop = filename === "sentadilla-paso-lateral-568a4fc666eb.json" &&
+    clipName === "Sentadilla y paso lateral · intervalos breves";
   let mat;
   if(pressPolished){
     stage.add(new THREE.HemisphereLight(0xe5effe,0x5a626e,1.86));
@@ -899,7 +901,16 @@ async function initialize(){
     model.updateMatrixWorld(true);bounds.union(new THREE.Box3().setFromObject(model,oneShot||exactFullFrame));
   }
   if(bounds.isEmpty())throw new Error('Modelo sin malla');
-  renderer.setClearColor(0x26333e);
+  if(holdLateralBackdrop) {
+    const grid = finishedLook ? new THREE.GridHelper(8,24,0x62798b,0x4a6070) :
+      new THREE.GridHelper(8,24,0x506579,0x354350);
+    if(finishedLook) {
+      grid.material.transparent=true;grid.material.opacity=.26;grid.material.depthWrite=false;
+    }
+    grid.position.y=finishedLook?-.009:-.006;
+    stage.add(grid);
+    document.documentElement.dataset.gymBackdrop="deferred";
+  } else renderer.setClearColor(0x26333e);
   action.time=0;mixer.update(0);
   model.scale.x=config.mirror?-1:1;
   origin=bounds.getCenter(new THREE.Vector3());
@@ -914,7 +925,7 @@ async function initialize(){
   if (exactChairSquat) { radius *= 1.20; origin.y += .06; } // Keep head, chair and both shoes within the first view.
   if (oneShot) radius *= 1.13;
   if (exactHighReach) radius *= 1.09; // Preserve a margin over the dumbbells at full reach.
-  addCatalogGym(stage,bounds,finishedLook,radius);
+  if(!holdLateralBackdrop) addCatalogGym(stage,bounds,finishedLook,radius);
   controls.minDistance=(handsCloseup || pelvisCloseup || wristCloseup || wristDeviationCloseup || detailId || footFocus)?.38:radius*.42;controls.maxDistance=radius*3.0;steer(config.angle);
   const profile=finishedLook&&Object.hasOwn(gripProfiles,filename)&&Object.hasOwn(gripProfiles[filename],clipName)?gripProfiles[filename][clipName]:null;
   const finishGrip=profile?calibratedGrip(model,profile):null;

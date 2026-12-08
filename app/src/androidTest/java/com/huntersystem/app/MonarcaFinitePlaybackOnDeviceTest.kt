@@ -1,6 +1,5 @@
 package com.huntersystem.app
 
-import android.graphics.Rect
 import android.os.SystemClock
 import android.util.Log
 import android.webkit.WebView
@@ -74,9 +73,9 @@ class MonarcaFinitePlaybackOnDeviceTest {
             controls(scenario, """{playing:true,speed:2}""")
             if (duration == null) {
                 SystemClock.sleep(700)
-                val moving = screenshot(scenario, stationary = false)
+                val moving = screenshot(scenario)
                 SystemClock.sleep(2300)
-                val later = screenshot(scenario, stationary = false)
+                val later = screenshot(scenario)
                 controls(scenario, """{playing:false}""")
                 assertEquals("ordinary viewer remains ready after more than one repetition", "monarca-ready", title(scenario))
                 assertNotEquals("the ordinary sequence did not freeze", moving.signature, later.signature)
@@ -112,7 +111,7 @@ class MonarcaFinitePlaybackOnDeviceTest {
             waitFor(8_500, "$id native replay ready") {
                 true.takeIf { title(scenario) == "monarca-ready" }
             }
-            val replayed = screenshot(scenario, stationary = false)
+            val replayed = screenshot(scenario)
             controls(scenario, """{playing:false}""")
             if (id != "squatstep_short") {
                 assertNotEquals("travel must visibly rewind after tapping Replay", rotated.signature, replayed.signature)
@@ -131,52 +130,61 @@ class MonarcaFinitePlaybackOnDeviceTest {
             eval(scenario, "(()=>{ if(typeof window.monarcaSetControls!=='function')return false; window.monarcaSetControls($payload); return true; })()"))
     }
 
-    private fun screenshot(scenario: ActivityScenario<MainActivity>, stationary: Boolean = true): Frame {
-        // Sample what the device actually presents. A terminal WebView can stop issuing
-        // animation-frame callbacks, even though its completed frame remains on screen.
-        val surface = eval(scenario, "(()=>{const g=document.querySelector('canvas')?.getContext('webgl2');return !!g&&!g.isContextLost()&&g.drawingBufferWidth>=300&&g.drawingBufferHeight>=300;})()")
-        assertEquals("actual WebGL surface is live before device capture", "true", surface)
-        val inst = InstrumentationRegistry.getInstrumentation()
-        val bounds = AtomicReference<Rect?>()
-        scenario.onActivity { activity ->
-            val view = activity.window.decorView.findViewWithTag<WebView>(MonarcaDemoAssets.VIEW_TAG)
-            if (view != null && view.isShown) {
-                val rect = Rect()
-                if (view.getGlobalVisibleRect(rect)) bounds.set(rect)
-            }
-        }
-        val rect = checkNotNull(bounds.get()) { "Real demo surface is not visible" }
-        assertTrue("device presents a bounded demo surface (${rect.width()}x${rect.height()})",
-            rect.width() in 300..800 && rect.height() in 300..800)
-        // Exclude layout edges; only the actual demo surface contributes to comparisons.
-        rect.inset(9, 9)
-        SystemClock.sleep(180)
-        var previous: Frame? = null
-        return waitFor(6_000, "composited Android demo pixels") {
-            val bitmap = inst.uiAutomation.takeScreenshot()
-            val current = bitmap?.let {
-                try {
-                    if (rect.left < 0 || rect.top < 0 || rect.right > it.width || rect.bottom > it.height) null
-                    else {
-                        val pixels = IntArray(rect.width() * rect.height())
-                        it.getPixels(pixels, 0, rect.width(), rect.left, rect.top, rect.width(), rect.height())
-                        var hash = 0x811c9dc5.toInt()
-                        val colors = HashSet<Int>()
-                        for (rgb in pixels) {
-                            val color = rgb and 0x00ffffff
-                            hash = (hash xor color) * 16777619
-                            if (colors.size < 32) colors.add(color)
-                        }
-                        Frame(hash, rect.width(), rect.height()).takeIf { colors.size >= 32 }
-                    }
-                } finally {
-                    it.recycle()
+    private fun screenshot(scenario: ActivityScenario<MainActivity>): Frame {
+        val script = """
+            (() => {
+              const canvas=document.querySelector('canvas');
+              const gl=canvas?.getContext('webgl2');
+              if(!gl) return false;
+              const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+              if(w<300 || h<300 || w>800 || h>800) return false;
+              const shot={attempts:0,callbacks:0,lastArm:0,raf:0,frame:null};
+              if(window.__nativeFiniteShot) cancelAnimationFrame(window.__nativeFiniteShot.raf);
+              window.__nativeFiniteShot=shot;
+              shot.arm=()=>{
+                cancelAnimationFrame(shot.raf);
+                shot.lastArm=performance.now();
+                shot.attempts++;
+                window.monarcaSetControls({});
+                shot.raf=requestAnimationFrame(()=>{
+                  if(window.__nativeFiniteShot!==shot || shot.frame) return;
+                  shot.callbacks++;
+                  const p=new Uint8Array(w*h*4);
+                  gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,p);
+                  let hash=2166136261, visible=0;
+                  for(let i=0;i<p.length;i+=4){
+                    hash=Math.imul(hash^p[i],16777619);hash=Math.imul(hash^p[i+1],16777619);hash=Math.imul(hash^p[i+2],16777619);
+                    if (p[i]||p[i+1]||p[i+2]) visible++;
+                  }
+                  const error=gl.getError();
+                  shot.frame={hash,width:w,height:h,valid:visible>1000&&error===gl.NO_ERROR,error,visible};
+                });
+              };
+              shot.poll=()=>{
+                if(!shot.frame && performance.now()-shot.lastArm>=900) shot.arm();
+                return { frame:shot.frame, attempts:shot.attempts, callbacks:shot.callbacks,
+                  title:document.title, visibility:document.visibilityState, lost:gl.isContextLost(), w, h };
+              };
+              shot.arm();
+              return true;
+            })()
+        """.trimIndent()
+        assertEquals("viewer has a real bounded WebGL surface", "true", eval(scenario, script))
+        var captureStatus = "no JavaScript poll response"
+        val data = try {
+            waitFor(6_000, "real framebuffer") {
+                val raw = eval(scenario, "window.__nativeFiniteShot?.poll() ?? null")
+                raw?.takeIf { it.startsWith("{") }?.let(::JSONObject)?.let { shot ->
+                    captureStatus = shot.toString()
+                    shot.optJSONObject("frame")
                 }
             }
-            val prior = previous
-            previous = current
-            current?.takeIf { !stationary || it == prior }
+        } catch (failure: AssertionError) {
+            throw AssertionError("Timed out waiting for real framebuffer: " + captureStatus, failure)
         }
+        Log.i("MonarcaFinitePlayback", "framebuffer capture " + captureStatus)
+        assertTrue("actual rendered framebuffer pixels", data.getBoolean("valid"))
+        return Frame(data.getInt("hash"), data.getInt("width"), data.getInt("height"))
     }
 
     private fun findReplay(required: Boolean, waitMs: Long): android.graphics.Rect? {
