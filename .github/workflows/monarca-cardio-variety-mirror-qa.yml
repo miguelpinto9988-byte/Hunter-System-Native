@@ -1,0 +1,46 @@
+name: Monarca - QA unitario de cardio con espejo Maven Central
+on:
+  push:
+    branches: [feature/monarca-cardio-variety-unit-mirror]
+permissions:
+  contents: read
+jobs:
+  catalog-qa-mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Android 36
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Recuperar SDK de Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/monarca-robolectric-m2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
+          key: ${{ runner.os }}-monarca-robolectric-android-35-i7
+      - name: Verificar catálogo y planificador con el espejo oficial
+        env:
+          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
+        run: |
+          cat > /tmp/monarca-native-runtime.init.gradle <<'GRADLE'
+          settingsEvaluated { settings ->
+              settings.dependencyResolutionManagement.repositories.exclusiveContent {
+                  forRepository {
+                      maven {
+                          name = 'GoogleCloudCentralMirror'
+                          url = new URI('https://maven-central.storage-download.googleapis.com/maven2/')
+                      }
+                  }
+                  filter { includeModule('org.robolectric', 'nativeruntime-dist-compat') }
+              }
+          }
+          GRADLE
+          bash gradlew --no-daemon --max-workers=2 --init-script /tmp/monarca-native-runtime.init.gradle :app:testDebugUnitTest --tests "com.huntersystem.app.CardioProgressionIntegrationTest" --tests "com.huntersystem.app.MonarchSinglePlannerIntegrationTest" --tests "com.huntersystem.app.ComposeSmokeTest.opensTheSingleActiveCatalog" --tests "com.huntersystem.app.CatalogV4120Test"
