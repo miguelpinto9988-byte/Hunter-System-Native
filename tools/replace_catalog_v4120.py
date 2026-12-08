@@ -12,9 +12,9 @@ def save(path,data):path.write_text(json.dumps(data,ensure_ascii=False,separator
 def rows():
  with SOURCE.open(encoding='utf-8-sig',newline='') as f:return list(csv.DictReader(f,delimiter=';'))
 def current_catalog_ids_are_exact(ids):
- """Match the canonical CSV, with no extras, omissions or duplicate IDs."""
+ """Match the full canonical CSV with only explicitly registered native additions."""
  expected=[r['id'] for r in rows()]
- return len(expected)==len(set(expected))==1214 and ids==expected
+ return len(expected)==len(set(expected))==1214 and ids in (expected, expected+list(CARDIO_ADDITIONS))
 def setup():
  base=load('catalog.json')
  if not (A/'catalog-update-v41-20.json').exists():
