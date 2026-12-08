@@ -1,6 +1,176 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+function addCatalogGym(stage,bounds,finishedLook) {
+  const room = new THREE.Group();
+  // Keep all backdrop equipment outside the model's own swept framing bounds.
+  const farthest=Math.max(Math.abs(bounds.min.x),Math.abs(bounds.min.z),Math.abs(bounds.max.x),Math.abs(bounds.max.z));
+  const setback=Math.max(0,farthest-2.65);
+  const shiftWall=(g,i)=>{g.rotation.y=i*Math.PI/2;g.position.set(-Math.sin(g.rotation.y)*setback,0,-Math.cos(g.rotation.y)*setback);};
+  const span=23+2*setback;
+  const mat = color => new THREE.MeshStandardMaterial({color, roughness:.84});
+  const floor = mat(0x28333a), wall = mat(0x38454d), steel = mat(0x52616a);
+  const rubber = mat(0x202830), panel = mat(0x445660);
+  const lamp = new THREE.MeshBasicMaterial({color:0xa0b5bf});
+  const box = (w,h,d,x,y,z,m,parent=room) => {
+    const v = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
+    v.position.set(x,y,z); parent.add(v); return v;
+  };
+  box(span,.045,span,0,-.032,0,floor);
+  const tile = mat(0x263139);
+  for(let x=-8;x<=8;x+=2) for(let z=-8;z<=8;z+=2) {
+    if ((x+z)%4===0) box(1.982,.003,1.982,x,-.007,z,tile);
+  }
+  const equipment=[];
+  const station=(parent,name,x,z)=>{
+    const g=new THREE.Group();g.name=name;g.position.set(x,0,z);parent.add(g);equipment.push(g);return g;
+  };
+  const rack=(parent,x,z)=>{
+    const a=station(parent,'rack',x,z);
+    for(const u of [-1.19,1.19]){
+      box(.09,1.05,.54,u,.52,0,steel,a);
+      box(.23,.12,.72,u,.07,0,rubber,a);
+    }
+    for(const y of [.47,.92]){
+      box(2.52,.075,.52,0,y-.09,0,steel,a);
+      for(let j=0;j<6;j++){
+        const x=(j-2.5)*.39;
+        cyl(.032,.2,x,y,0,steel,'x',a);
+        for(const k of [-1,1])cyl(.076+j*.0053,.078,x+k*.12,y,0,rubber,'x',a);
+      }
+    }
+  };
+  for(let i=0;i<4;i++){
+    const side=new THREE.Group(); shiftWall(side,i);room.add(side);
+    box(21,4.4,.16,0,2.17,-9,wall,side);
+    box(21,.15,.19,0,.1,-8.88,steel,side);
+    for(const x of [-7.3,-3.65,0,3.65,7.3])box(3.42,1.24,.035,x,1.72,-8.89,panel,side);
+  }
+  const bronze = mat(0x7a634e), tower = mat(0x354047), alloy=mat(0x82909a);
+  const trim=mat(0x6b5948), warm=new THREE.MeshBasicMaterial({color:0xffd9ab});
+  const cool=new THREE.MeshBasicMaterial({color:0x97bbc8});
+  const pane=mat(0x506575), rope=mat(0x8b9b9f);
+  const cyl=(r,h,x,y,z,m,rot,parent=room) => {
+    const q=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,15),m);
+    q.position.set(x,y,z); if(rot==='x')q.rotation.z=Math.PI/2;if(rot==='z')q.rotation.x=Math.PI/2;
+    parent.add(q);return q;
+  };
+  const sign=(parent,text,small,x,y,z,w,h) => {
+    const cv=document.createElement('canvas');cv.width=512;cv.height=128;
+    const c=cv.getContext('2d');c.fillStyle='#28353b';c.fillRect(0,0,512,128);
+    c.fillStyle='#c6a57e';c.fillRect(0,8,512,3);c.fillRect(0,118,512,3);
+    c.textAlign='center';c.fillStyle='#e8ded0';c.font='600 43px sans-serif';c.fillText(text,256,64);
+    c.fillStyle='#b7c5cc';c.font='500 17px sans-serif';c.fillText(small,256,94);
+    const map=new THREE.CanvasTexture(cv);map.colorSpace=THREE.SRGBColorSpace;
+    const s=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map}));
+    s.position.set(x,y,z);parent.add(s);
+  };
+  const bench=(p,x,z,angle=0)=>{
+    const a=station(p,'banco',x,z);a.rotation.y=angle;
+    box(.42,.12,1.14,0,.5,.23,rubber,a);
+    const back=box(.45,.13,.82,0,.64,-.48,rubber,a);back.rotation.x=.38;
+    box(.08,.37,1.14,0,.28,0,steel,a);
+    for(const k of [-.43,.43])box(.77,.085,.16,0,.043,k,steel,a);
+  };
+  const cage=(p,x,z)=>{
+    const a=station(p,'jaula',x,z);
+    for(const k of [-.73,.73]) for(const l of [-.61,.61]) {
+      box(.085,2.4,.094,k,1.2,l,tower,a);
+      box(.38,.11,.28,k,.08,l,steel,a);
+      for(let i=0;i<13;i++) box(.033,.035,.007,k,.58+i*.085,l+.051,rubber,a);
+    }
+    for(const k of [-.73,.73])box(.085,.11,1.31,k,2.35,0,steel,a);
+    for(const l of [-.61,.61])box(1.52,.095,.10,0,2.34,l,bronze,a);
+    cyl(.026,1.95,0,1.39,.57,alloy,'x',a);
+    for(const v of [-1,1]){
+      cyl(.219,.081,v*.85,1.39,.57,rubber,'x',a);
+      cyl(.187,.046,v*.91,1.39,.57,trim,'x',a);
+      cyl(.045,.36,v*.88,.55,-.61,alloy,'x',a);
+      cyl(.222,.085,v*1.00,.55,-.61,rubber,'x',a);
+    }
+    box(1.85,.011,1.9,0,-.003,0,floor,a);
+  };
+  const cable=(p,x,z)=>{
+    const a=station(p,'poleas',x,z);
+    for(const k of [-.67,.67]){
+      box(.14,2.36,.19,k,1.18,0,steel,a);
+      box(.33,1.48,.40,k,.82,-.24,tower,a);
+      box(.21,.99,.022,k,.73,-.025,pane,a);
+      for(let i=0;i<9;i++) box(.18,.027,.035,k,.31+i*.067,-.006,rubber,a);
+      cyl(.011,1.26,k,.71,.13,rope,'y',a);
+      cyl(.075,.099,k,1.35,.11,rubber,'x',a);
+      cyl(.010,.4,k,1.14,.24,rope,'y',a);
+      box(.18,.045,.05,k,.94,.26,alloy,a);
+      box(.48,.09,.9,k,.055,0,tower,a);
+    }
+    box(1.53,.13,.19,0,2.3,0,trim,a);
+    box(.36,.085,.15,0,2.22,.04,panel,a);
+  };
+  for(let i=0;i<4;i++){
+    const bg=new THREE.Group();shiftWall(bg,i);room.add(bg);
+    for(const x of [-6.2,6.2])for(let j=-6;j<=6;j++){
+      box(.035,2.42,.05,x+j*.115,1.3,-8.80,trim,bg);
+    }
+    for(const x of [-2.1,2.1]){
+      box(.10,3.1,.28,x,1.58,-8.76,steel,bg);
+      box(.024,1.83,.025,x,1.69,-8.60,i%2?cool:warm,bg);
+    }
+    box(8,.028,.055,0,2.58,-8.80,i%2?cool:warm,bg);
+    if(i===0 || i===2){
+      cage(bg,-3.9,-6.55);
+      cable(bg,3.55,-6.8);
+      sign(bg,'ZONA DE FUERZA','PESO LIBRE  /  POLEAS',0,2.45,-8.78,2.75,.69);
+    } else {
+      rack(bg,-3.85,-6.95);
+      bench(bg,3.4,-6.36,.24);
+      sign(bg,'MONARCA FITNESS','FUERZA  /  ENTRENAMIENTO',0,2.22,-8.78,3,.75);
+    }
+  }
+  room.updateMatrixWorld(true);
+  const footprints=equipment.map(o=>new THREE.Box3().setFromObject(o,true));
+  let clearance=Infinity;
+  for(let i=0;i<footprints.length;i++) for(let j=i+1;j<footprints.length;j++){
+    const a=footprints[i],b=footprints[j];
+    const dx=Math.max(a.min.x-b.max.x,b.min.x-a.max.x,0);
+    const dz=Math.max(a.min.z-b.max.z,b.min.z-a.max.z,0);
+    clearance=Math.min(clearance,Math.hypot(dx,dz));
+  }
+  document.documentElement.dataset.gymClearance=clearance.toFixed(3);
+  const surface=document.createElement('canvas');
+  surface.width=surface.height=96;
+  const ctx=surface.getContext('2d');
+  const shade=ctx.createRadialGradient(48,48,3,48,48,46);
+  shade.addColorStop(0,'rgba(5,11,16,0.48)');shade.addColorStop(.52,'rgba(5,11,16,0.25)');shade.addColorStop(1,'rgba(5,11,16,0)');
+  ctx.fillStyle=shade;ctx.fillRect(0,0,96,96);
+  const map=new THREE.CanvasTexture(surface);
+  const contact=new THREE.Mesh(new THREE.PlaneGeometry(1.42,.94),new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
+  contact.rotation.x=-Math.PI/2;contact.position.set(0,-.003,-.05);
+  // The small standing contact shadow does not belong under mats, equipment or travelling clips.
+  const extent=bounds.getSize(new THREE.Vector3());
+  if(extent.y>1.4 && extent.x<1.0 && extent.z<.8 && Math.abs(bounds.min.y)<.09)room.add(contact);
+  const materials=new Map();
+  room.updateMatrixWorld(true);
+  room.traverse(o=>{
+    if(!o.isMesh)return;
+    const m=o.material;
+    if(!materials.has(m))materials.set(m,[]);
+    materials.get(m).push(o.geometry.clone().applyMatrix4(o.matrixWorld));
+    o.geometry.dispose();
+  });
+  for(const [m,list] of materials) {
+    const merged=mergeGeometries(list,false);
+    list.forEach(g=>g.dispose());
+    const object=new THREE.Mesh(merged,m);
+    if(m===floor||m===tile)object.receiveShadow=true;
+    stage.add(object);
+  }
+  document.documentElement.dataset.gymDrawMeshes=String(materials.size);
+  stage.fog = new THREE.Fog(0x26333e,5.0+setback,19+2*setback);
+  document.documentElement.dataset.gymBackdrop="on";
+}
+
+
 function polishBody(model) {
   const palette = new Map();
   const garment = /^(Polo|Buzo) · /;
@@ -113,6 +283,9 @@ function calibratedGrip(model,profile) {
     if(center.sub(w).dot(palm)<0)palm.negate();
     const shift=fore.multiplyScalar(info.offset[0]).addScaledVector(palm,info.offset[1]).addScaledVector(across,info.offset[2]);
     for(const item of prop.children)if(item.isSkinnedMesh){
+      // Static culling bounds can hide the dumbbell when the animated wrist
+      // moves away from the first pose on an orbit or in a close view.
+      item.frustumCulled=false;
       item.geometry=item.geometry.clone();const p=item.geometry.attributes.position;
       for(let k=0;k<p.count;k++)p.setXYZ(k,p.getX(k)+shift.x,p.getY(k)+shift.y,p.getZ(k)+shift.z);
       p.needsUpdate=true;item.geometry.computeBoundingBox();item.geometry.computeBoundingSphere();
@@ -127,6 +300,69 @@ function calibratedGrip(model,profile) {
     }
   }
   return corrections.length?()=>{for(const [b,q] of corrections)b.quaternion.copy(q);}:null;
+}
+
+// Corrección local de la trayectoria inferior. La mancuerna se conserva en la mano.
+function classicCurlClearance(model) {
+  const arms = [];
+  const key = n => n.replace(/[^a-zA-Z0-9]/g, '');
+  const bones = new Map();
+  model.traverse(n => { if (n.isBone) bones.set(key(n.name), n); });
+  for (const [side, sign] of [['L', 1], ['R', -1]]) {
+    const upper = bones.get('upperarm01' + side), wrist = bones.get('wrist' + side), elbow = bones.get('lowerarm01' + side);
+    if (!upper?.parent || !wrist || !elbow) continue;
+    const inverseParent = upper.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const axis = new THREE.Vector3(0, 0, sign).applyQuaternion(inverseParent).normalize();
+    arms.push({upper,wrist,elbow,axis,neutral:upper.quaternion.clone()});
+  }
+  if(arms.length!==2)return null;
+  const pivot = new THREE.Quaternion(), wrist = new THREE.Vector3(), elbow = new THREE.Vector3();
+  return () => {
+    for (const a of arms) a.upper.quaternion.copy(a.neutral);
+    model.updateMatrixWorld(true);
+    for (const a of arms) {
+      a.wrist.getWorldPosition(wrist); a.elbow.getWorldPosition(elbow);
+      const armDrop = elbow.y - wrist.y;
+      const weight = THREE.MathUtils.smoothstep(armDrop, .10, .222);
+      a.upper.quaternion.premultiply(pivot.setFromAxisAngle(a.axis, weight * .20)).normalize();
+    }
+  };
+}
+
+// Parámetros medidos en la malla vestida, por archivo y clip exactos.
+const testedLegClearance={"mancuernas-0f1c8c1ac4f0.json":{"Peso muerto rumano con mancuernas":{"side":0,"front":0.08,"fade":[-0.22,0.015],"reverse":true}},"mancuernas-tempo-98841d0f1686.json":{"Peso muerto rumano con mancuernas · pausa de control":{"side":0,"front":0.08,"fade":[-0.22,0.015],"reverse":true},"Peso muerto rumano con mancuernas · retorno lento":{"side":0,"front":0.08,"fade":[-0.22,0.015],"reverse":true}},"remo-tempo-151fd814eccb.json":{"Remo inclinado con mancuernas · pausa de control":{"side":0.15,"front":0,"fade":[-0.38,-0.19],"reverse":true},"Remo inclinado con mancuernas · retorno lento":{"side":0.15,"front":0,"fade":[-0.38,-0.19],"reverse":true}},"remo-inclinado-db709f991a93.json":{"Remo inclinado con mancuernas":{"side":0.15,"front":0,"fade":[-0.38,-0.19],"reverse":true}},"elevacion-lateral-variantes-fe2935c5f6d1.json":{"Elevación lateral con pausa y descenso controlado":{"side":0.2,"front":0,"fade":[-0.1,0.14]},"Elevación lateral ligera":{"side":0.2,"front":0,"fade":[-0.1,0.14]},"Elevación lateral ligera · pausa de control":{"side":0.2,"front":0,"fade":[-0.1,0.14]},"Elevación lateral ligera · retorno lento":{"side":0.2,"front":0,"fade":[-0.1,0.14]}},"singlelateral-2b719381d6f2.json":{"Elevación lateral unilateral":{"side":0.2,"front":0,"fade":[-0.1,0.14]}},"elevacion-sentada-variantes-2fbbf1450800.json":{"Elevación lateral sentado":{"side":0.1,"front":0,"fade":[-0.1,0.14]},"Elevación lateral sentado · pausa de control":{"side":0.1,"front":0,"fade":[-0.1,0.14]},"Elevación lateral sentado · retorno lento":{"side":0.1,"front":0,"fade":[-0.1,0.14]}},"curls-laterales-pausa-40eadf83e2d3.json":{"Curl lateral y curl martillo":{"side":0.14,"front":0,"fade":[0.065,0.18]}}};
+function bindLegClearance(model,clip,settings) {
+  const key=n=>n.replace(/[^a-zA-Z0-9]/g,'');
+  const bones=new Map();
+  model.traverse(n=>{ if(n.isBone)bones.set(key(n.name),n); });
+  const arms=[];
+  for(const [side,sign] of [['L',1],['R',-1]]){
+    const upper=bones.get('upperarm01'+side),wrist=bones.get('wrist'+side),hip=bones.get('upperleg01'+side);
+    if(!upper?.parent||!wrist||!hip)continue;
+    const track=clip.tracks.find(t=>t.name.endsWith('.quaternion')&&key(t.name.slice(0,-11))===key(upper.name));
+    if(track) arms.push({upper,wrist,hip,track:track.createInterpolant(),sign});
+  }
+  if(!arms.length)return null;
+  const wrist=new THREE.Vector3(),hip=new THREE.Vector3(),inv=new THREE.Quaternion();
+  const x=new THREE.Vector3(),z=new THREE.Vector3(),offset=new THREE.Quaternion(),temp=new THREE.Quaternion();
+  return time=>{
+    const originalX=model.scale.x;
+    model.scale.x=Math.abs(originalX);
+    for(const a of arms)a.upper.quaternion.fromArray(a.track.evaluate(time));
+    model.updateMatrixWorld(true);
+    for(const a of arms){
+      a.wrist.getWorldPosition(wrist);a.hip.getWorldPosition(hip);
+      let w=1-THREE.MathUtils.smoothstep(wrist.y-hip.y,...settings.fade);
+      if(settings.reverse)w=1-w;
+      a.upper.parent.getWorldQuaternion(inv).invert();
+      x.set(-1,0,0).applyQuaternion(inv).normalize();
+      z.set(0,0,a.sign).applyQuaternion(inv).normalize();
+      offset.setFromAxisAngle(z,settings.side*w);
+      temp.setFromAxisAngle(x,settings.front*w);
+      a.upper.quaternion.premultiply(offset.multiply(temp)).normalize();
+    }
+    model.scale.x=originalX;
+  };
 }
 
 const q = new URLSearchParams(location.search);
@@ -349,8 +585,6 @@ async function initialize(){
     key.shadow.camera.near=.1;key.shadow.camera.far=9;
     const rim=new THREE.DirectionalLight(0xbed6f9,1.10);rim.position.set(-2,2,-2);stage.add(rim);
     stage.fog=new THREE.Fog(0x1a2430,4.5,13);
-    const ground=new THREE.Mesh(new THREE.PlaneGeometry(130,130),new THREE.MeshStandardMaterial({color:0x273542,roughness:.94}));
-    ground.rotation.x=-Math.PI/2;ground.position.y=-.013;ground.receiveShadow=true;stage.add(ground);
     const matSurface=microFinish(new THREE.MeshStandardMaterial({color:0x344955,roughness:.94}),'press-mat-r2','1830.0','0.065');
     mat=new THREE.Mesh(new THREE.BoxGeometry(1, .010, 1),matSurface);mat.receiveShadow=true;mat.position.y=-.0065;stage.add(mat);
   }else if(finishedLook){
@@ -358,14 +592,11 @@ async function initialize(){
     const key=new THREE.DirectionalLight(0xffeee0,2.22);
     key.position.set(2.6,4.5,2.0);stage.add(key);
     const rim=new THREE.DirectionalLight(0xbed6f9,1.10);rim.position.set(-2,2,-2);stage.add(rim);
-    const grid=new THREE.GridHelper(8,24,0x62798b,0x4a6070);
-    grid.material.transparent=true;grid.material.opacity=.26;grid.material.depthWrite=false;
-    grid.position.y=-.009;stage.add(grid);
   }else{
     stage.add(new THREE.HemisphereLight(0xddeaff,0x526279,2.2));
     const light=new THREE.DirectionalLight(0xffeee2,2.15);light.position.set(2,4,3);stage.add(light);
     const rl=new THREE.DirectionalLight(0x8cb9ee,1.25);rl.position.set(-3,1.9,-2);stage.add(rl);
-    const floor=new THREE.GridHelper(8,24,0x506579,0x354350);floor.position.y=-.006;stage.add(floor);
+
   }
   const bounds=new THREE.Box3();
   const exactHighReach = filename==='press-hombros-repeticion-y-media-00c8fba14cc2.json' && clipName==='Press de hombros de una repetición y media';
@@ -378,6 +609,8 @@ async function initialize(){
     model.updateMatrixWorld(true);bounds.union(new THREE.Box3().setFromObject(model,oneShot));
   }
   if(bounds.isEmpty())throw new Error('Modelo sin malla');
+  addCatalogGym(stage,bounds,finishedLook);
+  renderer.setClearColor(0x26333e);
   action.time=0;mixer.update(0);
   model.scale.x=config.mirror?-1:1;
   origin=bounds.getCenter(new THREE.Vector3());
@@ -394,6 +627,16 @@ async function initialize(){
   controls.minDistance=(handsCloseup || pelvisCloseup || wristCloseup || wristDeviationCloseup || detailId || footFocus)?.38:radius*.42;controls.maxDistance=radius*3.0;steer(config.angle);
   const profile=finishedLook&&Object.hasOwn(gripProfiles,filename)&&Object.hasOwn(gripProfiles[filename],clipName)?gripProfiles[filename][clipName]:null;
   const finishGrip=profile?calibratedGrip(model,profile):null;
+  const classicCurlClip = (filename==='mancuernas-0f1c8c1ac4f0.json' && clipName==='Curl con mancuernas') ||
+    (filename==='mancuernas-tempo-98841d0f1686.json' && [
+      'Flexión de bíceps con mancuernas · pausa de control',
+      'Flexión de bíceps con mancuernas · retorno lento'
+    ].includes(clipName));
+  const correctCurl = classicCurlClip ? classicCurlClearance(model) : null;
+  if(correctCurl)document.documentElement.dataset.curlClearance='on';
+  const legSettings=testedLegClearance[filename]?.[clipName];
+  const preventLegOverlap=legSettings?bindLegClearance(model,clip,legSettings):null;
+  if(preventLegOverlap)document.documentElement.dataset.legClearance='on';
   if(finishGrip)document.documentElement.dataset.gripFinish='on';
   let frame=0,last=0,dirty=true;
   requestRender=()=>{
@@ -417,6 +660,8 @@ async function initialize(){
         if(cursor===clip.duration){setFiniteEnd(true);config.playing=false;}
       }else mixer.update(dt*config.speed);
     }
+    if(correctCurl)correctCurl();
+    if(preventLegOverlap)preventLegOverlap(action.time);
     if(finishGrip)finishGrip();
     controls.update();
     renderer.render(stage,camera);

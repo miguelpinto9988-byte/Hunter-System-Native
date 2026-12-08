@@ -1,0 +1,45 @@
+name: Monarca 3D - Curls Android
+on:
+  push:
+    branches: [feature/monarca-gimnasio-catalogo]
+permissions:
+  contents: read
+jobs:
+  studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          sudo chmod a+rw /dev/kvm
+          bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
+          python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --minimum 1214 --retired-minimum 168
+      - name: Validar correcciones y gimnasio de catálogo en modo avión
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MONARCA_QA_METHOD_PREFIX: curlClearanceCandidate
+          MONARCA_QA_FILTERED_EXPECTED: "29"
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash tools/monarca3d/test-android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monarca-3d-catalogo-android
+          path: app/build/qa/monarca3d-*
+          if-no-files-found: ignore

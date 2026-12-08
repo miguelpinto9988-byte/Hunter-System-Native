@@ -30,6 +30,152 @@ class MonarcaDemoOnDeviceTest {
     // Run on Android in airplane mode; inspect the in-process WebView rather than
     // waiting for an accessibility tree to become idle while a GL renderer runs.
     @Test
+    fun curlClearanceCandidateRendersOffline() {
+        assertDemoRenders("curl", expectedAngle = 0, narrowStage = true,
+            requireCatalogFinish = true, requireGripFinish = true, requireCurlClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateVariant1RendersOffline() {
+        assertDemoRenders("curl_pause", expectedAngle = 0, narrowStage = true, requireCatalogFinish = true, requireGripFinish = true, requireCurlClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateVariant2RendersOffline() {
+        assertDemoRenders("curl_slow", expectedAngle = 0, narrowStage = true, requireCatalogFinish = true, requireGripFinish = true, requireCurlClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateVariant3RendersOffline() {
+        assertDemoRenders("reversecurl", expectedAngle = 0, narrowStage = true, requireCatalogFinish = true, requireGripFinish = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateVariant4RendersOffline() {
+        assertDemoRenders("reversecurl_pause", expectedAngle = 0, narrowStage = true, requireCatalogFinish = true, requireGripFinish = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateVariant5RendersOffline() {
+        assertDemoRenders("reversecurl_slow", expectedAngle = 0, narrowStage = true, requireCatalogFinish = true, requireGripFinish = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateVariant6RendersOffline() {
+        assertDemoRenders("home-zottman23", expectedAngle = 0, narrowStage = true, requireCatalogFinish = true, requireGripFinish = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateVariant7RendersOffline() {
+        assertDemoRenders("home-zottman23-pause23", expectedAngle = 0, narrowStage = true, requireCatalogFinish = true, requireGripFinish = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateVariant8RendersOffline() {
+        assertDemoRenders("home-zottman23-tempo23", expectedAngle = 0, narrowStage = true, requireCatalogFinish = true, requireGripFinish = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg1RendersOffline() {
+        assertDemoRenders("rdl", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg2RendersOffline() {
+        assertDemoRenders("rdl_pause", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg3RendersOffline() {
+        assertDemoRenders("rdl_slow", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg4RendersOffline() {
+        assertDemoRenders("bentrow", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg5RendersOffline() {
+        assertDemoRenders("bentrow_pause", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg6RendersOffline() {
+        assertDemoRenders("bentrow_slow", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg7RendersOffline() {
+        assertDemoRenders("lateral", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg8RendersOffline() {
+        assertDemoRenders("lateral_pause", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg9RendersOffline() {
+        assertDemoRenders("lateral_slow", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg10RendersOffline() {
+        assertDemoRenders("lateral-pause19", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg11RendersOffline() {
+        assertDemoRenders("singlelateral", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg12RendersOffline() {
+        assertDemoRenders("seatedlateral", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg13RendersOffline() {
+        assertDemoRenders("seatedlateral_pause", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateLeg14RendersOffline() {
+        assertDemoRenders("seatedlateral_slow", narrowStage = true, requireCatalogFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateComboRendersOffline() {
+        assertDemoRenders("pau-curlcombo", narrowStage = true, requireCatalogFinish = true, requireGripFinish = true, requireLegClearance = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateGymCurlRendersOffline() {
+        assertDemoRenders("curl", narrowStage = true, requireGym = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateGymFloorRendersOffline() {
+        assertDemoRenders("altfloorpress", narrowStage = true, requireGym = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateGymMachineRendersOffline() {
+        assertDemoRenders("gym-stepmill30", narrowStage = true, requireGym = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateGymWalkRendersOffline() {
+        assertDemoRenders("farmerwalk", narrowStage = true, requireGym = true)
+    }
+
+    @Test
+    fun curlClearanceCandidateGymBodyweightRendersOffline() {
+        assertDemoRenders("squat", narrowStage = true, requireGym = true)
+    }
+
+    @Test
     fun catalogFinishSquatRendersOffline() {
         assertDemoRenders("squat", requireCatalogFinish = true)
     }
@@ -4295,6 +4441,7 @@ class MonarcaDemoOnDeviceTest {
         requestedId: String?, expectedAngle: Int? = null, expectedMorphPeak: Double? = null, mirrorProbe: Boolean = false,
         scaleTargets: List<String> = emptyList(), narrowStage: Boolean = false,
         requireCatalogFinish: Boolean = false, requireGripFinish: Boolean = false,
+        requireCurlClearance: Boolean = false, requireLegClearance: Boolean = false, requireGym: Boolean = false,
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
@@ -4355,6 +4502,11 @@ class MonarcaDemoOnDeviceTest {
                                     query.get('angle') === '${angle}' &&
                                     (!${requireCatalogFinish} || document.documentElement.dataset.bodyFinish === "on") &&
                                     (!${requireGripFinish} || document.documentElement.dataset.gripFinish === "on") &&
+                                    (!${requireCurlClearance} || document.documentElement.dataset.curlClearance === "on") &&
+                                    (!${requireLegClearance} || document.documentElement.dataset.legClearance === "on") &&
+                                    (!${requireGym} || (document.documentElement.dataset.gymBackdrop === "on" &&
+                                      Number(document.documentElement.dataset.gymClearance) > 1 &&
+                                      Number(document.documentElement.dataset.gymDrawMeshes) < 25)) &&
                                     canvas != null && canvas.width > 0 && canvas.height > 0 &&
                                     (!${narrowStage} || (canvas.width >= 302 && canvas.width <= 344));
                                 })()
