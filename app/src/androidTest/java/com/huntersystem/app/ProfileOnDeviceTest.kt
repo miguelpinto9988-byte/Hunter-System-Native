@@ -102,17 +102,19 @@ class ProfileOnDeviceTest {
                 assertTrue("Keyboard did not open for $fieldLabel", sawKeyboard)
                 SystemClock.sleep(350)
                 assertEquals("A real keyboard must not shrink the app: $fieldLabel", beforeKeyboard, contentSize())
+                capture(captureName)
                 if (verifyEntry) {
                     val focusedEdit = By.clazz("android.widget.EditText").focused(true)
                     val focused = checkNotNull(device.wait(Until.findObject(focusedEdit), 4_000))
                     val shown = focused.visibleBounds
-                    assertTrue("The lower input must stay visible above the keyboard: $shown",
-                        shown.height() > 26 && shown.bottom <= visibleFrame().bottom + 3)
+                    val available = visibleFrame()
+                    android.util.Log.i("HunterProfile", "Lower input: rect=$shown, visible window=$available")
+                    assertTrue("The lower input must stay visible above the keyboard: $shown; available: $available",
+                        shown.height() > 26 && shown.bottom <= available.bottom + 3)
                     assertTrue("Failed to type a digit in the lower field", device.pressKeyCode(KeyEvent.KEYCODE_7))
                     val readBack = device.wait(Until.findObject(By.clazz("android.widget.EditText").focused(true).textContains("7")), 4_000)
                     assertTrue("Typed digit did not reach the focused decimal field", readBack != null)
                 }
-                capture(captureName)
                 android.util.Log.i("HunterProfile", "Keyboard verified: $fieldLabel; size=$beforeKeyboard")
                 device.pressBack()
                 val closeWait = SystemClock.elapsedRealtime()

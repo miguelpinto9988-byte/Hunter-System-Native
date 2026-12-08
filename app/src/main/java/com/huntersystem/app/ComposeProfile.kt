@@ -128,7 +128,8 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
             Column(Modifier.fillMaxSize().padding(start = left, end = right, top = top, bottom = bottom)
                 .clip(cut).background(palette.bottom).border(1.dp,palette.line,cut)) {
                 key(step) {
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp),
+                    // Only the scrollable fields avoid the keyboard; the art, panel and footer retain their layout.
+                    Column(Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ProfileHeader(step, titleSize)
                         when (step) {
