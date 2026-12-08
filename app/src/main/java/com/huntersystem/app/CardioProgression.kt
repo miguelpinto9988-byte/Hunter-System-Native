@@ -12,14 +12,15 @@ internal object CardioProgression {
     private val advanced = setOf("new46-shuttle", "new46-tdrill", "highknees", "shuffle-touch19",
         "new46-mountainfast", "new46-burpee")
     private val warmupIds = listOf("jog", "fastfeet", "gym-bike30", "gym-recumbent30", "gym-elliptical30")
-    val intervalIds = (basic + intermediate + advanced)
+    val intervalIds = (basic + intermediate + advanced + "jumpjack_easy")
     private val counted = setOf("squatstep", "new46-burpee")
     val continuousIds = listOf("jog", "gym-bike30", "gym-recumbent30", "gym-elliptical30")
 
-    fun tier(exercise: Exercise): Int? = when (exercise.oldFamily) {
-        in basic -> 0
-        in intermediate -> 1
-        in advanced -> 2
+    fun tier(exercise: Exercise): Int? = when {
+        exercise.id == "jumpjack_easy" -> 0
+        exercise.oldFamily in basic -> 0
+        exercise.oldFamily in intermediate -> 1
+        exercise.oldFamily in advanced -> 2
         else -> null
     }
 

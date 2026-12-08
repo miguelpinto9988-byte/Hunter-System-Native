@@ -27,10 +27,9 @@ class Rules(val catalog:Catalog){
  }
  fun gate(p:JSONObject):Gate{val h=p.o("health");return if(injuries(p).isNotEmpty()||p.b("limits")||h.b("special")||h.s("pain") in listOf("mild","moderate","strong"))impactStatus(p) else mode(p)}
  fun reduced(p:JSONObject,status:Gate?=null)=status?.reduced==true||active(p)||(if(p.has("_adaptationReduced"))p.b("_adaptationReduced") else mode(p).reduced)
- fun groupReasons(e:Exercise,p:JSONObject):List<String>{val out=mutableListOf<String>();val caps=p.a("capabilities46").strings();val noImpact=listOf("restrictions","physicalLimits","preferences").any{p.o(it).b("noImpact")}
+ fun groupReasons(e:Exercise,p:JSONObject):List<String>{val out=mutableListOf<String>();val caps=p.a("capabilities46").strings();val noImpact=!JumpPreference.permits(p)
   if(e.impact&&noImpact)out+="Saltos e impactos excluidos por el perfil"
   if((e.power||e.impact)&&reduced(p))out+="Potencia e impactos pendientes de revisión individual"
-  if(e.impact&&e.type!="upper"&&"landing" !in caps)out+="Confirma primero tu control de aterrizaje en Perfil"
   if(e.power&&e.type=="upper"&&"supporthold" !in caps)out+="Falta confirmar control de apoyos para el empuje explosivo"
   if(e.power&&"clean" in e.family&&("ballistichinge" !in caps||"olympic" !in caps))out+="Falta práctica previa de la cargada y su recepción"
   return out
@@ -68,7 +67,7 @@ class Rules(val catalog:Catalog){
  fun clinicalReasons(e:Exercise,p:JSONObject,risk:Boolean):List<String>{val r=p.o("restrictions");val raw=e.raw;val out=mutableListOf<String>();val affected=injuries(p).map{it.s("zone")}.toSet();val floor=raw.b("floor");val seated=raw.b("seated");val standing=raw.b("standing");val hand=raw.b("wristLoad");val overhead=raw.b("overhead");val knee=raw.b("kneeBend");val spine=raw.b("spineMove");val external=e.equipment in listOf("db","gym")||"db" in raw.a("requirements").strings()||e.hunter2000&&raw.a("materialRequirements").strings().any{it in setOf("db","gym","barbell","trapbar","safetybar","cable","machine","smith","plate","kb","band","medball","sled")};val txt=(e.id+" "+e.name+" "+raw.s("steps")).lowercase()
   fun reject(v:Boolean,s:String){if(v)out+=s}
   reject(raw.a("zones").strings().any{it in affected},"Zona declarada afectada")
-  reject(r.b("noImpact")&&raw.s("impact")=="Con saltos","Saltos excluidos")
+  reject(!JumpPreference.permits(p)&&e.impact,"Saltos excluidos")
   reject(r.b("noFloor")&&floor,"Trabajo en suelo excluido");reject(r.b("noOverhead")&&overhead,"Elevación sobre la cabeza excluida");reject(r.b("noKnee")&&knee,"Flexión de rodilla excluida");reject(r.b("noWrist")&&hand,"Apoyo sobre manos excluido");reject(r.b("noLoad")&&external,"Carga externa excluida");reject(r.b("seatedOnly")&&!seated,"Solo movimientos sentado");reject(r.b("noSpine")&&spine,"Flexión o giro de tronco excluido")
   if(!risk){reject(!mode(p).ok,"Pendiente de indicaciones individuales");reject(raw.i("level")>(if(mode(p).reduced)0 else if(level(p)==0)1 else 2),"Nivel superior al seleccionado");reject(mode(p).reduced&&raw.s("impact")=="Con saltos","Saltos excluidos");return out}
   reject(e.validationBlocked||!e.isBaseVariant||raw.b("compositeSequence")||raw.i("level")>1||raw.s("impact")=="Con saltos","Ejercicio fuera del filtro de baja exigencia")
