@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.platform.LocalContext
@@ -47,12 +48,12 @@ import kotlin.math.*
     }
  }
  if(overlay.type=="session"){
-  key(overlay){SessionPlayer(ui,overlay.data)}
+  key(overlay.type,overlay.data.toString()){SessionPlayer(ui,overlay.data)}
  }else{
- val scroll = if(overlay.type.startsWith("monarch-boss")) key(overlay) { rememberScrollState() } else rememberScrollState()
+ val scroll = if(overlay.type.startsWith("monarch-boss")) key(overlay.type,overlay.data.toString()) { rememberScrollState() } else rememberScrollState()
  Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
     .padding(top=18.dp,bottom=20.dp),
-    verticalArrangement=Arrangement.spacedBy(16.dp)){key(overlay){when(overlay.type){
+    verticalArrangement=Arrangement.spacedBy(16.dp)){key(overlay.type,overlay.data.toString()){when(overlay.type){
  "exercise"->ExerciseDetail(ui,overlay.data.s("id"),overlay.data.b("originalCatalog"))
  "monarch-boss"->MonarchBossScreen(ui,overlay.data)
  "monarch-boss-exercise"->MonarchBossExercise(ui,overlay.data)
@@ -76,7 +77,7 @@ import kotlin.math.*
  "delete-goal"->{Heading("Eliminar objetivo");HText(overlay.data.s("title",overlay.data.s("text")));HButton("Eliminar",primary=true){ui.store.removeGoal(overlay.data.s("id"));ui.back()}}
  "confirm-import"->{Heading("Restaurar copia");HText("Se sustituirá el guardado de este dispositivo por el contenido de la copia seleccionada.");HText("Perfil: ${overlay.data.o("profile").s("name")} · ${overlay.data.o("logs").length()} registros");HButton("Restaurar esta copia",primary=true){ui.attempt{ui.store.restore(overlay.data);HunterAlarms.sync(ui.store);ui.stack.clear();ui.go(if(ui.store.profile==null)"profile" else "home");ui.message("Copia restaurada")}}}
  "saved"->{Heading(overlay.data.s("title"));HNotice(overlay.data.s("body"));HButton("Continuar",Modifier.fillMaxWidth(),primary=true){ui.back()}}
- "pain"->{Heading("Detener por molestias");HNotice("Si aparece dolor nuevo o empeoran las molestias, detén la sesión y actualiza las zonas y restricciones de tu perfil.");var note by remember{mutableStateOf("")};HInput(note,{note=it},"Anota lo que sentiste",multiline=true);HButton("Detener y guardar",primary=true){ui.attempt{ui.store.pain(overlay.data.s("date",today()),note);ui.stack.clear();ui.go("plan")}}}
+ "pain"->{Heading("Detener por molestias");HNotice("Si aparece dolor nuevo o empeoran las molestias, detén la sesión y actualiza las zonas y restricciones de tu perfil.");var note by rememberSaveable{mutableStateOf("")};HInput(note,{note=it},"Anota lo que sentiste",multiline=true);HButton("Detener y guardar",primary=true){ui.attempt{ui.store.pain(overlay.data.s("date",today()),note);ui.stack.clear();ui.go("plan")}}}
  "history"->HistoryDetail(ui,overlay.data.s("date"))
  "review"->ReviewPanel(ui)
  else->HNotice("Selecciona una sección para continuar.")
@@ -153,13 +154,13 @@ import kotlin.math.*
  val a=x.a("actual").optJSONObject(setIndex)?:JSONObject()
  fun number(value:Double)=if(value % 1.0==0.0)value.toInt().toString() else value.toString()
  fun parse(value:String)=value.trim().replace(',','.').toDouble()
- var amount by remember(date,itemIndex,setIndex){mutableStateOf(number(a.n("value",x.n("target"))))}
- var load by remember(date,itemIndex,setIndex){mutableStateOf(a.n("kg").takeIf{it>0}?.let(::number).orEmpty())}
+ var amount by rememberSaveable(date,itemIndex,setIndex){mutableStateOf(number(a.n("value",x.n("target"))))}
+ var load by rememberSaveable(date,itemIndex,setIndex){mutableStateOf(a.n("kg").takeIf{it>0}?.let(::number).orEmpty())}
  val loadUnit=NativeLoadReferences.unit(e)
- var machine by remember(date,itemIndex,setIndex){mutableStateOf(
+ var machine by rememberSaveable(date,itemIndex,setIndex){mutableStateOf(
   NativeLoadReferences.recordedEquipment(a)?:NativeLoadReferences.rememberedEquipment(x))}
- var nextWeight by remember(date,itemIndex,setIndex){mutableStateOf(NativeLoadReferences.recordedStep(a)?.let(::number).orEmpty())}
- var loadEdited by remember(date,itemIndex,setIndex){mutableStateOf(false)}
+ var nextWeight by rememberSaveable(date,itemIndex,setIndex){mutableStateOf(NativeLoadReferences.recordedStep(a)?.let(::number).orEmpty())}
+ var loadEdited by rememberSaveable(date,itemIndex,setIndex){mutableStateOf(false)}
  val revision=s.revision.intValue
  val efforts=remember(s,revision){if(loadUnit==null)emptyList() else MonarchProgressRepository(s).efforts()}
  val reference=remember(date,itemIndex,setIndex,machine,revision) {
@@ -232,8 +233,43 @@ import kotlin.math.*
  if(!id.startsWith("monarca-routine-"))HButton("Usar esta rutina",Modifier.fillMaxWidth(),primary=true,enabled=reasons.isEmpty()){ui.open("assign",obj("id" to id))}
 }
 @Composable fun AssignRoutine(ui:NativeUi,id:String){val r=ui.routine(id)?:return;var date by remember{mutableStateOf(today())};Heading("Usar esta rutina",size=35);HText(r.s("name"),bold=true);HText("Los ejercicios y cantidades mostrados se copiarán a la fecha elegida.",size=17,color=LocalHunter.current.muted);HSelect("Fecha",date,(0L..20L).map{val d=plus(today(),it);d to "$d${if(it==0L)" · Hoy" else ""}"}){date=it};for(x in r.a("items").objects())HText("${ui.store.catalog.byId[x.s("id")]?.name} · ${x.i("sets")} × ${x.i("target")}",size=16);HButton("Confirmar asignación",Modifier.fillMaxWidth(),primary=true){ui.attempt{ui.store.assign(r,date);ui.stack.clear();ui.go("plan");ui.message("Rutina asignada a $date")}}}
-@Composable fun ColumnScope.SessionPlayer(ui:NativeUi,data:JSONObject){val s=ui.store;val date=data.s("date",today());val preview=data.has("routineId");val day=if(preview)ui.routine(data.s("routineId"))?:return else s.day(date);val p=s.adjusted();val reasons=day.a("items").objects().flatMap{item->s.catalog.byId[item.s("id")]?.let{s.rules.missionReasons(it,p,item)}?:listOf("Ejercicio desconocido")};if(reasons.isNotEmpty()){GuidedSessionContent { Heading("Revisa tu perfil");HNotice(reasons.distinct().joinToString("\n")) };return};val steps=remember(day.toString(),p.toString()){s.planner.steps(day,p)};if(steps.isEmpty()){GuidedSessionContent { Heading("No hay ejercicios para esta sesión") };return};val signature=hash(arr(steps).toString()).toString(16);val saved=if(preview)JSONObject() else s.state.o("guidedSessions").o(date).takeIf{it.s("nativeSignature")==signature}?:JSONObject();var index by remember(signature){mutableIntStateOf(saved.i("index").coerceIn(0,steps.size))};var remaining by remember(signature){mutableIntStateOf(saved.i("remaining",steps.getOrNull(index)?.i("seconds")?:0).coerceAtLeast(0))};var running by remember{mutableStateOf(false)};var pending by remember(index){mutableStateOf(false)};var mirror by remember{mutableStateOf(false)};var demoPlaying by remember(signature,index){mutableStateOf(true)};val latestIndex by rememberUpdatedState(index);val latestRemaining by rememberUpdatedState(remaining)
- fun persist(){if(!preview){val all=s.state.o("guidedSessions");all.put(date,obj("nativeSignature" to signature,"index" to latestIndex,"remaining" to latestRemaining,"mode22" to p.s("blockMode22","exercise")));s.state.put("guidedSessions",all);s.save()}}
+@Composable fun ColumnScope.SessionPlayer(ui:NativeUi,data:JSONObject){
+ val s=ui.store
+ val date=data.s("date",today())
+ val preview=data.has("routineId")
+ val sessionKey=if(preview)"$date|${data.s("routineId")}" else date
+ val day=if(preview)ui.routine(data.s("routineId"))?:return else s.day(date)
+ val p=s.adjusted()
+ val reasons=day.a("items").objects().flatMap{item->s.catalog.byId[item.s("id")]?.let{s.rules.missionReasons(it,p,item)}?:listOf("Ejercicio desconocido")}
+ if(reasons.isNotEmpty()){GuidedSessionContent { Heading("Revisa tu perfil");HNotice(reasons.distinct().joinToString("\n")) };return}
+ val steps=remember(day.toString(),p.toString()){s.planner.steps(day,p)}
+ if(steps.isEmpty()){GuidedSessionContent { Heading("No hay ejercicios para esta sesión") };return}
+ val signature=hash(arr(steps).toString()).toString(16)
+ val stored=if(preview)ui.optionalGuideCursors[sessionKey] else s.state.o("guidedSessions").optJSONObject(date)
+ val saved=stored?.takeIf{it.s("nativeSignature")==signature}?:JSONObject()
+ var index by remember(signature,sessionKey){mutableIntStateOf(saved.i("index").coerceIn(0,steps.size))}
+ var remaining by remember(signature,sessionKey){
+     val initialSeconds=steps.getOrNull(index)?.i("seconds")?.coerceAtLeast(0)?:0
+     mutableIntStateOf(saved.i("remaining",initialSeconds).coerceIn(0,initialSeconds))
+ }
+ var running by remember(signature,sessionKey){mutableStateOf(false)}
+ var pending by remember(signature,sessionKey,index){mutableStateOf(saved.b("pending")&&saved.i("index")==index)}
+ var mirror by remember(signature,sessionKey){mutableStateOf(saved.b("mirror"))}
+ var demoPlaying by remember(signature,sessionKey,index){mutableStateOf(true)}
+ fun persist(){
+     // Read the mutable state directly: the click may have advanced before a new composition.
+     val cursor=obj("nativeSignature" to signature,"index" to index,"remaining" to remaining,
+         "mode22" to p.s("blockMode22","exercise"),"pending" to pending,"mirror" to mirror)
+     if(preview){
+         if(ui.optionalGuideCursors[sessionKey]?.toString()!=cursor.toString())ui.optionalGuideCursors[sessionKey]=cursor
+     }else if(s.readError==null){
+         val all=s.state.o("guidedSessions")
+         if(all.optJSONObject(date)?.toString()==cursor.toString())return
+         all.put(date,cursor)
+         s.state.put("guidedSessions",all)
+         runCatching{s.save()}.onFailure{android.util.Log.w("HunterGuide","No se pudo guardar el punto de reanudación",it)}
+     }
+ }
  if(preview && day.s("id").startsWith("monarca-routine-")){
      val repository=remember(s){MonarchProgressRepository(s)}
      val revision=s.revision.intValue
@@ -243,8 +279,28 @@ import kotlin.math.*
          return
      }
  }
- val lifecycle=LocalLifecycleOwner.current.lifecycle;DisposableEffect(lifecycle,signature){val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP){running=false;persist()}};lifecycle.addObserver(observer);onDispose{lifecycle.removeObserver(observer);persist()}}
- LaunchedEffect(running,index){while(running&&remaining>0){delay(1000);remaining--;if(remaining==0){running=false;TimerSound.play(s.context)}}}
+ val lifecycle=LocalLifecycleOwner.current.lifecycle
+ val pauseAndSave by rememberUpdatedState(newValue={ running=false;persist() })
+ DisposableEffect(lifecycle,signature,sessionKey){
+     val checkpoint:()->Unit={pauseAndSave()}
+     ui.checkpointVisibleGuide=checkpoint
+     val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_PAUSE)checkpoint()}
+     lifecycle.addObserver(observer)
+     onDispose{
+         lifecycle.removeObserver(observer)
+         if(ui.checkpointVisibleGuide===checkpoint)ui.checkpointVisibleGuide=null
+         checkpoint()
+     }
+ }
+ LaunchedEffect(running,index){
+     while(running&&remaining>0){
+         delay(1000)
+         // A background checkpoint can stop the clock before this tick resumes.
+         if(!running)break
+         remaining--
+         if(remaining==0){running=false;persist();TimerSound.play(s.context)}
+     }
+ }
 
  GuidedSessionHeader(preview,day.s("title",day.s("name")),min(index+1,steps.size),steps.size)
  if(index>=steps.size){
@@ -294,8 +350,8 @@ import kotlin.math.*
          GuidedSessionStep(title,summary,kind)
          if(e!=null)GuidedSessionDemo(e,s.catalog,mirror,demoPlaying){demoPlaying=!demoPlaying}
          GuidedSessionTimer(remaining,step.i("seconds"),running,emphasized=kind=="rest",orientative=isExercise&&step.s("unit")=="reps",
-             onToggle={running=!running},
-             onRestart={running=false;remaining=step.i("seconds")})
+             onToggle={running=!running;if(!running)persist()},
+             onRestart={running=false;remaining=step.i("seconds");persist()})
          if(e!=null){
              var showGuide by remember { mutableStateOf(false) }
              Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -334,14 +390,14 @@ import kotlin.math.*
      if(pending)HNotice("La serie sigue pendiente. Pulsa de nuevo «Siguiente» para avanzar sin registrarla.")
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
          GuidedSessionButton("Anterior",GuidedSessionGlyph.BACK,Modifier.weight(1f),enabled=index>0){
-             running=false;index--;remaining=steps[index].i("seconds");pending=false
+             running=false;index--;remaining=steps[index].i("seconds");pending=false;persist()
          }
          GuidedSessionButton("Siguiente",GuidedSessionGlyph.NEXT,Modifier.weight(1.4f),primary=!isExercise||!canRecord){
              running=false
              val done=preview||step.s("kind")!="exercise"||
                  s.logs.o(date).a("items").optJSONObject(step.i("itemIndex"))
                      ?.a("actual")?.optJSONObject(step.i("setIndex"))?.b("done")==true
-             if(!done&&!pending)pending=true
+             if(!done&&!pending){pending=true;persist()}
              else{
                  index++;remaining=steps.getOrNull(index)?.i("seconds")?:0
                  pending=false;persist()

@@ -1,0 +1,119 @@
+package com.huntersystem.app
+
+import android.os.Parcel
+import android.os.SystemClock
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class NavigationResumeOnDeviceTest {
+    private val instrument = InstrumentationRegistry.getInstrumentation()
+    private val store: NativeStore get() = HunterRepository.get(instrument.targetContext)
+
+    private fun seed() {
+        val s=store
+        if(s.profile==null)s.saveProfile(obj(
+            "name" to "QA reanudación", "age" to 30, "difficulty" to "basic",
+            "trainingMode" to "routines", "equipment" to "body", "bodyAvailable" to true, "modalities" to arr(listOf("body")),
+            "minutes" to 30, "restSeconds" to 60, "blockMode22" to "exercise",
+            "weeklyCategories" to arr(List(7){2}),
+            "weekPlan" to arr(List(7){"train"}),"weekFocus" to arr(List(7){"lower"})
+        ))
+    }
+
+    @Test fun registeredSetWindowAndGuidedRemainderSurviveBackgroundAndRecreation() {
+        seed()
+        val s=store
+        val date=today()
+        val exercise=checkNotNull(s.catalog.byId.values.firstOrNull { e ->
+            s.catalog.classification(e.id)!=null && s.rules.compatible(e,s.adjusted())
+        }) { "The QA profile must have a compatible exercise" }
+        val generated=obj("id" to exercise.id,"sets" to 2,"reps" to 10)
+        s.customize(date,listOf(generated.copyJson().put("sets",2)),emptyList(),"Rutina de reanudación QA")
+        val built=s.planner.steps(s.day(date),s.adjusted())
+        assertEquals("exercise",built[0].s("kind"))
+        assertEquals("rest",built[1].s("kind"))
+        val device=UiDevice.getInstance(instrument)
+        fun locate(selector: BySelector): UiObject2 {
+            device.wait(Until.findObject(selector), 2_500)?.let{return it}
+            repeat(12){
+                device.swipe(device.displayWidth/2,device.displayHeight*4/5,
+                    device.displayWidth/2,device.displayHeight*2/5,24)
+                device.wait(Until.findObject(selector),900)?.let{return it}
+            }
+            error("Could not locate real view: $selector")
+        }
+        fun guideStep(index:Int)=By.text("Paso $index de ${built.size}")
+        fun countSets()=s.logs.o(date).a("items").objects().sumOf{it.a("actual").objects().count{set->set.b("done")}}
+        ActivityScenario.launch(MainActivity::class.java).use{ scenario ->
+            locate(By.text("Ver rutina de hoy")).click()
+            locate(By.textContains("INICIAR SESIÓN GUIADA")).click()
+            locate(guideStep(1))
+            locate(By.text("Completar y registrar")).click()
+            locate(By.clazz("android.widget.EditText")).text="9"
+            scenario.recreate()
+            val field=locate(By.clazz("android.widget.EditText"))
+            assertEquals("Unconfirmed series edit was not restored","9",field.text)
+            assertEquals("Recreation must not confirm a series",0,countSets())
+            locate(By.text("Confirmar serie realizada")).click()
+            locate(guideStep(1))
+            assertEquals(1,countSets())
+            locate(By.text("Siguiente")).click()
+            locate(guideStep(2))
+            locate(By.desc("Iniciar reloj")).click()
+            locate(By.desc("Pausar reloj"))
+            SystemClock.sleep(1_400)
+            scenario.moveToState(Lifecycle.State.CREATED)
+            val saved=s.state.o("guidedSessions").o(date).copyJson()
+            assertEquals(1,saved.i("index"))
+            val seconds=saved.i("remaining")
+            assertTrue("Clock must save a partially elapsed interval: $seconds",seconds in 1 until built[1].i("seconds"))
+            SystemClock.sleep(1_500)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            locate(guideStep(2))
+            locate(By.desc("Reanudar reloj"))
+            locate(By.text(guidedSessionClock(seconds)))
+            scenario.recreate()
+            locate(guideStep(2))
+            locate(By.desc("Reanudar reloj"))
+            locate(By.text(guidedSessionClock(seconds)))
+            assertEquals("Restoring navigation must not duplicate the series",1,countSets())
+            device.pressBack()
+            locate(By.textContains("INICIAR SESIÓN GUIADA"))
+        }
+    }
+
+    @Test fun savedTaskBundleKeepsOptionalRoutineStackAndCursorButNotImportPayload(){
+        seed()
+        val original=NativeUi(store)
+        val routine=obj("id" to "monarca-routine-qa","name" to "Rutina temporal")
+        original.generated["home"]=listOf(routine)
+        original.open("routine",obj("id" to routine.s("id")))
+        original.open("session",obj("routineId" to routine.s("id")))
+        val key="${today()}|${routine.s("id")}"
+        original.optionalGuideCursors[key]=obj("index" to 2,"remaining" to 17)
+        original.open("confirm-import",obj("blob" to "x".repeat(1_000_000)))
+        val parcel=Parcel.obtain()
+        try {
+            parcel.writeBundle(NativeNavigationSnapshot.capture(original))
+            assertTrue("Unsafe payload must not enter Binder state",parcel.dataSize()<40_000)
+            parcel.setDataPosition(0)
+            val restored=NativeUi(store)
+            NativeNavigationSnapshot.restore(restored,checkNotNull(parcel.readBundle(javaClass.classLoader)))
+            assertEquals(listOf("routine","session"),restored.stack.map{it.type})
+            assertEquals("Rutina temporal",restored.routine(routine.s("id"))?.s("name"))
+            assertEquals(2,restored.optionalGuideCursors[key]?.i("index"))
+            assertEquals(17,restored.optionalGuideCursors[key]?.i("remaining"))
+        } finally { parcel.recycle() }
+    }
+}

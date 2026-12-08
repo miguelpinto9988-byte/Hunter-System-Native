@@ -34,6 +34,8 @@ class NativeUi(val store:NativeStore){
  var library by mutableStateOf("")
  val stack=mutableStateListOf<Overlay>()
  val generated=mutableStateMapOf<String,List<JSONObject>>()
+ internal val optionalGuideCursors=mutableMapOf<String,JSONObject>()
+ internal var checkpointVisibleGuide:(()->Unit)?=null
  var serial=0
  var pendingAvatar by mutableStateOf<String?>(null)
  var message:(String)->Unit={}
