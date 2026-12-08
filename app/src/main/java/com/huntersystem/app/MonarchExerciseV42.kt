@@ -79,6 +79,7 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
             if(!thumbnail) {
                 val message = if (CoreExerciseClips.hasInconsistentInstructions(exercise))
                     "Demostración en revisión. La ficha combina indicaciones de movimientos distintos."
+                else if (failed.value) "La demostración 3D no pudo cargarse en este dispositivo."
                 else "Este ejercicio aún no tiene demostración."
                 HText(message,size=15,color=c.muted)
             }
@@ -116,7 +117,8 @@ fun MonarchExerciseStage(exercise:Exercise,catalog:Catalog,mirror:Boolean,height
                 }
             }
             if (storyboard != null && !thumbnail)
-                HText("Dos posiciones de referencia. Consulta la guía para el recorrido completo.", size=12, color=c.muted)
+                HText(if (failed.value) "El visor 3D no pudo cargar. Se muestran dos posiciones de referencia."
+                    else "Dos posiciones de referencia. Consulta la guía para el recorrido completo.", size=12, color=c.muted)
             val reference = exercise.raw.s("motionReferenceLabel")
             if (!thumbnail && reference.isNotBlank()) HText(reference,size=12,color=c.muted)
             if(!thumbnail && (parts != null || motion?.source in listOf("historical","sport")))

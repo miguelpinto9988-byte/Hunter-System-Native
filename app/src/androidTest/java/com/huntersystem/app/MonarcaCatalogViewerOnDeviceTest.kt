@@ -54,7 +54,7 @@ class MonarcaCatalogViewerOnDeviceTest {
             }
             (button ?: error("Catalog Ver button for ${exercise.name} is missing")).click()
 
-            data class Viewer(val title: String?, val bounds: Rect, val isDialog: Boolean, val hardware: Boolean)
+            data class Viewer(val title: String?, val bounds: Rect, val isDialog: Boolean, val hardware: Boolean, val frameReady: Boolean)
             fun readViewer(): Viewer? {
                 var result: Viewer? = null
                 scenario.onActivity { activity ->
@@ -63,7 +63,8 @@ class MonarcaCatalogViewerOnDeviceTest {
                         val screen = IntArray(2)
                         web.getLocationOnScreen(screen)
                         result = Viewer(web.title, Rect(screen[0], screen[1], screen[0] + web.width,
-                            screen[1] + web.height), root !== activity.window.decorView, web.isHardwareAccelerated)
+                            screen[1] + web.height), root !== activity.window.decorView, web.isHardwareAccelerated,
+                            web.contentDescription == "Demostración 3D lista")
                         break
                     }
                 }
@@ -73,13 +74,13 @@ class MonarcaCatalogViewerOnDeviceTest {
             var latest: Viewer?
             do {
                 latest = readViewer()
-                if (latest?.title == MonarcaDemoAssets.READY_TITLE) break
+                if (latest?.title == MonarcaDemoAssets.READY_TITLE && latest.frameReady) break
                 SystemClock.sleep(120)
             } while (SystemClock.elapsedRealtime() < expiry)
             val current = checkNotNull(latest) { "No WebView found in real Ver dialog" }
             Log.i("MonarcaDemo3d", "Catalog Ver: provider=${WebView.getCurrentWebViewPackage()?.versionName} viewer=$current")
             assertTrue("Wrong window: $current", current.isDialog)
-            assertTrue("Dialog WebView is not ready: $current", current.title == MonarcaDemoAssets.READY_TITLE)
+            assertTrue("Dialog WebView is not ready: $current", current.title == MonarcaDemoAssets.READY_TITLE && current.frameReady)
             assertTrue("Dialog WebView is not hardware accelerated: $current", current.hardware)
 
             val b = current.bounds

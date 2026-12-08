@@ -11,12 +11,17 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import org.json.JSONObject
@@ -674,6 +679,7 @@ private fun blockedDemoResponse(status: Int): WebResourceResponse = WebResourceR
 
 private class LocalDemoView(context: Context) : WebView(context) {
     var ready = false
+    var visualStatePending = false
     var reset: Int? = null
     private var lastControls: String? = null
 
@@ -693,20 +699,22 @@ internal fun MonarcaDemo3d(
 ) = key(entry) {
     val state = remember { mutableStateOf(0) }
     val latestCompletion = androidx.compose.runtime.rememberUpdatedState(onCompletion)
+    val latestUnavailable = androidx.compose.runtime.rememberUpdatedState(onUnavailable)
     LaunchedEffect(entry) {
         delay(15_000)
         if (state.value == 0) {
             Log.w(MonarcaDemoAssets.VIEW_TAG, "viewer timed out: ${entry.file}")
             state.value = -1
-            onUnavailable()
+            latestUnavailable.value()
         }
     }
+    Box(modifier) {
     AndroidView(
-        modifier = modifier,
+        modifier = Modifier.matchParentSize(),
         factory = { context ->
             LocalDemoView(context).apply {
                 tag = MonarcaDemoAssets.VIEW_TAG
-                Log.i(MonarcaDemoAssets.VIEW_TAG, "loading ${entry.file}")
+                Log.i(MonarcaDemoAssets.VIEW_TAG, "loading ${entry.file}; provider=${WebView.getCurrentWebViewPackage()?.versionName}")
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 isFocusable = false
                 settings.apply {
@@ -746,14 +754,14 @@ internal fun MonarcaDemo3d(
                         if (request.isForMainFrame && state.value == 0) {
                             Log.w(MonarcaDemoAssets.VIEW_TAG, "page load error: ${error.errorCode}")
                             state.value = -1
-                            onUnavailable()
+                            latestUnavailable.value()
                         }
                     }
 
                     override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
                         Log.w(MonarcaDemoAssets.VIEW_TAG, "renderer exited; crashed=${detail.didCrash()}")
                         state.value = -1
-                        onUnavailable()
+                        latestUnavailable.value()
                         return true
                     }
                 }
@@ -774,17 +782,29 @@ internal fun MonarcaDemo3d(
                                 if (state.value == 1) latestCompletion.value?.invoke(true)
                             }
                             MonarcaDemoAssets.READY_TITLE -> {
-                                latestCompletion.value?.invoke(false)
-                                if (state.value == 1) return
-                                Log.i(MonarcaDemoAssets.VIEW_TAG, "rendered ${entry.file}")
-                                view.contentDescription = "Demostración 3D lista"
-                                ready = true
-                                state.value = 1
+                                if (state.value == 1) {
+                                    latestCompletion.value?.invoke(false)
+                                    return
+                                }
+                                if (visualStatePending) return
+                                visualStatePending = true
+                                // JavaScript's title arrives before the Android compositor's frame.
+                                view.postVisualStateCallback(1L, object : WebView.VisualStateCallback() {
+                                    override fun onComplete(requestId: Long) {
+                                        if (state.value != 0 || !view.isAttachedToWindow) return
+                                        Log.i(MonarcaDemoAssets.VIEW_TAG,
+                                            "rendered ${entry.file}; ${view.width}x${view.height}; hardware=${view.isHardwareAccelerated}")
+                                        ready = true
+                                        view.contentDescription = "Demostración 3D lista"
+                                        state.value = 1
+                                        latestCompletion.value?.invoke(view.title == "monarca-ended")
+                                    }
+                                })
                             }
                             "monarca-error" -> {
                                 Log.w(MonarcaDemoAssets.VIEW_TAG, "viewer reported an error: ${entry.file}")
                                 state.value = -1
-                                onUnavailable()
+                                latestUnavailable.value()
                             }
                         }
                     }
@@ -802,4 +822,10 @@ internal fun MonarcaDemo3d(
             if (state.value == 1) view.pushControls(playing, mirror, reset)
         }
     )
+        if (state.value == 0) {
+            Surface(Modifier.align(Alignment.Center), color = LocalHunter.current.panel) {
+                HText("Cargando demostración 3D…", Modifier.padding(horizontal = 14.dp, vertical = 9.dp), size = 13)
+            }
+        }
+    }
 }
