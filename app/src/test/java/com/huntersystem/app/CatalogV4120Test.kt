@@ -9,7 +9,7 @@ class CatalogV4120Test {
 
     @Test fun allCsvRowsRemainReadableEvenWhenLightCardioLeavesTheActiveLibrary() {
         val current = catalog.originalExercises.filter { it.raw.s("catalogSource")=="V41.20" }
-        assertFalse(catalog.exercises.any { it.id=="walk" || it.id=="jog_easy" })
+        assertFalse(catalog.activeExercises.any { it.id=="walk" || it.id=="jog_easy" })
         assertNotNull(catalog.originalExercise("walk"))
         assertEquals(1214, current.size)
         assertEquals(1214, current.map { it.id }.toSet().size)

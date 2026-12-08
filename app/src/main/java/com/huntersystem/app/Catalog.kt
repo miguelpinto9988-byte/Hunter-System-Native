@@ -74,9 +74,10 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null){
  private val classifications=originalExercises.mapNotNull{exercise->
   ExerciseTaxonomy.classify(exercise){originalById[it]}?.let{exercise.id to it}
  }.toMap()
- // Búsqueda pública y alta manual solo exponen el catálogo activo.
- val exercises=originalExercises.filter(CardioProgression::visible)
- internal val automaticExercises=exercises.filter { exercise ->
+ val exercises=originalExercises
+ // El catálogo público y las altas filtran; el inventario conserva la reproducción histórica.
+ internal val activeExercises=exercises.filter(CardioProgression::visible)
+ internal val automaticExercises=activeExercises.filter { exercise ->
   val category=classifications[exercise.id]?.category
   category!=null && !blockedNewSelection(exercise) && !exercise.raw.b("requiresSupervision") &&
    !exercise.validationBlocked && (category==Category.MOBILITY || exercise.isMainTraining(category))
@@ -97,7 +98,7 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null){
  val editorial=JSONObject(text("editorial.json"));val design=JSONObject(text("design.json"));val defaultState=JSONObject(text("default-state.json"));val profileForm=JSONArray(text("profile-form.json"))
  internal fun equipmentLabel(key:String)=catalogEquipmentLabels[key] ?: materials.s(key,key)
  internal val originalEquipmentOptions by lazy {
-  exercises.flatMap{it.equipmentKeys}.distinct()
+  activeExercises.flatMap{it.equipmentKeys}.distinct()
    .map{it to equipmentLabel(it)}.sortedBy{normalize(it.second)}
  }
  init {

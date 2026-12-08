@@ -176,7 +176,7 @@ fun ExercisesScreen(ui: NativeUi) {
     var restricted by remember { mutableStateOf(false) }
     val levels = listOf("Inicial", "Intermedio", "Avanzado")
     val families = remember(focus, category, store.catalog) {
-        store.catalog.exercises.mapNotNull { exercise ->
+        store.catalog.activeExercises.mapNotNull { exercise ->
             store.catalog.classification(exercise.id)?.takeIf { focus.includes(exercise, it.category) }
         }
             .filter { category.isBlank() || it.category.code == category }
@@ -188,7 +188,7 @@ fun ExercisesScreen(ui: NativeUi) {
         restricted, store.revision.intValue) {
         val term = normalize(query)
         val profile = if (restricted && store.profile != null) store.adjusted() else null
-        store.catalog.exercises.filter { exercise ->
+        store.catalog.activeExercises.filter { exercise ->
             val classification = store.catalog.classification(exercise.id)
             focus.includes(exercise, classification?.category) &&
                 store.catalog.matchesExercise(exercise,term) &&
@@ -212,7 +212,7 @@ fun ExercisesScreen(ui: NativeUi) {
         item {
             Eyebrow("MONARCA ECLIPSE · V41.20")
             Heading("Catálogo de ejercicios")
-            HText("${store.catalog.exercises.size} fichas", size = 14, color = LocalHunter.current.muted)
+            HText("${store.catalog.activeExercises.size} fichas", size = 14, color = LocalHunter.current.muted)
         }
         item {
             HInput(query, { query = it }, "Buscar ejercicio")
