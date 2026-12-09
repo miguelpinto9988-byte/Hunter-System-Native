@@ -63,7 +63,7 @@ class MissionGlobalSurveyOnDeviceTest {
                         }
                         val dump = java.io.ByteArrayOutputStream()
                         device.dumpWindowHierarchy(dump)
-                        error("No se encontró: $text; $details; ${dump.toString(\"UTF-8\").take(16000)}")
+                        error("No se encontró: $text; $details; ${dump.toString(Charsets.UTF_8.name()).take(16000)}")
                     }
                     checkNotNull(found)
                 }
