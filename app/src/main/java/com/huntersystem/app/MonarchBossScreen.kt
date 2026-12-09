@@ -236,6 +236,8 @@ internal fun MonarchBossExercise(ui:NativeUi,data:JSONObject) {
     val validSeconds=!timedCardio||secondsPart in 0..59
     val units=if(timedCardio)(amount.toIntOrNull()?:0)*60+secondsPart else amount.toIntOrNull()?:0
     val unitLabel=target.unitLabel
+    val todayInRun=run?.day(now)?:1
+    val maxAmount=target.maxRecord(todayInRun)
 
     Eyebrow("MISIÓN MONARCA · ${run?.offer?.boss?.title ?: "VISTA PREVIA"}")
     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -262,6 +264,9 @@ internal fun MonarchBossExercise(ui:NativeUi,data:JSONObject) {
             else "${goal.format(goal.count)} / ${goal.format(goal.target)} acumulados"
         } else if(goal==null) "Meta del desafío: ${target.target} $unitLabel"
             else "${goal.count} / ${goal.target} $unitLabel acumulad${if(target.shortUnit=="s") "os" else "as"}",size=17,bold=true)
+        if(timedCardio&&goal!=null){
+            HText("Hoy registraste: ${goal.format(goal.cardioByDay[todayInRun]?:0)}",size=14)
+        }
         if(exercise.sides)HText("Registra el total realizado entre ambos lados.",size=13)
         when {
             canRecord && goal!=null -> {
@@ -282,11 +287,13 @@ internal fun MonarchBossExercise(ui:NativeUi,data:JSONObject) {
                 }
                 when {
                     !validSeconds -> HNotice("Escribe de 0 a 59 en segundos.")
+                    timedCardio&&units>maxAmount -> HNotice("Revisa el tiempo total registrado hoy.")
+                    timedCardio&&units>remaining -> HNotice("Guardaremos ${goal.format(units)}. Solo ${goal.format(remaining)} cuentan para completar la meta.")
                     units<=remaining -> HText("Total al guardar: ${goal.format(goal.count+units)} / ${goal.format(goal.target)}",size=14)
                     else -> HNotice("Quedan ${goal.format(remaining)} para esta meta.")
                 }
                 HButton(if(timedCardio)"Guardar tiempo" else "Guardar $unitLabel",Modifier.fillMaxWidth(),
-                    primary=true,enabled=validSeconds&&units in 1..remaining){
+                    primary=true,enabled=validSeconds&&units in 1..maxAmount){
                     ui.attempt {
                         repository.record(start,exercise.id,units,goal.count)
                         val updated=repository.current()
