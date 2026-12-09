@@ -82,6 +82,19 @@ class MonarchBossChallengeTest {
         }
     }
 
+    @Test fun recordsTheFullCardioBlockButDoesNotAwardProgressOverTheGoal(){
+        val goal=BossExerciseGoal("jog",45*60,unit=VolumeUnit.SECONDS,accumulatedCardio=true)
+        val afterDayOne=goal.recordAmount(1,32*60+30)
+        val completed=afterDayOne.recordAmount(2,13*60)
+        assertEquals(45*60,completed.count)
+        assertEquals(mapOf(1 to 1950,2 to 780),completed.cardioByDay)
+        assertEquals("13 min",completed.format(completed.cardioByDay.getValue(2)))
+        val interval=BossExerciseGoal("fastfeet",90,count=80,unit=VolumeUnit.SECONDS)
+        assertThrows(IllegalArgumentException::class.java){interval.recordAmount(2,11)}
+        assertEquals(90,interval.recordAmount(2,10).count)
+        assertTrue(interval.recordAmount(2,10).cardioByDay.isEmpty())
+    }
+
     @Test fun accumulateAcrossDaysWithoutChangingNormalMissionsAndKeepProgressAfterReload(){
         val snapshot=store.logs.toString()
         val repository=MonarchBossChallenges(store)
