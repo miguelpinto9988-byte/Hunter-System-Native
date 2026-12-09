@@ -604,14 +604,18 @@ class MonarchProgressRepository(
     }
 
     fun canRunOptionalRoutine(day: LocalDate, routine: JSONObject): Boolean {
-        if (day != LocalDate.now() || !routine.s("id").startsWith("monarca-routine-")) return false
+        if (day != LocalDate.now() || routine.s("id").isBlank()) return false
         val profile = MonarchProfileAdapter.from(store) ?: return false
-        if (profile.category(day) == null) return false
-        val category = CategoryMapper.normalize(routine.s("focus3845")) ?: return false
+        val routineItems = routine.a("items").objects()
+        val category = CategoryMapper.normalize(routine.s("focus3845"))
+            ?: CategoryMapper.normalize(routine.s("category"))
+            ?: routineItems.mapNotNull { activity(it.s("id"))?.category }.distinct().singleOrNull()
+            ?: return false
         val adaptation = CategoryEffortPolicy.decide(efforts(), day, category, interruptions())
-        val selectedLevel = RoutineLevel.values().getOrNull(routine.i("level", -1)) ?: return false
+        val selectedLevel = RoutineLevel.values().getOrNull(routine.i("level", profile.experience.ordinal)) ?: return false
+        val rankLevel=RankXp.trainingLevel(profile.experience.ordinal,RankXp.rankIndex(store.hunterXp()))
         val limit = minOf(selectedLevel.maxTechnical,
-            if (profile.experience == Experience.BEGINNER) 2 else 3,
+            if (rankLevel == 0) 2 else 3,
             if (adaptation == Adaptation.RECOVER_ONE) 1 else if (adaptation == Adaptation.REDUCE_TWO) 2 else 3)
         val items = routine.a("items").objects()
         val adjusted = store.adjusted()
@@ -635,10 +639,34 @@ class MonarchProgressRepository(
         }
     }
 
-    fun declareOptionalRoutine(day: LocalDate, routine: JSONObject, explicitlyCompleted: Boolean): Int {
-        if (!explicitlyCompleted) return 0
-        require(canRunOptionalRoutine(day, routine)) { "La rutina ya no es compatible o la fecha es de descanso" }
-        return saveRoutineParticipation(day, routine.s("id"))
+    fun declareOptionalRoutine(
+        day: LocalDate, routine: JSONObject, explicitlyCompleted: Boolean, completedPrimaryCount: Int? = null
+    ): Int = synchronized(store) {
+        if (!explicitlyCompleted) return@synchronized 0
+        require(canRunOptionalRoutine(day, routine)) { "La rutina ya no es compatible con el perfil o la recuperación actual" }
+        val eligible = routine.a("items").objects().count(::isRankXpPrimary)
+        val count = (completedPrimaryCount ?: eligible).coerceIn(0, eligible)
+        if (count == 0) return@synchronized 0
+        val id = routine.s("id")
+        if (root().o("routineCompletions").s(day.toString())==id ||
+            store.state.o("hunterXpV1").o("legacyRoutineCompletions").s(day.toString())==id) return@synchronized 0
+        val oldXp = store.state.optJSONObject("hunterXpV1")
+        val oldPlanning = store.state.optJSONObject("monarcaPlanningV2")
+        val xp = store.awardHunterXp("optional:$day:$id", routine.i("level"), count)
+        if (xp == 0) return@synchronized 0
+        try {
+            val r = root().copyJson()
+            val days = (r.a("routineDays").strings() + day.toString()).distinct().sorted()
+            r.put("routineDays", arr(days))
+            r.put("routineCompletions", r.o("routineCompletions").put(day.toString(), id))
+            write(r)
+        } catch (e: Exception) {
+            store.restoreHunterXp(oldXp)
+            if (oldPlanning == null) store.state.remove("monarcaPlanningV2")
+            else store.state.put("monarcaPlanningV2", oldPlanning)
+            throw e
+        }
+        xp
     }
 
     private fun saveRoutineParticipation(day: LocalDate, routineId: String): Int = synchronized(store) {
@@ -753,10 +781,27 @@ class MonarchProgressRepository(
         }
         val key = day.toString() + "|" + variantId
         if (key in monarchCompleted(cycleId)) return@synchronized false
-        val r = root()
+        val oldPlanning=store.state.optJSONObject("monarcaPlanningV2")
+        val oldXp=store.state.optJSONObject("hunterXpV1")
+        val r = root().copyJson()
+        val prior = monarchCompleted(cycleId).toSet()
+        val plannedToday = plan.days.firstOrNull{it.date==day}?.ids.orEmpty().distinct()
+        val nowCompleted=prior+key
         r.put("monarchCompletion", arr(r.a("monarchCompletion").objects() +
             obj("cycle" to cycleId, "date" to day.toString(), "id" to variantId)))
-        write(r)
+        try {
+            if(plannedToday.isNotEmpty() && plannedToday.all{"$day|$it" in nowCompleted}){
+                val levels=plannedToday.mapNotNull{activity(it)?.technicalLevel?.minus(1)}
+                val difficulty=if(levels.isEmpty())0 else (levels.average()+0.5).toInt()
+                store.awardHunterXp("monarch:$cycleId:$day",difficulty,plannedToday.size)
+            }
+            write(r)
+        } catch(e:Exception){
+            store.restoreHunterXp(oldXp)
+            if(oldPlanning==null)store.state.remove("monarcaPlanningV2")
+            else store.state.put("monarcaPlanningV2",oldPlanning)
+            throw e
+        }
         true
     }
 }

@@ -55,10 +55,10 @@ fun MonarchDashboardHero(ui: NativeUi, stats: JSONObject) {
     val c = LocalHunter.current
     val store = ui.store
     val profile = store.profile ?: JSONObject()
-    val level = stats.i("level", 1).coerceAtLeast(1)
     val xp = stats.i("xp").coerceAtLeast(0)
-    val xpInLevel = xp % 300
-    val rank = rankKey(level)
+    val current = RankXp.currentThreshold(xp)
+    val next = RankXp.nextThreshold(xp)
+    val rank = RankXp.rank(xp)
     val appearance = store.state.o("appearance33")
     val selectedScene = appearance.s("scene","auto")
     val name = profile.s("name", "Cazador").ifBlank { "Cazador" }.take(36)
@@ -69,11 +69,11 @@ fun MonarchDashboardHero(ui: NativeUi, stats: JSONObject) {
             Column(Modifier.fillMaxWidth(.58f),verticalArrangement=Arrangement.spacedBy(5.dp)){
                 Eyebrow("SISTEMA MONARCA")
                 Heading("Tu evolución",size=23)
-                HText("$name · Nivel $level",size=14,color=c.muted)
+                HText(name,size=14,color=c.muted)
                 HText("Rango $rank",size=14,color=c.muted)
                 HText("$xp XP acumulada",size=14,bold=true)
-                HProgress(xpInLevel/300f)
-                HText("$xpInLevel / 300 XP hacia el siguiente nivel",size=13,color=c.muted)
+                HProgress(if(next==0)1f else (xp-current).toFloat()/(next-current))
+                HText(if(next==0)"Rango máximo" else "$xp / $next XP para rango ${RankXp.rank(next)}",size=13,color=c.muted)
             }
         }
     }

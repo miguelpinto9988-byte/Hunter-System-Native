@@ -4,9 +4,11 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.huntersystem.app.planning.TrainingHistory
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -78,8 +81,10 @@ private fun routineMinutes(s:NativeStore,r:JSONObject,p:JSONObject)=
 /** Panel principal de bibliotecas y material de referencia. */
 @Composable fun MonarchRoutinesScreen(ui:NativeUi){
     val s=ui.store
+    val libraryState = rememberSaveableStateHolder()
     if(ui.library.isNotBlank()){
-        MonarchRoutinesLibrary(ui,ui.library)
+        val mode=ui.library
+        libraryState.SaveableStateProvider("biblioteca-$mode") { MonarchRoutinesLibrary(ui,mode) }
         return
     }
     val normal=s.catalog.trainingRoutines.count{!it.b("gymOnly23")}
@@ -144,6 +149,7 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
     val s=ui.store
     val c=LocalHunter.current
     val revision=s.revision.intValue
+    var tab by rememberSaveable(mode){mutableStateOf("generate")}
     var n by rememberSaveable(mode){mutableIntStateOf(level(s.profile?:JSONObject()))}
     var category by rememberSaveable(mode){mutableStateOf("")}
     var duration by rememberSaveable(mode){mutableStateOf("")}
@@ -151,10 +157,16 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
     var impact by rememberSaveable(mode){mutableStateOf("all")}
     var query by rememberSaveable(mode){mutableStateOf("")}
     var safeOnly by rememberSaveable(mode){mutableStateOf(false)}
+    var moreFilters by rememberSaveable(mode){mutableStateOf(false)}
+    val generationBusy=remember(mode){mutableStateOf(false)}
+    val generationInfo=rememberSaveable(mode){mutableStateOf("")}
+    val generationScope=rememberCoroutineScope()
+    val generatedScroll=rememberLazyListState()
+    val searchScroll=rememberLazyListState()
     val p=remember(revision){s.adjusted()}
     val generated=ui.generated[mode]
-    val base=remember(generated,revision,mode){
-        generated ?: (s.catalog.trainingRoutines+s.state.a("customRoutines").objects())
+    val base=remember(revision,mode){
+        (s.catalog.trainingRoutines+s.state.a("customRoutines").objects())
             .filter{it.b("gymOnly23")== (mode=="gym") &&
                 it.a("items").objects().all { item -> s.catalog.classification(item.s("id")) != null }}
     }
@@ -168,77 +180,69 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
             (!safeOnly||routineReasons(s,r,p).isEmpty())
         }
     }
-    LazyColumn(Modifier.fillMaxSize().testTag("routineLibrary").padding(horizontal=18.dp),
-        verticalArrangement=Arrangement.spacedBy(15.dp),
-        contentPadding=PaddingValues(top=18.dp,bottom=35.dp)){
-        item{Header(ui)}
-        item{
+    Column(Modifier.fillMaxSize()){
+        Header(ui)
+        Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=6.dp),
+            verticalArrangement=Arrangement.spacedBy(6.dp)){
             HButton("‹ VOLVER AL CENTRO",Modifier.fillMaxWidth()){ui.library=""}
-            Spacer(Modifier.height(14.dp))
-            Eyebrow(if(mode=="gym")"MONARCA / GIMNASIO" else "MONARCA / BIBLIOTECA")
-            Heading(if(mode=="gym")"Centro de gimnasio" else "Biblioteca de rutinas",size=34)
-            HText("Rutinas consultables sin internet. El motor comprueba tu perfil antes de asignarlas.",
-                size=15,color=c.muted)
+            Heading(if(mode=="gym")"Centro de gimnasio" else "Biblioteca de rutinas",size=30)
+            Chips(listOf("generate" to "Generar","search" to "Buscar"),tab){tab=it}
         }
-        item {
-            MonarchRoutineGenerator(ui, mode) { selected ->
-                n = selected
-                category = ""
-                duration = ""
-                equipment = "all"
-                impact = "all"
-                query = ""
-                safeOnly = false
-            }
-        }
-        item{
-            HPanel(padding=16){
-                Eyebrow("FILTROS DE RUTINAS")
-                Heading("Encuentra tu sesión",size=26)
-                HInput(query,{query=it},"Buscar por nombre")
-                Eyebrow("NIVEL DE ENTRENAMIENTO")
-                Chips(routineLevels,n.toString()){n=it.toInt()}
-                Eyebrow("CATEGORÍA")
-                Chips(routineCategories,category){category=it}
-                Eyebrow("DURACIÓN ESTIMADA")
-                Chips(routineDurations,duration){duration=it}
-                Eyebrow("EQUIPO DE LA SECUENCIA")
-                Chips(routineEquipment,equipment){equipment=it}
-                Eyebrow("IMPACTO Y POTENCIA")
-                Chips(routineImpact,impact){impact=it}
-                HCheck("Mostrar solo rutinas compatibles con mi perfil",
-                    safeOnly){safeOnly=!safeOnly}
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-                    HText("${list.size} rutinas encontradas",size=16,
-                        color=c.accent,bold=true)
-                    HText(if(generated==null)"Biblioteca original" else "Generación nueva",
-                        size=12,color=c.muted)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("routineLibrary").padding(horizontal=18.dp),
+            state=if(tab=="generate")generatedScroll else searchScroll,
+            verticalArrangement=Arrangement.spacedBy(15.dp),
+            contentPadding=PaddingValues(top=8.dp,bottom=35.dp)){
+            if(tab=="generate"){
+                item(key="generator"){
+                    MonarchRoutineGenerator(ui,mode,generationScope,generationBusy,generationInfo)
                 }
-                if(category.isNotBlank()||duration.isNotBlank()||equipment!="all"||
-                    impact!="all"||query.isNotBlank()||safeOnly){
-                    HButton("LIMPIAR FILTROS",Modifier.fillMaxWidth()){
-                        category="";duration="";equipment="all";impact="all";query="";safeOnly=false
+                if(generated!=null){
+                    items(generated,key={ "generated-${it.s("id")}" }){r->
+                        MonarchRoutineCard(ui,r,p)
                     }
                 }
+            }else{
+                item(key="search-filters"){
+                    HPanel(padding=16){
+                        Heading("Encuentra tu sesión",size=26)
+                        HInput(query,{query=it},"Buscar por nombre")
+                        Eyebrow("NIVEL DE ENTRENAMIENTO")
+                        Chips(routineLevels,n.toString()){n=it.toInt()}
+                        HSelect("Categoría",category,routineCategories){category=it}
+                        HSelect("Duración estimada",duration,routineDurations){duration=it}
+                        HButton(if(moreFilters)"Ocultar más filtros" else "Más filtros",Modifier.fillMaxWidth()){
+                            moreFilters=!moreFilters
+                        }
+                        if(moreFilters){
+                            HSelect("Equipo de la secuencia",equipment,routineEquipment){equipment=it}
+                            HSelect("Impacto y potencia",impact,routineImpact){impact=it}
+                            HCheck("Mostrar solo rutinas compatibles con mi perfil",safeOnly){safeOnly=!safeOnly}
+                        }
+                        HText("${list.size} rutinas encontradas",size=16,color=c.accent,bold=true)
+                        if(category.isNotBlank()||duration.isNotBlank()||equipment!="all"||
+                            impact!="all"||query.isNotBlank()||safeOnly||
+                            n!=level(s.profile?:JSONObject())){
+                            HButton("LIMPIAR FILTROS",Modifier.fillMaxWidth()){
+                                n=level(s.profile?:JSONObject())
+                                category="";duration="";equipment="all";impact="all";query="";safeOnly=false
+                            }
+                        }
+                    }
+                }
+                if(list.isEmpty())item(key="search-empty"){
+                    HNotice("No hay resultados con los filtros seleccionados. Prueba otra duración, equipamiento o nivel.")
+                }
+                items(list,key={ "library-${it.s("id")}" }){r->
+                    MonarchRoutineCard(ui,r,p)
+                }
             }
-        }
-        if(generated!=null)item {
-            HButton("RESTAURAR BIBLIOTECA ORIGINAL",Modifier.fillMaxWidth()){
-                ui.generated.remove(mode)
-            }
-        }
-        if(list.isEmpty())item {
-            HNotice("No hay resultados con los filtros seleccionados. Prueba otra duración, equipamiento o nivel. Si tienes lesiones o limitaciones, revisa las indicaciones de Perfil.")
-        }
-        items(list,key={it.s("id")}){r->
-            MonarchRoutineCard(ui,r,p)
         }
     }
 }
 @Composable
-fun MonarchRoutineGenerator(ui:NativeUi,mode:String,onGenerated:(Int)->Unit){
+private fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScope,
+    busyState:MutableState<Boolean>,infoState:MutableState<String>){
     val s=ui.store
-    val scope=rememberCoroutineScope()
     val c=LocalHunter.current
     var selected by rememberSaveable(mode){mutableStateOf("")}
     var duration by rememberSaveable(mode){mutableStateOf((s.profile?.i("minutes",30)?.takeIf { it in listOf(10,15,20,30,45,60) }?:30).toString())}
@@ -248,63 +252,49 @@ fun MonarchRoutineGenerator(ui:NativeUi,mode:String,onGenerated:(Int)->Unit){
     var noImpact by rememberSaveable(mode){mutableStateOf(false)}
     var noGear by rememberSaveable(mode){mutableStateOf(false)}
     var cardioFormat by rememberSaveable(mode){mutableStateOf("")}
-    var busy by remember{mutableStateOf(false)}
-    var info by remember(mode){mutableStateOf("")}
+    var extras by rememberSaveable(mode){mutableStateOf(false)}
+    var busy by busyState
+    var info by infoState
     HPanel(padding=17){
         Eyebrow("GENERADOR MONARCA  /  100 % LOCAL")
         Heading("Genera una rutina",size=29)
         HText("Elige una categoría, el tiempo disponible y el nivel técnico.",
             size=15,color=c.muted)
-        Eyebrow("01  ·  GRUPOS DE TRABAJO")
-        groupLabels.entries.toList().chunked(2).forEach { pair->
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                pair.forEach {entry->
-                    val tint=routineGroupColors[entry.key]?:c.accent
-                    val active=entry.key == selected
-                    val shape=RoundedCornerShape(12.dp)
-                    Box(Modifier.weight(1f).defaultMinSize(minHeight=58.dp)
-                        .clip(shape)
-                        .background(if(active)tint.copy(alpha=.19f) else c.input)
-                        .monarchPressable(shape,active=active,role=Role.RadioButton){
-                            selected=entry.key
-                        }
-                        .semantics{contentDescription="${entry.value}, ${if(active)"seleccionado" else "sin seleccionar"}"}
-                        .padding(horizontal=9.dp,vertical=9.dp),
-                        contentAlignment=Alignment.CenterStart){
-                        HText((if(active)"✓  " else "◇  ")+entry.value,
-                            size=14,color=if(active)tint else c.text,bold=active)
-                    }
+        HSelect("Grupo de trabajo",selected,listOf("" to "Elige un grupo")+groupLabels.toList()){
+            selected=it
+        }
+        HSelect("Tiempo disponible",duration,listOf(10,15,20,30,45,60).map{it.toString() to "$it min"}){
+            duration=it
+        }
+        HSelect("Nivel técnico",level,routineLevels){level=it}
+        HButton(if(extras)"Ocultar ajustes extra" else "Ajustes extra",Modifier.fillMaxWidth()){
+            extras=!extras
+        }
+        if(extras){
+            if(selected!="cardio" || cardioFormat.isBlank()){
+                HSelect("Cantidad de ejercicios",exerciseCount,
+                    (1..7).map{it.toString() to if(it==1)"1 ejercicio" else "$it ejercicios"}){
+                    exerciseCount=it
                 }
-                if(pair.size==1)Spacer(Modifier.weight(1f))
+                HText("Solo ejercicios principales; no incluye los complementos.",size=14,color=c.muted)
             }
-        }
-        Eyebrow("02  ·  TIEMPO OBJETIVO")
-        Chips(listOf(10,15,20,30,45,60).map { it.toString() to "$it min" },duration){duration=it}
-        if(selected!="cardio" || cardioFormat.isBlank()){
-            Eyebrow("CANTIDAD DE EJERCICIOS")
-            (1..7).chunked(3).forEach { group ->
-                Chips(group.map{it.toString() to if(it==1) "1 ejercicio" else "$it ejercicios"},exerciseCount){exerciseCount=it}
+            if(selected=="cardio"){
+                val formats=listOf("" to "General","intervals" to "Por intervalos")
+                HSelect("Formato de cardio",cardioFormat,
+                    if(mode=="offline") formats+("continuous" to "Carrera continua") else formats){
+                    cardioFormat=it
+                }
+                if(cardioFormat=="intervals")HText("Alterna esfuerzo y recuperación. Elige un ritmo que puedas repetir.",
+                    size=14,color=c.muted)
+                if(cardioFormat=="continuous")HText("Mantén un ritmo conversacional después del calentamiento.",
+                    size=14,color=c.muted)
             }
-            HText("Solo ejercicios principales; no incluye los complementos.",size=14,color=c.muted)
-        }
-        Eyebrow("03  ·  NIVEL TÉCNICO")
-        Chips(routineLevels,level){level=it}
-        Eyebrow("04  ·  CONTROL DEL EQUIPAMIENTO E IMPACTO")
-        if (selected=="cardio") {
-            val formats = listOf("" to "General", "intervals" to "Por intervalos")
-            Chips(if (mode=="offline") formats + ("continuous" to "Carrera continua") else formats,
-                cardioFormat){cardioFormat=it}
-            if (cardioFormat=="intervals") HText("Alterna esfuerzo y recuperación. Elige un ritmo que puedas repetir.",
-                size=14,color=c.muted)
-            if (cardioFormat=="continuous") HText("Mantén un ritmo conversacional después del calentamiento.",
-                size=14,color=c.muted)
-        }
-        HCheck("Limitar a ejercicios sin saltos ni potencia",noImpact){noImpact=!noImpact}
-        if(mode=="offline"){
-            HCheck("Generar únicamente ejercicios sin equipamiento",noGear){noGear=!noGear}
-        } else {
-            HText("Modo gimnasio: solo usa el material declarado en Perfil.",
-                size=14,color=c.muted)
+            HCheck("Limitar a ejercicios sin saltos ni potencia",noImpact){noImpact=!noImpact}
+            if(mode=="offline"){
+                HCheck("Generar únicamente ejercicios sin equipamiento",noGear){noGear=!noGear}
+            }else{
+                HText("Modo gimnasio: solo usa el material declarado en Perfil.",size=14,color=c.muted)
+            }
         }
         HButton(if(busy)"GENERANDO…" else "✦  GENERAR RUTINAS COMPATIBLES",
             Modifier.fillMaxWidth(),primary=true,enabled=!busy) {
@@ -347,13 +337,14 @@ fun MonarchRoutineGenerator(ui:NativeUi,mode:String,onGenerated:(Int)->Unit){
                                 else "No hay una combinación compatible con $requestedCount ejercicios principales en $requestedMinutes min. Ajusta el tiempo o revisa los filtros."
                             }else{
                                 ui.generated[mode]=result
-                                onGenerated(requestedLevel)
                                 val actual=result.first().a("items").length()
                                 info=if(!intervals&&!continuous&&actual<requestedCount)
                                     "Por recuperación se incluyeron $actual de $requestedCount ejercicios principales."
                                 else if(intervals||continuous) "${result.size} rutinas generadas."
                                 else "${result.size} rutinas generadas con $actual ejercicios principales."
                             }
+                        }catch(e:kotlinx.coroutines.CancellationException){
+                            throw e
                         }catch(e:Exception){
                             info=e.message?:"No fue posible generar la sesión."
                         }finally{busy=false}
@@ -362,9 +353,9 @@ fun MonarchRoutineGenerator(ui:NativeUi,mode:String,onGenerated:(Int)->Unit){
             }
         }
         if(info.isNotBlank())HNotice(info)
-        if(ui.generated[mode]!=null)HButton("REINICIAR GENERACIÓN",Modifier.fillMaxWidth()){
+        if(ui.generated[mode]!=null)HButton("REINICIAR GENERACIÓN",Modifier.fillMaxWidth(),enabled=!busy){
             ui.generated.remove(mode)
-            info="Biblioteca restaurada."
+            info=""
         }
         HText("La intensidad se adapta al nivel, historial y restricciones del perfil. Esta función no modifica las misiones diarias.",
             size=13,color=c.muted)

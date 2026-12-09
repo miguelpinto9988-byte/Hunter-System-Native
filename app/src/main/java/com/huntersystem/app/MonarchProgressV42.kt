@@ -303,7 +303,7 @@ fun MonarchProgressScreen(ui:NativeUi){
                 Heading("Tu evolución",size=34)
                 HText("Datos reales de tus sesiones",size=14,color=c.muted)
             }
-            HText("RANGO ${rankKey(all.i("level",1))}",size=15,color=c.accent,bold=true)
+            HText("RANGO ${RankXp.rank(all.i("xp"))}",size=15,color=c.accent,bold=true)
         }
         HPanel(padding=16){
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
@@ -311,13 +311,13 @@ fun MonarchProgressScreen(ui:NativeUi){
                 Column(Modifier.weight(1f)){
                     Eyebrow("EXPERIENCIA ACUMULADA")
                     Heading("NIVEL ${all.i("level",1)}",size=31)
-                    HText("${all.i("xp")} XP · Rango ${rankKey(all.i("level",1))}",size=16,color=c.accent)
+                    HText("${all.i("xp")} XP · Rango ${RankXp.rank(all.i("xp"))}",size=16,color=c.accent)
                 }
                 Box(Modifier.size(58.dp).clip(CircleShape)
                     .background(c.accent.copy(alpha=.13f))
                     .monarchOutline(CircleShape,active=true),
                     contentAlignment=Alignment.Center){
-                    HText(rankKey(all.i("level",1)),size=28,color=c.accent,bold=true)
+                    HText(RankXp.rank(all.i("xp")),size=28,color=c.accent,bold=true)
                 }
             }
             HProgress((all.i("xp")%300)/300f)

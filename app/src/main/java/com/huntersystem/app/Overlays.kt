@@ -225,12 +225,52 @@ import kotlin.math.*
   ui.back()
  }}
 }
-@Composable fun RoutineDetail(ui:NativeUi,id:String){val s=ui.store;val r=ui.routine(id)?:return;Eyebrow(r.s("category"));Heading(r.s("name"),size=35);HText(r.s("description"),size=17,color=LocalHunter.current.muted);HText("≈ ${s.planner.minutes(r,s.adjusted())} min · ${r.a("items").length()} ejercicios",size=16);val phase=if(r.b("unifiedPlanning")) null else s.planner.phase(r.a("items").objects(),s.adjusted());if(phase!=null)HPanel(onClick={ui.open("exercise",obj("id" to phase.id))},padding=15){HText("Calentamiento progresivo · ${phase.name}",bold=true);HText("${s.planner.phaseSeconds(s.adjusted())} s",size=15)}
- for(x in r.a("items").objects()){val e=s.catalog.byId[x.s("id")]?:continue;HPanel(onClick={ui.open("exercise",obj("id" to e.id))},padding=16){Heading(e.name,size=26);HText("${x.i("sets")} × ${x.i("target")} ${if(x.s("unit",e.unit)=="sec")"segundos" else "repeticiones"}${if(e.sides)" por lado" else ""} · ${x.i("rest",s.planner.rest(s.adjusted()))} s descanso  ↗",size=16,color=LocalHunter.current.muted)}}
- if(phase!=null)HNotice("Cierre suave · ${phase.name} · ${s.planner.phaseSeconds(s.adjusted())} s")
- val reasons=r.a("items").objects().flatMap{x->s.catalog.byId[x.s("id")]?.let{s.rules.reasons(it,s.adjusted())}?:listOf("Ejercicio desconocido")}.distinct();if(reasons.isNotEmpty())HNotice("Revisa compatibilidad y equipo en Perfil:\n"+reasons.joinToString("\n"){"· $it"})
+@Composable fun RoutineDetail(ui:NativeUi,id:String) {
+ val s=ui.store
+ val r=ui.routine(id)?:return
+ val p=s.adjusted()
+ val day=LocalDate.now()
+ val rows=r.a("items").objects()
+ s.revision.intValue
+ val repository=remember(s){MonarchProgressRepository(s)}
+ val finished=OptionalRoutineExecution.finished(s,day,r)
+ val marks=OptionalRoutineExecution.selected(s,day,r)
+ val eligible=repository.canRunOptionalRoutine(day,r)
+ Eyebrow(r.s("category"))
+ Heading(r.s("name"),size=35)
+ HText(r.s("description"),size=17,color=LocalHunter.current.muted)
+ HText("≈ ${s.planner.minutes(r,p)} min · ${rows.size} ejercicios",size=16)
+ val phase=if(r.b("unifiedPlanning"))null else s.planner.phase(rows,p)
+ if(phase!=null)HPanel(onClick={ui.open("exercise",obj("id" to phase.id))},padding=15){
+  HText("Calentamiento progresivo · ${phase.name}",bold=true)
+  HText("${s.planner.phaseSeconds(p)} s",size=15)
+ }
+ rows.forEachIndexed { index,x ->
+  val e=s.catalog.byId[x.s("id")]?:return@forEachIndexed
+  HPanel(padding=16){
+   Heading(e.name,size=26)
+   HText("${x.i("sets")} × ${x.i("target")} ${if(x.s("unit",e.unit)=="sec")"segundos" else "repeticiones"}${if(e.sides)" por lado" else ""} · ${x.i("rest",s.planner.rest(p))} s descanso",
+       size=16,color=LocalHunter.current.muted)
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+       horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    Checkbox(checked=index in marks,enabled=eligible&&!finished&&!x.b("archived")&&x.s("progressStatus")!="SKIPPED",
+        modifier=Modifier.testTag("routine-exercise-done-$index").semantics { contentDescription="Realizado: ${e.name}" },
+        onCheckedChange={done->ui.attempt{OptionalRoutineExecution.mark(s,day,r,index,done)}})
+    HText("Realizado",size=15)
+    Spacer(Modifier.weight(1f))
+    HButton("Ver",Modifier.testTag("routine-exercise-view-$index")){ui.open("exercise",obj("id" to e.id))}
+   }
+  }
+ }
+ if(phase!=null)HNotice("Cierre suave · ${phase.name} · ${s.planner.phaseSeconds(p)} s")
+ val reasons=rows.flatMap{x->s.catalog.byId[x.s("id")]?.let{s.rules.reasons(it,p)}?:listOf("Ejercicio desconocido")}.distinct()
+ if(reasons.isNotEmpty())HNotice("Revisa compatibilidad y equipo en Perfil:\n"+reasons.joinToString("\n"){"· $it"})
  HButton("Ver sesión paso a paso",Modifier.fillMaxWidth()){ui.open("session",obj("routineId" to id))}
- if(!id.startsWith("monarca-routine-"))HButton("Usar esta rutina",Modifier.fillMaxWidth(),primary=true,enabled=reasons.isEmpty()){ui.open("assign",obj("id" to id))}
+ if(finished)HNotice("✓ Rutina y encuesta final registradas.")
+ else if(eligible && OptionalRoutineExecution.allPrimaryDone(s,day,r))
+  HButton("Finalizar rutina · encuesta",Modifier.fillMaxWidth(),primary=true){
+   ui.open("progress-survey",obj("scope" to "routine","date" to day.toString(),"routine" to r.copyJson(),"guidedExecution" to true))
+  }
 }
 @Composable fun AssignRoutine(ui:NativeUi,id:String){val r=ui.routine(id)?:return;var date by remember{mutableStateOf(today())};Heading("Usar esta rutina",size=35);HText(r.s("name"),bold=true);HText("Los ejercicios y cantidades mostrados se copiarán a la fecha elegida.",size=17,color=LocalHunter.current.muted);HSelect("Fecha",date,(0L..20L).map{val d=plus(today(),it);d to "$d${if(it==0L)" · Hoy" else ""}"}){date=it};for(x in r.a("items").objects())HText("${ui.store.catalog.byId[x.s("id")]?.name} · ${x.i("sets")} × ${x.i("target")}",size=16);HButton("Confirmar asignación",Modifier.fillMaxWidth(),primary=true){ui.attempt{ui.store.assign(r,date);ui.stack.clear();ui.go("plan");ui.message("Rutina asignada a $date")}}}
 @Composable fun ColumnScope.SessionPlayer(ui:NativeUi,data:JSONObject){
@@ -269,14 +309,15 @@ import kotlin.math.*
          runCatching{s.save()}.onFailure{android.util.Log.w("HunterGuide","No se pudo guardar el punto de reanudación",it)}
      }
  }
- if(preview && day.s("id").startsWith("monarca-routine-")){
-     val repository=remember(s){MonarchProgressRepository(s)}
-     val revision=s.revision.intValue
-     val localDate=java.time.LocalDate.now()
-     if(!remember(revision,localDate,day){repository.canRunOptionalRoutine(localDate,day)}){
-         GuidedSessionContent { HNotice("La guía requiere una fecha de actividad y un perfil compatible.") }
-         return
-     }
+ val localDate=LocalDate.now()
+ val repository=remember(s){MonarchProgressRepository(s)}
+ s.revision.intValue
+ val optionalEligible=preview && repository.canRunOptionalRoutine(localDate,day)
+ val optionalFinished=preview && OptionalRoutineExecution.finished(s,localDate,day)
+ val optionalMarks=if(preview)OptionalRoutineExecution.selected(s,localDate,day) else emptySet()
+ if(preview && !optionalEligible && !optionalFinished){
+     GuidedSessionContent { HNotice("La guía requiere una fecha de actividad y un perfil compatible.") }
+     return
  }
  val lifecycle=LocalLifecycleOwner.current.lifecycle
  val pauseAndSave by rememberUpdatedState(newValue={ running=false;persist() })
@@ -308,19 +349,21 @@ import kotlin.math.*
          HText(CompanionDialogue.message(s.profile,LocalVisualTier.current,DialogueContext(
              DialogueMoment.COMPLETED,group=GroupEvolution.sessionGroup(day,s.profile,s.catalog)?:"")),
              size=15,color=LocalHunter.current.muted)
-         HNotice("El registro se completa únicamente con las series o misiones que confirmes.")
-         if (preview && day.s("id").startsWith("monarca-routine-")) {
-             val repository = remember(s) { MonarchProgressRepository(s) }
-             val localDay = java.time.LocalDate.now()
-             if (repository.canRunOptionalRoutine(localDay, day)) {
-                 val surveyKey=ProgressSurvey.optionalKey(localDay,day.s("id"))
-                 if(ProgressSurvey.saved(s,surveyKey))
-                     HNotice("✓ Rutina y encuesta final registradas.")
-                 else HButton("FINALIZAR RUTINA · ENCUESTA", Modifier.fillMaxWidth(), primary = true) {
-                     ui.open("progress-survey",obj("scope" to "routine","date" to localDay.toString(),
-                         "routine" to day.copyJson()))
+         HNotice(if(preview)"Solo se guardan los ejercicios que confirmaste." else
+             "El registro se completa únicamente con las series o misiones que confirmes.")
+         if(preview){
+             if(optionalFinished) HNotice("✓ Rutina y encuesta final registradas.")
+             else if(optionalEligible && OptionalRoutineExecution.allPrimaryDone(s,localDate,day)){
+                 HButton("Finalizar rutina · encuesta",Modifier.fillMaxWidth(),primary=true){
+                     ui.open("progress-survey",obj("scope" to "routine","date" to localDate.toString(),
+                         "routine" to day.copyJson(),"guidedExecution" to true))
                  }
-             } else HNotice("La rutina queda disponible para consulta. Revisa el calendario y la compatibilidad del perfil.")
+             }else {
+                 HNotice("Quedan ejercicios principales sin confirmar. Siguiente no marca un ejercicio como realizado.")
+                 HButton("Volver al inicio de la guía",Modifier.fillMaxWidth()){
+                     index=0;remaining=steps.first().i("seconds");persist()
+                 }
+             }
          }
          if(!preview&&date==today()){
              if(s.logs.optJSONObject(date)?.b("complete")==true)HNotice("✓ Sesión ya completada.")
@@ -340,7 +383,9 @@ import kotlin.math.*
  s.revision.intValue
  val activeLog=s.logs.optJSONObject(date)
  val canRecord=!preview&&date==today()&&activeLog?.b("complete")!=true&&activeLog?.b("pain")!=true
- val itemIndex=step.i("itemIndex")
+ val itemIndex=step.i("itemIndex",-1)
+ val optionalCanRecord=optionalEligible&&!optionalFinished&&isExercise&&e!=null&&
+     day.a("items").optJSONObject(itemIndex)?.let{it.s("id")==e.id&&!it.b("archived")&&it.s("progressStatus")!="SKIPPED"}==true
  val recorded=activeLog?.a("items")?.optJSONObject(itemIndex)?.a("actual")
  val needsLoad=isExercise&&canRecord&&e?.let(::guidedExerciseNeedsLoad)==true&&
      (0 until step.i("sets")).any{recorded?.optJSONObject(it)?.b("done")!=true}
@@ -410,6 +455,16 @@ import kotlin.math.*
      }
  }
  GuidedSessionFooter {
+     if(optionalCanRecord){
+         val done=itemIndex in optionalMarks
+         GuidedSessionButton(if(done)"Realizado · continuar" else "Completar y registrar",GuidedSessionGlyph.RECORD,Modifier.fillMaxWidth(),primary=true){
+             running=false
+             ui.attempt{
+                 if(!done)OptionalRoutineExecution.mark(s,localDate,day,itemIndex,true)
+                 advance(wholeExercise=true)
+             }
+         }
+     }
      if(isExercise&&canRecord&&e!=null){
          if(needsLoad)HInput(load,{load=it},"Carga utilizada (kg)",
              Modifier.testTag("guided-record-load"),number=true)
@@ -425,7 +480,7 @@ import kotlin.math.*
          GuidedSessionButton("Anterior",GuidedSessionGlyph.BACK,Modifier.weight(1f),enabled=index>0){
              running=false;index--;remaining=steps[index].i("seconds");persist()
          }
-         GuidedSessionButton("Siguiente",GuidedSessionGlyph.NEXT,Modifier.weight(1.4f),primary=!isExercise||!canRecord){
+         GuidedSessionButton("Siguiente",GuidedSessionGlyph.NEXT,Modifier.weight(1.4f),primary=!isExercise||(!canRecord&&!optionalCanRecord)){
              advance()
          }
      }

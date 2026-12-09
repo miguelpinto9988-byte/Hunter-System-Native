@@ -156,6 +156,9 @@ internal fun ProgressSurveyScreen(ui: NativeUi, data: JSONObject) {
     val date = runCatching { LocalDate.parse(data.s("date", today())) }.getOrNull() ?: return
     val log = store.logs.optJSONObject(date.toString())
     val routine = data.optJSONObject("routine")
+    val guidedExecution = scope == "routine" && data.b("guidedExecution")
+    val completedItems = if(guidedExecution && routine != null)
+        OptionalRoutineExecution.completedItems(store,date,routine) else emptyList()
     val boss = if (scope == "boss") MonarchBossChallenges(store).current()?.takeIf {
         it.startedAt == data.optLong("start") && it.status(System.currentTimeMillis()) == BossStatus.COMPLETED
     } else null
@@ -172,8 +175,10 @@ internal fun ProgressSurveyScreen(ui: NativeUi, data: JSONObject) {
     val repository = remember(store) { MonarchProgressRepository(store) }
     val activities = when (scope) {
         "daily" -> if (log != null && store.canFinish(date.toString())) ProgressSurvey.daily(log, store.catalog) else null
-        "routine" -> if (routine != null && repository.canRunOptionalRoutine(date, routine))
-            ProgressSurvey.activities(routine.a("items").objects().map { it.s("id") }, store.catalog) else null
+        "routine" -> if (routine != null && repository.canRunOptionalRoutine(date, routine) &&
+            (!guidedExecution || OptionalRoutineExecution.allPrimaryDone(store,date,routine)))
+            ProgressSurvey.activities((if(guidedExecution)completedItems else routine.a("items").objects())
+                .map { it.s("id") }, store.catalog) else null
         "boss" -> boss?.let { ProgressSurvey.activities(it.offer.goals.filter { goal -> goal.count > 0 }.map { goal -> goal.id }, store.catalog) }
         else -> null
     }
@@ -191,13 +196,24 @@ internal fun ProgressSurveyScreen(ui: NativeUi, data: JSONObject) {
         else -> "Finalizar sesión"
     }, activities, legacy) { answer ->
         ui.attempt {
+            val beforeXp = store.stats().i("xp")
             when (scope) {
                 "daily" -> store.finishWithSurvey(date.toString(), answer)
                 "routine" -> {
                     val selected = requireNotNull(routine)
                     val id = requireNotNull(key)
                     if (!ProgressSurvey.saved(store, id)) {
-                        repository.declareOptionalRoutine(date, selected, true)
+                        val confirmedCount = if(guidedExecution) {
+                            val latest=OptionalRoutineExecution.completedItems(store,date,selected)
+                            require(latest.map { it.s("id") }.distinct() == activities.map { it.id }) {
+                                "El registro cambió. Vuelve a abrir la encuesta."
+                            }
+                            require(OptionalRoutineExecution.allPrimaryDone(store,date,selected)) {
+                                "Quedan ejercicios principales sin confirmar."
+                            }
+                            latest.count(::isRankXpPrimary)
+                        } else null
+                        repository.declareOptionalRoutine(date, selected, true, completedPrimaryCount=confirmedCount)
                         ProgressSurvey.saveStandalone(store, id, date, activities, answer)
                     }
                 }
@@ -209,9 +225,11 @@ internal fun ProgressSurveyScreen(ui: NativeUi, data: JSONObject) {
                 }
             }
             if(scope!="daily")store.refreshWeek()
+            val xp=(store.stats().i("xp")-beforeXp).coerceAtLeast(0)
             ui.stack.clear()
             ui.open("saved", obj("title" to "Sesión y encuesta guardadas",
-                "body" to "Tu valoración se registró una sola vez. Las recomendaciones respetan las cantidades confirmadas y el historial comparable."))
+                "body" to ((if(scope in listOf("daily","routine") && xp>0)"+$xp XP por completar la sesión. " else "") +
+                    "Tu valoración se registró una sola vez. Las recomendaciones respetan las cantidades confirmadas y el historial comparable.")))
         }
     }
 }

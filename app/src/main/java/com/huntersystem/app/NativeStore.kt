@@ -16,10 +16,57 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
  val revision=mutableIntStateOf(0)
  var readError:String?=null;private set
  private val previews=mutableMapOf<String,JSONObject>()
- init{if(file.baseFile.exists())try{state=validateBackup(JSONObject(file.openRead().bufferedReader().use{it.readText()}))}catch(e:Exception){readError="No se pudo leer el guardado. Puedes restaurar una copia sin sobrescribir el archivo existente."}}
+ init{if(file.baseFile.exists())try{state=validateBackup(JSONObject(file.openRead().bufferedReader().use{it.readText()}))}catch(e:Exception){readError="No se pudo leer el guardado. Puedes restaurar una copia sin sobrescribir el archivo existente."};if(readError==null)ensureHunterXpLedger()}
  val profile:JSONObject? get()=state.optJSONObject("profile")
  val logs get()=state.o("logs")
- fun adjusted()=goals.forPlanner(profile?:JSONObject())
+ fun adjusted()=goals.forPlanner(profile?:JSONObject()).put("hunterXpRankIndex",RankXp.rankIndex(hunterXp()))
+ private fun legacyHunterXp()=logs.entries().sumOf{(date,entry)->
+  val l=(entry as? JSONObject)?.takeIf{date<=today()}?:return@sumOf 0
+  legacyLogXp(l)
+ }
+ private fun legacyLogXp(l:JSONObject)=floor(fraction(l)*when(l.s("kind")){
+  "strength","mixed"->100;"cardio"->70;"recovery"->40;else->20
+ }).toInt()
+ private fun ensureHunterXpLedger(){
+  if(state.optJSONObject("hunterXpV1")!=null)return
+  val historical=legacyHunterXp()
+  val legacyPlanning=state.optJSONObject("monarcaPlanningV2")?:state.o("asterionV1")
+  val oldParticipation=legacyPlanning.a("routineDays").strings().distinct().size.toLong()*10
+  val baseline=(RankXp.migrationBaseline(historical).toLong()+oldParticipation).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+  val pendingCredits=obj(*logs.entries().mapNotNull{(date,raw)->
+   val l=(raw as? JSONObject)?.takeIf{date<=today()&&!it.b("complete")}?:return@mapNotNull null
+   "daily:$date" to legacyLogXp(l)
+  }.toTypedArray())
+  state.put("hunterXpV1",obj("baseline" to baseline,"awards" to JSONObject(),"legacyOpenCredits" to pendingCredits,"legacyRoutineCompletions" to legacyPlanning.o("routineCompletions").copyJson()))
+ }
+ internal fun hunterXp():Int{
+  val ledger=state.optJSONObject("hunterXpV1")?:return RankXp.migrationBaseline(legacyHunterXp())
+  return (ledger.i("baseline").coerceAtLeast(0).toLong()+ledger.o("awards").entries().sumOf{
+   (it.second as? JSONObject)?.i("xp")?.coerceIn(0,500)?.toLong()?:0L
+  }).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+ }
+ internal fun awardHunterXp(key:String,difficulty:Int,primary:Int):Int{
+  if(primary<1)return 0
+  ensureHunterXpLedger()
+  val ledger=state.o("hunterXpV1")
+  val awards=ledger.o("awards")
+  if(awards.has(key))return 0
+  val credit=ledger.o("legacyOpenCredits").i(key)
+  val amount=(RankXp.reward(hunterXp(),difficulty,primary)-credit).coerceAtLeast(0)
+  val updated=ledger.copyJson().put("awards",awards.copyJson().put(key,
+   obj("xp" to amount,"difficulty" to difficulty,"principal" to primary)))
+  state.put("hunterXpV1",updated)
+  return amount
+ }
+ internal fun restoreHunterXp(snapshot:JSONObject?){
+  if(snapshot==null)state.remove("hunterXpV1") else state.put("hunterXpV1",snapshot)
+ }
+ private fun awardDailyXp(date:String,l:JSONObject):Int{
+  val primary=l.a("items").objects().filter{isRankXpPrimary(it)&&MonarchLegacyHistory.completed(it)}
+  val recordedDifficulty=primary.mapNotNull{it.i("technicalLevel").takeIf{tech->tech in 1..3}?.minus(1)}
+  val difficulty=if(recordedDifficulty.isEmpty())level(profile?:JSONObject()) else recordedDifficulty.average().roundToInt()
+  return awardHunterXp("daily:$date",difficulty,primary.size)
+ }
  @Synchronized fun save(){check(readError==null){readError?:"Error de lectura"};val stream=file.startWrite();try{stream.write(state.toString().toByteArray());file.finishWrite(stream)}catch(e:Exception){file.failWrite(stream);throw e};previews.clear();revision.intValue++}
  fun export()=state.toString(2)
  fun validateBackup(data:JSONObject):JSONObject{
@@ -28,7 +75,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   for((date,v)in data.o("logs").entries()){LocalDate.parse(date);val l=v as? JSONObject?:error("Registro inválido");for(x in l.a("items").objects()){require(catalog.byId.containsKey(x.s("id"))){"Ejercicio desconocido en la copia"};require(x.i("sets") in 1..30&&x.n("target")>0&&x.n("target")<=3600){"Dosis inválida"};for(a in x.a("actual").objects())require(a.n("value") in 0.0..3600.0&&a.n("kg") in 0.0..1000.0){"Serie inválida"}}}
   val out=catalog.defaultState.copyJson();for((k,v)in data.copyJson().entries())out.put(k,v);ExerciseUnitRevision.migrate(out,catalog,today(),::activeLog);return out
  }
- fun restore(data:JSONObject){val checked=validateBackup(data);state=checked;readError=null;save();refreshWeek()}
+ fun restore(data:JSONObject){val checked=validateBackup(data);state=checked;readError=null;ensureHunterXpLedger();save();refreshWeek()}
  fun updateAppearanceOnly(theme:String,appearance:JSONObject,avatar:String?=null,outlineColor:String="eclipse",companion:String?=null){
   val existing=profile?:error("Perfil no disponible")
   // Visual-only changes cannot silently re-interpret goals or rewrite training settings.
@@ -196,7 +243,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   if(available.size==items.size)return day
   return day.copyJson().put("items",arr(available)).apply{remove("sourceSequence")}
  }
- fun refreshWeek(replanToday:Boolean=false){if(profile==null||readError!=null)return;val monday=LocalDate.now().minusDays((LocalDate.now().dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var c=cycles.objects().firstOrNull{it.s("start")==monday};if(c==null){c=obj("index" to cycles.length()+1,"start" to monday,"days" to JSONArray(),"reviews" to JSONArray());cycles.put(c);state.put("cycles",cycles)};val q=adjusted();val key="monarca-planner-v2|hunter-performance-intervals|main-count-v1|"+ExerciseUnitRevision.REVISION+"|"+planner.profileKey(q)+"|"+today()+"|"+hash(logs.toString()).toString(36)+"|"+MonarchProgressRepository(this).planningRevisionKey();if(c.s("nativeKey")==key&&!replanToday)return
+ fun refreshWeek(replanToday:Boolean=false){if(profile==null||readError!=null)return;val monday=LocalDate.now().minusDays((LocalDate.now().dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var c=cycles.objects().firstOrNull{it.s("start")==monday};if(c==null){c=obj("index" to cycles.length()+1,"start" to monday,"days" to JSONArray(),"reviews" to JSONArray());cycles.put(c);state.put("cycles",cycles)};val q=adjusted();val key="monarca-planner-v2|hunter-performance-intervals|main-count-v1|"+ExerciseUnitRevision.REVISION+"|"+planner.profileKey(q)+"|rank="+q.i("hunterXpRankIndex")+"|"+today()+"|"+hash(logs.toString()).toString(36)+"|"+MonarchProgressRepository(this).planningRevisionKey();if(c.s("nativeKey")==key&&!replanToday)return
   if(c.a("reviews").objects().lastOrNull()?.s("action")=="pausar")return
   val days=c.a("days").objects().associateBy{it.s("date")};val planned=allDays().filter{it.s("date")>=today()&&locked(it)&&!(replanToday&&it.s("date")==today())}.flatMap{d->d.a("items").objects().mapNotNull{x->catalog.byId[x.s("id")]?.let{PlanRow(d.s("date"),it.oldFamily,it.group,it.pattern,x.i("sets").coerceAtMost(6))}}}.toMutableList();val used=mutableSetOf<String>();val newDays=(0L..6L).map{offset->val date=plus(monday,offset);val old=days[date];val d=when{
    old==null->makeDay(date,planned,used)
@@ -335,24 +382,35 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   val categories=survey.o("categories")
   if(categories.length()>0)l.put(MonarchLegacyHistory.CATEGORY_EFFORTS,categories)
   else l.remove(MonarchLegacyHistory.CATEGORY_EFFORTS)
-  l.put("complete",true).put("trainingGroup",GroupEvolution.logGroup(l,profile,catalog)?:"")
-   .put("finishedAt",java.time.Instant.now().toString())
   val oldPlanning=state.optJSONObject("monarcaPlanningV2")
+  val oldXp=state.optJSONObject("hunterXpV1")
   try{
+   awardDailyXp(date,l)
+   l.put("complete",true).put("trainingGroup",GroupEvolution.logGroup(l,profile,catalog)?:"")
+    .put("finishedAt",java.time.Instant.now().toString())
    MonarchProgressRepository(this).confirmedSurveyVolumes(LocalDate.parse(date),l)?.let{
     state.put("monarcaPlanningV2",it)
    }
    save()
   }catch(e:Exception){
    logs.put(date,before)
+   restoreHunterXp(oldXp)
    if(oldPlanning==null)state.remove("monarcaPlanningV2") else state.put("monarcaPlanningV2",oldPlanning)
    throw e
   }
   refreshWeek()
   true
  }
- fun finish(date:String){val l=log(date);require(canFinish(date)){"Completa los objetivos o registra las series pendientes"};
-  l.put("complete",true);l.put("trainingGroup",GroupEvolution.logGroup(l,profile,catalog)?:"");l.put("finishedAt",java.time.Instant.now().toString());save();refreshWeek()}
+ @Synchronized fun finish(date:String){
+  val l=log(date);require(canFinish(date)){"Completa los objetivos o registra las series pendientes"}
+  val before=l.copyJson();val oldXp=state.optJSONObject("hunterXpV1")
+  try{
+   awardDailyXp(date,l)
+   l.put("complete",true);l.put("trainingGroup",GroupEvolution.logGroup(l,profile,catalog)?:"")
+   l.put("finishedAt",java.time.Instant.now().toString());save()
+  }catch(e:Exception){logs.put(date,before);restoreHunterXp(oldXp);throw e}
+  refreshWeek()
+ }
  fun pain(date:String,notes:String){val l=log(date);require(!l.b("complete"));l.put("pain",true);l.put("notes",notes.take(3000));save()}
  fun assign(routine:JSONObject,date:String){
   require(!routine.s("id").startsWith("monarca-routine-")){"Las rutinas opcionales se ejecutan desde su guía"}
@@ -362,7 +420,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
  fun stats():JSONObject{val entries=logs.entries().filter{it.first<=today()}.mapNotNull{(d,l)->(l as? JSONObject)?.let{d to it}};val completed=entries.filter{it.second.b("complete")&&
    it.second.a("items").objects().any(MonarchLegacyHistory::completed)};var series=0;var reps=0.0;var seconds=0.0;var volume=0.0;var exercises=0
   for(l in entries.map{it.second}+replannedSessionLogs())for(x in l.a("items").objects()){val e=catalog.byId[x.s("id")]?:continue;var count=0;for(a in x.a("actual").objects())if(a.b("done")){series++;count++;val n=a.n("value")*(if(e.sides&&(x.s("side").isBlank()||x.s("side")=="both"))2 else 1);if(x.s("unit",e.unit)=="sec")seconds+=n else{reps+=n;volume+=n*a.n("kg")}};if(count>0)exercises++}
-  val dates=completed.map{it.first}.toSet();var cursor=if(today() in dates)today() else plus(today(),-1);var streak=0;while(cursor in dates){streak++;cursor=plus(cursor,-1)};val xp=entries.sumOf{(_,l)->floor(fraction(l)*when(l.s("kind")){"strength","mixed"->100;"cardio"->70;"recovery"->40;else->20}).toInt()};return obj("days" to completed.size,"series" to series,"reps" to reps,"seconds" to seconds,"volume" to volume,"exerciseCount" to exercises,"streak" to streak,"xp" to xp,"level" to 1+xp/300)
+  val dates=completed.map{it.first}.toSet();var cursor=if(today() in dates)today() else plus(today(),-1);var streak=0;while(cursor in dates){streak++;cursor=plus(cursor,-1)};val xp=hunterXp();return obj("days" to completed.size,"series" to series,"reps" to reps,"seconds" to seconds,"volume" to volume,"exerciseCount" to exercises,"streak" to streak,"xp" to xp,"rank" to RankXp.rank(xp),"nextRankXp" to RankXp.nextThreshold(xp),"level" to 1+5*RankXp.rankIndex(xp))
  }
  fun addGoal(title:String,repeat:String){require(title.isNotBlank());val goals=state.a("goals");goals.put(obj("id" to "goal-"+System.currentTimeMillis(),"title" to title.take(200),"text" to title.take(200),"repeat" to repeat,"dates" to JSONArray()));state.put("goals",goals);save()}
  fun toggleGoal(id:String,date:String=today()){val g=state.a("goals").objects().first{it.s("id")==id};val dates=g.a("dates").strings().toMutableSet();if(!dates.add(date))dates.remove(date);g.put("dates",arr(dates));save()}
