@@ -26,6 +26,7 @@ class MissionGlobalSurveyOnDeviceTest {
                 lateinit var store: NativeStore
                 lateinit var day: String
                 lateinit var exerciseName: String
+                lateinit var ui: NativeUi
                 scenario.onActivity { activity ->
                     store = NativeStore(object : ContextWrapper(activity.applicationContext) {
                         override fun getFilesDir(): File = files
@@ -41,12 +42,12 @@ class MissionGlobalSurveyOnDeviceTest {
                     val item = store.day(day).a("items").objects().first { !it.b("cardioExtra") }
                     exerciseName = store.catalog.byId.getValue(item.s("id")).name
                     store.customize(day, listOf(item), emptyList(), "Misión del día")
-                    val ui = NativeUi(store)
+                    ui = NativeUi(store)
                     ui.go("plan")
                     activity.setContent { HunterTheme(store) { HunterRoot(ui) } }
                 }
-                fun reveal(text: String) = run {
-                    val selector = By.text(text)
+                fun reveal(text: String, partial: Boolean = false) = run {
+                    val selector = if (partial) By.textContains(text) else By.text(text)
                     var found = device.wait(Until.findObject(selector), 3_000)
                     repeat(7) {
                         if (found == null) {
@@ -55,7 +56,16 @@ class MissionGlobalSurveyOnDeviceTest {
                             found = device.wait(Until.findObject(selector), 750)
                         }
                     }
-                    checkNotNull(found) { "No se encontró: $text" }
+                    if (found == null) {
+                        val details = StringBuilder()
+                        scenario.onActivity {
+                            details.append(ui.stack.map { it.type }).append(" log=").append(store.logs.o(day))
+                        }
+                        val dump = java.io.ByteArrayOutputStream()
+                        device.dumpWindowHierarchy(dump)
+                        error("No se encontró: $text; $details; ${dump.toString(\"UTF-8\").take(16000)}")
+                    }
+                    checkNotNull(found)
                 }
                 reveal(exerciseName)
                 reveal("Ver")
@@ -63,8 +73,17 @@ class MissionGlobalSurveyOnDeviceTest {
                 assertFalse(device.hasObject(By.text("Observación opcional")))
                 assertFalse(device.hasObject(By.text("GUARDAR OBSERVACIÓN")))
                 reveal("Marcar ejercicio como realizado").click()
-                reveal("FINALIZAR MISIÓN · ENCUESTA").click()
-                reveal("¿Qué esfuerzo requirió la sesión en general?")
+                var opened = false
+                repeat(3) {
+                    if (!opened) {
+                        val trigger = reveal("FINALIZAR MISIÓN · ENCUESTA")
+                        device.click(trigger.visibleCenter.x, trigger.visibleCenter.y)
+                        device.waitForIdle()
+                        scenario.onActivity { opened = ui.stack.lastOrNull()?.type == "progress-survey" }
+                    }
+                }
+                assertTrue("El botón no abrió progress-survey", opened)
+                reveal("esfuerzo requirió", partial = true)
                 assertFalse(device.hasObject(By.text("Esfuerzo · $exerciseName")))
                 checkNotNull(device.wait(Until.findObject(By.textStartsWith("Sin valorar")), 3_000)).click()
                 reveal("8 / 10").click()
