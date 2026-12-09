@@ -32,7 +32,8 @@ def hunter_card_uses_profile(root: Path) -> bool:
     return (
         'valappearance=store.state.o("appearance33")' in hero_code
         and 'valselectedScene=appearance.s("scene","auto")' in hero_code
-        and 'valrank=rankKey(level)' in hero_code
+        and 'valxp=stats.i("xp").coerceAtLeast(0)' in hero_code
+        and 'valrank=RankXp.rank(xp)' in hero_code
         and 'HunterCardArtwork(appearance.s("collection","hunter"),profile.s("gender"),rank,selectedScene,c.panel)' in hero_code
         and 'AssetImage(chosenSceneArtwork(scene),' in compact(card)
         and 'HunterEvolutionImage(collection,gender,rank,profileMonarchHunterArtwork(collection,gender,rank),' in compact(card)
