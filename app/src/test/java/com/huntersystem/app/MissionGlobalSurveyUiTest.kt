@@ -47,6 +47,17 @@ class MissionGlobalSurveyUiTest {
         compose.onNodeWithText("Observación opcional", ignoreCase = true).assertDoesNotExist()
         compose.onNodeWithText("Guardar observación", ignoreCase = true).assertDoesNotExist()
         compose.onNodeWithText("Marcar ejercicio como realizado").performScrollTo().performClick()
+        compose.runOnIdle {
+            // A proven volume rating recorded previously stays intact with a global-only survey.
+            val previous = obj("id" to "previous-volume", "date" to day,
+                "category" to "upper", "variantId" to item.s("id"), "typeId" to "press",
+                "technicalLevel" to 1, "unit" to "REPS", "sets" to 2,
+                "quantity" to 10, "rpe" to 6, "completed" to true, "blockId" to "confirmed-block")
+            store.state.o("monarcaPlanningV2").let { planning ->
+                planning.put("volume", arr(listOf(previous)))
+                store.state.put("monarcaPlanningV2", planning)
+            }
+        }
         compose.onNodeWithText("FINALIZAR MISIÓN · ENCUESTA").performScrollTo().performClick()
         compose.onNodeWithText("¿Qué esfuerzo requirió la sesión en general?").assertExists()
         compose.onNodeWithText("¿Sentiste fatiga?").assertExists()
@@ -70,6 +81,9 @@ class MissionGlobalSurveyUiTest {
                 .single { it.date == LocalDate.parse(day) && it.category == null }
             assertEquals(8, effort.rpe)
             assertTrue(effort.interrupted)
+            val priorVolume = MonarchProgressRepository(store).volume().single { it.variantId == item.s("id") && it.rpe == 6 }
+            assertEquals(6, priorVolume.rpe)
+            assertTrue(priorVolume.interrupted)
         }
     }
 

@@ -393,8 +393,14 @@ class MonarchProgressRepository(
                 val log=store.logs.o(row.s("date"))
                 val survey=log.optJSONObject(ProgressSurvey.KEY)
                 if(survey==null||!survey.a("activityIds").strings().contains(observation.variantId)) observation
-                else observation.copy(rpe=survey.o("variants").i(observation.variantId).takeIf { it in 1..10 },
-                    interrupted=observation.interrupted||log.b("fatigue")||log.b("pain")||log.b("interrupted"))
+                else {
+                    val variants = survey.o("variants")
+                    val rpe = if (variants.has(observation.variantId))
+                        variants.i(observation.variantId).takeIf { it in 1..10 }
+                    else observation.rpe
+                    observation.copy(rpe=rpe,
+                        interrupted=observation.interrupted||log.b("fatigue")||log.b("pain")||log.b("interrupted"))
+                }
             }
         }.getOrNull()
     }
