@@ -19,6 +19,17 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar dependencia Robolectric
+        run: |
+          version=15-robolectric-12650502-i7
+          path=org/robolectric/android-all-instrumented/$version
+          local="$HOME/.m2/repository/$path"
+          mkdir -p "$local"
+          for ext in jar pom; do
+            file="android-all-instrumented-$version.$ext"
+            curl -fL --retry 2 --retry-delay 2 "https://repo.maven.apache.org/maven2/$path/$file" -o "$local/$file" || curl -fL --retry 3 "https://maven-central.storage-download.googleapis.com/maven2/$path/$file" -o "$local/$file"
+          done
+          echo "MONARCA_ROBOLECTRIC_MAVEN_REPO=$HOME/.m2/repository" >> "$GITHUB_ENV"
       - name: Verificar XP y flujos de rutina
         run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests "com.huntersystem.app.RankXpTest" --tests "com.huntersystem.app.OptionalRoutineExecutionTest" --tests "com.huntersystem.app.OptionalRoutineEntryTest" --tests "com.huntersystem.app.ComposeSmokeTest" --tests "com.huntersystem.app.MonarchPlanningPersistenceTest" --tests "com.huntersystem.app.planning.MonarchPlanningRulesTest"
   android:
