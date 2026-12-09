@@ -49,12 +49,15 @@ for name in ("MonarchRoutinesScreen", "MonarchRoutinesLibrary",
 check("MonarchRoutinesScreen(ui)" in screens
       and "MonarchRoutinesLibrary(ui,mode)" in screens,
       "No se enlazó la pantalla original a rutinas Monarca.")
-check("MonarchRoutineGenerator(ui,mode)" in screens,
-      "No se mantuvo el contrato del generador antiguo.")
+check("fun RoutineGenerator(ui:NativeUi,mode:String){MonarchRoutinesLibrary(ui,mode)}" in screens
+      and "MonarchRoutineGenerator(ui,mode,generationScope,generationBusy,generationInfo)" in routines,
+      "El acceso anterior debe delegar en la biblioteca y su generador compartido.")
 check('ui.open("routine",obj("id" to r.s("id")))' in routines,
       "Se perdió la ruta a detalle de rutina.")
-check('ui.open("routine-editor")' in routines,
-      "Se perdió el editor de secuencias.")
+overlays = (src / "Overlays.kt").read_text(encoding="utf-8")
+check('ui.open("routine-editor")' not in routines
+      and '"custom","routine-editor"->CustomEditor' in overlays,
+      "El acceso redundante debe ocultarse sin eliminar el editor ni su ruta histórica.")
 check('ui.open("creator"' in routines and 'ui.open("sources")' in routines,
       "Se perdieron referencias de entrenadores y fuentes.")
 
