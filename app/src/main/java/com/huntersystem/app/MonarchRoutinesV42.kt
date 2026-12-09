@@ -191,7 +191,7 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("routineLibrary").padding(horizontal=18.dp),
             state=if(tab=="generate")generatedScroll else searchScroll,
             verticalArrangement=Arrangement.spacedBy(15.dp),
-            contentPadding=PaddingValues(top=8.dp,bottom=maxOf(35.dp,floatingCompanionBottomClearance()))){
+            contentPadding=PaddingValues(top=8.dp,bottom=35.dp)){
             if(tab=="generate"){
                 item(key="generator"){
                     MonarchRoutineGenerator(ui,mode,generationScope,generationBusy,generationInfo)
