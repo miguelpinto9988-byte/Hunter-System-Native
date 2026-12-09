@@ -320,8 +320,11 @@ fun MonarchProgressScreen(ui:NativeUi){
                     HText(RankXp.rank(all.i("xp")),size=28,color=c.accent,bold=true)
                 }
             }
-            HProgress((all.i("xp")%300)/300f)
-            HText("${all.i("xp")%300} / 300 XP al siguiente nivel",
+            val xp = all.i("xp")
+            val current = RankXp.currentThreshold(xp)
+            val next = RankXp.nextThreshold(xp)
+            HProgress(if(next==0)1f else (xp-current).toFloat()/(next-current))
+            HText(if(next==0)"Rango máximo" else "$xp / $next XP para rango ${RankXp.rank(next)}",
                 size=13,color=c.muted)
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
