@@ -79,12 +79,27 @@ internal object HunterAppearanceV43 {
   }
   return if(light)"#000000" else "#FFFFFF"
  }
- fun tokens(modeValue:String?,outlineValue:String?):JSONObject{
+ private val hexPattern=Regex("#[0-9A-Fa-f]{6}")
+ fun normalizeLightAccent(value:String?):String{
+  val v=value.orEmpty().trim()
+  return when {
+   v.matches(hexPattern) -> v.uppercase(java.util.Locale.ROOT)
+   outlines.any{it.id==v} -> v
+   else -> "eclipse"
+  }
+ }
+ fun lightAccentHex(value:String?):String{
+  val normalized=normalizeLightAccent(value)
+  return if(normalized.startsWith("#"))normalized else borderHex("light",normalized)
+ }
+ fun tokens(modeValue:String?,outlineValue:String?,lightAccentValue:String?=null):JSONObject{
   val bright=mode(modeValue)=="light"
   val currentMode=if(bright)"light" else "dark"
   val picked=outline(outlineValue)
-  val outlineAccent=borderHex(currentMode,picked)
-  val selectedAccent=readableAccent(outlineAccent,bright)
+  val custom=bright&&lightAccentValue!=null&&lightAccentValue.isNotBlank()
+  val rawAccent=if(custom)lightAccentHex(lightAccentValue) else borderHex(currentMode,picked)
+  val selectedAccent=readableAccent(rawAccent,bright)
+  val outlineAccent=if(custom&&normalizeLightAccent(lightAccentValue).startsWith("#"))selectedAccent else rawAccent
   return obj(
    "--mode" to currentMode,
    "--bg" to if(bright)"#FFFFFF" else "#121416",

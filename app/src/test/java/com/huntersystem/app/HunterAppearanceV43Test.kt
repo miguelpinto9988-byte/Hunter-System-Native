@@ -76,6 +76,21 @@ class HunterAppearanceV43Test {
     ratio(tokens.getString("--onAccent"),tokens.getString("--accent"))>=4.5)
   }
  }
+ @Test fun lightAccentChangesOnlyHighlightsAndIgnoresInvalidInput() {
+  val base=HunterAppearanceV43.tokens("light","eclipse")
+  val custom=HunterAppearanceV43.tokens("light","eclipse","#ab427f")
+  assertEquals("#AB427F",HunterAppearanceV43.normalizeLightAccent(" #ab427f "))
+  assertEquals("eclipse",HunterAppearanceV43.normalizeLightAccent("#nope"))
+  assertNotEquals(base.s("--accent"),custom.s("--accent"))
+  for(key in listOf("--bg","--panel","--surface","--input","--text","--muted","--line")){
+   assertEquals(key,base.s(key),custom.s(key))
+  }
+  val pale=HunterAppearanceV43.tokens("light","eclipse","#FFFFFF")
+  assertNotEquals("#FFFFFF",pale.s("--accent"))
+  assertEquals(pale.s("--accent"),pale.s("--outlineAccent"))
+  assertEquals(HunterAppearanceV43.tokens("dark","eclipse").toString(),
+   HunterAppearanceV43.tokens("dark","eclipse","#AB427F").toString())
+ }
  @Test fun differentThemeMeansDifferentSurfacesAndReadableText() {
   val light=HunterAppearanceV43.tokens("light","nebula")
   val dark=HunterAppearanceV43.tokens("dark","nebula")

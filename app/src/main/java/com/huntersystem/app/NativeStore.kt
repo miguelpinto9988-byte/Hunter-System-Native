@@ -76,11 +76,12 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   val out=catalog.defaultState.copyJson();for((k,v)in data.copyJson().entries())out.put(k,v);ExerciseUnitRevision.migrate(out,catalog,today(),::activeLog);return out
  }
  fun restore(data:JSONObject){val checked=validateBackup(data);state=checked;readError=null;ensureHunterXpLedger();save();refreshWeek()}
- fun updateAppearanceOnly(theme:String,appearance:JSONObject,avatar:String?=null,outlineColor:String="eclipse",companion:String?=null){
+ fun updateAppearanceOnly(theme:String,appearance:JSONObject,avatar:String?=null,outlineColor:String="eclipse",companion:String?=null,lightAccent:String?=null){
   val existing=profile?:error("Perfil no disponible")
   // Visual-only changes cannot silently re-interpret goals or rewrite training settings.
   val updated=existing.copyJson().put("theme",theme).put("outlineColor",HunterAppearanceV43.outline(outlineColor))
   companion?.let { updated.put("companionCharacter",it) }
+  lightAccent?.let { updated.put("lightAccent",HunterAppearanceV43.normalizeLightAccent(it)) }
   state.put("profile",updated)
   state.put("appearance33",appearance.copyJson())
   avatar?.let{state.put("avatar",it)}

@@ -61,7 +61,7 @@ fun resolveV39Theme(value:String?,gender:String=""):String=when(value?.lowercase
  val p=store.profile
  val mode=HunterAppearanceV43.mode(p?.s("theme"))
  val border="eclipse" // El tema define el acento; no se elimina el dato histórico del perfil.
- val colors=HunterColors(HunterAppearanceV43.tokens(mode,border))
+ val colors=HunterColors(HunterAppearanceV43.tokens(mode,border,p?.s("lightAccent")))
  val tier=visualTier(store)
  val motion=LocalMonarchMotion.current
  val enabled=motion.copy(reduced=motion.reduced||tier==VisualTier.SAVER)
