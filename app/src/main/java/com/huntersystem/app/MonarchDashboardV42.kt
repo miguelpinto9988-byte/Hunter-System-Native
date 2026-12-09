@@ -114,6 +114,12 @@ fun MonarchDashboardMission(ui: NativeUi) {
         else -> "ACTIVA"
     }
     val exerciseCount = (log ?: day).a("items").length()
+    val trainingGroup = if (log?.a("items")?.length()?.let { it > 0 } == true)
+        GroupEvolution.logGroup(requireNotNull(log), s.profile, s.catalog) else GroupEvolution.sessionGroup(day, s.profile, s.catalog)
+    val trainingArt = when (trainingGroup) {
+        "upper", "lower", "core" -> "fitness/dashboard-dokja-$trainingGroup.webp"
+        else -> "fitness/dashboard-training.webp"
+    }
     val minutes = remember(day, s.revision.intValue) { if(rest || exerciseCount == 0) 0
         else s.planner.minutes(day,s.adjusted()) }
     HPanel(padding = 16) {
@@ -131,7 +137,7 @@ fun MonarchDashboardMission(ui: NativeUi) {
                     bold = true, maxLines = 2)
             }
             if(!rest && exerciseCount>0)
-                AssetImage("fitness/dashboard-training.webp",
+                AssetImage(trainingArt,
                     Modifier.widthIn(max=110.dp).width(88.dp).height(84.dp).clip(RoundedCornerShape(12.dp)),
                     ContentScale.Crop)
         }
