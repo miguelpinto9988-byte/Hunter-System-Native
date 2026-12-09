@@ -31,7 +31,7 @@ class NavigationResumeOnDeviceTest {
         ))
     }
 
-    @Test fun registeredSetWindowAndGuidedRemainderSurviveBackgroundAndRecreation() {
+    @Test fun guidedRemainderSurvivesBackgroundAndRecreation() {
         seed()
         val s=store
         val date=today()
@@ -39,57 +39,112 @@ class NavigationResumeOnDeviceTest {
             s.catalog.classification(e.id)!=null && s.rules.compatible(e,s.adjusted())
         }) { "The QA profile must have a compatible exercise" }
         val generated=obj("id" to exercise.id,"sets" to 2,"reps" to 10)
-        s.customize(date,listOf(generated.copyJson().put("sets",2)),emptyList(),"Rutina de reanudación QA")
+        val another=checkNotNull(s.catalog.byId.values.firstOrNull { e ->
+            e.id!=exercise.id && s.catalog.classification(e.id)!=null && s.rules.compatible(e,s.adjusted())
+        })
+        s.customize(date,listOf(generated,obj("id" to another.id,"sets" to 1,"reps" to 10)),
+            emptyList(),"Rutina de reanudación QA")
         val built=s.planner.steps(s.day(date),s.adjusted())
         assertEquals("exercise",built[0].s("kind"))
-        assertEquals("rest",built[1].s("kind"))
+        val lastSetIndex=built.indexOfLast{it.s("kind")=="exercise" && it.i("itemIndex")==built[0].i("itemIndex")}
+        val restIndex=lastSetIndex+1
+        assertEquals("rest",built[restIndex].s("kind"))
         val device=UiDevice.getInstance(instrument)
         fun locate(selector: BySelector): UiObject2 {
-            device.wait(Until.findObject(selector), 2_500)?.let{return it}
+            device.wait(Until.findObject(selector), 3_000)?.let{return it}
             repeat(12){
-                device.swipe(device.displayWidth/2,device.displayHeight*4/5,
-                    device.displayWidth/2,device.displayHeight*2/5,24)
+                device.swipe(device.displayWidth/2,device.displayHeight*3/4,
+                    device.displayWidth/2,device.displayHeight*2/5,30)
                 device.wait(Until.findObject(selector),900)?.let{return it}
             }
-            error("Could not locate real view: $selector")
+            val xml=java.io.ByteArrayOutputStream()
+            runCatching{device.dumpWindowHierarchy(xml)}
+            error("Could not locate real view: $selector; UI=" + xml.toString("UTF-8").takeLast(14_000))
         }
         fun guideStep(index:Int)=By.text("Paso $index de ${built.size}")
         fun countSets()=s.logs.o(date).a("items").objects().sumOf{it.a("actual").objects().count{set->set.b("done")}}
+        var expectedSeconds = -1
         ActivityScenario.launch(MainActivity::class.java).use{ scenario ->
             locate(By.text("Ver rutina de hoy")).click()
+            locate(By.textContains("MISIÓN SELECCIONADA"))
             locate(By.textContains("INICIAR SESIÓN GUIADA")).click()
             locate(guideStep(1))
-            locate(By.text("Completar y registrar")).click()
-            locate(By.clazz("android.widget.EditText")).text="9"
             scenario.recreate()
-            val field=locate(By.clazz("android.widget.EditText"))
-            assertEquals("Unconfirmed series edit was not restored","9",field.text)
-            assertEquals("Recreation must not confirm a series",0,countSets())
-            locate(By.text("Confirmar serie realizada")).click()
             locate(guideStep(1))
-            assertEquals(1,countSets())
-            locate(By.text("Siguiente")).click()
-            locate(guideStep(2))
+            assertEquals("Recreation must not confirm any series",0,countSets())
+            locate(By.text("Completar y registrar")).click()
+            locate(guideStep(restIndex+1))
+            assertEquals("Explicit completion records the two prescribed series",2,countSets())
             locate(By.desc("Iniciar reloj")).click()
             locate(By.desc("Pausar reloj"))
             SystemClock.sleep(1_400)
             scenario.moveToState(Lifecycle.State.CREATED)
             val saved=s.state.o("guidedSessions").o(date).copyJson()
-            assertEquals(1,saved.i("index"))
+            assertEquals(restIndex,saved.i("index"))
             val seconds=saved.i("remaining")
-            assertTrue("Clock must save a partially elapsed interval: $seconds",seconds in 1 until built[1].i("seconds"))
+            assertTrue("Clock must save a partially elapsed interval: $seconds",seconds in 1 until built[restIndex].i("seconds"))
             SystemClock.sleep(1_500)
             scenario.moveToState(Lifecycle.State.RESUMED)
-            locate(guideStep(2))
+            locate(guideStep(restIndex+1))
             locate(By.desc("Reanudar reloj"))
             locate(By.text(guidedSessionClock(seconds)))
             scenario.recreate()
-            locate(guideStep(2))
+            locate(guideStep(restIndex+1))
             locate(By.desc("Reanudar reloj"))
             locate(By.text(guidedSessionClock(seconds)))
-            assertEquals("Restoring navigation must not duplicate the series",1,countSets())
+            assertEquals("Restoring navigation must not duplicate the series",2,countSets())
+            expectedSeconds = seconds
+        }
+        // Close the Activity, then launch a NEW one (not recreate). There is
+        // no saved-instance Bundle to fall back to, as on some phone launchers.
+        ActivityScenario.launch(MainActivity::class.java).use {
+            locate(guideStep(restIndex+1))
+            locate(By.desc("Reanudar reloj"))
+            locate(By.text(guidedSessionClock(expectedSeconds)))
+            assertEquals("A cold launch must not duplicate a series",2,countSets())
             device.pressBack()
             locate(By.textContains("INICIAR SESIÓN GUIADA"))
+        }
+    }
+
+    @Test fun missionWindowRestoresOnNewActivityAndStaysClosedWhenDismissed(){
+        seed()
+        val s=store
+        val day=today()
+        val exercise=checkNotNull(s.catalog.byId.values.firstOrNull { e ->
+            s.catalog.classification(e.id)!=null && s.rules.compatible(e,s.adjusted())
+        })
+        s.customize(day,listOf(obj("id" to exercise.id,"sets" to 2,"reps" to 10)),
+            emptyList(),"Ventana de misión QA")
+        val device=UiDevice.getInstance(instrument)
+        fun locate(selector: BySelector): UiObject2 {
+            device.wait(Until.findObject(selector), 3_000)?.let{return it}
+            repeat(12){
+                device.swipe(device.displayWidth/2,device.displayHeight*3/4,
+                    device.displayWidth/2,device.displayHeight*2/5,30)
+                device.wait(Until.findObject(selector),900)?.let{return it}
+            }
+            val xml=java.io.ByteArrayOutputStream()
+            runCatching{device.dumpWindowHierarchy(xml)}
+            error("Could not locate real view: $selector; UI=" + xml.toString("UTF-8").takeLast(14_000))
+        }
+        val mission=By.textContains("MISIÓN SELECCIONADA")
+        val dashboard=By.text("Ver rutina de hoy")
+        ActivityScenario.launch(MainActivity::class.java).use{
+            locate(dashboard).click()
+            locate(mission)
+        }
+        ActivityScenario.launch(MainActivity::class.java).use{ scenario ->
+            locate(mission)
+            scenario.moveToState(Lifecycle.State.CREATED)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            locate(mission)
+            device.pressBack()
+            locate(dashboard)
+        }
+        ActivityScenario.launch(MainActivity::class.java).use{
+            locate(dashboard)
+            assertFalse("An explicitly closed window must not reopen",device.hasObject(mission))
         }
     }
 

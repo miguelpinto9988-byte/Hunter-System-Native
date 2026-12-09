@@ -1,6 +1,8 @@
 package com.huntersystem.app
 
+import android.content.Context
 import android.os.Bundle
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -12,6 +14,11 @@ internal object NativeNavigationSnapshot {
     private const val MAX_ROUTE_CHARS = 12_000
     private const val MAX_TOTAL_CHARS = 64_000
     private const val MAX_ROUTES = 16
+    private const val PREFS = "hunter-navigation-checkpoint"
+    private const val PREF_KEY = "task-v1"
+    private const val MAX_PERSISTED_CHARS = 140_000
+    private val arrayKeys = listOf("stack", "optionalGuides", "generated")
+    private val textKeys = listOf("tab", "library", "top")
     private val restorableTypes = setOf(
         "exercise", "monarch-boss", "monarch-boss-exercise", "mission", "mission-calendar",
         "progress-survey", "record", "series", "session", "routine", "assign", "custom", "routine-editor",
@@ -57,6 +64,41 @@ internal object NativeNavigationSnapshot {
             keep(generated.map { (mode, routine) -> obj("mode" to mode, "routine" to routine).toString() }, "generated")
         }
     }
+
+    /** OEM launchers can start a new activity with no saved task Bundle. */
+    fun saveForNextLaunch(context: Context, ui: NativeUi) {
+        val state = capture(ui)
+        val record = JSONObject()
+        for (key in textKeys) record.put(key, state.getString(key))
+        record.put("profileOpen", state.getBoolean("profileOpen"))
+        for (key in arrayKeys) record.put(key, JSONArray(state.getStringArrayList(key).orEmpty()))
+        val encoded = record.toString()
+        if (encoded.length > MAX_PERSISTED_CHARS) return
+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // Writing an empty stack is intentional: an explicitly closed window
+        // must never resurface on the following launch.
+        if (preferences.getString(PREF_KEY, null) != encoded)
+            preferences.edit().putString(PREF_KEY, encoded).apply()
+    }
+
+    fun readForNextLaunch(context: Context): Bundle? = runCatching {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PREF_KEY, null)
+            ?.takeIf { it.length <= MAX_PERSISTED_CHARS } ?: return@runCatching null
+        val record = JSONObject(raw)
+        Bundle().apply {
+            for (key in textKeys) putString(key, record.optString(key).take(64))
+            putBoolean("profileOpen", record.optBoolean("profileOpen"))
+            for (key in arrayKeys) {
+                val rows = record.optJSONArray(key) ?: continue
+                val values = arrayListOf<String>()
+                for (i in 0 until rows.length()) {
+                    val value = rows.optString(i)
+                    if (value.length <= MAX_ROUTE_CHARS) values += value
+                }
+                putStringArrayList(key, values)
+            }
+        }
+    }.getOrNull()
 
     fun restore(ui: NativeUi, stored: Bundle) {
         if (ui.store.readError != null || ui.store.profile == null) return

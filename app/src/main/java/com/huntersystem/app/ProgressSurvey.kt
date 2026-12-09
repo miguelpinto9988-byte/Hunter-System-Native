@@ -10,7 +10,7 @@ import com.huntersystem.app.planning.SessionInterruption
 import org.json.JSONObject
 import java.time.LocalDate
 
-/** One rating per real variant; rounds and repeated sets never create questions. */
+/** Stable participation context for saving one global survey per session. */
 internal data class SurveyActivity(val id: String, val category: Category?, val label: String)
 
 internal data class ProgressSurveyAnswer(
@@ -38,18 +38,19 @@ internal object ProgressSurvey {
 
     fun encode(activities: List<SurveyActivity>, answer: ProgressSurveyAnswer): JSONObject {
         val unique = activities.distinctBy { it.id }
-        val scores = unique.associate { it.id to (answer.variants[it.id] ?: 0).also { n ->
+        val scores = unique.filter { answer.variants.isNotEmpty() }.associate { it.id to (answer.variants[it.id] ?: 0).also { n ->
             require(n in 0..10) { "Esfuerzo fuera de rango" }
         } }
         require(answer.overall in 0..10)
         val global = when (unique.size) {
             0 -> 0
-            1 -> scores.getValue(unique.single().id)
+            1 -> if (answer.variants.isEmpty()) answer.overall else scores.getValue(unique.single().id)
             else -> answer.overall
         }
         val categories = JSONObject()
         for ((category, items) in unique.filter { it.category != null }.groupBy { it.category!! }) {
-            val ratings = items.map { scores.getValue(it.id) }
+            val ratings = items.mapNotNull { scores[it.id] }
+            if (ratings.isEmpty()) continue
             // A high rating is a valid warning even when another variant is unrated.
             // Never infer a low category effort from an incomplete set of answers.
             val highest = ratings.maxOrNull() ?: 0
@@ -123,14 +124,10 @@ internal fun ProgressSurveyForm(
     title: String, activities: List<SurveyActivity>, previous: ProgressSurveyAnswer = ProgressSurveyAnswer(),
     onSubmit: (ProgressSurveyAnswer) -> Unit
 ) {
-    val unique = activities.distinctBy { it.id }
     var overall by remember { mutableStateOf(previous.overall.toString()) }
     var fatigue by remember { mutableStateOf(previous.fatigue) }
     var notes by remember { mutableStateOf(previous.notes) }
     var submitting by remember { mutableStateOf(false) }
-    val scores = remember { mutableStateMapOf<String, String>().apply {
-        unique.forEach { put(it.id, (previous.variants[it.id] ?: 0).toString()) }
-    } }
     val choices = listOf("0" to "Sin valorar") + (1..10).map { score ->
         "$score" to "$score / 10" + when (score) {
             1 -> " · Muy fácil"; 3 -> " · Fácil"; 5 -> " · Moderado"
@@ -139,23 +136,14 @@ internal fun ProgressSurveyForm(
     }
     Eyebrow("ENCUESTA ÚNICA DE PROGRESIÓN")
     Heading(title, size = 30)
-    HNotice("Valora una sola vez los ejercicios realizados, aunque hayas repetido series o rondas. No es necesario contestar todo. Las repeticiones, segundos y cargas solo cuentan si los registraste realmente.")
-    if (unique.size > 1) {
-        HSelect("Esfuerzo general de la sesión (opcional)", overall, choices) { overall = it }
-        HText("El esfuerzo general no sustituye las valoraciones de cada ejercicio. El sistema reúne las respuestas por categoría sin volver a preguntarte.", size = 14)
-    }
-    for (activity in unique) {
-        HSelect(if (unique.size == 1) "Esfuerzo · ${activity.label}" else activity.label,
-            scores[activity.id] ?: "0", choices) { scores[activity.id] = it }
-    }
-    HCheck("He sentido fatiga", fatigue) { fatigue = !fatigue }
+    HSelect("¿Qué esfuerzo requirió la sesión en general?", overall, choices) { overall = it }
+    HCheck("¿Sentiste fatiga?", fatigue) { fatigue = !fatigue }
     HInput(notes, { notes = it }, "Observaciones opcionales", multiline = true)
     HText("Un esfuerzo bajo no garantiza una subida. Se mantienen los límites y el historial comparable del motor de progresión.", size = 14, color = LocalHunter.current.muted)
     HButton("FINALIZAR Y GUARDAR", Modifier.fillMaxWidth(), primary = true, enabled = !submitting) {
         submitting = true
         try {
-            onSubmit(ProgressSurveyAnswer(overall.toIntOrNull() ?: 0,
-                scores.mapValues { it.value.toIntOrNull() ?: 0 }, fatigue, notes))
+            onSubmit(ProgressSurveyAnswer(overall = overall.toIntOrNull() ?: 0, fatigue = fatigue, notes = notes))
         } finally { submitting = false }
     }
 }
@@ -194,18 +182,8 @@ internal fun ProgressSurveyScreen(ui: NativeUi, data: JSONObject) {
         HButton("Volver", Modifier.fillMaxWidth()) { ui.back() }
         return
     }
-    val previousVolumes = remember(store, date, scope) {
-        if(scope=="daily") repository.volume().filter { it.date==date }.associateBy { it.variantId } else emptyMap()
-    }
     val legacy = if (scope == "daily" && log != null) ProgressSurveyAnswer(
         overall = log.i("rpe").coerceIn(0, 10),
-        variants = activities.mapNotNull { activity ->
-            val prior = previousVolumes[activity.id]?.rpe
-                ?: activity.category?.takeIf { category -> activities.count { it.category == category } == 1 }
-                    ?.let { log.o(MonarchLegacyHistory.CATEGORY_EFFORTS).i(it.code).takeIf { score -> score in 1..10 } }
-                ?: log.i("rpe").takeIf { activities.size == 1 && it in 1..10 }
-            prior?.let { activity.id to it }
-        }.toMap(),
         fatigue = log.b("fatigue"), notes = log.s("notes")) else ProgressSurveyAnswer()
     ProgressSurveyForm(when (scope) {
         "routine" -> "Rutina completada"

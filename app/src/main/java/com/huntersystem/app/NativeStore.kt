@@ -231,6 +231,41 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
  }
  fun toggleTask(date:String,index:Int){val l=log(date);require(!l.b("complete")&&!l.b("pain"));val x=l.a("missionTasks").getJSONObject(index);x.put("done",!x.b("done"));save()}
  fun confirmSet(date:String,itemIndex:Int,setIndex:Int,value:Double,kg:Double,done:Boolean=true,loadEquipment:String?=null,nextAvailableKg:Double?=null){val l=log(date);require(!l.b("complete")&&!l.b("pain")){"La sesión está cerrada"};val x=l.a("items").getJSONObject(itemIndex);require(!x.b("archived")){x.s("archiveReason")};val e=catalog.byId[x.s("id")]?:error("Ejercicio desconocido");require(rules.compatibleWithMission(e,adjusted(),x)){"Revisa la compatibilidad del ejercicio en Perfil"};require(value.isFinite()&&value>0&&value<=if(x.s("unit",e.unit)=="sec")3600 else 300);require(kg.isFinite()&&kg in 0.0..200.0);val actual=x.a("actual");require(setIndex in 0 until x.i("sets"));val record=obj("done" to done,"value" to value,"kg" to if(e.recordsExternalLoad)kg else 0);NativeLoadReferences.record(record,e,loadEquipment,nextAvailableKg);actual.put(setIndex,record);x.put("actual",actual);if(done&&x.s("progressStatus")=="SKIPPED")x.put("progressStatus","PENDING");save()}
+ /** Completa únicamente las series pendientes del ejercicio que muestra la guía. */
+ @Synchronized internal fun completeGuidedExercise(date:String,itemIndex:Int,expectedId:String,confirmedKg:Double?){
+  require(date==today()){"El registro guiado solo está disponible para hoy"}
+  val all=logs
+  val previous=all.optJSONObject(date)
+  val work=previous?.copyJson()?:createLogFromDay(date,day(date))
+  require(!work.b("complete")&&!work.b("pain")){"La sesión está cerrada"}
+  val item=work.a("items").optJSONObject(itemIndex)?:error("El ejercicio ya no está en la sesión")
+  require(item.s("id")==expectedId&&!item.b("archived")){"La sesión cambió; vuelve a abrir la guía"}
+  val e=catalog.byId[expectedId]?:error("Ejercicio desconocido")
+  require(rules.compatibleWithMission(e,adjusted(),item)){"Revisa la compatibilidad del ejercicio en Perfil"}
+  val sets=item.i("sets")
+  val actual=item.a("actual")
+  require(sets>0){"No hay series programadas"}
+  val pending=(0 until sets).filterNot{actual.optJSONObject(it)?.b("done")==true}
+  if(pending.isEmpty())return
+  val amount=item.n("target")
+  require(amount.isFinite()&&amount>0&&amount<=if(item.s("unit",e.unit)=="sec")3600 else 300){
+   "La cantidad programada no es válida"
+  }
+  val weighted=guidedExerciseNeedsLoad(e)
+  if(weighted)require(confirmedKg!=null&&confirmedKg.isFinite()&&confirmedKg>0&&confirmedKg<=200){
+   "Indica la carga realmente utilizada en kg antes de registrar."
+  }
+  for(idx in pending){
+   val row=obj("done" to true,"value" to amount,"kg" to if(weighted)confirmedKg else 0)
+   NativeLoadReferences.record(row,e,null,null)
+   actual.put(idx,row)
+  }
+  item.put("actual",actual)
+  if(item.s("progressStatus")=="SKIPPED")item.put("progressStatus","PENDING")
+  all.put(date,work)
+  state.put("logs",all)
+  try{save()}catch(error:Exception){if(previous==null)all.remove(date) else all.put(date,previous);throw error}
+ }
  // Un solo formulario y camino de guardado para registro parcial y cierre.
  // Las valoraciones específicas antiguas se conservan, pero no se vuelven a pedir.
  fun saveSessionSurvey(date:String,rpe:Int,notes:String,fatigue:Boolean){
@@ -346,3 +381,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
 
 }
 object HunterRepository{@Volatile private var instance:NativeStore?=null;fun get(context:Context):NativeStore=instance?:synchronized(this){instance?:NativeStore(context.applicationContext).also{instance=it}}}
+
+/** Cardio equipment and mobility props do not imply measured external load. */
+internal fun guidedExerciseNeedsLoad(exercise:Exercise):Boolean = exercise.recordsExternalLoad &&
+ (exercise.raw.b("recordExternalLoad") || exercise.type !in setOf("cardio","mobility","movilidad"))

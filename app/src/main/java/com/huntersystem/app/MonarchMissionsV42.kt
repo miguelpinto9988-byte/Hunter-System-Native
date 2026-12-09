@@ -297,46 +297,15 @@ private fun MonarchMissionExercise(
             verticalAlignment=Alignment.CenterVertically) {
             Box(Modifier.width(4.dp).height(45.dp)
                 .clip(RoundedCornerShape(3.dp)).background(tint))
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                if(item.b("cardioExtra")) Eyebrow("CARDIO EXTRA")
+            Column(Modifier.weight(1f)) {
                 HText(e.name,size=17,bold=true,maxLines=2)
-                HText("${item.i("sets")} series × ${item.i("target")} " +
-                    (if(item.s("unit",e.unit)=="sec")"segundos" else "repeticiones")+
-                    (if(e.sides)" por lado" else ""),
-                    size=13,color=colors.muted,maxLines=2)
             }
-            HButton("VER  ↗") { ui.open("exercise",obj("id" to e.id)) }
+            HButton("Ver") { ui.open("exercise",obj("id" to e.id)) }
         }
-        if(inactive)HText("Ejercicio archivado: "+item.s("archiveReason"),
-            size=13,color=colors.muted)
-        if(doneSets>0&&!reported)HText("$doneSets / $prescribed series registradas",
-            size=13,color=colors.accent)
-        if(reported)HText("Confirmación manual. No se registraron series automáticamente.",
-            size=13,color=colors.muted)
         MonarchMissionCheck(
-            label=if(checked)"Actividad completada" else "Marcar ejercicio como realizado",
-            done=checked,enabled=!readOnly&&!inactive,
-            subtitle=if(readOnly)"Solo lectura" else if(inactive)"Actividad archivada" else ""
+            label="Marcar ejercicio como realizado",
+            done=checked,enabled=!readOnly&&!inactive
         ) {ui.attempt{s.toggleMission(date,index)}}
-        if(skipped)HText("Actividad omitida voluntariamente; no cuenta como completada.",
-            size=12,color=colors.muted)
-        if(date==today()&&!skipped)MonarchVolumeEditor(ui,date,e.id)
-        if(!readOnly&&!inactive){
-            HButton(if(skipped)"VOLVER A PENDIENTE" else "OMITIR ACTIVIDAD"){
-                ui.attempt{s.setMissionStatus(date,index,
-                    if(skipped)com.huntersystem.app.planning.ParticipationStatus.PENDING
-                    else com.huntersystem.app.planning.ParticipationStatus.SKIPPED)}
-            }
-            var progressNote by remember(date,e.id){mutableStateOf(item.s("progressNote"))}
-            HInput(progressNote,{progressNote=it},"Observación opcional",multiline=true)
-            HButton("GUARDAR OBSERVACIÓN"){
-                ui.attempt{s.setMissionStatus(date,index,when{
-                    skipped->com.huntersystem.app.planning.ParticipationStatus.SKIPPED
-                    checked->com.huntersystem.app.planning.ParticipationStatus.COMPLETED
-                    else->com.huntersystem.app.planning.ParticipationStatus.PENDING
-                },progressNote)}
-            }
-        }
     }
 }
 

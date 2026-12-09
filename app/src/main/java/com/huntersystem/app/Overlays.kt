@@ -253,13 +253,12 @@ import kotlin.math.*
      mutableIntStateOf(saved.i("remaining",initialSeconds).coerceIn(0,initialSeconds))
  }
  var running by remember(signature,sessionKey){mutableStateOf(false)}
- var pending by remember(signature,sessionKey,index){mutableStateOf(saved.b("pending")&&saved.i("index")==index)}
  var mirror by remember(signature,sessionKey){mutableStateOf(saved.b("mirror"))}
  var demoPlaying by remember(signature,sessionKey,index){mutableStateOf(true)}
  fun persist(){
      // Read the mutable state directly: the click may have advanced before a new composition.
      val cursor=obj("nativeSignature" to signature,"index" to index,"remaining" to remaining,
-         "mode22" to p.s("blockMode22","exercise"),"pending" to pending,"mirror" to mirror)
+         "mode22" to p.s("blockMode22","exercise"),"mirror" to mirror)
      if(preview){
          if(ui.optionalGuideCursors[sessionKey]?.toString()!=cursor.toString())ui.optionalGuideCursors[sessionKey]=cursor
      }else if(s.readError==null){
@@ -338,7 +337,38 @@ import kotlin.math.*
  val e=s.catalog.byId[step.s("id")]
  val kind=step.s("kind")
  val isExercise=kind=="exercise"
- val canRecord=!preview&&date==today()
+ s.revision.intValue
+ val activeLog=s.logs.optJSONObject(date)
+ val canRecord=!preview&&date==today()&&activeLog?.b("complete")!=true&&activeLog?.b("pain")!=true
+ val itemIndex=step.i("itemIndex")
+ val recorded=activeLog?.a("items")?.optJSONObject(itemIndex)?.a("actual")
+ val needsLoad=isExercise&&canRecord&&e?.let(::guidedExerciseNeedsLoad)==true&&
+     (0 until step.i("sets")).any{recorded?.optJSONObject(it)?.b("done")!=true}
+ var load by rememberSaveable(signature,sessionKey,itemIndex){mutableStateOf("")}
+ fun advance(wholeExercise:Boolean=false){
+     running=false
+     var next=index+1
+     if(wholeExercise){
+         // Keep the rest before the next exercise, not rests within the sets just confirmed.
+         var scan=next
+         while(scan<steps.size){
+             val candidate=steps[scan]
+             if(candidate.s("kind")=="exercise"){
+                 if(candidate.i("itemIndex")!=itemIndex)break
+                 next=scan+1
+             }else if(candidate.s("kind")!="rest")break
+             scan++
+         }
+     }
+     while(next<steps.size){
+         val candidate=steps[next]
+         if(preview||candidate.s("kind")!="exercise")break
+         val entry=s.logs.optJSONObject(date)?.a("items")?.optJSONObject(candidate.i("itemIndex"))
+         if(entry?.a("actual")?.optJSONObject(candidate.i("setIndex"))?.b("done")!=true)break
+         next++
+     }
+     index=next;remaining=steps.getOrNull(next)?.i("seconds")?:0;persist()
+ }
  val summary=when(kind){
      "exercise"->"Serie ${step.i("setIndex")+1} de ${step.i("sets")} · ${step.i("target")} ${if(step.s("unit")=="sec")"segundos" else "repeticiones"}${if(e?.sides==true)" por lado" else ""}"
      "rest"->"Intervalo de recuperación"
@@ -380,28 +410,23 @@ import kotlin.math.*
      }
  }
  GuidedSessionFooter {
-     if(isExercise&&canRecord)
+     if(isExercise&&canRecord&&e!=null){
+         if(needsLoad)HInput(load,{load=it},"Carga utilizada (kg)",
+             Modifier.testTag("guided-record-load"),number=true)
          GuidedSessionButton("Completar y registrar",GuidedSessionGlyph.RECORD,Modifier.fillMaxWidth(),primary=true){
              running=false
-             ui.attempt{s.log(date);ui.open("series",obj(
-                 "date" to date,"itemIndex" to step.i("itemIndex"),
-                 "setIndex" to step.i("setIndex")))}
+             ui.attempt{
+                 s.completeGuidedExercise(date,itemIndex,e.id,load.trim().replace(',','.').toDoubleOrNull())
+                 advance(wholeExercise=true)
+             }
          }
-     if(pending)HNotice("La serie sigue pendiente. Pulsa de nuevo «Siguiente» para avanzar sin registrarla.")
+     }
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
          GuidedSessionButton("Anterior",GuidedSessionGlyph.BACK,Modifier.weight(1f),enabled=index>0){
-             running=false;index--;remaining=steps[index].i("seconds");pending=false;persist()
+             running=false;index--;remaining=steps[index].i("seconds");persist()
          }
          GuidedSessionButton("Siguiente",GuidedSessionGlyph.NEXT,Modifier.weight(1.4f),primary=!isExercise||!canRecord){
-             running=false
-             val done=preview||step.s("kind")!="exercise"||
-                 s.logs.o(date).a("items").optJSONObject(step.i("itemIndex"))
-                     ?.a("actual")?.optJSONObject(step.i("setIndex"))?.b("done")==true
-             if(!done&&!pending){pending=true;persist()}
-             else{
-                 index++;remaining=steps.getOrNull(index)?.i("seconds")?:0
-                 pending=false;persist()
-             }
+             advance()
          }
      }
      if(canRecord){
