@@ -78,7 +78,6 @@ fun MonarchMissionsScreen(ui:NativeUi) {
     // Fuerza la relectura sin sustituir los datos del motor por estado UI.
     SceneColumn(ui) {
         MonarchMissionsTitle(store)
-        TrainingMode(ui)
         key(revision) {
             MonarchMissionsWeek(ui, selected) { selected = it }
         }
