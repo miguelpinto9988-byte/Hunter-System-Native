@@ -218,7 +218,9 @@ fun ExercisesScreen(ui: NativeUi) {
         item {
             Eyebrow("MONARCA ECLIPSE · V41.20")
             Heading("Catálogo de ejercicios")
-            HText("${sections.values.sumOf { it.size }} fichas", size = 14, color = LocalHunter.current.muted)
+            val count = sections.values.sumOf { it.size }
+            val countLabel = when(count) { 0 -> "0 ejercicios"; 1 -> "1 ficha"; else -> "$count fichas" }
+            HText(countLabel, size = 14, color = LocalHunter.current.muted)
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
