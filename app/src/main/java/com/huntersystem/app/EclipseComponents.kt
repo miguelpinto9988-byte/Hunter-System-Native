@@ -82,13 +82,19 @@ private fun CompanionAura(modifier:Modifier=Modifier){
   val p=phase.value
   for(i in 0 until count){
    val progress=(p*(1+i%2)+(i*53%101)/101f)%1f
-   val edge=.065f+((i*37+9)%97)/100f*.20f
-   val wave=sin(2f*PI.toFloat()*(p+(i%7)/7f))*.018f
-   val x=if(i%2==0)edge+wave else 1f-edge-wave
-   val y=.96f-progress*.87f
+   val angle=2f*PI.toFloat()*((i*37+9)%101)/101f + .18f*progress
+   val dx=cos(angle)
+   val dy=sin(angle)
+   val originX=if(tier==VisualTier.MAX).27f else .50f
+   val nearX=if(tier==VisualTier.MAX).10f else .13f
+   val outerX=if(dx>=0f).94f-originX else originX-.06f
+   val spread=1f-(1f-progress)*(1f-progress)
+   val x=originX+dx*(nearX+(outerX-nearX)*spread)
+   val y=.50f+dy*(.18f+.25f*spread)
    val dot=Offset(x*size.width,y*size.height)
    val large=i%4==0
-   val alpha=sin(PI.toFloat()*progress)*(if(large).38f else .63f)
+   val softIn=(progress/.13f).coerceIn(0f,1f)
+   val alpha=softIn*(1f-progress)*(if(large).46f else .72f)
    val tone=if(i%3==0)c.accent else c.secondary
    if(large){
     drawCircle(tone.copy(alpha=alpha*.30f),5.dp.toPx(),dot)
