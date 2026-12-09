@@ -603,16 +603,20 @@ class MonarchProgressRepository(
         return saveRoutineParticipation(day, store.day(day.toString()).s("routineId"))
     }
 
-    fun canRunOptionalRoutine(day: LocalDate, routine: JSONObject): Boolean {
-        // Date is the record's timestamp, not a scheduled activity requirement.
-        if (day.isAfter(LocalDate.now()) || routine.s("id").isBlank()) return false
+    internal fun optionalRoutineBlockers(routine: JSONObject): List<String> {
+        if (routine.s("id").isBlank()) return listOf("Rutina no disponible.")
         val items = routine.a("items").objects()
+        if (items.isEmpty()) return listOf("Esta rutina no tiene ejercicios.")
         val adjusted = store.adjusted()
-        return items.isNotEmpty() && items.all { item ->
-            val exercise = store.catalog.byId[item.s("id")]
-            exercise != null && store.rules.optionalRoutineReasons(exercise, adjusted).isEmpty()
-        }
+        return items.flatMap { item ->
+            store.catalog.byId[item.s("id")]?.let { store.rules.optionalRoutineReasons(it, adjusted) }
+                ?: listOf("Ejercicio desconocido")
+        }.distinct()
     }
+
+    // The date is the record timestamp, not a scheduled activity requirement.
+    fun canRunOptionalRoutine(day: LocalDate, routine: JSONObject): Boolean =
+        !day.isAfter(LocalDate.now()) && optionalRoutineBlockers(routine).isEmpty()
 
     fun declareOptionalRoutine(
         day: LocalDate, routine: JSONObject, explicitlyCompleted: Boolean, completedPrimaryCount: Int? = null
