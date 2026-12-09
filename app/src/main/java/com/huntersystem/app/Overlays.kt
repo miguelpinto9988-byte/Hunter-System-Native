@@ -342,7 +342,7 @@ import kotlin.math.*
  val canRecord=!preview&&date==today()&&activeLog?.b("complete")!=true&&activeLog?.b("pain")!=true
  val itemIndex=step.i("itemIndex")
  val recorded=activeLog?.a("items")?.optJSONObject(itemIndex)?.a("actual")
- val needsLoad=isExercise&&canRecord&&e?.recordsExternalLoad==true&&
+ val needsLoad=isExercise&&canRecord&&e?.let(::guidedExerciseNeedsLoad)==true&&
      (0 until step.i("sets")).any{recorded?.optJSONObject(it)?.b("done")!=true}
  var load by rememberSaveable(signature,sessionKey,itemIndex){mutableStateOf("")}
  fun advance(wholeExercise:Boolean=false){
@@ -411,7 +411,8 @@ import kotlin.math.*
  }
  GuidedSessionFooter {
      if(isExercise&&canRecord&&e!=null){
-         if(needsLoad)HInput(load,{load=it},"Carga utilizada (kg)",number=true)
+         if(needsLoad)HInput(load,{load=it},"Carga utilizada (kg)",
+             Modifier.testTag("guided-record-load"),number=true)
          GuidedSessionButton("Completar y registrar",GuidedSessionGlyph.RECORD,Modifier.fillMaxWidth(),primary=true){
              running=false
              ui.attempt{

@@ -38,7 +38,8 @@ class GuidedSessionRecordingOnDeviceTest {
   val complete=compose.onNodeWithText("Completar y registrar")
   complete.assertIsDisplayed().performClick()
   compose.runOnIdle{assertEquals(1,actual(0).objects().count{it.b("done")})}
-  compose.onNode(hasSetTextAction()).performTextReplacement("10")
+  compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("guided-record-load")))
+   .performTextReplacement("10")
   complete.performClick()
   compose.waitForIdle()
   compose.onNodeWithText("Intervalo de recuperación").assertExists()

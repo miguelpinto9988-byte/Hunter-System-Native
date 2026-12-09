@@ -251,11 +251,12 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   require(amount.isFinite()&&amount>0&&amount<=if(item.s("unit",e.unit)=="sec")3600 else 300){
    "La cantidad programada no es válida"
   }
-  if(e.recordsExternalLoad)require(confirmedKg!=null&&confirmedKg.isFinite()&&confirmedKg>0&&confirmedKg<=200){
+  val weighted=guidedExerciseNeedsLoad(e)
+  if(weighted)require(confirmedKg!=null&&confirmedKg.isFinite()&&confirmedKg>0&&confirmedKg<=200){
    "Indica la carga realmente utilizada en kg antes de registrar."
   }
   for(idx in pending){
-   val row=obj("done" to true,"value" to amount,"kg" to if(e.recordsExternalLoad)confirmedKg else 0)
+   val row=obj("done" to true,"value" to amount,"kg" to if(weighted)confirmedKg else 0)
    NativeLoadReferences.record(row,e,null,null)
    actual.put(idx,row)
   }
@@ -380,3 +381,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
 
 }
 object HunterRepository{@Volatile private var instance:NativeStore?=null;fun get(context:Context):NativeStore=instance?:synchronized(this){instance?:NativeStore(context.applicationContext).also{instance=it}}}
+
+/** Cardio equipment and mobility props do not imply measured external load. */
+internal fun guidedExerciseNeedsLoad(exercise:Exercise):Boolean = exercise.recordsExternalLoad &&
+ (exercise.raw.b("recordExternalLoad") || exercise.type !in setOf("cardio","mobility","movilidad"))
