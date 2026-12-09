@@ -263,8 +263,8 @@ import kotlin.math.*
   }
  }
  if(phase!=null)HNotice("Cierre suave · ${phase.name} · ${s.planner.phaseSeconds(p)} s")
- val reasons=rows.flatMap{x->s.catalog.byId[x.s("id")]?.let{s.rules.reasons(it,p)}?:listOf("Ejercicio desconocido")}.distinct()
- if(reasons.isNotEmpty())HNotice("Revisa compatibilidad y equipo en Perfil:\n"+reasons.joinToString("\n"){"· $it"})
+ val reasons=rows.flatMap{x->s.catalog.byId[x.s("id")]?.let{s.rules.optionalRoutineReasons(it,p)}?:listOf("Ejercicio desconocido")}.distinct()
+ if(reasons.isNotEmpty())HNotice("Revisa las restricciones de seguridad:\n"+reasons.joinToString("\n"){"· $it"})
  HButton("Ver sesión paso a paso",Modifier.fillMaxWidth()){ui.open("session",obj("routineId" to id))}
  if(finished)HNotice("✓ Rutina y encuesta final registradas.")
  else if(eligible && OptionalRoutineExecution.allPrimaryDone(s,day,r))
@@ -280,7 +280,7 @@ import kotlin.math.*
  val sessionKey=if(preview)"$date|${data.s("routineId")}" else date
  val day=if(preview)ui.routine(data.s("routineId"))?:return else s.day(date)
  val p=s.adjusted()
- val reasons=day.a("items").objects().flatMap{item->s.catalog.byId[item.s("id")]?.let{s.rules.missionReasons(it,p,item)}?:listOf("Ejercicio desconocido")}
+ val reasons=day.a("items").objects().flatMap{item->s.catalog.byId[item.s("id")]?.let{if(preview)s.rules.optionalRoutineReasons(it,p) else s.rules.missionReasons(it,p,item)}?:listOf("Ejercicio desconocido")}
  if(reasons.isNotEmpty()){GuidedSessionContent { Heading("Revisa tu perfil");HNotice(reasons.distinct().joinToString("\n")) };return}
  val steps=remember(day.toString(),p.toString()){s.planner.steps(day,p)}
  if(steps.isEmpty()){GuidedSessionContent { Heading("No hay ejercicios para esta sesión") };return}
@@ -316,7 +316,7 @@ import kotlin.math.*
  val optionalFinished=preview && OptionalRoutineExecution.finished(s,localDate,day)
  val optionalMarks=if(preview)OptionalRoutineExecution.selected(s,localDate,day) else emptySet()
  if(preview && !optionalEligible && !optionalFinished){
-     GuidedSessionContent { HNotice("La guía requiere una fecha de actividad y un perfil compatible.") }
+     GuidedSessionContent { HNotice("Esta rutina contiene ejercicios sujetos a restricciones de seguridad.") }
      return
  }
  val lifecycle=LocalLifecycleOwner.current.lifecycle
