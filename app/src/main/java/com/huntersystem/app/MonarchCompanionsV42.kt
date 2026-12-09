@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 
@@ -135,13 +136,21 @@ fun MonarchCompanionMood(p:JSONObject?,modifier:Modifier=Modifier) {
 
 /** Movimiento suave y opcional; sin temporizador, WebView ni red. */
 @Composable
+internal fun floatingCompanionBottomClearance():Dp {
+    val tier=LocalVisualTier.current
+    return if(tier==VisualTier.SAVER) 0.dp else floatingCompanionHeight(tier).dp + 22.dp
+}
+
+private fun floatingCompanionHeight(tier:VisualTier)=if(tier==VisualTier.MAX)130 else 106
+
+@Composable
 fun MonarchFloatingCompanion(ui:NativeUi, modifier:Modifier=Modifier){
     val p=ui.store.profile
     val tier=LocalVisualTier.current
     if(tier==VisualTier.SAVER)return
     val character=MonarchCompanions.forId(p?.s("companionCharacter"))
-    val width=if(tier==VisualTier.MAX)76 else 62
-    val height=if(tier==VisualTier.MAX)100 else 82
+    val width=if(tier==VisualTier.MAX)98 else 80
+    val height=floatingCompanionHeight(tier)
     val cycleMs=if(tier==VisualTier.MAX)1650 else 2850
     val amplitude=if(tier==VisualTier.MAX)7f else 3f
     val dy=if(LocalMonarchMotion.current.reduced || amplitude==0f) 0f else {
