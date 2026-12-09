@@ -85,7 +85,6 @@ private fun routineMinutes(s:NativeStore,r:JSONObject,p:JSONObject)=
     val normal=s.catalog.trainingRoutines.count{!it.b("gymOnly23")}
     val gym=s.catalog.trainingRoutines.count{it.b("gymOnly23")}
     SceneColumn(ui){
-        TopTabs(ui)
         Eyebrow("SISTEMA MONARCA  /  ENTRENAMIENTO")
         Heading("Centro de rutinas",size=36)
         HunterPngIcon("routines",Modifier.size(76.dp),"Biblioteca de rutinas")

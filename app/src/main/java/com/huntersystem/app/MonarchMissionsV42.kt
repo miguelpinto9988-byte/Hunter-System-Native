@@ -77,7 +77,6 @@ fun MonarchMissionsScreen(ui:NativeUi) {
     var selected by rememberSaveable { mutableStateOf(today()) }
     // Fuerza la relectura sin sustituir los datos del motor por estado UI.
     SceneColumn(ui) {
-        TopTabs(ui)
         MonarchMissionsTitle(store)
         TrainingMode(ui)
         key(revision) {
@@ -88,7 +87,6 @@ fun MonarchMissionsScreen(ui:NativeUi) {
         if(store.logs.o(selected).b("complete")) HunterMissionCompletedCard(ui,selected)
         key(revision) { MonarchMissionsProgress(ui) }
         MonarchMissionsActions(ui)
-        key(revision) { MonarchMissionsCalendar(ui) }
     }
 }
 
