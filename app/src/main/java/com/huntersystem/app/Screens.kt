@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -105,6 +106,11 @@ fun rankKey(level:Int)=listOf("E","D","C","B","A","S")[((level-1)/5).coerceIn(0,
  Row(Modifier.fillMaxWidth().padding(bottom=12.dp),
      verticalAlignment=Alignment.CenterVertically,
      horizontalArrangement=Arrangement.spacedBy(8.dp)){
+  Image(
+    painter = painterResource(R.drawable.launcher_sello_ascenso),
+    contentDescription = null,
+    modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)),
+  )
   HunterWordmark(20.sp, Modifier.weight(1f))
   HText("Rango $rank",size=13,bold=true,color=LocalHunter.current.muted)
   Avatar(s.state.s("avatar"),s.profile?.s("name")?:"C",
