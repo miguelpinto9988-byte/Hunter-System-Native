@@ -163,7 +163,7 @@ fun HomeScreen(ui:NativeUi) {
 /** Fachadas de compatibilidad: navegación existente apuntando a rutinas Monarca V42.5. */
 @Composable fun RoutinesScreen(ui:NativeUi){MonarchRoutinesScreen(ui)}
 @Composable fun RoutineLibrary(ui:NativeUi,mode:String){MonarchRoutinesLibrary(ui,mode)}
-@Composable fun RoutineGenerator(ui:NativeUi,mode:String){MonarchRoutineGenerator(ui,mode){}}
+@Composable fun RoutineGenerator(ui:NativeUi,mode:String){MonarchRoutinesLibrary(ui,mode)}
 @Composable fun RoutineTile(ui:NativeUi,r:JSONObject){MonarchRoutineCard(ui,r,ui.store.adjusted())}
 @Composable
 @OptIn(ExperimentalComposeUiApi::class)
