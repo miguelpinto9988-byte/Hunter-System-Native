@@ -83,7 +83,7 @@ internal object NativeNavigationSnapshot {
 
     fun readForNextLaunch(context: Context): Bundle? = runCatching {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PREF_KEY, null)
-            ?.takeIf { it.length <= MAX_PERSISTED_CHARS } ?: return null
+            ?.takeIf { it.length <= MAX_PERSISTED_CHARS } ?: return@runCatching null
         val record = JSONObject(raw)
         Bundle().apply {
             for (key in textKeys) putString(key, record.optString(key).take(64))
