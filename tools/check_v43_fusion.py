@@ -27,13 +27,13 @@ checks={
     and "HunterFlatBackground(Modifier.matchParentSize())" in read(src+"Overlays.kt")
     and "LocalHunter.current.bg" in read(src+"HunterFlatBackground.kt")
     and "AssetImage(" not in read(src+"HunterFlatBackground.kt"),
- "biblioteca iconos Pixel Art PNG":(R/(src+"HunterPngLibrary.kt")).is_file()
+ "iconos existentes sin iconografía pixelada en rutinas":(R/(src+"HunterPngLibrary.kt")).is_file()
     and len(list((R/"app/src/main/res/drawable-nodpi").glob("hunter_pixel_*.png")))==49
     and 'ImageBitmap.imageResource(id = drawableId)' in read(src+"HunterPngLibrary.kt")
     and 'filterQuality = FilterQuality.None' in read(src+"HunterPngLibrary.kt")
     and 'AndroidView(' not in read(src+"HunterPngLibrary.kt")
     and 'hunterPixelPngResources' in read(src+"HunterPngLibrary.kt")
-    and 'HunterPngIcon(' in read(src+"MonarchRoutinesV42.kt")
+    and 'HunterPngIcon(' not in read(src+"MonarchRoutinesV42.kt")
     and 'FitnessIcon("progress"' in read(src+"MonarchProgressV42.kt")
     and 'HunterPngIcon(' in read(src+"Screens.kt"),
  "navegacion inferior unica":not (R/(src+"HunterSideMenu.kt")).exists()
@@ -87,7 +87,9 @@ checks={
      and all('ui.open("evolution")' not in f.read_text(encoding="utf8")
              for f in (R/src).glob("*.kt"))
      and 'if(type=="evolution")return' in read(src+"Screens.kt")
-     and 'HProgress(xpInLevel/300f)' in read(src+"MonarchDashboardV42.kt")
+     and 'RankXp.currentThreshold(xp)' in read(src+"MonarchDashboardV42.kt")
+     and 'RankXp.nextThreshold(xp)' in read(src+"MonarchDashboardV42.kt")
+     and 'HProgress(if(next==0)1f else (xp-current).toFloat()/(next-current))' in read(src+"MonarchDashboardV42.kt")
      and hunter_card_uses_profile(R),
  "contornos suaves V43.12":(R/"tools/check_monarch_outlines_v43.py").is_file()
     and 'fun Modifier.monarchOutline(' in read(src+"MonarchOutlineV43.kt")
