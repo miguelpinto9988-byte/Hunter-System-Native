@@ -21,7 +21,7 @@ import org.json.JSONObject
 internal object HunterAppearanceV43 {
  data class Outline(val id:String,val name:String,val light:String,val dark:String)
  val outlines=listOf(
-  Outline("eclipse","Eclipse","#1444DA","#8AABFF"),
+  Outline("eclipse","Eclipse","#164DAA","#8AABFF"),
   Outline("nebula","Rosa Nébula","#BF287C","#FF77C4"),
   Outline("astral","Violeta Astral","#7645C7","#B289FF"),
   Outline("emerald","Esmeralda","#087E68","#58D9AC"),
@@ -87,16 +87,16 @@ internal object HunterAppearanceV43 {
   val selectedAccent=readableAccent(outlineAccent,bright)
   return obj(
    "--mode" to currentMode,
-   "--bg" to if(bright)"#F4F5F7" else "#121416",
-   "--panel" to if(bright)"#FFFFFF" else "#1B1E23",
+   "--bg" to if(bright)"#FFFFFF" else "#121416",
+   "--panel" to if(bright)"#F2F5F9" else "#1B1E23",
    "--surface" to if(bright)"#FFFFFF" else "#20242B",
-   "--input" to if(bright)"#EEF0F4" else "#2A2F38",
-   "--line" to if(bright)"#CED3DE" else "#4A515E",
-   "--text" to if(bright)"#171A21" else "#F1F4FA",
-   "--muted" to if(bright)"#515A69" else "#B6BFCD",
+   "--input" to if(bright)"#EAF1FB" else "#2A2F38",
+   "--line" to if(bright)"#A9BCD4" else "#4A515E",
+   "--text" to if(bright)"#142439" else "#F1F4FA",
+   "--muted" to if(bright)"#435772" else "#B6BFCD",
    "--accent" to selectedAccent,
    "--secondary33" to accentShade(selectedAccent,bright),
-   "--selected33" to if(bright)"#E7EDFB" else "#26334C",
+   "--selected33" to if(bright)"#D9E8FF" else "#26334C",
    "--outlineAccent" to outlineAccent,
    "--onAccent" to if(bright)"#FFFFFF" else "#11151B"
   )
