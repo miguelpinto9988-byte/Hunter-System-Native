@@ -55,6 +55,7 @@ class NavigationResumeOnDeviceTest {
         }
         fun guideStep(index:Int)=By.text("Paso $index de ${built.size}")
         fun countSets()=s.logs.o(date).a("items").objects().sumOf{it.a("actual").objects().count{set->set.b("done")}}
+        var expectedSeconds = -1
         ActivityScenario.launch(MainActivity::class.java).use{ scenario ->
             locate(By.text("Ver rutina de hoy")).click()
             locate(By.textContains("INICIAR SESIÓN GUIADA")).click()
@@ -88,8 +89,28 @@ class NavigationResumeOnDeviceTest {
             locate(By.desc("Reanudar reloj"))
             locate(By.text(guidedSessionClock(seconds)))
             assertEquals("Restoring navigation must not duplicate the series",1,countSets())
+            expectedSeconds = seconds
+        }
+        // Close the Activity, then launch a NEW one (not recreate). There is
+        // no saved-instance Bundle to fall back to, as on some phone launchers.
+        ActivityScenario.launch(MainActivity::class.java).use {
+            locate(guideStep(2))
+            locate(By.desc("Reanudar reloj"))
+            locate(By.text(guidedSessionClock(expectedSeconds)))
+            assertEquals("A cold launch must not duplicate a series",1,countSets())
             device.pressBack()
             locate(By.textContains("INICIAR SESIÓN GUIADA"))
+        }
+        // The window left open was now Misión del día, not the guide.
+        ActivityScenario.launch(MainActivity::class.java).use {
+            locate(By.textContains("INICIAR SESIÓN GUIADA"))
+            device.pressBack()
+            locate(By.text("Ver sesión en curso"))
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            locate(By.text("Ver sesión en curso"))
+            assertFalse("An explicitly closed window must not reopen",
+                device.hasObject(By.textContains("INICIAR SESIÓN GUIADA")))
         }
     }
 
