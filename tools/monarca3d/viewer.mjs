@@ -261,6 +261,7 @@ function bakePullThroughGrip(model, source){
 }
 
 import * as THREE from 'three';
+import {catalogAvatar} from './catalog-avatar.mjs';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -685,7 +686,7 @@ function assemble(data, packs) {
   if (json.length%4!==0 || json.length>3000000 || !valid(data.bytes,20000000)) throw new Error('Modelo inválido');
   const all=new Uint8Array(28+json.length+data.bytes), view=new DataView(all.buffer), start=28+json.length;
   for(const [position,group,offset,bytes] of data.parts){
-    if(!valid(group,1)||!valid(offset,packs[group].length)||!valid(bytes,packs[group].length-offset)||
+    if(!valid(group,packs.length-1)||!valid(offset,packs[group].length)||!valid(bytes,packs[group].length-offset)||
        !valid(position,data.bytes)||bytes>data.bytes-position) throw new Error('Segmento inválido');
     all.set(packs[group].subarray(offset,offset+bytes), start+position);
   }
@@ -791,10 +792,15 @@ async function initialize(){
   if(!Array.isArray(data.pack)||data.pack.length!==2||!data.pack.every(v=>safeHash.test(v)))throw new Error('Paquete inválido');
   const chunks=await Promise.all(data.pack.map(async key=>new Uint8Array(await fetchLocal('chunks/'+key+'.bin','arrayBuffer'))));
   const loader=new GLTFLoader();
-  const gltf=await loader.parseAsync(assemble(data,chunks), new URL('./',location).href);
+  const [revised,revisedPacks,avatarKind]=await catalogAvatar(data,chunks,filename,clipName,fetchLocal);
+  const gltf=await loader.parseAsync(assemble(revised,revisedPacks), new URL('./',location).href);
+  document.documentElement.dataset.catalogAvatar=avatarKind;
   clip=gltf.animations.find(a=>a.name===clipName);
   if(!clip)throw new Error('El clip no coincide');
   model=gltf.scene;
+  if (avatarKind==='pilot') model.traverse(o=>{
+    if (o.isSkinnedMesh&&(o.name.startsWith('Mancuerna')||o.parent?.name.startsWith('Mancuerna')))o.frustumCulled=false;
+  });
   if(filename==="piloto-714-abcf43010afe.json" && clip.name==="Paso de kettlebell en figura de ocho"){clip=bakeFigureEightGrip(model,clip);document.documentElement.dataset.figureEightGrip="on";}
   if(hipBarContactChoices[filename]===clip.name){
     clip=bakeHipBarContact(model,clip);
@@ -916,7 +922,7 @@ async function initialize(){
   if (exactHighReach) radius *= 1.09; // Preserve a margin over the dumbbells at full reach.
   addCatalogGym(stage,bounds,finishedLook,radius);
   controls.minDistance=(handsCloseup || pelvisCloseup || wristCloseup || wristDeviationCloseup || detailId || footFocus)?.38:radius*.42;controls.maxDistance=radius*3.0;steer(config.angle);
-  const profile=finishedLook&&Object.hasOwn(gripProfiles,filename)&&Object.hasOwn(gripProfiles[filename],clipName)?gripProfiles[filename][clipName]:null;
+  const profile=avatarKind!=='pilot'&&finishedLook&&Object.hasOwn(gripProfiles,filename)&&Object.hasOwn(gripProfiles[filename],clipName)?gripProfiles[filename][clipName]:null;
   const finishGrip=profile?calibratedGrip(model,profile):null;
   const classicCurlClip = (filename==='mancuernas-0f1c8c1ac4f0.json' && clipName==='Curl con mancuernas') ||
     (filename==='mancuernas-tempo-98841d0f1686.json' && [

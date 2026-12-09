@@ -643,6 +643,8 @@ internal object MonarcaDemoAssets {
             path == "/viewer.html" -> true
             uri.encodedQuery != null -> false
             path == "/viewer.js" -> true
+            path in setOf("/avatar/map.json", "/avatar/mesh.bin", "/avatar/pilot.json") -> true
+            path.startsWith("/avatar/") -> chunk.matches(path.removePrefix("/avatar/"))
             path.startsWith("/models/") -> model.matches(path.removePrefix("/models/"))
             path.startsWith("/chunks/") -> chunk.matches(path.removePrefix("/chunks/"))
             else -> false
