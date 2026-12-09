@@ -35,7 +35,7 @@ for label, fragment in [
     ("Gráfico por intervalos", "fun MonarchProgressTrend("),
     ("Distribución por actividad", "fun MonarchKindDistribution("),
     ("Logros objetivos", "fun MonarchAchievementGrid("),
-    ("Lectura de XP y rangos", 'HText("RANGO ${rankKey(all.i("level",1))}'),
+    ("Lectura de XP y rangos", 'HText("RANGO ${RankXp.rank(all.i("xp"))}'),
     ("Estadísticas sin valores simulados", 's.logs.entries()'),
     ("Solo series finalizadas reales", 'x.a("actual").objects().count{it.b("done")}'),
     ("Distinción confirmación rápida", "quickCompletions"),
@@ -50,8 +50,12 @@ check("fun MonarchEvolutionScreen(" not in progress and
       "MonarchEvolutionScreen(ui)" not in evolution and
       'ui.open("evolution")' not in screens,
       "La ventana de evolución retirada sigue siendo accesible")
-check('"xp" to xp' in store and '"level" to 1+xp/300' in store,
-      "Fórmula original de XP no preservada")
+rank_xp = (app / "RankXp.kt").read_text(encoding="utf-8")
+check('"xp" to xp' in store and '"rank" to RankXp.rank(xp)' in store
+      and 'RankXp.reward(hunterXp(),difficulty,primary)' in store
+      and 'intArrayOf(0, 1_000, 3_000, 6_000, 10_000, 16_000)' in rank_xp
+      and 'fun migrationBaseline(legacyXp: Int)' in rank_xp,
+      "La progresión XP unificada y la migración histórica deben conservarse")
 check(any(x in gradle for x in ['versionName = "42.8-monarca-fase9"','versionName = "42.9-monarca-fase10"']), "Versión inferior a 42.8")
 check(any(x in workflow for x in ["Hunter-System-V42-Monarca-Fase09-APK","Hunter-System-V42-Monarca-Fase10-APK"]), "Artefacto sin nombre válido")
 check("Auditoria Monarca V42 fase 09" in workflow, "Falta auditoría fase 09 en CI")
