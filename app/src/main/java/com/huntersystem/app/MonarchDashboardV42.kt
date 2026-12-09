@@ -365,8 +365,9 @@ fun MonarchDashboardCompanion(ui: NativeUi) {
 @Composable
 fun MonarchDashboardGoals(ui:NativeUi) {
     val s = ui.store
+    s.revision.intValue
     val c = LocalHunter.current
-    val goals = s.state.a("goals").objects()
+    val generalGoal = s.profile?.s("finalGoal")?.trim().orEmpty()
     HPanel(padding = 17) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
@@ -375,24 +376,9 @@ fun MonarchDashboardGoals(ui:NativeUi) {
                 ui.go("objectives")
             }, size = 13, color = c.accent, bold = true)
         }
-        if (goals.isEmpty()) {
-            HText("Todavía no tienes objetivos personales. Puedes crear el primero.",
-                size = 15, color = c.muted)
-        }
-        goals.take(3).forEach { goal ->
-            val title=goal.s("title",goal.s("text"))
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-                horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                HunterPngIcon(hunterGoalPngKey(title),Modifier.size(53.dp),title)
-                Box(Modifier.weight(1f)){
-                    HCheck(title.take(100),today() in goal.a("dates").strings()){
-                        ui.attempt { s.toggleGoal(goal.s("id")) }
-                    }
-                }
-            }
-        }
-        HButton("+ AÑADIR META", Modifier.fillMaxWidth()) {
-            ui.open("goal-edit")
+        if (generalGoal.isNotEmpty()) {
+            Eyebrow("META GENERAL")
+            HText(generalGoal, size = 16)
         }
     }
 }
