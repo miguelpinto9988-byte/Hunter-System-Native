@@ -9,6 +9,20 @@ import java.time.ZonedDateTime
 
 /** Casos puros: horario local, repetición, migración y persistencia JSON. */
 class HunterAlarmsTest {
+ @Test fun twelveHourLabelsDistinguishMidnightNoonAndAfternoon() {
+  org.junit.Assert.assertEquals("12:00 AM",alarmDisplayHour(java.time.LocalTime.MIDNIGHT))
+  org.junit.Assert.assertEquals("12:00 PM",alarmDisplayHour(java.time.LocalTime.NOON))
+  org.junit.Assert.assertEquals("6:05 AM",alarmDisplayHour(java.time.LocalTime.of(6,5)))
+  org.junit.Assert.assertEquals("6:05 PM",alarmDisplayHour(java.time.LocalTime.of(18,5)))
+ }
+
+ @Test fun personalizedNoteWinsAndBlankNotesHaveVariety() {
+  val random=kotlin.random.Random(35)
+  org.junit.Assert.assertEquals("Mi nota",alarmNotificationMessage("Mi nota",random))
+  val messages=(1..32).map { alarmNotificationMessage(" ",random) }.toSet()
+  org.junit.Assert.assertTrue(messages.size>1 && messages.all { it.isNotBlank() })
+ }
+
  private val lima=ZoneId.of("America/Lima")
  @Test fun multipleDaysAndNextWeek() {
   val alarm=HunterAlarm("test-1","Misiones",LocalTime.of(18,30),setOf(1,3))
