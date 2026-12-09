@@ -218,7 +218,18 @@ private val adaptiveBitmapCache=object:android.util.LruCache<String,ImageBitmap>
     var sample=1
     while(maxOf(bounds.outWidth,bounds.outHeight)/sample>tier.imageEdge)sample*=2
     ctx.assets.open(path).use{BitmapFactory.decodeStream(it,null,BitmapFactory.Options().apply{inSampleSize=sample})}
-     ?.asImageBitmap()?.also{adaptiveBitmapCache.put(key,it)}
+     ?.let{image->
+        // The two original WebPs contain disconnected dark pixels in the first few rows.
+        // Trim only the blank top margin; all art and its transparency stay in the same asset.
+        val originalRows=when(path){
+            "ui33/companion-beru.webp"->4
+            "ui33/companion-dokja.webp"->6
+            else->0
+        }
+        val rows=(originalRows+sample-1)/sample
+        if(rows in 1 until image.height) android.graphics.Bitmap.createBitmap(image,0,rows,image.width,image.height-rows)
+        else image
+     }?.asImageBitmap()?.also{adaptiveBitmapCache.put(key,it)}
    }.getOrNull()
   }
  }
