@@ -12,17 +12,21 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 import com.huntersystem.app.planning.CategoryMapper
@@ -105,6 +109,8 @@ internal fun mustShowStandaloneProfile(profileExists:Boolean,editorRequested:Boo
  !readError && (!profileExists || editorRequested)
 
 fun rankKey(level:Int)=listOf("E","D","C","B","A","S")[((level-1)/5).coerceIn(0,5)]
+private val SolarHeaderTypeface = FontFamily(Font(R.font.solar_leveling_v8))
+
 @Composable fun Header(ui:NativeUi){
  val s=ui.store
  val rank=RankXp.rank(s.stats().i("xp"))
@@ -116,7 +122,23 @@ fun rankKey(level:Int)=listOf("E","D","C","B","A","S")[((level-1)/5).coerceIn(0,
     contentDescription = null,
     modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)),
   )
-  HunterWordmark(20.sp, Modifier.weight(1f))
+  BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+    // The approved wordmark is 7.76 em wide; leave a small tolerance for Android shaping.
+    val scale = LocalDensity.current.fontScale
+    val em = (maxWidth.value / (8f * scale)).coerceIn(10f, 26f)
+    Text(
+      text = "Hunter System",
+      modifier = Modifier.semantics { heading() },
+      fontFamily = SolarHeaderTypeface,
+      fontSize = em.sp,
+      lineHeight = (em * 1.3f).sp,
+      letterSpacing = 0.sp,
+      color = LocalHunter.current.text,
+      maxLines = 1,
+      softWrap = false,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
   val colors = LocalHunter.current
   Text(
     text = buildAnnotatedString {
@@ -125,7 +147,7 @@ fun rankKey(level:Int)=listOf("E","D","C","B","A","S")[((level-1)/5).coerceIn(0,
         color = colors.muted, letterSpacing = 0.25.sp,
       )) { append("Rango ") }
       withStyle(SpanStyle(
-        fontFamily = FontFamily.Serif, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+        fontFamily = SolarHeaderTypeface, fontSize = 24.sp,
         color = colors.text,
       )) { append(rank) }
     },

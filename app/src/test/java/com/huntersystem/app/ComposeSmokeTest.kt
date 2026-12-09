@@ -28,7 +28,7 @@ class ComposeSmokeTest {
  @Test(timeout=120000) fun sixScreensAndExerciseDialogRender(){
   for(tab in listOf("home","plan","routines","book","stats","profile")){
    compose.runOnIdle{ui.go(tab)};compose.waitForIdle();if(tab=="profile")assertProfileLoaded() else {
-    compose.onAllNodesWithText("HUNTER SYSTEM").onFirst().assertIsDisplayed()
+    compose.onAllNodesWithText("Hunter System", ignoreCase = true).onFirst().assertIsDisplayed()
     capture(tab)
    }
   }
