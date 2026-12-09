@@ -11,5 +11,6 @@
   <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
  </intent-filter>
 </receiver>
+<receiver android:name=".MonarchCardioActionReceiver" android:exported="false"/>
 <service android:name=".CreatorSyncJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
 </application></manifest>

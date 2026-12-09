@@ -1,5 +1,6 @@
 package com.huntersystem.app
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -11,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import com.huntersystem.app.planning.Category
 import com.huntersystem.app.planning.CategoryMapper
 import kotlinx.coroutines.delay
 import org.json.JSONObject
@@ -156,7 +158,11 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
                 HNotice("Tu avance quedará guardado.")
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     HButton("Confirmar abandono",Modifier.weight(1f)){
-                        ui.attempt { repository.abandon(run.startedAt);confirmAbandon=false }
+                        ui.attempt {
+                            repository.abandon(run.startedAt)
+                            MonarchCardioTimer.cancelChallenge(store,run.startedAt)
+                            confirmAbandon=false
+                        }
                     }
                     HButton("Seguir en el desafío",Modifier.weight(1f)){confirmAbandon=false}
                 }
@@ -232,6 +238,19 @@ internal fun MonarchBossExercise(ui:NativeUi,data:JSONObject) {
         if(data.s("unit")=="SECONDS") com.huntersystem.app.planning.VolumeUnit.SECONDS
         else com.huntersystem.app.planning.VolumeUnit.REPETITIONS,accumulatedCardio=data.b("accumulatedCardio"))
     val timedCardio=target.accumulatedCardio
+    val timerCompatible=(store.catalog.classification(exercise.id)?.category==Category.CARDIO ||
+        exercise.type=="cardio") && target.shortUnit=="s"
+    val activeTimer=MonarchCardioTimer.active
+    val ownTimer=activeTimer?.takeIf{it.run==start&&it.exercise==exercise.id}
+    val remainingClock by produceState(remaining,ownTimer,remaining) {
+        if(ownTimer!=null){
+            do {
+                value=ownTimer.remaining(SystemClock.elapsedRealtime())
+                if(value<=0||ownTimer.paused)break
+                delay(200)
+            }while(true)
+        }
+    }
     val secondsPart=extraSeconds.toIntOrNull()?:0
     val validSeconds=!timedCardio||secondsPart in 0..59
     val units=if(timedCardio)(amount.toIntOrNull()?:0)*60+secondsPart else amount.toIntOrNull()?:0
@@ -257,6 +276,33 @@ internal fun MonarchBossExercise(ui:NativeUi,data:JSONObject) {
         if(demoPlayable) HButton(if(play) "Pausar demostración" else "Reanudar demostración"){play=!play}
         HButton(if(mirror) "Espejo ✓" else "Espejo"){mirror=!mirror}
     }
+    if(timerCompatible&&(canRecord||ownTimer!=null)){
+        HPanel(decor=false,padding=14){
+            Heading("Temporizador de cardio",size=24)
+            HText(cardioClockText(if(ownTimer==null)remaining else remainingClock),size=36,bold=true)
+            HText(if(ownTimer?.paused==true)"En pausa · tiempo restante" else "Tiempo restante",
+                size=14,color=LocalHunter.current.muted)
+            if(ownTimer!=null) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    HButton(if(ownTimer.paused)"Reanudar" else "Pausar",Modifier.weight(1f)){
+                        ui.attempt{
+                            if(ownTimer.paused)MonarchCardioTimer.resume(store,ownTimer.token)
+                            else MonarchCardioTimer.pause(store,ownTimer.token)
+                        }
+                    }
+                    HButton("Guardar progreso",Modifier.weight(1.35f),primary=true){
+                        MonarchCardioTimer.finish(store,ownTimer.token)
+                    }
+                }
+            } else {
+                HButton(if((goal?.count?:0)>0)"Reanudar" else "Iniciar",
+                    Modifier.fillMaxWidth(),primary=true,enabled=activeTimer==null){
+                    ui.attempt{MonarchCardioTimer.start(store,start,exercise.id,exercise.name)}
+                }
+                if(activeTimer!=null)HNotice("Ya hay otro bloque de cardio en marcha.")
+            }
+        }
+    }
     HPanel(decor=false,padding=13){
         Heading(if(timedCardio)"Registrar cardio de hoy" else "Registrar $unitLabel",size=25)
         HText(if(timedCardio) {
@@ -269,6 +315,7 @@ internal fun MonarchBossExercise(ui:NativeUi,data:JSONObject) {
         }
         if(exercise.sides)HText("Registra el total realizado entre ambos lados.",size=13)
         when {
+            ownTimer!=null -> HText("Guarda el bloque del temporizador antes de registrar tiempo manualmente.",size=14)
             canRecord && goal!=null -> {
                 if(timedCardio){
                     HText("Suma el tiempo de hoy. No hay una cuota diaria.",size=14)
