@@ -60,8 +60,7 @@ class GuidedSessionWindowTest {
 
         compose.onNodeWithText("Indicaciones").performScrollTo().performClick()
         compose.onNodeWithText("Siguiente").assertIsDisplayed().performClick()
-        compose.onNodeWithText("La serie sigue pendiente.",substring=true).assertIsDisplayed()
-        compose.onNodeWithText("Siguiente").performClick()
+        compose.runOnIdle { assertEquals(0,store.stats().i("series")) }
         compose.onNodeWithText("Paso 2 de 3").assertIsDisplayed()
         compose.onNodeWithText("Intervalo de recuperación").assertIsDisplayed()
         compose.onNodeWithText("Completar y registrar").assertDoesNotExist()
@@ -95,8 +94,9 @@ class GuidedSessionWindowTest {
         compose.onNodeWithContentDescription("Pausar demostración").assertIsDisplayed()
         capture("ejercicio-claro")
         compose.onNodeWithText("Completar y registrar").performClick()
-        compose.onNodeWithText("Confirmar serie realizada").performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(1,store.stats().i("series")) }
+        compose.onNodeWithText("Confirmar serie realizada").assertDoesNotExist()
+        compose.onNodeWithText("Secuencia terminada").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(2,store.stats().i("series")) }
     }
 
     private fun capture(theme:String):File {
