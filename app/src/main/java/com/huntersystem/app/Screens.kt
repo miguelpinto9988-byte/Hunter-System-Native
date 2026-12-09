@@ -218,7 +218,7 @@ fun ExercisesScreen(ui: NativeUi) {
         item {
             Eyebrow("MONARCA ECLIPSE · V41.20")
             Heading("Catálogo de ejercicios")
-            HText("${store.catalog.activeExercises.size} fichas", size = 14, color = LocalHunter.current.muted)
+            HText("${sections.values.sumOf { it.size }} fichas", size = 14, color = LocalHunter.current.muted)
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -229,7 +229,6 @@ fun ExercisesScreen(ui: NativeUi) {
                 HButton(if (showFilters) "Ocultar filtros" else "Más filtros", Modifier.fillMaxWidth()) {
                     showFilters = !showFilters
                 }
-                HText("${sections.values.sumOf { it.size }} fichas", size = 15, color = LocalHunter.current.muted)
             }
         }
         if (showFilters) item {
