@@ -78,7 +78,10 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val index=localDate.dayOfWeek.value-1
   val week=baseProfile.weekly.toMutableList()
   week[index]=requested.ordinal
-  val profile=baseProfile.copy(weekly=week)
+  val baseline=baseProfile.experience.ordinal
+  val rankLevel=if(gate.reduced||rules.active(p)) baseline else RankXp.trainingLevel(baseline,p.i("hunterXpRankIndex"))
+  val profile=baseProfile.copy(weekly=week,experience=Experience.values()[rankLevel])
+  val doseProfile=p.copyJson().put("difficulty",listOf("basic","intermediate","advanced")[rankLevel])
   val source=planningSource(p)
   val history=observations?:MonarchLegacyHistory.efforts(logs,catalog)
   val lastUse=mutableMapOf<String, String>()
@@ -133,9 +136,9 @@ class Planner(val catalog:Catalog,val rules:Rules){
    val metadata=source.byId(id)?:return@mapNotNull null
    val baseLevel=profile.experience.ordinal+1
    val progression=metadata.technicalLevel>baseLevel
-   if(!rules.compatible(e,p,maxPlanningLevel=if(progression)min(2,baseLevel) else level(p)))
+   if(!rules.compatible(e,p,maxPlanningLevel=if(progression)min(2,baseLevel) else rankLevel))
     return@mapNotNull null
-   val first=libraryDose(e,p,kind)
+   val first=libraryDose(e,doseProfile,kind)
    if(stop)first.put("sets",1)
    else if(limited)first.put("sets",min(2,first.i("sets",1)))
    if(stop)first.put("noAutoLoad",true)
@@ -144,6 +147,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    val item=GroupEvolution.apply(e,capped,safeReview)
    item.put("typeId",metadata.typeId)
    item.put("technicalLevel",metadata.technicalLevel)
+   if(rankLevel>baseline)item.put("hunterRankPlanningLevel",rankLevel)
    item.put("progressStatus","PENDING")
    item.put("unifiedPlanning",true)
    mission.equivalentFrom[id]?.let { originalId ->
@@ -347,13 +351,17 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val effective = optionalRoutineProfile(p,onlyBody,specializedCardio,avoidImpact)
   if (onlyBody && !effective.b("bodyAvailable",true)) return emptyList()
   val profile = MonarchProfileAdapter.from(effective, date) ?: return emptyList()
-  val routineLevel = RoutineLevel.values().getOrNull(requestedLevel) ?: return emptyList()
+  if (requestedLevel !in RoutineLevel.values().indices) return emptyList()
+  val rankIndex = effective.i("hunterXpRankIndex").coerceIn(0,5)
+  val effectiveLevel = RankXp.trainingLevel(requestedLevel,rankIndex)
+  val routineLevel = RoutineLevel.values()[effectiveLevel]
+  val doseProfile = effective.copyJson().put("difficulty",listOf("basic","intermediate","advanced")[effectiveLevel])
   if (!rules.gate(effective).ok) return emptyList()
   val efforts = history?.efforts ?: MonarchLegacyHistory.efforts(logs,catalog)
   val interruptions = history?.interruptions ?: MonarchLegacyHistory.interruptions(logs,catalog)
   val adaptation = CategoryEffortPolicy.decide(efforts,date,category,interruptions)
   if (specializedCardio)
-   return guidedCardioRoutines(this, mode, requestedLevel, duration, effective, date,
+   return guidedCardioRoutines(this, mode, effectiveLevel, duration, doseProfile, date,
     avoidImpact, onlyBody, cardioContinuous, adaptation)
   val metadata = planningSource(effective).verified().filter { row ->
    val exercise = catalog.byId[row.id] ?: return@filter false
@@ -376,10 +384,16 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val request = RoutineRequest(category, duration, routineLevel, date, "$mode|$variation", count)
   return RoutineGenerator.generate(request, profile, source,
    efforts = efforts, interruptions = interruptions) { proposal ->
-   val items = proposal.ids.map { id ->
+   var items = proposal.ids.map { id ->
     val exercise = catalog.byId.getValue(id)
-    libraryDose(exercise, effective, kind).put("sets", 1)
-     .put("unifiedPlanning", true).put("noAutoLoad", true)
+    val dose=libraryDose(exercise,doseProfile,kind)
+    val sets=if(kind=="strength" && adaptation!=Adaptation.RECOVER_ONE &&
+     adaptation!=Adaptation.REDUCE_TWO && !rules.active(effective) && !rules.gate(effective).reduced &&
+     profile.experience!=Experience.BEGINNER){
+     minOf(dose.i("sets",1),if(rankIndex>=5)4 else if(rankIndex>=4)3 else if(rankIndex>=2)2 else 1)
+    }else 1
+    dose.put("sets",sets.coerceAtLeast(1)).put("unifiedPlanning",true).put("noAutoLoad",true)
+     .put("hunterRankPlanningLevel",effectiveLevel)
    }
    val exercises = proposal.ids.map { catalog.byId.getValue(it) }
    val key = ProfileSignature.stable("$date|$mode|$type|$requestedLevel|$duration|$variation",
@@ -388,7 +402,14 @@ class Planner(val catalog:Catalog,val rules:Rules){
     "unifiedPlanning" to true, "autoRoutineExtras" to (kind=="strength"),
     "optionalBodyOnly" to onlyBody, "optionalImpactLimited" to avoidImpact, "progressCategory" to category.code)
    // Estimate the same finished proposal and restrictions that the guide will play.
-   val estimated = minutes(result, p)
+   var estimated = minutes(result, p)
+   // Prefer the higher-rank dose, but preserve the requested count and time.
+   while(estimated>duration && items.any{it.i("sets")>1}){
+    val idx=items.indices.maxByOrNull{items[it].i("sets")}?:break
+    items=items.mapIndexed{i,item->if(i==idx)item.copyJson().put("sets",item.i("sets")-1)else item}
+    result.put("items",arr(items))
+    estimated=minutes(result,p)
+   }
    if (estimated !in 1..duration) return@generate false
    val group = when(category) {
     Category.UPPER -> "upper"
@@ -399,7 +420,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    }
    result.put("name", "${groupLabels.getValue(group)} · ${listOf("Básico", "Intermedio", "Avanzado")[requestedLevel]}")
    result.put("category", kindLabel(kind)).put("focus3845", type).put("mode3845", mode)
-   result.put("level", requestedLevel).put("minutes", estimated).put("availableMinutes", duration)
+   result.put("level",effectiveLevel).put("requestedLevel",requestedLevel).put("minutes", estimated).put("availableMinutes", duration)
    result.put("gymOnly23", mode == "gym")
    result.put("gymRequirements23", arr(exercises.flatMap { it.gymRequirements }.distinct()))
    result.put("impact", if (exercises.any { it.impact }) "Con saltos" else "Sin saltos")
@@ -409,7 +430,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }.map { offers.getValue(it.ids) }
  }
  fun generateRoutine(mode:String,type:String,n:Int,variant:Int,range:String,epoch:Int,p:JSONObject,logs:JSONObject=JSONObject(),date:String=today()):JSONObject?{
-  val kind=if(type=="cardio")"cardio" else if(type=="mobility")"recovery" else "strength";val low=if(range=="medium")10 else 5;val high=if(range=="short")10 else if(range=="medium")20 else 30;val adjusted=p.copyJson().put("difficulty",listOf("basic","intermediate","advanced")[n]).put("minutes",high)
+  val kind=if(type=="cardio")"cardio" else if(type=="mobility")"recovery" else "strength";val low=if(range=="medium")10 else 5;val high=if(range=="short")10 else if(range=="medium")20 else 30;val rankIndex=p.i("hunterXpRankIndex").coerceIn(0,5);val effectiveLevel=RankXp.trainingLevel(n,rankIndex);val adjusted=p.copyJson().put("difficulty",listOf("basic","intermediate","advanced")[effectiveLevel]).put("minutes",high)
   // La biblioteca histórica y la misión usan exactamente el mismo filtro
   // técnico y de equipamiento, además de los filtros previos de Rules.
   val localDate=runCatching{LocalDate.parse(date)}.getOrNull()?:return null
@@ -423,7 +444,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    Adaptation.REDUCE_TWO->2
    else->if(level(p)==0)2 else 3
   }
-  val maxTechnical=min(n+1,levelLimit)
+  val maxTechnical=min(effectiveLevel+1,levelLimit)
   val goalTags=PersonalGoalInterpreter.interpret(nativeProfile.customGoal).tags
   val safeMetadata=validated.all().filter{
    it.category==category && EligibilityPolicy.compatible(it,nativeProfile,maxTechnical) &&
@@ -448,6 +469,6 @@ class Planner(val catalog:Catalog,val rules:Rules){
      }.thenBy{it.id})?:break;picked+=e;used+=e.family;groups[e.group]=(groups[e.group]?:0)+1};if(picked.size<count)break;if(mode=="gym"&&picked.none{it.gym})continue
    for(sets in 1..if(adaptation==Adaptation.RECOVER_ONE)1 else 3){val items=picked.map{e->val base=libraryDose(e,adjusted,kind);val x=obj("id" to e.id,"unit" to base.s("unit",e.unit),"sets" to min(sets,base.i("sets",1)).coerceAtLeast(1),"target" to base.i("target",8).coerceIn(1,if(base.s("unit",e.unit)=="sec")50 else 15),"rest" to max(30,base.i("rest",60)),"libraryGen3845" to true);GroupEvolution.apply(e,cap(e,adjusted,rules.groupDose(e,adjusted,kind,x,logs,date,status,fb.strain),logs,date,status,fb),evolution)};val mins=minutes(obj("items" to arr(items),"autoRoutineExtras" to (kind=="strength")),adjusted);if(mins !in minimumMinutes..high)continue;val aim=if(range=="short")8 else if(range=="medium")15 else 25;val score=abs(aim-mins)*10.0+abs(count-if(range=="short")3 else 5)*2;if(score<winScore){winner=items;winMinutes=mins;winScore=score}}
   }
-  val result=winner?:return null;return obj("id" to "hlib3845-$mode-$epoch-$type-$n-$variant","name" to "${groupLabels[type]} · ${listOf("Básico","Intermedio","Avanzado")[n]} · ${if(mode=="gym")"Gimnasio" else "Sin conexión"} ${variant+1}","category" to kindLabel(kind),"focus3845" to type,"mode3845" to mode,"level" to n,"items" to arr(result),"autoRoutineExtras" to (kind=="strength"),"gymOnly23" to (mode=="gym"),"gymRequirements23" to arr(result.flatMap{catalog.byId[it.s("id")]!!.gymRequirements}.distinct()),"minutes" to winMinutes,"impact" to if(result.any{catalog.byId[it.s("id")]!!.impact})"Con saltos" else "Sin saltos","family" to "dynamic","safe381" to true,"description" to "Secuencia generada por categoría, equipo y restricciones del perfil. Estimación de tiempo con descansos. No altera las misiones del día.")
+  val result=winner?:return null;return obj("id" to "hlib3845-$mode-$epoch-$type-$n-$variant","name" to "${groupLabels[type]} · ${listOf("Básico","Intermedio","Avanzado")[n]} · ${if(mode=="gym")"Gimnasio" else "Sin conexión"} ${variant+1}","category" to kindLabel(kind),"focus3845" to type,"mode3845" to mode,"level" to effectiveLevel,"requestedLevel" to n,"items" to arr(result),"autoRoutineExtras" to (kind=="strength"),"gymOnly23" to (mode=="gym"),"gymRequirements23" to arr(result.flatMap{catalog.byId[it.s("id")]!!.gymRequirements}.distinct()),"minutes" to winMinutes,"impact" to if(result.any{catalog.byId[it.s("id")]!!.impact})"Con saltos" else "Sin saltos","family" to "dynamic","safe381" to true,"description" to "Secuencia generada por categoría, equipo y restricciones del perfil. Estimación de tiempo con descansos. No altera las misiones del día.")
  }
 }

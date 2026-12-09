@@ -84,9 +84,12 @@ class Rules(val catalog:Catalog){
  fun reasons(e:Exercise,p:JSONObject,maxPlanningLevel:Int=level(p)):List<String>{if(catalog.blockedNewSelection(e))return listOf("Solo para consulta; no se incluye en sesiones nuevas.");if(e.validationBlocked)return listOf("Pendiente de validación biomecánica y de requisitos; excluido de los generadores.");val g=gate(p);if(!g.ok)return listOf(g.reason);val risk=injuries(p).isNotEmpty()||p.b("limits")||p.o("health").b("special")||p.o("health").s("pain") in listOf("mild","moderate","strong");return (groupReasons(e,p)+materialReasons(e,p,maxPlanningLevel)+clinicalReasons(e,p,risk)).distinct()}
  fun compatible(e:Exercise,p:JSONObject,maxPlanningLevel:Int=level(p))=reasons(e,p,maxPlanningLevel).isEmpty()
  fun missionReasons(e:Exercise,p:JSONObject,item:JSONObject):List<String> {
-  val plannedLevel=level(p)+1
-  val guidedProgression=item.b("unifiedPlanning")&&item.i("progressionFromLevel")==plannedLevel
-  return reasons(e,p,maxPlanningLevel=if(guidedProgression)minOf(2,plannedLevel) else level(p))
+  val selected=level(p)
+  val earned=if(gate(p).reduced||active(p))selected else RankXp.trainingLevel(selected,p.i("hunterXpRankIndex"))
+  val rankedPlan=item.i("hunterRankPlanningLevel",selected).coerceIn(0,earned)
+  val itemLevel=maxOf(selected,rankedPlan)
+  val guidedProgression=item.b("unifiedPlanning")&&item.i("progressionFromLevel")==itemLevel+1
+  return reasons(e,p,maxPlanningLevel=if(guidedProgression)minOf(2,itemLevel+1) else itemLevel)
  }
  fun compatibleWithMission(e:Exercise,p:JSONObject,item:JSONObject)=missionReasons(e,p,item).isEmpty()
  fun inKind(e:Exercise,kind:String):Boolean {

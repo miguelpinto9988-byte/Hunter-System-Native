@@ -240,26 +240,17 @@ fun MonarchTechnicalSection(ui: NativeUi, date: String) {
     }
 }
 
-/** Reconoce la participación declarada en una rutina. */
+/** El XP de entrenamiento se acredita al completar la sesión, sin una segunda acción. */
 @Composable
 fun MonarchRoutineParticipation(ui: NativeUi) {
     val s = ui.store
     val revision = s.revision.intValue
     val repo = remember(s) { MonarchProgressRepository(s) }
-    val points = remember(revision) { repo.routinePoints() }
+    val xp = remember(revision) { s.hunterXp() }
     HPanel(padding = 14) {
         Eyebrow("PARTICIPACIÓN DE RUTINAS")
-        HText("Puntos registrados: " + points +
-            " · máximo 10 por fecha tras completar una rutina.", size = 13)
+        HText("$xp XP acumulada · Rango ${RankXp.rank(xp)}", size = 13)
         val dates = remember(revision) { repo.routineDates() }
         if (dates.isNotEmpty()) HText("Fechas recientes · " + dates.take(5).joinToString(), size = 12)
-        HButton("REGISTRAR RUTINA TERMINADA", Modifier.fillMaxWidth(),
-            enabled = repo.canDeclareRoutine(LocalDate.now())) {
-            ui.attempt {
-                val added = repo.awardRoutine(LocalDate.now(), true)
-                ui.message(if (added > 0) "Participación registrada."
-                    else "La fecha ya estaba registrada.")
-            }
-        }
     }
 }
