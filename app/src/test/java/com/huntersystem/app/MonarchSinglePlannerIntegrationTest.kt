@@ -36,6 +36,27 @@ class MonarchSinglePlannerIntegrationTest {
         return NativeStore(context).also { it.saveProfile(p) }
     }
 
+    @Test fun extraRoutineMayMixCategoriesOnRestDayWithoutProfileEquipmentGate() {
+        val store=store()
+        val p=store.profile!!.copyJson().put("difficulty","basic")
+            .put("equipment","body").put("dumbbellsAvailable",false)
+            .put("weekPlan",arr(List(7){"rest"}))
+        store.saveProfile(p)
+        val day=LocalDate.now()
+        val before=store.logs.toString()
+        val repo=MonarchProgressRepository(store)
+        val ids=listOf("squat","curl")
+        val routine=obj("id" to "extra-mixed-test","level" to 1,
+            "items" to arr(ids.map{obj("id" to it,"sets" to 2,"target" to 10)}))
+        assertTrue(ids.all{store.catalog.byId.containsKey(it)})
+        assertTrue(repo.canRunOptionalRoutine(day,routine))
+        assertTrue(repo.declareOptionalRoutine(day,routine,true)>0)
+        assertEquals(0,repo.declareOptionalRoutine(day,routine,true))
+        assertEquals(before,store.logs.toString())
+        store.saveProfile(p.put("restrictions",obj("noLoad" to true)))
+        assertFalse(repo.canRunOptionalRoutine(day,routine))
+    }
+
     @Test fun nativeDayContainsOnlySinglePlayablePlan() {
         val store=store()
         val day=store.day(today())
