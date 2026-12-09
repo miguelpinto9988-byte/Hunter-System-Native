@@ -126,7 +126,7 @@ import kotlin.math.*
  ).filter { (_,body) -> body.isNotBlank() }
  val progression=performanceProgressions[e.oldFamily]
  val technicalProgression=e.raw.s("catalogProgression",e.raw.s("progressionV4120"))
- if(sections.isNotEmpty() || progression!=null || technicalProgression.isNotBlank()){
+ if(sections.isNotEmpty()){
   HPanel(Modifier.fillMaxWidth().testTag("exerciseInstructions"),decor=false,padding=16){
    Heading("Indicaciones",size=25)
    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(11.dp)){
@@ -137,23 +137,21 @@ import kotlin.math.*
       HText(body,size=16)
      }
     }
-    progression?.let { nextProgression ->
-     if(sections.isNotEmpty()) HorizontalDivider(color=c.muted.copy(alpha=.22f))
-     HText("Progresión",size=16,bold=true)
-     HText(nextProgression.guidance,size=16)
-     for(next in nextProgression.nextIds.mapNotNull(s.catalog::originalExercise)){
-      HButton(next.name,Modifier.fillMaxWidth()){
-       ui.open("exercise",obj("id" to next.id,"originalCatalog" to true))
-      }
-     }
-    }
-    if(technicalProgression.isNotBlank()){
-     if(sections.isNotEmpty() || progression!=null) HorizontalDivider(color=c.muted.copy(alpha=.22f))
-     HText("Progresión técnica",size=16,bold=true)
-     HText(technicalProgression,size=16)
-    }
    }
   }
+ }
+ progression?.let { nextProgression ->
+  HPanel(decor=false,padding=16) {
+   Heading("Progresión",size=25)
+   HText(nextProgression.guidance,size=17)
+   for(next in nextProgression.nextIds.mapNotNull(s.catalog::originalExercise)) HButton(next.name,Modifier.fillMaxWidth()) {
+    ui.open("exercise",obj("id" to next.id,"originalCatalog" to true))
+   }
+  }
+ }
+ if(technicalProgression.isNotBlank()) HPanel(decor=false,padding=16){
+  Heading("Progresión técnica",size=25)
+  HText(technicalProgression,size=17)
  }
  if(s.catalog.technicalOnly(e)||e.raw.b("requiresSupervision"))HNotice("Practica esta habilidad con supervisión técnica.")
  if(e.sides)HNotice("Realiza la cantidad indicada en cada lado. El registro especifica si corresponde a un lado o a ambos.")
