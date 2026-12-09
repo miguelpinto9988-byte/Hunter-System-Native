@@ -604,38 +604,13 @@ class MonarchProgressRepository(
     }
 
     fun canRunOptionalRoutine(day: LocalDate, routine: JSONObject): Boolean {
-        if (day != LocalDate.now() || routine.s("id").isBlank()) return false
-        val profile = MonarchProfileAdapter.from(store) ?: return false
-        val routineItems = routine.a("items").objects()
-        val category = CategoryMapper.normalize(routine.s("focus3845"))
-            ?: CategoryMapper.normalize(routine.s("category"))
-            ?: routineItems.mapNotNull { activity(it.s("id"))?.category }.distinct().singleOrNull()
-            ?: return false
-        val adaptation = CategoryEffortPolicy.decide(efforts(), day, category, interruptions())
-        val selectedLevel = RoutineLevel.values().getOrNull(routine.i("level", profile.experience.ordinal)) ?: return false
-        val rankLevel=RankXp.trainingLevel(profile.experience.ordinal,RankXp.rankIndex(store.hunterXp()))
-        val limit = minOf(selectedLevel.maxTechnical,
-            if (rankLevel == 0) 2 else 3,
-            if (adaptation == Adaptation.RECOVER_ONE) 1 else if (adaptation == Adaptation.REDUCE_TWO) 2 else 3)
+        // Date is the record's timestamp, not a scheduled activity requirement.
+        if (day.isAfter(LocalDate.now()) || routine.s("id").isBlank()) return false
         val items = routine.a("items").objects()
         val adjusted = store.adjusted()
-        if (!store.rules.gate(adjusted).ok || items.isEmpty()) return false
-        if (routine.b("cardioIntervals") || routine.b("cardioContinuous")) {
-            if (category != Category.CARDIO) return false
-            val exercise = items.singleOrNull()?.let { store.catalog.originalExercise(it.s("id")) } ?: return false
-            return canRunCardioSession(exercise, store.rules, adjusted, selectedLevel.ordinal, adaptation,
-                continuous = routine.b("cardioContinuous"))
-        }
-        if (adaptation == Adaptation.RECOVER_ONE && items.size > 1 ||
-            adaptation == Adaptation.REDUCE_TWO && items.size > 2) return false
-        return items.all { item ->
-            val id = item.s("id")
-            val metadata = activity(id)
-            val exercise = store.catalog.byId[id]
-            metadata != null && exercise != null && metadata.category == category &&
-                EligibilityPolicy.compatible(metadata, profile, limit) &&
-                (adaptation != Adaptation.RECOVER_ONE || metadata.intensity == Intensity.LOW) &&
-                store.rules.compatibleWithMission(exercise, adjusted, item)
+        return items.isNotEmpty() && items.all { item ->
+            val exercise = store.catalog.byId[item.s("id")]
+            exercise != null && store.rules.optionalRoutineReasons(exercise, adjusted).isEmpty()
         }
     }
 
@@ -643,7 +618,7 @@ class MonarchProgressRepository(
         day: LocalDate, routine: JSONObject, explicitlyCompleted: Boolean, completedPrimaryCount: Int? = null
     ): Int = synchronized(store) {
         if (!explicitlyCompleted) return@synchronized 0
-        require(canRunOptionalRoutine(day, routine)) { "La rutina ya no es compatible con el perfil o la recuperación actual" }
+        require(canRunOptionalRoutine(day, routine)) { "La rutina contiene ejercicios sujetos a restricciones de seguridad" }
         val eligible = routine.a("items").objects().count(::isRankXpPrimary)
         val count = (completedPrimaryCount ?: eligible).coerceIn(0, eligible)
         if (count == 0) return@synchronized 0
