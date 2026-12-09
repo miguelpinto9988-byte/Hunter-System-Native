@@ -17,6 +17,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
@@ -112,7 +117,21 @@ fun rankKey(level:Int)=listOf("E","D","C","B","A","S")[((level-1)/5).coerceIn(0,
     modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)),
   )
   HunterWordmark(20.sp, Modifier.weight(1f))
-  HText("Rango $rank",size=13,bold=true,color=LocalHunter.current.muted)
+  val colors = LocalHunter.current
+  Text(
+    text = buildAnnotatedString {
+      withStyle(SpanStyle(
+        fontFamily = FitnessSans, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+        color = colors.muted, letterSpacing = 0.25.sp,
+      )) { append("Rango ") }
+      withStyle(SpanStyle(
+        fontFamily = FontFamily.Serif, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+        color = colors.text,
+      )) { append(rank) }
+    },
+    maxLines = 1,
+    softWrap = false,
+  )
   Avatar(s.state.s("avatar"),s.profile?.s("name")?:"C",
     Modifier.size(36.dp).clickable{ui.go("profile")}.semantics{
       contentDescription="Abrir perfil"
