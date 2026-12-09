@@ -30,9 +30,15 @@ class MonarcaDemoOnDeviceTest {
     // Run on Android in airplane mode; inspect the in-process WebView rather than
     // waiting for an accessibility tree to become idle while a GL renderer runs.
     @Test
+    fun unilateralTricepsUsesReviewedAvatarOffline() {
+        assertDemoRenders("singletricep", requireCatalogFinish = true, expectedCatalogAvatar = "pilot")
+    }
+
+    @Test
     fun curlClearanceCandidateRendersOffline() {
         assertDemoRenders("curl", expectedAngle = 0, narrowStage = true,
-            requireCatalogFinish = true, requireGripFinish = true, requireCurlClearance = true)
+            requireCatalogFinish = true, requireGripFinish = true, requireCurlClearance = true,
+            expectedCatalogAvatar = "torso")
     }
 
     @Test
@@ -4737,6 +4743,7 @@ class MonarcaDemoOnDeviceTest {
         requireFrontOblique: Boolean = false, requirePortraitFit: Boolean = false,
         requireHipBarContact: Boolean = false,
         requireFigureEightGrip: Boolean = false,
+        expectedCatalogAvatar: String? = null,
     ) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
@@ -4797,6 +4804,7 @@ class MonarcaDemoOnDeviceTest {
                                     query.get('angle') === '${angle}' &&
                                     (!${requireCatalogFinish} || document.documentElement.dataset.bodyFinish === "on") &&
                                     (!${requireGripFinish} || document.documentElement.dataset.gripFinish === "on") &&
+                                    (${expectedCatalogAvatar == null} || document.documentElement.dataset.catalogAvatar === ${org.json.JSONObject.quote(expectedCatalogAvatar.orEmpty())}) &&
                                     (!${requireCurlClearance} || document.documentElement.dataset.curlClearance === "on") &&
                                     (!${requireLegClearance} || document.documentElement.dataset.legClearance === "on") &&
                                     (!${requirePullGrip} || document.documentElement.dataset.pullGripContinuity === "on") &&
