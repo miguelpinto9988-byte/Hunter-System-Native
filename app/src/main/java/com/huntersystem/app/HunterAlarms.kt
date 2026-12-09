@@ -21,6 +21,7 @@ import org.json.JSONObject
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import kotlin.random.Random
 import java.util.UUID
 
 /** Alarmas locales e independientes: no dependen de Internet ni de ejecutar Compose. */
@@ -174,7 +175,7 @@ object HunterAlarms {
   val content=PendingIntent.getActivity(context,0,open,PI_FLAGS)
   val snoozePi=request(context,SNOOZE,item.id)
   val dismissPi=request(context,DISMISS,item.id)
-  val message=item.detail.ifBlank{"Revisa tus misiones y elige cómo continuar."}
+  val message=alarmNotificationMessage(item.detail)
   val notification=Notification.Builder(context,if(item.tone=="soft")CH_SOFT else CH_HIGH)
    .setSmallIcon(R.drawable.notification_icon_pixel)
    .setContentTitle("Hunter System · "+item.title)
@@ -195,6 +196,20 @@ object HunterAlarms {
   context.getSystemService(NotificationManager::class.java).cancel(notificationId(id))
  }
 }
+
+private val alarmDefaultMessages = listOf(
+ "Es momento de revisar tus misiones.",
+ "Abre el panel y elige tu siguiente paso.",
+ "Tu recordatorio está listo. Organiza lo que sigue.",
+ "Haz una pausa y revisa tu plan de hoy.",
+ "Un paso a la vez. Revisa lo que tienes pendiente.",
+ "Dedica un momento a tu objetivo de hoy.",
+ "Si ya terminaste, registra cómo te fue.",
+ "Retoma tu plan cuando estés listo."
+)
+
+internal fun alarmNotificationMessage(note: String, random: Random = Random.Default): String =
+ note.ifBlank { alarmDefaultMessages.random(random) }
 
 /** Recibe alarmas incluso con la aplicación cerrada; reprograma tras reinicio y cambio horario. */
 class HunterAlarmReceiver:BroadcastReceiver(){
