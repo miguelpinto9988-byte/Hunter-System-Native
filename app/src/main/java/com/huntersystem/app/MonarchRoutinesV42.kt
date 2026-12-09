@@ -240,7 +240,7 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
     }
 }
 @Composable
-private fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScope,
+internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScope,
     busyState:MutableState<Boolean>,infoState:MutableState<String>){
     val s=ui.store
     val c=LocalHunter.current
