@@ -45,19 +45,22 @@ class NavigationResumeOnDeviceTest {
         assertEquals("rest",built[1].s("kind"))
         val device=UiDevice.getInstance(instrument)
         fun locate(selector: BySelector): UiObject2 {
-            device.wait(Until.findObject(selector), 2_500)?.let{return it}
+            device.wait(Until.findObject(selector), 3_000)?.let{return it}
             repeat(12){
-                device.swipe(device.displayWidth/2,device.displayHeight*4/5,
-                    device.displayWidth/2,device.displayHeight*2/5,24)
+                device.swipe(device.displayWidth/2,device.displayHeight*3/4,
+                    device.displayWidth/2,device.displayHeight*2/5,30)
                 device.wait(Until.findObject(selector),900)?.let{return it}
             }
-            error("Could not locate real view: $selector")
+            val xml=java.io.ByteArrayOutputStream()
+            runCatching{device.dumpWindowHierarchy(xml)}
+            error("Could not locate real view: $selector; UI=" + xml.toString("UTF-8").takeLast(14_000))
         }
         fun guideStep(index:Int)=By.text("Paso $index de ${built.size}")
         fun countSets()=s.logs.o(date).a("items").objects().sumOf{it.a("actual").objects().count{set->set.b("done")}}
         var expectedSeconds = -1
         ActivityScenario.launch(MainActivity::class.java).use{ scenario ->
             locate(By.text("Ver rutina de hoy")).click()
+            locate(By.textContains("MISIÓN SELECCIONADA"))
             locate(By.textContains("INICIAR SESIÓN GUIADA")).click()
             locate(guideStep(1))
             locate(By.text("Completar y registrar")).click()
@@ -101,16 +104,46 @@ class NavigationResumeOnDeviceTest {
             device.pressBack()
             locate(By.textContains("INICIAR SESIÓN GUIADA"))
         }
-        // The window left open was now Misión del día, not the guide.
-        ActivityScenario.launch(MainActivity::class.java).use {
-            locate(By.textContains("INICIAR SESIÓN GUIADA"))
-            device.pressBack()
-            locate(By.text("Ver sesión en curso"))
+    }
+
+    @Test fun missionWindowRestoresOnNewActivityAndStaysClosedWhenDismissed(){
+        seed()
+        val s=store
+        val day=today()
+        val exercise=checkNotNull(s.catalog.byId.values.firstOrNull { e ->
+            s.catalog.classification(e.id)!=null && s.rules.compatible(e,s.adjusted())
+        })
+        s.customize(day,listOf(obj("id" to exercise.id,"sets" to 2,"reps" to 10)),
+            emptyList(),"Ventana de misión QA")
+        val device=UiDevice.getInstance(instrument)
+        fun locate(selector: BySelector): UiObject2 {
+            device.wait(Until.findObject(selector), 3_000)?.let{return it}
+            repeat(12){
+                device.swipe(device.displayWidth/2,device.displayHeight*3/4,
+                    device.displayWidth/2,device.displayHeight*2/5,30)
+                device.wait(Until.findObject(selector),900)?.let{return it}
+            }
+            val xml=java.io.ByteArrayOutputStream()
+            runCatching{device.dumpWindowHierarchy(xml)}
+            error("Could not locate real view: $selector; UI=" + xml.toString("UTF-8").takeLast(14_000))
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
-            locate(By.text("Ver sesión en curso"))
-            assertFalse("An explicitly closed window must not reopen",
-                device.hasObject(By.textContains("INICIAR SESIÓN GUIADA")))
+        val mission=By.textContains("MISIÓN SELECCIONADA")
+        val dashboard=By.text("Ver rutina de hoy")
+        ActivityScenario.launch(MainActivity::class.java).use{
+            locate(dashboard).click()
+            locate(mission)
+        }
+        ActivityScenario.launch(MainActivity::class.java).use{ scenario ->
+            locate(mission)
+            scenario.moveToState(Lifecycle.State.CREATED)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            locate(mission)
+            device.pressBack()
+            locate(dashboard)
+        }
+        ActivityScenario.launch(MainActivity::class.java).use{
+            locate(dashboard)
+            assertFalse("An explicitly closed window must not reopen",device.hasObject(mission))
         }
     }
 
