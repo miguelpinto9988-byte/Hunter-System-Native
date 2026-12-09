@@ -177,26 +177,63 @@ class ComposeSmokeTest {
    ui.library="offline"
   }
   val scroll=compose.onNodeWithTag("routineLibrary")
-  fun reveal(text:String) {
-   scroll.performScrollToNode(hasText(text))
-   compose.onNodeWithText(text).assertExists()
+  fun click(text: String, substring: Boolean = false) {
+   val matcher=hasText(text,substring=substring)
+   scroll.performScrollToNode(matcher)
+   compose.onNode(matcher).performScrollTo().performClick()
   }
-  reveal("◇  Tren superior")
-  compose.onNodeWithText("◇  Tren superior").performClick()
+  click("Elige un grupo",substring=true)
+  compose.onNodeWithText("Tren superior").performClick()
+  click("Ajustes extra")
+  var prior=5
   for(count in 5..7){
-   reveal("$count ejercicios")
-   compose.onNodeWithText("$count ejercicios").performScrollTo().performClick()
-   reveal("✦  GENERAR RUTINAS COMPATIBLES")
-   compose.onNodeWithText("✦  GENERAR RUTINAS COMPATIBLES").performScrollTo().performClick()
+   if(count!=prior){
+    click("$prior ejercicios  ▾")
+    compose.onNodeWithText("$count ejercicios").performClick()
+   }
+   click("✦  GENERAR RUTINAS COMPATIBLES")
    compose.waitUntil(15000) {
     compose.onAllNodesWithText("con $count ejercicios principales.",substring=true).fetchSemanticsNodes().isNotEmpty()
    }
    val routine=compose.runOnIdle{ui.generated.getValue("offline").first()}
    val end=routine.a("items").objects().last()
    val name=store.catalog.byId.getValue(end.s("id")).name
-   scroll.performScrollToNode(hasText("$count. $name"))
-   compose.onAllNodesWithText("$count. $name").onFirst().assertExists()
+   val position=routine.a("items").length()
+   scroll.performScrollToNode(hasText("$position. $name"))
+   compose.onAllNodesWithText("$position. $name").onFirst().assertExists()
+   prior=count
   }
+ }
+ @Test(timeout=90000) fun searchingAndGeneratingKeepIndependentFiltersAndResults(){
+  compose.runOnIdle{ui.go("routines");ui.library="offline"}
+  val scroll=compose.onNodeWithTag("routineLibrary")
+  fun expose(label:String,substring:Boolean=false){
+   scroll.performScrollToNode(hasText(label,substring=substring))
+  }
+  compose.onNodeWithText("Buscar").performClick()
+  expose("Buscar por nombre")
+  compose.onNode(hasSetTextAction()).performTextInput("zz-busqueda-independiente-zz")
+  compose.onNodeWithText("0 rutinas encontradas").assertExists()
+  compose.onNodeWithText("Generar").performClick()
+  compose.onNodeWithText("Encuentra tu sesión").assertDoesNotExist()
+  expose("Elige un grupo",substring=true)
+  compose.onNodeWithText("Elige un grupo",substring=true).performClick()
+  compose.onNodeWithText("Tren superior").performClick()
+  expose("✦  GENERAR RUTINAS COMPATIBLES")
+  compose.onNodeWithText("✦  GENERAR RUTINAS COMPATIBLES").performScrollTo().performClick()
+  compose.waitUntil(15000){compose.runOnIdle{ui.generated["offline"]?.isNotEmpty()==true}}
+  val generated=compose.runOnIdle{ui.generated.getValue("offline").first().s("name")}
+  expose(generated)
+  compose.onNodeWithText("Buscar").performClick()
+  expose("Buscar por nombre")
+  compose.onNode(hasSetTextAction()).assertTextContains("zz-busqueda-independiente-zz")
+  compose.onNodeWithText("0 rutinas encontradas").assertExists()
+  compose.onNodeWithText(generated).assertDoesNotExist()
+  compose.onNodeWithText("Generar").performClick()
+  expose(generated)
+  compose.onNodeWithText(generated).assertExists()
+  expose("Tren superior",substring=true)
+  compose.onNodeWithText("Tren superior  ▾").assertExists()
  }
  @Test(timeout=90000) fun generatedRoutineAssignmentPreservesDisplayedItems(){
   // El diseño Monarca 42 cambió la selección visual; ejercitamos el generador real y la asignación.
