@@ -157,9 +157,7 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
             val titleSize = (maxWidth.value * (if (step == 0) .0405f else .0435f)).toInt().coerceIn(15, 25)
             Column(Modifier.fillMaxWidth().padding(start = left, end = right, top = 3.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("HUNTER SYSTEM", color = Color.White, fontFamily = FitnessSans,
-                    fontWeight = FontWeight.Bold, fontSize = wordmarkSize, textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top=10.dp))
+                HunterWordmark(wordmarkSize, modifier = Modifier.padding(top = 10.dp), tint = Color.White)
                 Text("MONARCA ECLIPSE", color = Color(0xFFDCE7FA), letterSpacing = 1.sp, fontSize = 10.sp)
             }
             val cut = RoundedCornerShape(19.dp)

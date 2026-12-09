@@ -285,7 +285,7 @@ fun chosenSceneArtwork(scene:String):String{
   Box(Modifier.fillMaxSize().background(c.bg),contentAlignment=Alignment.Center){
    ConstellationField(Modifier.fillMaxSize())
    Column(Modifier.widthIn(max=420.dp).padding(30.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(22.dp)){
-    RelicScene(Modifier.size(170.dp));Heading("HUNTER SYSTEM",size=30);Eyebrow("ECLIPSE · ASCENSIÓN")
+    RelicScene(Modifier.size(170.dp));HunterWordmark(30.sp);Eyebrow("ECLIPSE · ASCENSIÓN")
     HText(error?:"Preparando tu próximo capítulo…",size=16,color=c.muted)
     if(error==null)androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth(),color=c.accent,trackColor=c.panel)
     else HButton("Reintentar",primary=true,onClick=retry)
