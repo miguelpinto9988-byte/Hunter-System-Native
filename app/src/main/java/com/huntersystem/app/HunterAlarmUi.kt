@@ -1,6 +1,5 @@
 package com.huntersystem.app
 
-import android.app.TimePickerDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -8,18 +7,55 @@ import android.provider.Settings
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private val alarm12HourFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+
+internal fun alarmDisplayHour(time: LocalTime): String = time.format(alarm12HourFormatter)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HunterAlarmHourDialog(time: LocalTime, onDismiss: () -> Unit, onApply: (LocalTime) -> Unit) {
+ val colors=LocalHunter.current
+ val state=rememberTimePickerState(initialHour=time.hour,initialMinute=time.minute,is24Hour=false)
+ Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
+  Surface(
+   modifier=Modifier.padding(horizontal=8.dp,vertical=12.dp).widthIn(max=418.dp).fillMaxWidth(),
+   shape=RoundedCornerShape(24.dp),color=colors.panel,contentColor=colors.text
+  ){
+   Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical=16.dp),
+    horizontalAlignment=Alignment.CenterHorizontally){
+    Heading("Cambiar hora",size=24)
+    Spacer(Modifier.height(12.dp))
+    TimePicker(state=state,layoutType=TimePickerLayoutType.Vertical,
+     colors=TimePickerDefaults.colors(selectorColor=colors.accent,clockDialColor=colors.input,
+      timeSelectorSelectedContainerColor=colors.selected,
+      timeSelectorUnselectedContainerColor=colors.input,
+      periodSelectorSelectedContainerColor=colors.selected,
+      periodSelectorUnselectedContainerColor=colors.input))
+    Row(Modifier.fillMaxWidth().padding(horizontal=14.dp),
+     horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     HButton("Cancelar",Modifier.weight(1f)){onDismiss()}
+     HButton("Aplicar hora",Modifier.weight(1f),primary=true){
+      onApply(LocalTime.of(state.hour,state.minute))
+     }
+    }
+   }
+  }
+ }
+}
 
 /** Galería de alarmas, configuración y visualización del próximo aviso. */
 @Composable
@@ -27,10 +63,10 @@ fun HunterAlarmScreen(ui:NativeUi){
  val store=ui.store
  val context=LocalContext.current
  val colors=LocalHunter.current
- val clock=remember{DateTimeFormatter.ofPattern("HH:mm")}
  val alarms=remember{mutableStateListOf<HunterAlarm>().apply{addAll(HunterAlarms.list(store))}}
  var editId by remember{mutableStateOf<String?>(null)}
  var editing by remember{mutableStateOf(false)}
+ var choosingTime by remember{mutableStateOf(false)}
  var title by remember{mutableStateOf("Revisar mis misiones")}
  var time by remember{mutableStateOf(LocalTime.of(18,0))}
  var tone by remember{mutableStateOf("energetic")}
@@ -67,7 +103,7 @@ fun HunterAlarmScreen(ui:NativeUi){
    }
    Column {
     Eyebrow("PRÓXIMO AVISO")
-    Heading(upcoming?.first?.time?.format(clock)?:"— — : — —",size=31)
+    Heading(upcoming?.first?.time?.let(::alarmDisplayHour)?:"— — : — —",size=31)
    }
   }
   if(upcoming!=null){
@@ -117,7 +153,7 @@ fun HunterAlarmScreen(ui:NativeUi){
    Row(verticalAlignment=Alignment.CenterVertically,
     horizontalArrangement=Arrangement.spacedBy(12.dp)){
     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
-     HText(item.time.format(clock),size=33,bold=true,
+     HText(alarmDisplayHour(item.time),size=33,bold=true,
       color=if(item.enabled)colors.text else colors.muted)
      HText(item.title,size=16,bold=true,maxLines=2)
      HText(item.days.sorted().joinToString(" · "){dayLabels[it-1]}+
@@ -129,7 +165,7 @@ fun HunterAlarmScreen(ui:NativeUi){
     }
    }
    HText(if(item.enabled&&next!=null)
-     "Próxima: "+next.toLocalDate()+" · "+next.toLocalTime().format(clock)
+     "Próxima: "+next.toLocalDate()+" · "+alarmDisplayHour(next.toLocalTime())
      else "Pausada",size=13,color=colors.muted)
    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
     HButton("Editar",Modifier.weight(1f)){edit(item)}
@@ -142,9 +178,8 @@ fun HunterAlarmScreen(ui:NativeUi){
    Eyebrow(if(editId==null)"NUEVA ALARMA" else "EDITAR ALARMA")
    Heading("Configura tu aviso",size=25)
    HInput(title,{title=it.take(70)},"Nombre de la alarma")
-   HButton("◷  "+time.format(clock)+"  ·  Cambiar hora",Modifier.fillMaxWidth()){
-    TimePickerDialog(context,{_,hour,minute->time=LocalTime.of(hour,minute)},
-      time.hour,time.minute,true).show()
+   HButton("◷  "+alarmDisplayHour(time)+"  ·  Cambiar hora",Modifier.fillMaxWidth()){
+    choosingTime=true
    }
    HText("Días de repetición",size=16,bold=true)
    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -181,6 +216,12 @@ fun HunterAlarmScreen(ui:NativeUi){
      }
     }
    }
+  }
+ }
+ if(editing && choosingTime){
+  HunterAlarmHourDialog(time,onDismiss={choosingTime=false}) { chosen ->
+   time=chosen
+   choosingTime=false
   }
  }
  if(deleteId!=null){
