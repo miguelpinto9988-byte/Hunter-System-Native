@@ -262,6 +262,7 @@ function bakePullThroughGrip(model, source){
 
 import * as THREE from 'three';
 import {catalogAvatar} from './catalog-avatar.mjs';
+import {bindHammerWrist} from './hammer-wrist.mjs';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -929,6 +930,13 @@ async function initialize(){
       'Flexión de bíceps con mancuernas · pausa de control',
       'Flexión de bíceps con mancuernas · retorno lento'
     ].includes(clipName));
+  const hammerClips={
+    'piloto-368-658d2e93e0b9.json':'Flexión de bíceps con agarre martillo',
+    'piloto-369-7c28d74cb74a.json':'Flexión de bíceps con agarre martillo · pausa de control',
+    'piloto-370-9807155e9310.json':'Flexión de bíceps con agarre martillo · retorno lento'
+  };
+  const hammerWrist=hammerClips[filename]===clipName?bindHammerWrist(model):null;
+  if(hammerWrist)document.documentElement.dataset.hammerWrist='on';
   const correctCurl = classicCurlClip ? classicCurlClearance(model) : null;
   if(correctCurl)document.documentElement.dataset.curlClearance='on';
   const legSettings=testedLegClearance[filename]?.[clipName];
@@ -961,6 +969,7 @@ async function initialize(){
     if(correctCurl)correctCurl();
     if(preventLegOverlap)preventLegOverlap(action.time);
     if(finishGrip)finishGrip();
+    if(hammerWrist)hammerWrist();
     controls.update();
     renderer.render(stage,camera);
     // Present the terminal pose before Compose switches from Pause to Replay.
