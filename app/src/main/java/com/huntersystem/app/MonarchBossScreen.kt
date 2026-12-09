@@ -2,6 +2,7 @@ package com.huntersystem.app
 
 import android.os.SystemClock
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
@@ -11,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.huntersystem.app.planning.Category
 import com.huntersystem.app.planning.CategoryMapper
@@ -38,18 +40,23 @@ fun MonarchSpecialMissionsPanel(ui:NativeUi) {
     val store=ui.store
     val revision=store.revision.intValue
     val run=remember(revision) { MonarchBossChallenges(store).current() }
-    val active=run?.status(monarchClock())==BossStatus.ACTIVE
-    val boss=run?.offer?.boss ?: MonarchBoss.IGRIS
+    val now=monarchClock()
+    val activeBoss=run?.takeIf{it.status(now)==BossStatus.ACTIVE}?.offer?.boss
+    val openMission:()->Unit={ui.open("monarch-boss")}
     val c=LocalHunter.current
-    HPanel(onClick={ui.open("monarch-boss")},padding=15,decor=false) {
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(12.dp)){
-            FitnessIcon("trophy",Modifier.size(26.dp))
-            Column(Modifier.weight(1f)){
-                HText("Desafío Monarca",bold=true,size=18)
-                HText("${boss.title} · "+if(active)"Desafío activo" else "Opcional",size=14,color=c.muted)
+    if(activeBoss!=null){
+        MonarchBossBanner(activeBoss,"Desafío activo",compact=true,openMission=openMission)
+    } else {
+        HPanel(onClick=openMission,padding=15,decor=false) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                FitnessIcon("trophy",Modifier.size(26.dp))
+                Column(Modifier.weight(1f)){
+                    HText("Desafío Monarca",bold=true,size=18)
+                    HText("Opcional",size=14,color=c.muted)
+                }
+                FitnessIcon("next",Modifier.size(19.dp),c.muted)
             }
-            FitnessIcon("next",Modifier.size(19.dp),c.muted)
         }
     }
     LegacyMonarchMissionPanel(ui)
@@ -195,9 +202,14 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
 }
 
 @Composable
-private fun MonarchBossBanner(boss:MonarchBoss,status:String,compact:Boolean) {
+private fun MonarchBossBanner(
+    boss:MonarchBoss,status:String,compact:Boolean,openMission:(()->Unit)?=null
+) {
     val frame=RoundedCornerShape(15.dp)
-    Box(Modifier.fillMaxWidth().height(if(compact) 145.dp else 205.dp).clip(frame).monarchOutline(frame)){
+    val dashboard=openMission!=null
+    val sizing=if(dashboard) Modifier.heightIn(min=145.dp) else Modifier.height(if(compact)145.dp else 205.dp)
+    val touch=if(openMission==null) Modifier else Modifier.clickable(role=Role.Button,onClick=openMission)
+    Box(Modifier.fillMaxWidth().then(sizing).clip(frame).monarchOutline(frame).then(touch)){
         key(boss) {
             AssetImage(boss.artwork,Modifier.matchParentSize(),ContentScale.Crop,
                 description="Ilustración de ${boss.title}",alignment=Alignment.TopCenter)
@@ -205,13 +217,16 @@ private fun MonarchBossBanner(boss:MonarchBoss,status:String,compact:Boolean) {
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
             0f to Color(0xDC081324),.35f to Color(0xA8081324),.68f to Color.Transparent)))
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-            .56f to Color.Transparent,1f to Color(0x69091221))))
+            .56f to Color.Transparent,1f to if(dashboard)Color(0xC2081324) else Color(0x69091221))))
         Column(Modifier.align(Alignment.BottomStart).padding(15.dp)){
-            HText("JEFE MONARCA",size=13,bold=true,color=bossBlue)
+            HText(if(dashboard)"DESAFÍO ACTIVO" else "JEFE MONARCA",size=13,bold=true,color=bossBlue)
             val titleSize=if(boss==MonarchBoss.TUSK) 30 else if(compact) 36 else 48
             HText(boss.title,size=titleSize,bold=true,color=bossGold)
             HText(boss.encounter,size=17,color=Color(0xFFF3F6FD))
-            HText(status,size=14,bold=true,color=bossBlue)
+            if(dashboard){
+                HText("Toca cualquier parte de la tarjeta para abrir la misión",
+                    Modifier.padding(top=4.dp),size=13,color=Color(0xFFDFEBFF))
+            } else HText(status,size=14,bold=true,color=bossBlue)
         }
     }
 }
