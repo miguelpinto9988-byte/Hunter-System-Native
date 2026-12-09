@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
+import com.huntersystem.app.planning.CategoryMapper
 import org.json.JSONObject
 import org.json.JSONArray
 import java.time.*
@@ -177,6 +178,10 @@ fun ExercisesScreen(ui: NativeUi) {
     var gear by remember { mutableStateOf("") }
     var restricted by remember { mutableStateOf(false) }
     val levels = listOf("Inicial", "Intermedio", "Avanzado")
+    fun categoryCode(exercise: Exercise): String =
+        (store.catalog.classification(exercise.id)?.category
+            ?: CategoryMapper.normalize(exercise.type)
+            ?: CategoryMapper.normalize(exercise.category))?.code.orEmpty()
     val families = remember(focus, category, store.catalog) {
         store.catalog.activeExercises.mapNotNull { exercise ->
             store.catalog.classification(exercise.id)?.takeIf { focus.includes(exercise, it.category) }
@@ -186,7 +191,7 @@ fun ExercisesScreen(ui: NativeUi) {
     }
     val all = "" to "Todos"
     var showFilters by rememberSaveable { mutableStateOf(false) }
-    val groups = remember(query, focus, category, group, difficulty, gear,
+    val sections = remember(query, focus, category, group, difficulty, gear,
         restricted, store.revision.intValue) {
         val term = normalize(query)
         val profile = if (restricted && store.profile != null) store.adjusted() else null
@@ -194,7 +199,7 @@ fun ExercisesScreen(ui: NativeUi) {
             val classification = store.catalog.classification(exercise.id)
             focus.includes(exercise, classification?.category) &&
                 store.catalog.matchesExercise(exercise,term) &&
-                (category.isBlank() || classification?.category?.code == category) &&
+                (category.isBlank() || categoryCode(exercise) == category) &&
                 (group.isBlank() || classification?.family == group) &&
                 (difficulty.isBlank() || (CardioProgression.placementLevel(exercise) ?: exercise.raw.i("level")).toString() == difficulty) &&
                 (!restricted || profile != null && classification != null && store.rules.compatible(exercise, profile)) &&
@@ -203,45 +208,36 @@ fun ExercisesScreen(ui: NativeUi) {
                     "body" -> exercise.equipmentKeys.isEmpty()
                     else -> gear in exercise.equipmentKeys
                 }
-        }.groupBy { it.oldFamily }.values.toList()
+        }.groupBy(::categoryCode)
     }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp)
         .semantics { testTagsAsResourceId = true }.testTag("exerciseCatalog"),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(top = 20.dp, bottom = 30.dp)) {
         item { Header(ui) }
-        item { AcademyTile(ui) }
         item {
             Eyebrow("MONARCA ECLIPSE · V41.20")
             Heading("Catálogo de ejercicios")
             HText("${store.catalog.activeExercises.size} fichas", size = 14, color = LocalHunter.current.muted)
         }
         item {
-            HInput(query, { query = it }, "Buscar ejercicio")
-            Spacer(Modifier.height(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                CatalogFocus.entries.toList().let { focuses ->
-                    for (row in listOf(focuses.take(2)) + focuses.drop(2).chunked(3)) {
-                        Chips(row.map { it.name to it.label }, focus.name) { selected ->
-                            focus = CatalogFocus.valueOf(selected)
-                            category = ""
-                            group = ""
-                        }
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HInput(query, { query = it }, "Buscar ejercicio")
+                HSelect("Categoría", category, listOf("" to "Todas las categorías") +
+                    trainingCategoryLabels.map { (key, name) -> key.code to name },
+                    Modifier.fillMaxWidth()) { category = it; group = "" }
+                HButton(if (showFilters) "Ocultar filtros" else "Más filtros", Modifier.fillMaxWidth()) {
+                    showFilters = !showFilters
                 }
+                HText("${sections.values.sumOf { it.size }} fichas", size = 15, color = LocalHunter.current.muted)
             }
-        }
-        item {
-            HButton(if (showFilters) "Ocultar filtros" else "Mostrar filtros", Modifier.fillMaxWidth()) {
-                showFilters = !showFilters
-            }
-            HText("${groups.size} ejercicios", size = 15, color = LocalHunter.current.muted)
         }
         if (showFilters) item {
-            if (focus != CatalogFocus.MOBILITY && focus != CatalogFocus.PREPARATION) {
-                val categories = trainingCategoryLabels.filterKeys { it.code != "mobility" }
-                Chips(listOf("" to "Todas") + categories.map { (key, name) -> key.code to name },
-                    category) { category = it; group = "" }
+            HSelect("Tipo de ejercicio", focus.name,
+                CatalogFocus.entries.filter { it != CatalogFocus.MOBILITY }.map { it.name to it.label },
+                Modifier.fillMaxWidth()) { selected ->
+                focus = CatalogFocus.valueOf(selected)
+                group = ""
             }
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 HSelect("Familia", group, listOf(all) + families.map { it to it },
@@ -254,7 +250,14 @@ fun ExercisesScreen(ui: NativeUi) {
                 store.catalog.originalEquipmentOptions, Modifier.fillMaxWidth()) { gear = it }
             HCheck("Aplicar mis restricciones", restricted) { restricted = !restricted }
         }
-        items(groups, key = { it.first().oldFamily }) { groupExercises ->
+        if (sections.isEmpty()) item { HNotice("No se encontraron ejercicios con estos filtros.") }
+        for ((code, label) in trainingCategoryLabels.map { (key, name) -> key.code to name } +
+            ("" to "Otros ejercicios")) {
+            val rows = sections[code].orEmpty()
+            if (rows.isEmpty()) continue
+            item(key = "catalog-category-$code") { Heading(label, size = 24) }
+            val groups = rows.groupBy { it.oldFamily }.values.toList()
+            items(groups, key = { "$code|${it.first().oldFamily}" }) { groupExercises ->
             val family = groupExercises.first().oldFamily
             val exercise = groupExercises.firstOrNull { it.isBaseVariant }
                 ?: store.catalog.originalExercise(family) ?: groupExercises.first()
@@ -289,6 +292,7 @@ fun ExercisesScreen(ui: NativeUi) {
                         ui.open("exercise", obj("id" to variant.id, "originalCatalog" to true))
                     }
                 }
+            }
             }
         }
     }
