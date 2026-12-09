@@ -422,7 +422,21 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   for(l in entries.map{it.second}+replannedSessionLogs())for(x in l.a("items").objects()){val e=catalog.byId[x.s("id")]?:continue;var count=0;for(a in x.a("actual").objects())if(a.b("done")){series++;count++;val n=a.n("value")*(if(e.sides&&(x.s("side").isBlank()||x.s("side")=="both"))2 else 1);if(x.s("unit",e.unit)=="sec")seconds+=n else{reps+=n;volume+=n*a.n("kg")}};if(count>0)exercises++}
   val dates=completed.map{it.first}.toSet();var cursor=if(today() in dates)today() else plus(today(),-1);var streak=0;while(cursor in dates){streak++;cursor=plus(cursor,-1)};val xp=hunterXp();return obj("days" to completed.size,"series" to series,"reps" to reps,"seconds" to seconds,"volume" to volume,"exerciseCount" to exercises,"streak" to streak,"xp" to xp,"rank" to RankXp.rank(xp),"nextRankXp" to RankXp.nextThreshold(xp),"level" to 1+5*RankXp.rankIndex(xp))
  }
- fun addGoal(title:String,repeat:String){require(title.isNotBlank());val goals=state.a("goals");goals.put(obj("id" to "goal-"+System.currentTimeMillis(),"title" to title.take(200),"text" to title.take(200),"repeat" to repeat,"dates" to JSONArray()));state.put("goals",goals);save()}
+ /** The deadline is display metadata only; historical check-ins and recurrence stay intact. */
+ fun savePersonalGoal(id:String,title:String,targetDate:LocalDate?){
+  val clean=title.trim().take(200)
+  require(clean.isNotBlank()){"Escribe qué quieres lograr."}
+  val goals=state.a("goals")
+  val goal=if(id.isBlank()){
+   obj("id" to "goal-"+java.util.UUID.randomUUID(),"repeat" to "once","dates" to JSONArray())
+    .also{goals.put(it)}
+  } else goals.objects().first{it.s("id")==id}
+  goal.put("title",clean).put("text",clean)
+   .put("horizon",if(targetDate==null)"long_term" else "dated")
+  if(targetDate==null)goal.remove("targetDate") else goal.put("targetDate",targetDate.toString())
+  state.put("goals",goals)
+  save()
+ }
  fun toggleGoal(id:String,date:String=today()){val g=state.a("goals").objects().first{it.s("id")==id};val dates=g.a("dates").strings().toMutableSet();if(!dates.add(date))dates.remove(date);g.put("dates",arr(dates));save()}
  fun removeGoal(id:String){state.put("goals",arr(state.a("goals").objects().filter{it.s("id")!=id}));save()}
  fun review(action:String){

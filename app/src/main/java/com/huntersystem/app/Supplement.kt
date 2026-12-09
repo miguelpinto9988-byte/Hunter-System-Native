@@ -3,6 +3,8 @@ package com.huntersystem.app
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.*
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
@@ -11,6 +13,8 @@ import org.json.JSONArray
 import java.time.LocalTime
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
 @Composable fun CustomEditor(ui:NativeUi,type:String,data:JSONObject){val s=ui.store;val custom=type=="custom";val date=data.s("date",today());val source=if(custom)s.day(date) else JSONObject();val list=remember{mutableStateListOf<JSONObject>().apply{addAll(source.a("items").objects().map{it.copyJson()})}};val tasks=remember{mutableStateListOf<String>().apply{addAll(source.a("tasks").objects().map{it.s("text")})}};var title by remember{mutableStateOf(source.s("title",if(custom)"Mi misión" else "Mi rutina"))};var query by remember{mutableStateOf("")};var newTask by remember{mutableStateOf("")};var category by remember{mutableStateOf("strength")}
  Heading(if(custom)"Personalizar misión" else "Crear mi rutina",size=33)
@@ -34,7 +38,59 @@ import java.time.format.DateTimeFormatter
 }
 @Composable fun CreatorDetail(ui:NativeUi,key:String){val s=ui.store;val channel=s.state.o("creatorData").a("channels").objects().firstOrNull{it.s("key")==key}?:s.catalog.editorial.a("channels").objects().firstOrNull{it.s("key")==key}?:return;Heading(channel.s("name"),size=34);HButton("Abrir canal original ↗",Modifier.fillMaxWidth(),primary=true){ui.openUrl(channel.s("url"))};HButton("Actualizar publicaciones"){ui.open("creator-refresh")};HNotice("Los títulos y enlaces de referencia no se convierten en rutinas ni cantidades de entrenamiento.");var query by remember{mutableStateOf("")};HInput(query,{query=it},"Buscar publicación");val videos=channel.a("videos").objects().filter{query.isBlank()||normalize(it.s("title")).contains(normalize(query))};HText("${videos.size} publicaciones guardadas",size=16);for(video in videos)HPanel(onClick={ui.openUrl(video.s("url"))},padding=16){HText(video.s("title"),bold=true);HText(video.s("published").take(10)+"  ↗",size=15,color=LocalHunter.current.muted)};if(videos.isEmpty())HNotice("No hay publicaciones guardadas para este canal.")}
 @Composable fun CreatorRefresh(ui:NativeUi){val s=ui.store;var status by remember{mutableStateOf("Consultando los canales…")};var done by remember{mutableStateOf(false)};LaunchedEffect(Unit){try{val data=withContext(Dispatchers.IO){CreatorFeedNative.refresh(s)};s.state.put("creatorData",data);s.save();val ok=data.a("channels").objects().count{it.s("status")=="ok"};status="${ok} de 5 canales actualizados. Se conservan las publicaciones anteriores cuando no hay conexión."}catch(e:Exception){status="No se pudo actualizar. Se conservan las publicaciones guardadas."}finally{done=true}};Heading("Publicaciones de entrenadores",size=32);HNotice(status);if(done)HButton("Continuar",primary=true){ui.back()}}
-@Composable fun GoalEditor(ui:NativeUi,data:JSONObject){var title by remember{mutableStateOf(data.s("title",data.s("text")))};var repeat by remember{mutableStateOf(data.s("repeat","daily"))};Heading(if(data.s("id").isBlank())"Añadir objetivo" else "Editar objetivo",size=34);HInput(title,{title=it},"¿Qué quieres lograr?",multiline=true);Chips(listOf("daily" to "Cada día","once" to "Una vez"),repeat){repeat=it};HButton("Guardar objetivo",Modifier.fillMaxWidth(),primary=true){ui.attempt{require(title.isNotBlank());if(data.s("id").isBlank())ui.store.addGoal(title,repeat) else{data.put("title",title.take(200));data.put("text",title.take(200));data.put("repeat",repeat);ui.store.save()};ui.back()}}}
+private val goalDateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
+ .withLocale(Locale.forLanguageTag("es-PE"))
+
+internal fun parseGoalTargetDate(value:String):LocalDate? =
+ runCatching { LocalDate.parse(value) }.getOrNull()
+
+internal fun goalTimingLabel(goal:JSONObject):String {
+ val target=parseGoalTargetDate(goal.s("targetDate"))
+ val timing=when {
+  target!=null -> "Fecha objetivo: ${target.format(goalDateFormat)}"
+  goal.s("horizon")=="long_term" -> "A largo plazo · Sin fecha límite"
+  else -> ""
+ }
+ val recurrence=if(goal.s("repeat")=="daily") "Repetir cada día" else ""
+ return listOf(timing,recurrence).filter{it.isNotBlank()}.joinToString(" · ")
+  .ifBlank{"Objetivo personal"}
+}
+
+@Composable fun GoalEditor(ui:NativeUi,data:JSONObject){
+ val id=data.s("id")
+ val context=LocalContext.current
+ var title by rememberSaveable(id){mutableStateOf(data.s("title",data.s("text")))}
+ var targetDate by rememberSaveable(id){mutableStateOf(data.s("targetDate"))}
+ var hasDate by rememberSaveable(id){mutableStateOf(parseGoalTargetDate(data.s("targetDate"))!=null)}
+ val target=parseGoalTargetDate(targetDate)
+ Heading(if(id.isBlank())"Añadir objetivo" else "Editar objetivo",size=34)
+ HPanel {
+  HText("¿Qué quieres lograr?",bold=true)
+  HInput(title,{title=it.take(200)},"Escribe tu objetivo",multiline=true)
+  HText("Plazo",bold=true)
+  Chips(listOf("dated" to "Con fecha objetivo","long_term" to "A largo plazo"),
+   if(hasDate)"dated" else "long_term"){hasDate=it=="dated"}
+  if(hasDate){
+   HButton(target?.format(goalDateFormat) ?: "Elegir fecha",Modifier.fillMaxWidth()){
+    val initial=target ?: LocalDate.now()
+    android.app.DatePickerDialog(context,{_,year,month,day->
+     targetDate=LocalDate.of(year,month+1,day).toString()
+    },initial.year,initial.monthValue-1,initial.dayOfMonth)
+     .apply{setTitle("Fecha objetivo")}.show()
+   }
+  } else {
+   HText("Sin fecha límite",size=16,color=LocalHunter.current.muted)
+   HText("Puedes marcarlo como logrado cuando alcances tu objetivo.",size=14,color=LocalHunter.current.muted)
+  }
+ }
+ HButton("Guardar objetivo",Modifier.fillMaxWidth(),primary=true,
+  enabled=title.isNotBlank()&&(!hasDate||target!=null)){
+  ui.attempt{
+   ui.store.savePersonalGoal(id,title,if(hasDate)target else null)
+   ui.back()
+  }
+ }
+}
 @Composable fun HistoryDetail(ui:NativeUi,date:String){val l=ui.store.logs.o(date);Eyebrow(date);Heading(kindLabel(l.s("kind")),size=34);HText("${if(l.b("complete"))"Completado" else if(l.b("pain"))"Detenido" else "Parcial"} · Esfuerzo ${l.i("rpe")}/10");for(x in l.a("items").objects())HPanel(padding=16){Heading(ui.store.catalog.byId[x.s("id")]?.name?:x.s("id"),size=26);for((i,a)in x.a("actual").objects().withIndex())if(a.b("done"))HText("✓ Serie ${i+1}: ${a.n("value")} · ${a.n("kg")} kg",size=16);if(x.b("missionState"))HText("Objetivo marcado",size=15,color=LocalHunter.current.muted)};HText(l.s("notes"));if(date==today()&&!l.b("complete")&&!l.b("pain"))HButton("Continuar registro"){ui.open("record",obj("date" to date))}}
 /** Compatibilidad con la ruta histórica de recordatorios. */
 @Composable fun ReminderPanel(ui:NativeUi)=HunterAlarmScreen(ui)
