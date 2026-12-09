@@ -17,6 +17,7 @@ def check(condition: bool, message: str) -> None:
         errors.append(message)
 
 dashboard = (src / "MonarchDashboardV42.kt").read_text(encoding="utf-8")
+progress = (src / "MonarchProgressV42.kt").read_text(encoding="utf-8")
 screens = (src / "Screens.kt").read_text(encoding="utf-8")
 pilot = (src / "MonarchV42.kt").read_text(encoding="utf-8")
 store = (src / "NativeStore.kt").read_text(encoding="utf-8")
@@ -37,12 +38,13 @@ check(all(not (assets / folder).exists() for folder in
 
 required = (
     "MonarchDashboardHero", "MonarchDashboardWelcome", "MonarchDashboardMission",
-    "MonarchDashboardMetrics", "MonarchDashboardWeek",
+    "MonarchDashboardMetrics", "MonarchHomeProgressStrip",
     "MonarchDashboardShortcuts", "MonarchDashboardCompanion",
-    "MonarchDashboardGoals", "MonarchDashboardGoalPlan",
+    "MonarchDashboardGoals",
 )
 for component in required:
-    check(f"fun {component}(" in dashboard, f"Componente no encontrado: {component}")
+    source = progress if component == "MonarchHomeProgressStrip" else dashboard
+    check(f"fun {component}(" in source, f"Componente no encontrado: {component}")
     check(f"{component}(ui" in screens or
           (component == "MonarchDashboardHero" and
            "MonarchDashboardHero(ui,stats)" in pilot),
@@ -56,7 +58,22 @@ if end > start >= 0:
     check("MonarchHero(ui,stats)" in home, "El dashboard perdió el hero")
     check("MonarchDashboardGoals(ui)" in home, "Falta acceso editable a metas")
     check("MonarchDashboardMission(ui)" in home, "Falta misión diaria")
-    check("MonarchDashboardWeek(ui)" in home, "Falta ciclo semanal")
+    check(home.count("MonarchHomeProgressStrip(ui)") == 1 and
+          "MonarchDashboardWeek(ui)" not in home,
+          "Inicio debe mostrar un único resumen semanal")
+    check("MonarchDashboardGoalPlan(ui)" not in home,
+          "Inicio no debe repetir la tarjeta del plan de Perfil")
+
+weekly = progress.split("fun MonarchHomeProgressStrip(", 1)[-1].split("fun MonarchProgressScreen(", 1)[0]
+check("MonarchAnalytics.calculate(s,7,today)" in weekly and "data.buckets" in weekly,
+      "El resumen semanal debe usar las series registradas")
+check('HButton("Calendario y revisión semanal"' in weekly and 'ui.go("plan")' in weekly and
+      'HButton("Revisar progreso de la semana"' in weekly and 'ui.open("review")' in weekly,
+      "El resumen semanal debe conservar calendario y revisión")
+header = screens.split("fun Header(ui:NativeUi)", 1)[-1].split("fun SceneColumn(", 1)[0]
+check("Avatar(" in header and 'ui.go("profile")' in header and
+      'contentDescription="Abrir perfil"' in header,
+      "La foto del encabezado debe seguir abriendo Perfil")
 
 # Integraciones reales: no mostrar datos inventados ni modificar el dominio.
 check('val xp = stats.i("xp")' in dashboard,
