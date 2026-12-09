@@ -67,7 +67,8 @@ internal object HunterAppearanceV43 {
   val rgb=hex.removePrefix("#").toInt(16)
   val source=listOf(16,8,0).map{(rgb shr it) and 255}
   val target=if(light)0 else 255
-  val limit=if(light).140 else .390
+  // Leave enough contrast for accent text on the selected light blue surface.
+  val limit=if(light).125 else .390
   fun lum(channels:List<Int>):Double=channels.zip(listOf(.2126,.7152,.0722)).sumOf{(channel,weight)->
    val value=channel/255.0
    weight*(if(value<=.04045)value/12.92 else Math.pow((value+.055)/1.055,2.4))
