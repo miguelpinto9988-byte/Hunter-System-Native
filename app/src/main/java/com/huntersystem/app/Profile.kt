@@ -68,6 +68,7 @@ internal class ProfileRegistration(private val ui:NativeUi) {
    "dumbbellWeights" to (original?.a("dumbbellWeightsKg")?.strings()?.joinToString(", ")
     ?.takeIf { it.isNotBlank() } ?: original?.n("load")?.takeIf { it>0 }?.toString().orEmpty()),
    "theme" to (original?.let { HunterAppearanceV43.mode(it.s("theme")) } ?: "light"),
+   "lightAccent" to HunterAppearanceV43.normalizeLightAccent(original?.s("lightAccent")),
    "outlineColor" to (original?.let { HunterAppearanceV43.outline(it.s("outlineColor",it.s("theme"))) } ?: "ocean"),
    "companionCharacter" to (original?.s("companionCharacter","knight")?:"knight"),
    "collection" to (original?.let { originalAppearance.s("collection","hunter-male") } ?: "hunter-male"),
@@ -141,15 +142,15 @@ internal class ProfileRegistration(private val ui:NativeUi) {
    val value=incoming.optString(key,"")
    val allowed=profileChoiceIds[key]
    require(allowed==null||value in allowed||value==initial[key]){"Revisa las opciones de tu perfil."}
-   draft[key]=value
+   draft[key]=if(key=="lightAccent")HunterAppearanceV43.normalizeLightAccent(value) else value
   }
   profileIdentityIssue(JSONObject(draft))?.let { throw IllegalArgumentException(it) }
   val appearance=originalAppearance.copyJson().put("collection",value("collection")).put("scene",value("scene"))
-  val artworkKeys=setOf("theme","outlineColor","collection","scene","companionCharacter")
+  val artworkKeys=setOf("theme","lightAccent","outlineColor","collection","scene","companionCharacter")
   val appearanceOnly=original!=null&&initialWeek==week&&initialGear==gear&&initialHealth==healthValues&&
    arr(injuries).toString()==original.a("injuries").toString()&&draft.all { (key,v)->key in artworkKeys||initial[key]==v }
   if(appearanceOnly){
-   store.updateAppearanceOnly(value("theme"),appearance,ui.pendingAvatar,value("outlineColor"),value("companionCharacter"))
+   store.updateAppearanceOnly(value("theme"),appearance,ui.pendingAvatar,value("outlineColor"),value("companionCharacter"),value("lightAccent"))
    return
   }
   val p=original?.copyJson()?:JSONObject()
@@ -162,7 +163,7 @@ internal class ProfileRegistration(private val ui:NativeUi) {
 
   val equipment=if(gear["gym"]==true)"gym" else if(gear["db"]==true)"db" else "body"
   val selectedWeights=if(gear["db"]==true)parseDumbbellWeights(value("dumbbellWeights")) else emptyList()
-  for(key in listOf("name","gender","difficulty","finalGoal","trainingMode","blockMode22","theme","outlineColor","companionCharacter")){
+  for(key in listOf("name","gender","difficulty","finalGoal","trainingMode","blockMode22","theme","lightAccent","outlineColor","companionCharacter")){
    p.put(key,value(key).let { if(key=="name")it.trim() else it })
   }
   p.put("age",value("age").toInt())

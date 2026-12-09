@@ -64,6 +64,37 @@ class MonarchBossChallengeTest {
         assertNull(planMonarchBoss(MonarchBoss.IGRIS,profile,compatible.dropLast(1),7))
     }
 
+    @Test fun sustainedCardioUsesBossMinutesWithoutInflatingIntervalsOrTimedStrength(){
+        val profile=TrainingProfile(Experience.INTERMEDIATE,date,List(7){5})
+        val core=Category.values().filter { it!=Category.CARDIO&&it!=Category.MOBILITY }.mapIndexed { index,category ->
+            ActivityMetadata("strength-$index",category,"family-$index","type-$index",2,Intensity.LOW,
+                emptySet(),"body",false,true,displayName="Fuerza $index",workUnit=VolumeUnit.SECONDS)
+        }
+        val jog=core.first().copy(id="jog",category=Category.CARDIO,typeId="cardio-steady",displayName="Trote")
+        val fast=jog.copy(id="fastfeet",typeId="cardio-interval",displayName="Pasos rápidos")
+        for((i,boss) in MonarchBoss.entries.withIndex()){
+            val offer=planMonarchBoss(boss,profile,core+listOf(jog,fast),16)!!
+            val goal=offer.goals.single { it.id=="jog" }
+            assertTrue(goal.accumulatedCardio)
+            assertEquals((45+15*i)*60,goal.target)
+            assertEquals("12 min 30 s",goal.format(750))
+            assertTrue(offer.goals.filter { it.id!="jog" }.all { !it.accumulatedCardio && it.target in boss.repetitions })
+        }
+    }
+
+    @Test fun recordsTheFullCardioBlockButDoesNotAwardProgressOverTheGoal(){
+        val goal=BossExerciseGoal("jog",45*60,unit=VolumeUnit.SECONDS,accumulatedCardio=true)
+        val afterDayOne=goal.recordAmount(1,32*60+30)
+        val completed=afterDayOne.recordAmount(2,13*60)
+        assertEquals(45*60,completed.count)
+        assertEquals(mapOf(1 to 1950,2 to 780),completed.cardioByDay)
+        assertEquals("13 min",completed.format(completed.cardioByDay.getValue(2)))
+        val interval=BossExerciseGoal("fastfeet",90,count=80,unit=VolumeUnit.SECONDS)
+        assertThrows(IllegalArgumentException::class.java){interval.recordAmount(2,11)}
+        assertEquals(90,interval.recordAmount(2,10).count)
+        assertTrue(interval.recordAmount(2,10).cardioByDay.isEmpty())
+    }
+
     @Test fun accumulateAcrossDaysWithoutChangingNormalMissionsAndKeepProgressAfterReload(){
         val snapshot=store.logs.toString()
         val repository=MonarchBossChallenges(store)
@@ -88,7 +119,7 @@ class MonarchBossChallengeTest {
         assertEquals(snapshot,restored.logs.toString())
         assertEquals(MonarchBoss.IGRIS,reopened.offer(date.plusDays(5))!!.boss)
         val chosen=reopened.offer(date.plusDays(5),MonarchBoss.BERU)!!
-        assertTrue(chosen.goals.all { it.target in 135..170 })
+        assertTrue(chosen.goals.filterNot { it.accumulatedCardio }.all { it.target in 135..170 })
         reopened.start(chosen,date.plusDays(5),start+monarchBossDuration)
         assertEquals(chosen,MonarchBossChallenges(NativeStore(context)).current()!!.offer)
         assertEquals(1,restored.state.a("monarchBossHistory").length())
@@ -115,11 +146,16 @@ class MonarchBossChallengeTest {
         val offers=MonarchBoss.entries.map { repository.offer(date,it)!! }
         assertEquals(listOf(75..110,90..125,105..140,120..155,135..170),
             offers.map { it.boss.repetitions })
+        assertEquals(listOf(45,60,75,90,105),offers.map { it.boss.cardioMinutes })
         for(offer in offers) {
+            val continuous=offer.goals.filter { it.accumulatedCardio }
+            if(continuous.isNotEmpty())assertEquals(offer.boss.cardioMinutes*60,continuous.sumOf { it.target })
             assertEquals(5,offer.goals.distinctBy { it.id }.size)
             for (goal in offer.goals) {
                 val exercise = store.catalog.byId.getValue(goal.id)
-                assertTrue(goal.target in offer.boss.repetitions && repository.compatible(goal.id))
+                assertTrue(repository.compatible(goal.id))
+                if(goal.accumulatedCardio)assertTrue(goal.target%60==0)
+                else assertTrue(goal.target in offer.boss.repetitions)
                 assertTrue(exercise.isSingleMonarchMovement())
                 assertNull(ExerciseMotions.loadSequence(context, exercise))
             }
@@ -271,7 +307,7 @@ class MonarchBossChallengeTest {
         compose.onNodeWithText("135–170").assertExists()
         val repository=MonarchBossChallenges(store)
         val offer=repository.offer(LocalDate.now(),MonarchBoss.BERU)!!
-        val goal=offer.goals.first()
+        val goal=offer.goals.first { !it.accumulatedCardio }
         val name=store.catalog.byId.getValue(goal.id).name
         compose.onNodeWithText(name).performScrollTo().performClick()
         compose.onNodeWithText("El registro se habilita al aceptar el desafío.").assertExists()
@@ -285,12 +321,12 @@ class MonarchBossChallengeTest {
         compose.onNodeWithText("Registrar ${goal.unitLabel}").assertExists()
         compose.onNodeWithText("Pausar demostración").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("+").performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(0,repository.current()!!.offer.goals.first().count) }
+        compose.runOnIdle { assertEquals(0,repository.current()!!.offer.goals.single { it.id==goal.id }.count) }
         compose.onNodeWithText("Guardar ${goal.unitLabel}").performScrollTo().performClick()
         compose.onNodeWithText("1 / ${goal.target} ${goal.unitLabel} acumulad${if(goal.unit==VolumeUnit.SECONDS) "os" else "as"}").assertExists()
         compose.runOnIdle {
             assertEquals(MonarchBoss.BERU,repository.current()!!.offer.boss)
-            assertEquals(1,repository.current()!!.offer.goals.first().count)
+            assertEquals(1,repository.current()!!.offer.goals.single { it.id==goal.id }.count)
         }
     }
 }

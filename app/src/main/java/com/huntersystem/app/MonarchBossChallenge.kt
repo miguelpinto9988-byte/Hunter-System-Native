@@ -17,13 +17,14 @@ internal enum class MonarchBoss(
     val encounter:String,
     val difficulty:String,
     val repetitions:IntRange,
+    val cardioMinutes:Int,
     val artwork:String
 ) {
-    IGRIS("Igris","Guardia del Umbral","Inicial",75..110,"monarch-boss/igris.webp"),
-    BARUKA("Baruka","Puerta Roja","Intermedia",90..125,"monarch-boss/baruka.webp"),
-    TUSK("Kargalgan (Tusk)","Chamán de los Altos Orcos","Avanzada",105..140,"monarch-boss/kargalgan.webp"),
-    BARAN("Baran","Castillo Demoníaco","Élite",120..155,"monarch-boss/baran.webp"),
-    BERU("Beru","Rey Hormiga de Jeju","Monarca",135..170,"monarch-boss/beru.webp");
+    IGRIS("Igris","Guardia del Umbral","Inicial",75..110,45,"monarch-boss/igris.webp"),
+    BARUKA("Baruka","Puerta Roja","Intermedia",90..125,60,"monarch-boss/baruka.webp"),
+    TUSK("Kargalgan (Tusk)","Chamán de los Altos Orcos","Avanzada",105..140,75,"monarch-boss/kargalgan.webp"),
+    BARAN("Baran","Castillo Demoníaco","Élite",120..155,90,"monarch-boss/baran.webp"),
+    BERU("Beru","Rey Hormiga de Jeju","Monarca",135..170,105,"monarch-boss/beru.webp");
 
     val rangeLabel get()="${repetitions.first}–${repetitions.last}"
 
@@ -32,11 +33,29 @@ internal enum class MonarchBoss(
 }
 
 internal data class BossExerciseGoal(
-    val id:String,val target:Int,val count:Int=0,val unit:VolumeUnit=VolumeUnit.REPETITIONS
+    val id:String,val target:Int,val count:Int=0,val unit:VolumeUnit=VolumeUnit.REPETITIONS,
+    val accumulatedCardio:Boolean=false,val cardioByDay:Map<Int,Int> = emptyMap()
 ) {
     val unitLabel get()=if(unit==VolumeUnit.SECONDS) "segundos" else "repeticiones"
     val shortUnit get()=if(unit==VolumeUnit.SECONDS) "s" else "reps"
+    fun maxRecord(day:Int):Int=if(accumulatedCardio) {
+        (24*60*60-(cardioByDay[day]?:0)).coerceAtLeast(0)
+    } else target-count
+
+    fun recordAmount(day:Int,amount:Int):BossExerciseGoal {
+        require(count<target&&amount in 1..maxRecord(day)){"Ingresa una cantidad válida de $unitLabel."}
+        if(!accumulatedCardio)return copy(count=count+amount)
+        return copy(count=count+minOf(amount,target-count),
+            cardioByDay=cardioByDay+(day to ((cardioByDay[day]?:0)+amount)))
+    }
+
+    fun format(amount:Int):String=if(accumulatedCardio) {
+        if(amount%60==0) "${amount/60} min" else "${amount/60} min ${amount%60} s"
+    } else "$amount $shortUnit"
 }
+
+private fun ActivityMetadata.isContinuousBossCardio()=
+    category==Category.CARDIO&&workUnit==VolumeUnit.SECONDS&&id in CardioProgression.continuousIds
 internal data class BossOffer(val boss:MonarchBoss,val goals:List<BossExerciseGoal>)
 internal enum class BossStatus { ACTIVE, COMPLETED, EXPIRED, ABANDONED }
 
@@ -71,7 +90,8 @@ internal fun planMonarchBoss(
         return true
     }
     // Give each compatible category a slot before filling with another movement type.
-    for(group in pool.groupBy { it.category }.values)group.firstOrNull(::add)
+    for(group in pool.groupBy { it.category }.values)
+        group.sortedByDescending { it.isContinuousBossCardio() }.firstOrNull(::add)
     for(candidate in pool) {
         if(selected.size==5)break
         if(selected.none { it.typeId==candidate.typeId })add(candidate)
@@ -87,7 +107,15 @@ internal fun planMonarchBoss(
         Experience.INTERMEDIATE->(limits.first+5)..(limits.last-10)
         Experience.ADVANCED->(limits.first+15)..limits.last
     }
-    return BossOffer(boss,selected.map { BossExerciseGoal(it.id,range.random(random),unit=checkNotNull(it.workUnit)) })
+    val continuous=selected.filter { it.isContinuousBossCardio() }
+    val minutes=continuous.mapIndexed { index,activity ->
+        activity.id to (boss.cardioMinutes/continuous.size + if(index<boss.cardioMinutes%continuous.size)1 else 0)
+    }.toMap()
+    return BossOffer(boss,selected.map {
+        val target=minutes[it.id]
+        BossExerciseGoal(it.id,target?.let { min -> min*60 }?:range.random(random),
+            unit=checkNotNull(it.workUnit),accumulatedCardio=target!=null)
+    })
 }
 
 internal fun Exercise.isSingleMonarchMovement(): Boolean =
@@ -105,11 +133,21 @@ internal class MonarchBossChallenges(private val store:NativeStore) {
         val goals=row.a("goals").objects().map {
             val unit=VolumeUnit.entries.firstOrNull { unit -> unit.name==it.s("unit",VolumeUnit.REPETITIONS.name) }
                 ?:return null
-            BossExerciseGoal(it.s("id"),it.i("target"),it.i("count"),unit)
+            val recorded=it.o("cardioByDay")
+            val byDay=(1..5).mapNotNull { day ->
+                recorded.i(day.toString()).takeIf { total->total in 1..(24*60*60) }?.let { total -> day to total }
+            }.toMap()
+            BossExerciseGoal(it.s("id"),it.i("target"),it.i("count"),unit,it.b("accumulatedCardio"),byDay)
         }
         if(start<=0||start>Long.MAX_VALUE-monarchBossDuration||goals.size!=5||
             goals.map { it.id }.distinct().size!=5||
-            goals.any { it.id.isBlank()||!boss.acceptsSavedTarget(it.target)||it.count !in 0..it.target }) return null
+            goals.any {
+                val validTarget=if(it.accumulatedCardio)
+                    it.unit==VolumeUnit.SECONDS&&it.id in CardioProgression.continuousIds&&
+                        it.target in 60..(MonarchBoss.entries.maxOf { tier -> tier.cardioMinutes }*60)&&it.target%60==0
+                else boss.acceptsSavedTarget(it.target)
+                it.id.isBlank()||!validTarget||it.count !in 0..it.target
+            }) return null
         val closed=BossStatus.entries.firstOrNull { it!=BossStatus.ACTIVE&&it.name==row.s("closedStatus") }
         return BossRun(BossOffer(boss,goals),start,closed)
     }
@@ -148,8 +186,8 @@ internal class MonarchBossChallenges(private val store:NativeStore) {
             val target=run.offer.goals.firstOrNull { it.id==id }?:error("Ejercicio fuera del desafío.")
             require(MonarchBossChallenges(store).compatible(id)){"El ejercicio requiere un perfil compatible."}
             require(target.count==expected){"El avance cambió. Revisa el contador antes de guardar."}
-            require(amount in 1..(target.target-target.count)){"Ingresa una cantidad válida de ${target.unitLabel}."}
-            val updated=run.offer.goals.map { if(it.id==id) it.copy(count=it.count+amount) else it }
+            val entry=target.recordAmount(run.day(now),amount)
+            val updated=run.offer.goals.map { if(it.id==id) entry else it }
             save(run.copy(offer=run.offer.copy(goals=updated),
                 closedStatus=BossStatus.COMPLETED.takeIf { updated.all { it.count==it.target } }))
         }
@@ -179,7 +217,11 @@ internal class MonarchBossChallenges(private val store:NativeStore) {
 
     private fun BossRun.json():JSONObject = obj(
         "boss" to offer.boss.name,"startedAt" to startedAt,"closedStatus" to closedStatus?.name.orEmpty(),
-        "goals" to arr(offer.goals.map { obj("id" to it.id,"target" to it.target,"count" to it.count,"unit" to it.unit.name) })
+        "goals" to arr(offer.goals.map {
+            obj("id" to it.id,"target" to it.target,"count" to it.count,"unit" to it.unit.name,
+                "accumulatedCardio" to it.accumulatedCardio,
+                "cardioByDay" to JSONObject(it.cardioByDay.mapKeys { (day,_) -> day.toString() }))
+        })
     )
 
     private companion object {

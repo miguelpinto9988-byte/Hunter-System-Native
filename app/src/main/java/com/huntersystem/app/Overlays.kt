@@ -1,5 +1,6 @@
 package com.huntersystem.app
 
+import android.os.SystemClock
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.window.*
 import androidx.lifecycle.*
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.huntersystem.app.planning.Category
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import org.json.JSONArray
@@ -322,6 +324,9 @@ import kotlin.math.*
      mutableIntStateOf(saved.i("remaining",initialSeconds).coerceIn(0,initialSeconds))
  }
  var running by remember(signature,sessionKey){mutableStateOf(false)}
+ var cardioClock by remember(signature,sessionKey){mutableStateOf<CardioCountdown?>(null)}
+ val cardioNotice=remember(signature,sessionKey){arrayOfNulls<CardioLockNotice>(1)}
+ val cardioDisconnect=remember(signature,sessionKey){arrayOfNulls<()->Unit>(1)}
  var mirror by remember(signature,sessionKey){mutableStateOf(saved.b("mirror"))}
  var demoPlaying by remember(signature,sessionKey,index){mutableStateOf(true)}
  fun persist(){
@@ -343,26 +348,73 @@ import kotlin.math.*
  val optionalFinished=preview && OptionalRoutineExecution.finished(s,localDate,day)
  val optionalMarks=if(preview)OptionalRoutineExecution.selected(s,localDate,day) else emptySet()
 
+ val activeStep=steps.getOrNull(index)
+ val activeCardio=activeStep?.takeIf { it.s("kind")!="rest" }
+     ?.let { s.catalog.byId[it.s("id")] }?.takeIf {
+         s.catalog.classification(it.id)?.category==Category.CARDIO || it.type=="cardio"
+     }
  val lifecycle=LocalLifecycleOwner.current.lifecycle
- val pauseAndSave by rememberUpdatedState(newValue={ running=false;persist() })
+ fun checkpointCardio(){
+     cardioClock?.let { remaining=it.remaining(SystemClock.elapsedRealtime()) }
+     persist()
+ }
+ fun dismissGuideNotice(){
+     cardioNotice[0]?.close()
+     cardioNotice[0]=null
+     cardioDisconnect[0]?.invoke()
+     cardioDisconnect[0]=null
+ }
+ fun pauseGuide(keepNotice:Boolean=false){
+     running=false
+     checkpointCardio()
+     cardioClock=null
+     GuidedCardioNotificationAction.running=false
+     if(keepNotice&&remaining>0)cardioNotice[0]?.update(null,remaining)
+     else dismissGuideNotice()
+ }
+ fun startGuide(){
+     val exercise=activeCardio
+     if(exercise!=null&&remaining>0){
+         if(MonarchCardioTimer.active?.paused==false){
+             ui.message("Pausa el temporizador del Desafío Monarca antes de iniciar otro cardio.")
+             return
+         }
+         val clock=CardioCountdown(SystemClock.elapsedRealtime(),remaining)
+         cardioClock=clock
+         if(cardioNotice[0]==null){
+             val control=GuidedCardioNotificationAction.connect(s.context) {
+                 if(running)pauseGuide(keepNotice=true) else startGuide()
+             }
+             cardioDisconnect[0]=control.second
+             cardioNotice[0]=CardioLockNotice(s.context,CardioLockNotice.GUIDED_ID,exercise.name,
+                 clock.endsAt,control.first)
+         } else cardioNotice[0]?.update(clock.endsAt)
+         GuidedCardioNotificationAction.running=true
+     }
+     running=true
+ }
+ val pauseAndSave by rememberUpdatedState(newValue={ pauseGuide() })
+ val capture by rememberUpdatedState(newValue={
+     if(cardioNotice[0]!=null)checkpointCardio() else pauseGuide()
+ })
  DisposableEffect(lifecycle,signature,sessionKey){
-     val checkpoint:()->Unit={pauseAndSave()}
+     val checkpoint:()->Unit={capture()}
      ui.checkpointVisibleGuide=checkpoint
      val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_PAUSE)checkpoint()}
      lifecycle.addObserver(observer)
      onDispose{
          lifecycle.removeObserver(observer)
          if(ui.checkpointVisibleGuide===checkpoint)ui.checkpointVisibleGuide=null
-         checkpoint()
+         pauseAndSave()
      }
  }
- LaunchedEffect(running,index){
+ LaunchedEffect(running,index,cardioClock){
      while(running&&remaining>0){
-         delay(1000)
-         // A background checkpoint can stop the clock before this tick resumes.
+         val clock=cardioClock
+         delay(if(clock==null)1000L else 200L)
          if(!running)break
-         remaining--
-         if(remaining==0){running=false;persist();TimerSound.play(s.context)}
+         if(clock==null)remaining-- else remaining=clock.remaining(SystemClock.elapsedRealtime())
+         if(remaining==0){running=false;cardioClock=null;dismissGuideNotice();persist();TimerSound.play(s.context)}
      }
  }
 
@@ -415,7 +467,7 @@ import kotlin.math.*
      (0 until step.i("sets")).any{recorded?.optJSONObject(it)?.b("done")!=true}
  var load by rememberSaveable(signature,sessionKey,itemIndex){mutableStateOf("")}
  fun advance(wholeExercise:Boolean=false){
-     running=false
+     running=false;cardioClock=null;dismissGuideNotice()
      var next=index+1
      if(wholeExercise){
          // Keep the rest before the next exercise, not rests within the sets just confirmed.
@@ -449,8 +501,8 @@ import kotlin.math.*
          GuidedSessionStep(title,summary,kind)
          if(e!=null)GuidedSessionDemo(e,s.catalog,mirror,demoPlaying){demoPlaying=!demoPlaying}
          GuidedSessionTimer(remaining,step.i("seconds"),running,emphasized=kind=="rest",orientative=isExercise&&step.s("unit")=="reps",
-             onToggle={running=!running;if(!running)persist()},
-             onRestart={running=false;remaining=step.i("seconds");persist()})
+             onToggle={if(running)pauseGuide(keepNotice=true) else startGuide()},
+             onRestart={running=false;cardioClock=null;dismissGuideNotice();remaining=step.i("seconds");persist()})
          if(e!=null){
              var showGuide by remember { mutableStateOf(false) }
              Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -482,7 +534,7 @@ import kotlin.math.*
      if(optionalCanRecord){
          val done=itemIndex in optionalMarks
          GuidedSessionButton(if(done)"Realizado · continuar" else "Completar y registrar",GuidedSessionGlyph.RECORD,Modifier.fillMaxWidth(),primary=true){
-             running=false
+             pauseGuide()
              ui.attempt{
                  if(!done)OptionalRoutineExecution.mark(s,localDate,day,itemIndex,true)
                  advance(wholeExercise=true)
@@ -493,7 +545,7 @@ import kotlin.math.*
          if(needsLoad)HInput(load,{load=it},"Carga utilizada (kg)",
              Modifier.testTag("guided-record-load"),number=true)
          GuidedSessionButton("Completar y registrar",GuidedSessionGlyph.RECORD,Modifier.fillMaxWidth(),primary=true){
-             running=false
+             pauseGuide()
              ui.attempt{
                  s.completeGuidedExercise(date,itemIndex,e.id,load.trim().replace(',','.').toDoubleOrNull())
                  advance(wholeExercise=true)
@@ -502,7 +554,7 @@ import kotlin.math.*
      }
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
          GuidedSessionButton("Anterior",GuidedSessionGlyph.BACK,Modifier.weight(1f),enabled=index>0){
-             running=false;index--;remaining=steps[index].i("seconds");persist()
+             running=false;cardioClock=null;dismissGuideNotice();index--;remaining=steps[index].i("seconds");persist()
          }
          GuidedSessionButton("Siguiente",GuidedSessionGlyph.NEXT,Modifier.weight(1.4f),primary=!isExercise||(!canRecord&&!optionalCanRecord)){
              advance()

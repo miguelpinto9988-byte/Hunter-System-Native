@@ -1,6 +1,8 @@
 package com.huntersystem.app
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
@@ -10,7 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.huntersystem.app.planning.Category
 import com.huntersystem.app.planning.CategoryMapper
 import kotlinx.coroutines.delay
 import org.json.JSONObject
@@ -36,18 +40,23 @@ fun MonarchSpecialMissionsPanel(ui:NativeUi) {
     val store=ui.store
     val revision=store.revision.intValue
     val run=remember(revision) { MonarchBossChallenges(store).current() }
-    val active=run?.status(monarchClock())==BossStatus.ACTIVE
-    val boss=run?.offer?.boss ?: MonarchBoss.IGRIS
+    val now=monarchClock()
+    val activeBoss=run?.takeIf{it.status(now)==BossStatus.ACTIVE}?.offer?.boss
+    val openMission:()->Unit={ui.open("monarch-boss")}
     val c=LocalHunter.current
-    HPanel(onClick={ui.open("monarch-boss")},padding=15,decor=false) {
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(12.dp)){
-            FitnessIcon("trophy",Modifier.size(26.dp))
-            Column(Modifier.weight(1f)){
-                HText("Desafío Monarca",bold=true,size=18)
-                HText("${boss.title} · "+if(active)"Desafío activo" else "Opcional",size=14,color=c.muted)
+    if(activeBoss!=null){
+        MonarchBossBanner(activeBoss,"Desafío activo",compact=true,openMission=openMission)
+    } else {
+        HPanel(onClick=openMission,padding=15,decor=false) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                FitnessIcon("trophy",Modifier.size(26.dp))
+                Column(Modifier.weight(1f)){
+                    HText("Desafío Monarca",bold=true,size=18)
+                    HText("Opcional",size=14,color=c.muted)
+                }
+                FitnessIcon("next",Modifier.size(19.dp),c.muted)
             }
-            FitnessIcon("next",Modifier.size(19.dp),c.muted)
         }
     }
     LegacyMonarchMissionPanel(ui)
@@ -80,7 +89,7 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
     } else if(preview==null) "Sin propuesta compatible" else "Desafío disponible",compact=showRun)
 
     if(showRun){
-        val byUnit=run.offer.goals.groupBy { it.unit }
+        val byUnit=run.offer.goals.groupBy { it.unit to it.accumulatedCardio }
         HPanel(decor=false,padding=12){
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
                 Eyebrow("PROGRESO ACUMULADO")
@@ -89,7 +98,10 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
             for(goals in byUnit.values) {
                 val done=goals.sumOf { it.count }
                 val total=goals.sumOf { it.target }
-                HText("$done / $total ${goals.first().unitLabel}",size=24,bold=true)
+                val first=goals.first()
+                HText(if(first.accumulatedCardio)
+                    "${first.format(done)} / ${first.format(total)} de cardio"
+                    else "$done / $total ${first.unitLabel}",size=24,bold=true)
                 HProgress(done.toFloat()/total)
             }
             if(status==BossStatus.ACTIVE) HText(remainingTime(run.deadline-now),size=14)
@@ -122,7 +134,7 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
                 val exercise=store.catalog.byId[goal.id]
                 val legacyCompound=exercise?.isSingleMonarchMovement()==false
                 HPanel(onClick={ui.open("monarch-boss-exercise",obj("id" to goal.id,"target" to goal.target,"unit" to goal.unit.name,
-                    "start" to (run?.startedAt?.takeIf { showRun }?:0L)))},decor=false,padding=9){
+                    "accumulatedCardio" to goal.accumulatedCardio,"start" to (run?.startedAt?.takeIf { showRun }?:0L)))},decor=false,padding=9){
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         MonarchExerciseBadge(remember(exercise) { monarchExerciseIcon(exercise) })
@@ -137,7 +149,7 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
                             }
                             if(showRun)HProgress(goal.count.toFloat()/goal.target)
                         }
-                        HText(if(showRun) "${goal.count} / ${goal.target} ${goal.shortUnit}" else "${goal.target} ${goal.shortUnit}",
+                        HText(if(showRun) "${goal.format(goal.count)} / ${goal.format(goal.target)}" else goal.format(goal.target),
                             size=14,bold=true)
                         HText(if(showRun&&status==BossStatus.ACTIVE&&!legacyCompound) "+" else "›",
                             size=19,color=LocalHunter.current.accent)
@@ -153,7 +165,11 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
                 HNotice("Tu avance quedará guardado.")
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     HButton("Confirmar abandono",Modifier.weight(1f)){
-                        ui.attempt { repository.abandon(run.startedAt);confirmAbandon=false }
+                        ui.attempt {
+                            repository.abandon(run.startedAt)
+                            MonarchCardioTimer.cancelChallenge(store,run.startedAt)
+                            confirmAbandon=false
+                        }
                     }
                     HButton("Seguir en el desafío",Modifier.weight(1f)){confirmAbandon=false}
                 }
@@ -186,9 +202,14 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
 }
 
 @Composable
-private fun MonarchBossBanner(boss:MonarchBoss,status:String,compact:Boolean) {
+private fun MonarchBossBanner(
+    boss:MonarchBoss,status:String,compact:Boolean,openMission:(()->Unit)?=null
+) {
     val frame=RoundedCornerShape(15.dp)
-    Box(Modifier.fillMaxWidth().height(if(compact) 145.dp else 205.dp).clip(frame).monarchOutline(frame)){
+    val dashboard=openMission!=null
+    val sizing=if(dashboard) Modifier.heightIn(min=145.dp) else Modifier.height(if(compact)145.dp else 205.dp)
+    val touch=if(openMission==null) Modifier else Modifier.clickable(role=Role.Button,onClick=openMission)
+    Box(Modifier.fillMaxWidth().then(sizing).clip(frame).monarchOutline(frame).then(touch)){
         key(boss) {
             AssetImage(boss.artwork,Modifier.matchParentSize(),ContentScale.Crop,
                 description="Ilustración de ${boss.title}",alignment=Alignment.TopCenter)
@@ -196,13 +217,16 @@ private fun MonarchBossBanner(boss:MonarchBoss,status:String,compact:Boolean) {
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
             0f to Color(0xDC081324),.35f to Color(0xA8081324),.68f to Color.Transparent)))
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-            .56f to Color.Transparent,1f to Color(0x69091221))))
+            .56f to Color.Transparent,1f to if(dashboard)Color(0xC2081324) else Color(0x69091221))))
         Column(Modifier.align(Alignment.BottomStart).padding(15.dp)){
-            HText("JEFE MONARCA",size=13,bold=true,color=bossBlue)
+            HText(if(dashboard)"DESAFÍO ACTIVO" else "JEFE MONARCA",size=13,bold=true,color=bossBlue)
             val titleSize=if(boss==MonarchBoss.TUSK) 30 else if(compact) 36 else 48
             HText(boss.title,size=titleSize,bold=true,color=bossGold)
             HText(boss.encounter,size=17,color=Color(0xFFF3F6FD))
-            HText(status,size=14,bold=true,color=bossBlue)
+            if(dashboard){
+                HText("Toca cualquier parte de la tarjeta para abrir la misión",
+                    Modifier.padding(top=4.dp),size=13,color=Color(0xFFDFEBFF))
+            } else HText(status,size=14,bold=true,color=bossBlue)
         }
     }
 }
@@ -224,11 +248,30 @@ internal fun MonarchBossExercise(ui:NativeUi,data:JSONObject) {
     var amount by remember(start,exercise.id,goal?.count) { mutableStateOf("") }
     var play by remember(exercise.id) { mutableStateOf(true) }
     var mirror by remember(exercise.id) { mutableStateOf(false) }
-    val units=amount.toIntOrNull()?:0
+    var extraSeconds by remember(start,exercise.id,goal?.count) { mutableStateOf("") }
     val target=goal ?: BossExerciseGoal(exercise.id,data.i("target"),unit=
         if(data.s("unit")=="SECONDS") com.huntersystem.app.planning.VolumeUnit.SECONDS
-        else com.huntersystem.app.planning.VolumeUnit.REPETITIONS)
+        else com.huntersystem.app.planning.VolumeUnit.REPETITIONS,accumulatedCardio=data.b("accumulatedCardio"))
+    val timedCardio=target.accumulatedCardio
+    val timerCompatible=(store.catalog.classification(exercise.id)?.category==Category.CARDIO ||
+        exercise.type=="cardio") && target.shortUnit=="s"
+    val activeTimer=MonarchCardioTimer.active
+    val ownTimer=activeTimer?.takeIf{it.run==start&&it.exercise==exercise.id}
+    val remainingClock by produceState(remaining,ownTimer,remaining) {
+        if(ownTimer!=null){
+            do {
+                value=ownTimer.remaining(SystemClock.elapsedRealtime())
+                if(value<=0||ownTimer.paused)break
+                delay(200)
+            }while(true)
+        }
+    }
+    val secondsPart=extraSeconds.toIntOrNull()?:0
+    val validSeconds=!timedCardio||secondsPart in 0..59
+    val units=if(timedCardio)(amount.toIntOrNull()?:0)*60+secondsPart else amount.toIntOrNull()?:0
     val unitLabel=target.unitLabel
+    val todayInRun=run?.day(now)?:1
+    val maxAmount=target.maxRecord(todayInRun)
 
     Eyebrow("MISIÓN MONARCA · ${run?.offer?.boss?.title ?: "VISTA PREVIA"}")
     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -248,13 +291,54 @@ internal fun MonarchBossExercise(ui:NativeUi,data:JSONObject) {
         if(demoPlayable) HButton(if(play) "Pausar demostración" else "Reanudar demostración"){play=!play}
         HButton(if(mirror) "Espejo ✓" else "Espejo"){mirror=!mirror}
     }
+    if(timerCompatible&&(canRecord||ownTimer!=null)){
+        HPanel(decor=false,padding=14){
+            Heading("Temporizador de cardio",size=24)
+            HText(cardioClockText(if(ownTimer==null)remaining else remainingClock),size=36,bold=true)
+            HText(if(ownTimer?.paused==true)"En pausa · tiempo restante" else "Tiempo restante",
+                size=14,color=LocalHunter.current.muted)
+            if(ownTimer!=null) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    HButton(if(ownTimer.paused)"Reanudar" else "Pausar",Modifier.weight(1f)){
+                        ui.attempt{
+                            if(ownTimer.paused)MonarchCardioTimer.resume(store,ownTimer.token)
+                            else MonarchCardioTimer.pause(store,ownTimer.token)
+                        }
+                    }
+                    HButton("Guardar progreso",Modifier.weight(1.35f),primary=true){
+                        MonarchCardioTimer.finish(store,ownTimer.token)
+                    }
+                }
+            } else {
+                HButton(if((goal?.count?:0)>0)"Reanudar" else "Iniciar",
+                    Modifier.fillMaxWidth(),primary=true,enabled=activeTimer==null){
+                    ui.attempt{MonarchCardioTimer.start(store,start,exercise.id,exercise.name)}
+                }
+                if(activeTimer!=null)HNotice("Ya hay otro bloque de cardio en marcha.")
+            }
+        }
+    }
     HPanel(decor=false,padding=13){
-        Heading("Registrar $unitLabel",size=25)
-        HText(if(goal==null) "Meta del desafío: ${target.target} $unitLabel"
+        Heading(if(timedCardio)"Registrar cardio de hoy" else "Registrar $unitLabel",size=25)
+        HText(if(timedCardio) {
+            if(goal==null) "Meta en cinco días: ${target.format(target.target)}"
+            else "${goal.format(goal.count)} / ${goal.format(goal.target)} acumulados"
+        } else if(goal==null) "Meta del desafío: ${target.target} $unitLabel"
             else "${goal.count} / ${goal.target} $unitLabel acumulad${if(target.shortUnit=="s") "os" else "as"}",size=17,bold=true)
+        if(timedCardio&&goal!=null){
+            HText("Hoy registraste: ${goal.format(goal.cardioByDay[todayInRun]?:0)}",size=14)
+        }
         if(exercise.sides)HText("Registra el total realizado entre ambos lados.",size=13)
         when {
+            ownTimer!=null -> HText("Guarda el bloque del temporizador antes de registrar tiempo manualmente.",size=14)
             canRecord && goal!=null -> {
+                if(timedCardio){
+                    HText("Suma el tiempo de hoy. No hay una cuota diaria.",size=14)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        HInput(amount,{amount=it.filter(Char::isDigit).take(3)},"Minutos",Modifier.weight(1f),number=true)
+                        HInput(extraSeconds,{extraSeconds=it.filter(Char::isDigit).take(2)},"Segundos",Modifier.weight(1f),number=true)
+                    }
+                } else {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     HButton("−",enabled=units>0){amount=(units-1).toString()}
@@ -262,9 +346,16 @@ internal fun MonarchBossExercise(ui:NativeUi,data:JSONObject) {
                         Modifier.weight(1f),number=true)
                     HButton("+",enabled=units<remaining){amount=(units+1).toString()}
                 }
-                if(units<=remaining)HText("Total al guardar: ${goal.count+units} / ${goal.target} ${goal.shortUnit}",size=14)
-                else HNotice("Quedan $remaining $unitLabel para esta meta.")
-                HButton("Guardar $unitLabel",Modifier.fillMaxWidth(),primary=true,enabled=units in 1..remaining){
+                }
+                when {
+                    !validSeconds -> HNotice("Escribe de 0 a 59 en segundos.")
+                    timedCardio&&units>maxAmount -> HNotice("Revisa el tiempo total registrado hoy.")
+                    timedCardio&&units>remaining -> HNotice("Guardaremos ${goal.format(units)}. Solo ${goal.format(remaining)} cuentan para completar la meta.")
+                    units<=remaining -> HText("Total al guardar: ${goal.format(goal.count+units)} / ${goal.format(goal.target)}",size=14)
+                    else -> HNotice("Quedan ${goal.format(remaining)} para esta meta.")
+                }
+                HButton(if(timedCardio)"Guardar tiempo" else "Guardar $unitLabel",Modifier.fillMaxWidth(),
+                    primary=true,enabled=validSeconds&&units in 1..maxAmount){
                     ui.attempt {
                         repository.record(start,exercise.id,units,goal.count)
                         val updated=repository.current()

@@ -100,7 +100,7 @@ fun coachAnswer(s:NativeStore,question:String):String{val q=normalize(question);
  if(Regex("dolor|lesion|molestia|indicacion").containsMatchIn(q))return prefix+gate.reason+" Si aparece dolor, detén la sesión y actualiza tu perfil. No puedo diagnosticar ni indicar rehabilitación."
  if(Regex("progres|adaptacion|rendimiento|fatiga|esfuerzo|calendario|semana|descanso").containsMatchIn(q))return prefix+"La revisión semanal utiliza tus sesiones y esfuerzo registrados. "+when{fb.strain->"Se registró fatiga, molestias o esfuerzo alto; revisa y reduce las próximas misiones.";fb.canProgress->"Hay sesiones completadas y esfuerzo favorable para revisar una progresión compatible.";else->"Faltan registros comparables suficientes; se mantiene el volumen."}+" Los días manuales y con actividad se conservan."
  if(Regex("calent|cardio.*final").containsMatchIn(q))return prefix+"El calentamiento dura ${s.planner.phaseSeconds(ap)} segundos según tu nivel y la reducción elegida, con un máximo de 60 segundos. El cardio suave final usa la misma duración. Las series principales y sus descansos se conservan."
- if(Regex("animacion|velocidad|modelo|2d|3d|demostracion|video|visor").containsMatchIn(q))return prefix+"Esta versión utiliza ilustraciones 2D en las 1200 fichas y en la guía de cada sesión. La velocidad visual no modifica el reloj ni lo que registras. Consulta también las instrucciones de la ficha."
+ if(Regex("animacion|velocidad|modelo|2d|3d|demostracion|video|visor").containsMatchIn(q))return prefix+"Abre la ficha del ejercicio para consultar su demostración y sus indicaciones. La velocidad de la demostración no modifica el reloj ni lo que registras."
  if(Regex("gimnasio|maquina|polea|barra").containsMatchIn(q))return prefix+"Hay 122 sesiones de gimnasio en tres niveles. La selección usa tu equipo, objetivo, nivel y restricciones. Configura el equipo en Perfil y abre Rutinas especializadas en gimnasio."
  if(Regex("objetivo|meta|plan|perfil|quiero").containsMatchIn(q)){val intent=s.goals.interpret(p.s("finalGoal"),p.s("goalGroup","habit"));val plan=s.catalog.editorial.o("goalPlans").o(p.s("finalTarget",intent.s("target")));return prefix+"Tu objetivo es: ${plan.s("name")}. ${plan.s("why")} ${gate.reason} Revisa la familia y tu meta escrita desde Perfil."}
  if(Regex("entrenador|youtube|sergio|paufit|naty|metal|chuy").containsMatchIn(q))return prefix+"Los cinco entrenadores conservan sus apartados con enlaces a los canales y videos. Las 456 sesiones de biblioteca son diseños de Hunter System. Las publicaciones pendientes no se convierten en dosis."
@@ -109,19 +109,62 @@ fun coachAnswer(s:NativeStore,question:String):String{val q=normalize(question);
  return "No encuentro esa pregunta en mis respuestas locales. Puedo explicar ejercicios del catálogo, tu plan, las restricciones y la evolución semanal. No tengo acceso a un modelo generativo ni a consultas en Internet."
 }
 @Composable fun CoachPanel(ui:NativeUi){
- val s=ui.store;val tier=LocalVisualTier.current
- val group=GroupEvolution.sessionGroup(s.day(today()),s.profile,s.catalog)?:""
- fun reply(question:String)=CompanionDialogue.message(s.profile,tier,DialogueContext(DialogueMoment.GUIDE,group=group))+
-  "\n\n"+coachAnswer(s,question)
- CompanionStage(companionKey(s.profile),Modifier.fillMaxWidth().height(250.dp))
- Eyebrow("TU COMPAÑERO");Heading(companionName(s.profile),size=34);Heading("Guía personal",size=26)
- HText(CompanionDialogue.message(s.profile,tier,DialogueContext(DialogueMoment.WELCOME,group=group)),
-  size=16,color=LocalHunter.current.muted)
- var question by remember{mutableStateOf("")};var answer by remember{mutableStateOf("")}
- HInput(question,{question=it.take(250)},"Pregunta sobre tu plan o un ejercicio",multiline=true)
- HButton("Preguntar",Modifier.fillMaxWidth(),primary=true){answer=reply(question)}
- for(q in listOf("¿Cómo se adapta mi plan?","¿Cuál es mi objetivo?","¿Qué pasa si siento dolor?"))
-  HButton(q){question=q;answer=reply(q)}
- if(answer.isNotBlank())HPanel(padding=17){HText(answer)}
- HText("Respuestas locales basadas en datos y reglas del perfil; no utiliza IA remota.",size=14,color=LocalHunter.current.muted)
+ val store=ui.store
+ val colors=LocalHunter.current
+ val coach=MonarchCompanions.forId(store.profile?.s("companionCharacter"))
+ val displayName=if(coach.id=="scientist")"Dokja Kim" else coach.title.lowercase(Locale("es","PE")).replaceFirstChar{it.titlecase()}
+ store.revision.intValue
+ val date=today()
+ val day=store.day(date)
+ val log=store.logs.optJSONObject(date)
+ val items=(log?.takeIf{it.a("items").length()>0}?:day).a("items").objects()
+ val first=items.asSequence().filterNot{it.b("archived")||it.b("cardioExtra")||it.b("mobilityExtra")}
+     .mapNotNull{store.catalog.byId[it.s("id")]}.firstOrNull()
+ val group=GroupEvolution.sessionGroup(day,store.profile,store.catalog)?.let(GroupEvolution::label)
+ val todayQuestion=group?.let{"¿Por qué me toca ${it.lowercase(Locale("es","PE"))}?"}
+     ?: "¿Qué me toca hoy?"
+ val exerciseQuestion="¿Cómo hago el primer ejercicio?"
+ var question by rememberSaveable{mutableStateOf("")}
+ var answer by rememberSaveable{mutableStateOf("")}
+ var demoId by rememberSaveable{mutableStateOf<String?>(null)}
+
+ fun ask(input:String){
+    val q=input.trim()
+    if(q.isBlank())return
+    question=q
+    demoId=null
+    val normalized=normalize(q)
+    answer=when {
+        normalized==normalize(exerciseQuestion)->if(first==null) "Hoy no hay un ejercicio asignado para mostrar." else {
+            demoId=first.id
+            val instructions=first.raw.a("instructions").strings().filter{it.isNotBlank()}.take(3).joinToString(" ")
+            val detail=instructions.ifBlank{first.raw.s("cue","Abre la ficha para consultar la técnica y la demostración.")}
+            "El primer ejercicio de tu sesión es ${first.name}. $detail"
+        }
+        normalized==normalize(todayQuestion)->if(day.s("kind")=="rest") "Hoy tienes descanso en tu calendario."
+            else "Para hoy, tu calendario indica ${day.s("title",group?:"tu sesión de entrenamiento")}. El plan usa el nivel, el equipo y las restricciones que configuraste en tu perfil."
+        else->coachAnswer(store,q)
+    }
+ }
+
+ CompanionStage(coach.asset,Modifier.fillMaxWidth().height(250.dp),
+    description="Ilustración de $displayName",driftingParticles=true)
+ Eyebrow("${coach.title} · GUÍA PERSONAL")
+ Heading("Pregúntale a $displayName",size=28)
+ HText("Sobre tu plan, tu equipo o un ejercicio.",size=15,color=colors.muted)
+ HInput(question,{question=it.take(250)},"Escribe tu pregunta…",Modifier.fillMaxWidth())
+ HButton("Preguntar",Modifier.fillMaxWidth(),primary=true,enabled=question.isNotBlank()){ask(question)}
+ if(answer.isNotBlank()){
+    HPanel(padding=15,decor=false){
+        Eyebrow("RESPUESTA DE ${coach.title}")
+        HText(answer,size=16)
+        demoId?.takeIf{it in store.catalog.byId}?.let{id->
+            HButton("Ver demostración",Modifier.fillMaxWidth()){ui.open("exercise",obj("id" to id))}
+        }
+    }
+ }
+ Eyebrow("PREGUNTAS RÁPIDAS")
+ HButton(todayQuestion,Modifier.fillMaxWidth()){ask(todayQuestion)}
+ if(first!=null)HButton(exerciseQuestion,Modifier.fillMaxWidth()){ask(exerciseQuestion)}
+ HText("Respuestas basadas en tus datos y el catálogo. Funcionan sin conexión.",size=13,color=colors.muted)
 }

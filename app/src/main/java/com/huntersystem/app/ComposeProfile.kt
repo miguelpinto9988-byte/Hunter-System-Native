@@ -598,6 +598,9 @@ private fun ProfileAppearance(fields: JSONObject, rank: String,
     }
     ProfileModule("Apariencia", "frame") {
         ProfilePicker("Tema del sistema", themes, fields.s("theme"), "moon", Modifier.fillMaxWidth()) { set("theme", it) }
+        HunterLightAccentPicker(fields.s("theme"),fields.s("lightAccent")){
+            set("lightAccent",it)
+        }
         CardAppearancePicker("Personaje de la tarjeta", profileHunterFigures, fields.s("collection"), "person", figureArt) {
             set("collection", it)
         }

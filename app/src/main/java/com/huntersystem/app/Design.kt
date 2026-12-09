@@ -61,7 +61,7 @@ fun resolveV39Theme(value:String?,gender:String=""):String=when(value?.lowercase
  val p=store.profile
  val mode=HunterAppearanceV43.mode(p?.s("theme"))
  val border="eclipse" // El tema define el acento; no se elimina el dato histórico del perfil.
- val colors=HunterColors(HunterAppearanceV43.tokens(mode,border))
+ val colors=HunterColors(HunterAppearanceV43.tokens(mode,border,p?.s("lightAccent")))
  val tier=visualTier(store)
  val motion=LocalMonarchMotion.current
  val enabled=motion.copy(reduced=motion.reduced||tier==VisualTier.SAVER)
@@ -90,7 +90,7 @@ fun resolveV39Theme(value:String?,gender:String=""):String=when(value?.lowercase
 /** Tarjetas y acciones con microinteracciones sobre graphicsLayer: no provocan nuevo layout. */
 @Composable fun HPanel(
  modifier:Modifier=Modifier,onClick:(()->Unit)?=null,decor:Boolean=true,
- padding:Int=24,content:@Composable ColumnScope.()->Unit
+ padding:Int=24,accentGlow:Boolean=false,content:@Composable ColumnScope.()->Unit
 ){
  val c=LocalHunter.current
  val motion=LocalMonarchMotion.current
@@ -102,6 +102,9 @@ fun resolveV39Theme(value:String?,gender:String=""):String=when(value?.lowercase
   Box(modifier.fillMaxWidth()
     .then(if(onClick!=null)Modifier.graphicsLayer{scaleX=scale;scaleY=scale} else Modifier)
     .clip(shape).background(c.panel)
+    .then(if(accentGlow)Modifier.background(Brush.verticalGradient(
+      0f to c.accent.copy(alpha=if(c.isLight).08f else .11f),
+      .72f to Color.Transparent)) else Modifier)
     .monarchOutline(shape,pressed=pressed)
     .then(if(onClick!=null)Modifier.clickable(
         interactionSource=interaction,indication=LocalIndication.current,
@@ -215,7 +218,18 @@ private val adaptiveBitmapCache=object:android.util.LruCache<String,ImageBitmap>
     var sample=1
     while(maxOf(bounds.outWidth,bounds.outHeight)/sample>tier.imageEdge)sample*=2
     ctx.assets.open(path).use{BitmapFactory.decodeStream(it,null,BitmapFactory.Options().apply{inSampleSize=sample})}
-     ?.asImageBitmap()?.also{adaptiveBitmapCache.put(key,it)}
+     ?.let{image->
+        // The two original WebPs contain disconnected dark pixels in the first few rows.
+        // Trim only the blank top margin; all art and its transparency stay in the same asset.
+        val originalRows=when(path){
+            "ui33/companion-beru.webp"->4
+            "ui33/companion-dokja.webp"->6
+            else->0
+        }
+        val rows=(originalRows+sample-1)/sample
+        if(rows in 1 until image.height) android.graphics.Bitmap.createBitmap(image,0,rows,image.width,image.height-rows)
+        else image
+     }?.asImageBitmap()?.also{adaptiveBitmapCache.put(key,it)}
    }.getOrNull()
   }
  }

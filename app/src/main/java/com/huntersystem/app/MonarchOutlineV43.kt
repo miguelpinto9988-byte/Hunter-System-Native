@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -35,7 +36,7 @@ internal fun Modifier.monarchOutline(
  val target=when{
   !enabled->c.line.copy(alpha=.38f)
   emphasis->c.outlineAccent.copy(alpha=if(active && !pressed && !focused).78f else .96f)
-  else->c.line.copy(alpha=.64f)
+  else->lerp(c.line,c.outlineAccent,.30f).copy(alpha=.78f)
  }
  val color by animateColorAsState(target,
   animationSpec=if(reduced)snap() else tween(170),label="monarca-outline-color")
