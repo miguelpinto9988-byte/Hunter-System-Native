@@ -136,7 +136,6 @@ fun HomeScreen(ui:NativeUi) {
   MonarchDashboardMission(ui)
   MonarchDashboardMetrics(ui,stats)
   MonarchHomeProgressStrip(ui)
-  MonarchDashboardWeek(ui)
   MonarchDashboardShortcuts(ui)
   MonarchDashboardCompanion(ui)
   MonarchDashboardGoals(ui)

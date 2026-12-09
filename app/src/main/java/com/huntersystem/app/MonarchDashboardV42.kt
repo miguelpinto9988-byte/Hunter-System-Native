@@ -16,11 +16,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
-import java.time.LocalDate
 import kotlin.math.roundToInt
 
 /**
@@ -217,78 +214,6 @@ fun MonarchDashboardMetrics(ui: NativeUi, stats: JSONObject) {
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun MonarchDashboardWeek(ui: NativeUi) {
-    val s = ui.store
-    val c = LocalHunter.current
-    val date = LocalDate.parse(today())
-    val monday = date.minusDays((date.dayOfWeek.value - 1).toLong())
-    val week = (0L..6L).map { offset ->
-        val dayDate = monday.plusDays(offset).toString()
-        val entry = s.day(dayDate)
-        Triple(dayDate, entry.s("kind"), s.logs.o(dayDate).b("complete"))
-    }
-    val planned = week.count { (dateString,kind,_) -> dateString <= today() && kind != "rest" }
-    val completed = week.count { (dayString,kind,done) ->
-        dayString <= today() && kind != "rest" && done
-    }
-    HPanel(padding = 16) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                Heading("Progreso semanal", size = 23)
-            }
-            HText("$completed de $planned días", size = 15, color = c.accent, bold = true)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            val dayNames = listOf("LU", "MA", "MI", "JU", "VI", "SA", "DO")
-            week.forEachIndexed { index, (dateString, kind, complete) ->
-                val selected = dateString == today()
-                val kindColor = when(kind) {
-                    "strength" -> c.accent
-                    "cardio" -> MonarchV42Palette.Cardio
-                    "recovery" -> MonarchV42Palette.Mobility
-                    else -> c.muted
-                }
-                val shape = RoundedCornerShape(12.dp)
-                Column(Modifier.weight(1f)
-                    .defaultMinSize(minHeight = 78.dp)
-                    .clip(shape)
-                    .background(if (selected) c.selected else c.input)
-                    .monarchPressable(shape,active=selected,role=Role.Button) {
-                        ui.open("mission", obj("date" to dateString))
-                    }
-                    .semantics {
-                        contentDescription = "$dateString, ${when(kind) {
-                            "strength" -> "fuerza"
-                            "cardio" -> "cardio"
-                            "recovery" -> "movilidad"
-                            else -> "descanso"
-                        }}, ${if(complete) "completado" else "pendiente"}"
-                    }
-                    .padding(vertical = 9.dp, horizontal = 1.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    HText(dayNames[index], size = 12,
-                        color = if(selected) c.accent else c.muted, bold = true)
-                    HText(if(complete) "✓" else dateString.takeLast(2),
-                        size = 15, color = c.text, bold = selected || complete)
-                    Box(Modifier.size(6.dp)
-                        .clip(RoundedCornerShape(3.dp)).background(kindColor))
-                }
-            }
-        }
-        HText("Color del tema: fuerza  ·  Ámbar: cardio  ·  Verde: movilidad",
-            size = 12, color = c.muted)
-        HButton("CALENDARIO Y REVISIÓN SEMANAL  →", Modifier.fillMaxWidth()) {
-            ui.go("plan")
-        }
-        HButton("REVISAR PROGRESO DE LA SEMANA", Modifier.fillMaxWidth()) {
-            ui.open("review")
         }
     }
 }

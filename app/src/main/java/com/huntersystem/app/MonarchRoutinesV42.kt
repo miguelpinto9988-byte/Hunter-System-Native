@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /** Fase 06 V42.5. Nueva interfaz, motor Planner/Rules original y catálogo local. */
-private val routineGroupColors = mapOf(
+internal val routineGroupColors = mapOf(
     "upper" to Color(0xFF448CFF),
     "lower" to Color(0xFFEE82B1),
     "core" to Color(0xFFA784FE),

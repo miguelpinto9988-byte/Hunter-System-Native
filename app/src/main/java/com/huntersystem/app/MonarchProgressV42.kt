@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.max
@@ -33,7 +34,9 @@ import kotlin.math.roundToInt
  * Fase 09: panel estadístico derivado exclusivamente de registros reales.
  * No crea estadísticas persistidas, XP extra ni logros artificiales.
  */
-data class MonarchSeriesBucket(val title:String,val sets:Int,val sessions:Int)
+data class MonarchSeriesBucket(
+    val title:String,val sets:Int,val sessions:Int,val trainingGroup:String?=null
+)
 data class MonarchAnalyticsSnapshot(
     val periodDays:Int, val completed:Int, val trainingDays:Int, val plannedCompleted:Int,
     val loggedSets:Int,val loggedExercises:Int,val quickCompletions:Int,
@@ -42,9 +45,8 @@ data class MonarchAnalyticsSnapshot(
 )
 
 object MonarchAnalytics {
-    fun calculate(s:NativeStore, period:Int):MonarchAnalyticsSnapshot {
+    fun calculate(s:NativeStore, period:Int, end:LocalDate=LocalDate.parse(today())):MonarchAnalyticsSnapshot {
         val days=period.coerceIn(7,90)
-        val end=LocalDate.parse(today())
         val start=end.minusDays(days.toLong()-1)
         val recorded=s.logs.entries().mapNotNull{(key,value)->
             val date=runCatching{LocalDate.parse(key)}.getOrNull()
@@ -69,8 +71,20 @@ object MonarchAnalytics {
             val log=byDay[date]?.second
             val dayName=date.dayOfWeek.getDisplayName(TextStyle.SHORT,Locale("es","PE"))
                 .replaceFirstChar{it.uppercase()}
-            MonarchSeriesBucket(dayName,if(log==null)0 else realSets(log),
-                if(log?.b("complete")==true)1 else 0)
+            val sets=if(log==null)0 else realSets(log)
+            val group=log?.takeIf{sets>0}?.let{ historical ->
+                // Prefer the recorded focus; for old logs, use only exercises with confirmed sets.
+                historical.s("trainingGroup").takeIf{it in GroupEvolution.families}
+                    ?: GroupEvolution.dominant(historical.a("items").objects().filter{
+                        !it.b("cardioExtra")&&it.a("actual").objects().any{actual->actual.b("done")}
+                    },s.catalog)
+                    ?: when(historical.s("kind")){
+                        "cardio"->"cardio"
+                        "recovery","mobility"->"mobility"
+                        else->null
+                    }
+            }
+            MonarchSeriesBucket(dayName,sets,if(log?.b("complete")==true)1 else 0,group)
         }else (0..6).map{bin->
             val slice=dates.filterIndexed{i,_->i*7/days==bin}
             MonarchSeriesBucket("B${bin+1}",
@@ -244,44 +258,74 @@ private fun MonarchAchievementGrid(ui:NativeUi,stats:JSONObject){
 }
 
 
-/** Vista compacta de los últimos siete días sin duplicar el historial. */
+/** One dashboard card: historical bars and the existing weekly destinations. */
 @Composable
 fun MonarchHomeProgressStrip(ui:NativeUi){
     val s=ui.store
-    s.revision.intValue
-    val data=remember(s.revision.intValue){MonarchAnalytics.calculate(s,7)}
+    val revision=s.revision.intValue
+    val today=LocalDate.parse(today())
+    val start=today.minusDays(6)
+    val data=remember(revision,today){MonarchAnalytics.calculate(s,7,today)}
     val c=LocalHunter.current
-    HPanel(onClick={ui.go("stats")},padding=15){
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
-            verticalAlignment=Alignment.CenterVertically){
-            Column{
-                Eyebrow("EVOLUCIÓN EN 7 DÍAS")
-                Heading("Tus últimos avances",size=22)
-            }
-            HText("DETALLES ↗",size=12,color=c.accent,bold=true)
+    val locale=Locale("es","PE")
+    val month=DateTimeFormatter.ofPattern("MMMM",locale)
+    val range=if(start.month==today.month) "${start.dayOfMonth}–${today.dayOfMonth} de ${today.format(month)}"
+        else "${start.dayOfMonth} de ${start.format(month)} – ${today.dayOfMonth} de ${today.format(month)}"
+    val maxSets=max(1,data.buckets.maxOf{it.sets})
+    HPanel(padding=15){
+        Column(Modifier.fillMaxWidth().clickable(role=Role.Button){ui.go("stats")},
+            verticalArrangement=Arrangement.spacedBy(2.dp)){
+            Eyebrow("EVOLUCIÓN EN 7 DÍAS")
+            Heading("Tus últimos avances",size=22)
         }
+        HText("$range · Últimos 7 días",size=13,color=c.muted)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),
             verticalAlignment=Alignment.CenterVertically){
             for((i,b)in data.buckets.withIndex()){
-                val maxSets=max(1,data.buckets.maxOf{it.sets})
+                val groupColor=b.trainingGroup?.let{routineGroupColors[it]}
+                val barColor=if(b.sets==0)c.input else groupColor?:c.muted
+                val detail=if(b.sets==0)"Sin series registradas"
+                    else "${b.sets} series"+(b.trainingGroup?.let{", ${GroupEvolution.label(it)}"}?:"")
                 Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,
                     verticalArrangement=Arrangement.spacedBy(5.dp)){
-                    Box(Modifier.fillMaxWidth().height(36.dp),
-                        contentAlignment=Alignment.BottomCenter){
+                    Box(Modifier.fillMaxWidth().height(46.dp),contentAlignment=Alignment.BottomCenter){
                         Box(Modifier.fillMaxWidth(.7f)
-                            .height((3f+b.sets.toFloat()/maxSets*31f).dp)
+                            .height((4f+b.sets.toFloat()/maxSets*36f).dp)
                             .clip(RoundedCornerShape(5.dp))
-                            .background(if(b.sets>0)c.accent else c.input)
-                            .semantics{contentDescription="${b.title}: ${b.sets} series"})
+                            .background(barColor)
+                            .semantics{contentDescription="${b.title}: $detail"})
                     }
-                    HText(b.title,size=10,color=c.muted,maxLines=1)
+                    HText(b.title,size=11,color=if(i==data.buckets.lastIndex)c.accent else c.muted,
+                        bold=i==data.buckets.lastIndex,maxLines=1)
                 }
             }
         }
-        HText("${data.completed} sesiones completadas · ${data.loggedSets} series registradas",
-            size=14,color=c.muted)
+        val extraGroups=listOf("cardio","mobility").filter{group->data.buckets.any{it.trainingGroup==group}}
+        fun groupName(group:String)=when(group){
+            "upper"->"Superior"
+            "lower"->"Inferior"
+            "core"->"Central"
+            else->GroupEvolution.label(group)
+        }
+        for(groups in (listOf(listOf("upper","lower","core"))+listOf(extraGroups).filter{it.isNotEmpty()})){
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                groups.forEach{group->
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(routineGroupColors.getValue(group)))
+                        HText(groupName(group),size=12,color=c.muted)
+                    }
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.muted.copy(alpha=.22f)))
+        HText("${data.completed} ${if(data.completed==1)"sesión completada" else "sesiones completadas"}",
+            size=15,bold=true)
+        HText("${data.loggedSets} ${if(data.loggedSets==1)"serie registrada" else "series registradas"}",
+            size=13,color=c.muted)
         if(data.completed==0&&data.loggedSets==0)
-            HText("Aún no hay sesiones registradas esta semana.",size=13,color=c.muted)
+            HText("Aún no hay sesiones registradas en los últimos siete días.",size=13,color=c.muted)
+        HButton("Calendario y revisión semanal",Modifier.fillMaxWidth(),primary=true){ui.go("plan")}
+        HButton("Revisar progreso de la semana",Modifier.fillMaxWidth()){ui.open("review")}
     }
 }
 

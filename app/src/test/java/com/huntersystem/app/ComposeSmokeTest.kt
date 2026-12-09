@@ -34,6 +34,14 @@ class ComposeSmokeTest {
   }
   compose.runOnIdle{ui.open("exercise",obj("id" to "chair"))};compose.waitForIdle();compose.onAllNodesWithText("Sentadilla a silla").onFirst().assertExists();compose.onNodeWithText("Pausar demostración").assertExists();compose.runOnIdle{ui.back()};compose.waitForIdle()
  }
+ @Test(timeout=60000) fun homeHasOneWeeklyCardAndRetainsBothDestinations() {
+  compose.onAllNodesWithText("Tus últimos avances").assertCountEquals(1)
+  compose.onNodeWithText("Progreso semanal").assertDoesNotExist()
+  compose.onNodeWithText("Calendario y revisión semanal").performScrollTo().performClick()
+  compose.runOnIdle { Assert.assertEquals("plan",ui.tab);ui.go("home") }
+  compose.onNodeWithText("Revisar progreso de la semana").performScrollTo().performClick()
+  compose.runOnIdle { Assert.assertEquals("review",ui.stack.last().type) }
+ }
  @Test(timeout=60000) fun catalogSearchOpensMatchingExercise() {
   compose.runOnIdle { ui.go("book") }
   val catalog = compose.onNodeWithTag("exerciseCatalog")
