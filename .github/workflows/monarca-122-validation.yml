@@ -1,0 +1,42 @@
+name: Monarca 43.12.122 - validación de integración
+on:
+  push:
+    branches: [feature/monarca-122-validation]
+permissions:
+  contents: read
+jobs:
+  kotlin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verificar XP y flujos de rutina
+        run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests "com.huntersystem.app.RankXpTest" --tests "com.huntersystem.app.OptionalRoutineExecutionTest" --tests "com.huntersystem.app.OptionalRoutineEntryTest" --tests "com.huntersystem.app.ComposeSmokeTest" --tests "com.huntersystem.app.MonarchPlanningPersistenceTest" --tests "com.huntersystem.app.planning.MonarchPlanningRulesTest"
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: KVM
+        run: sudo chmod 666 /dev/kvm || true
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash gradlew --no-daemon --max-workers=2 :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.huntersystem.app.RoutineLibraryTabsOnDeviceTest
