@@ -256,43 +256,28 @@ fun ExercisesScreen(ui: NativeUi) {
             val rows = sections[code].orEmpty()
             if (rows.isEmpty()) continue
             item(key = "catalog-category-$code") { Heading(label, size = 24) }
-            val groups = rows.groupBy { it.oldFamily }.values.toList()
-            items(groups, key = { "$code|${it.first().oldFamily}" }) { groupExercises ->
-            val family = groupExercises.first().oldFamily
-            val exercise = groupExercises.firstOrNull { it.isBaseVariant }
-                ?: store.catalog.originalExercise(family) ?: groupExercises.first()
-            val variants = groupExercises.filter { it.id != exercise.id }
-            val showBase = groupExercises.any { it.id == exercise.id }
-            var showVariants by rememberSaveable(family) { mutableStateOf(false) }
-            HPanel(padding = 18) {
-                val levelLabel = levels[(CardioProgression.placementLevel(exercise) ?: exercise.raw.i("level")).coerceIn(0, 2)]
-                val classification = store.catalog.classification(exercise.id)
-                Eyebrow(listOf(exercise.sport, trainingCategoryLabels[classification?.category].orEmpty(),
-                    classification?.family.orEmpty(), levelLabel)
-                    .filter { it.isNotBlank() }.joinToString(" · "))
-                Heading(exercise.name, size = 27)
-                if (showBase) HButton("Ver demostración", Modifier.fillMaxWidth().semantics {
-                    contentDescription = "Abrir ejercicio: ${exercise.name}"
-                }) { ui.open("exercise", obj("id" to exercise.id, "originalCatalog" to true)) }
-                if (exercise.validationBlocked)
-                    HText("PENDIENTE DE VALIDACIÓN", size = 13, color = LocalHunter.current.accent, bold = true)
-                val equipment = exercise.equipmentKeys.filter { it != "gym" || exercise.equipmentKeys.size == 1 }
-                    .map(store.catalog::equipmentLabel).joinToString(" · ").ifBlank { "Sin equipo declarado" }
-                HText(equipment, size = 15, color = LocalHunter.current.muted)
-                val intensityTags = listOfNotNull("Potencia".takeIf { exercise.isExplosiveMovement },
-                    "Impacto".takeIf { exercise.impact })
-                val unit = if (exercise.unit == "sec") "Por tiempo" else "Por repeticiones"
-                HText((intensityTags + unit).joinToString(" · "), size = 15, color = LocalHunter.current.muted)
-                if (showBase && variants.isNotEmpty()) {
-                    HButton(if (showVariants) "Ocultar variantes" else "Ver variantes (${variants.size})",
-                        Modifier.fillMaxWidth()) { showVariants = !showVariants }
+            items(rows, key = { "catalog-exercise-${it.id}" }) { exercise ->
+                HPanel(padding = 18) {
+                    val levelLabel = levels[(CardioProgression.placementLevel(exercise)
+                        ?: exercise.raw.i("level")).coerceIn(0, 2)]
+                    val equipment = exercise.equipmentKeys
+                        .filter { it != "gym" || exercise.equipmentKeys.size == 1 }
+                        .map(store.catalog::equipmentLabel).joinToString(" · ")
+                        .ifBlank { "Sin equipo declarado" }
+                    Eyebrow("$levelLabel · $equipment")
+                    Heading(exercise.name, size = 27)
+                    if (exercise.validationBlocked)
+                        HText("PENDIENTE DE VALIDACIÓN", size = 13,
+                            color = LocalHunter.current.accent, bold = true)
+                    val tags = listOfNotNull("Potencia".takeIf { exercise.isExplosiveMovement },
+                        "Impacto".takeIf { exercise.impact },
+                        if (exercise.unit == "sec") "Por tiempo" else "Por repeticiones")
+                    HText(tags.joinToString(" · "), size = 15, color = LocalHunter.current.muted)
+                    HButton("Ver demostración", Modifier.fillMaxWidth()
+                        .testTag("view-demo-${exercise.id}").semantics {
+                            contentDescription = "Abrir ejercicio: ${exercise.name}"
+                        }) { ui.open("exercise", obj("id" to exercise.id, "originalCatalog" to true)) }
                 }
-                if (showVariants || !showBase) for (variant in variants) {
-                    HButton(variant.name, Modifier.fillMaxWidth()) {
-                        ui.open("exercise", obj("id" to variant.id, "originalCatalog" to true))
-                    }
-                }
-            }
             }
         }
     }
