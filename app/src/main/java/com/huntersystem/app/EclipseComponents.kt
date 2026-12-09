@@ -44,9 +44,9 @@ import kotlin.math.*
  HPanel(modifier,padding=15,decor=false){HunterIcon(icon,Modifier.size(20.dp));Heading(value,size=30);HText(label,size=12,color=LocalHunter.current.muted)}
 }
 
-@Composable fun CompanionStage(character:String,modifier:Modifier=Modifier,description:String?=null){
+@Composable fun CompanionStage(character:String,modifier:Modifier=Modifier,description:String?=null,driftingParticles:Boolean=false){
  val c=LocalHunter.current;val tier=LocalVisualTier.current
- val phase=ambientPhase(if(tier==VisualTier.MAX)1f else .65f)
+ val phase=if(!driftingParticles) ambientPhase(if(tier==VisualTier.MAX)1f else .65f) else null
  val mode=when(tier){VisualTier.MAX->"relic";VisualTier.BALANCED->"depth";VisualTier.SAVER->"flat"}
  val glow=tier!=VisualTier.SAVER
  Box(modifier.clip(RoundedCornerShape(24.dp)),contentAlignment=Alignment.Center){
@@ -55,16 +55,50 @@ import kotlin.math.*
    drawCircle(Brush.radialGradient(listOf(c.accent.copy(alpha=.18f),Color.Transparent),center,radius),radius,center)
    drawOval(c.secondary.copy(alpha=.18f),Offset(this.size.width*.16f,this.size.height*.84f),androidx.compose.ui.geometry.Size(this.size.width*.68f,this.size.height*.05f))
   }
-  if(mode!="flat")ConstellationField(Modifier.fillMaxSize())
+  if(mode!="flat"){
+   if(driftingParticles) CompanionAura(Modifier.fillMaxSize()) else ConstellationField(Modifier.fillMaxSize())
+  }
   if(mode=="relic")RelicScene(Modifier.align(Alignment.CenterEnd).fillMaxWidth(.58f).fillMaxHeight(.9f))
   AssetImage("ui33/companion-$character.webp",Modifier.fillMaxHeight(.80f).fillMaxWidth(if(mode=="relic").54f else .68f).align(if(mode=="relic")Alignment.CenterStart else Alignment.Center)
    .graphicsLayer{
-    if(tier!=VisualTier.SAVER){
+    if(tier!=VisualTier.SAVER&&phase!=null){
      translationY=sin(phase.value*PI.toFloat()*2)*(if(tier==VisualTier.MAX)7 else 3).dp.toPx()
      rotationY=sin(phase.value*PI.toFloat()*2)*(if(tier==VisualTier.MAX)5f else 2f)
      cameraDistance=16*density
     }
    },description=description)
+ }
+}
+
+/** Partículas ligeras detrás del retrato, solo en la ventana del acompañante. */
+@Composable
+private fun CompanionAura(modifier:Modifier=Modifier){
+ val c=LocalHunter.current
+ val tier=LocalVisualTier.current
+ val reduce=LocalMonarchMotion.current.reduced
+ val phase=if(reduce) rememberUpdatedState(.18f) else ambientPhase(if(tier==VisualTier.MAX)1f else .875f)
+ val count=if(tier==VisualTier.MAX)52 else 36
+ Canvas(modifier){
+  val p=phase.value
+  for(i in 0 until count){
+   val progress=(p*(1+i%2)+(i*53%101)/101f)%1f
+   val edge=.065f+((i*37+9)%97)/100f*.20f
+   val wave=sin(2f*PI.toFloat()*(p+(i%7)/7f))*.018f
+   val x=if(i%2==0)edge+wave else 1f-edge-wave
+   val y=.96f-progress*.87f
+   val dot=Offset(x*size.width,y*size.height)
+   val large=i%4==0
+   val alpha=sin(PI.toFloat()*progress)*(if(large).38f else .63f)
+   val tone=if(i%3==0)c.accent else c.secondary
+   if(large){
+    drawCircle(tone.copy(alpha=alpha*.30f),5.dp.toPx(),dot)
+    drawLine(tone.copy(alpha=alpha),Offset(dot.x-3.dp.toPx(),dot.y),
+        Offset(dot.x+3.dp.toPx(),dot.y),1.dp.toPx())
+    drawLine(tone.copy(alpha=alpha),Offset(dot.x,dot.y-3.dp.toPx()),
+        Offset(dot.x,dot.y+3.dp.toPx()),1.dp.toPx())
+   }
+   drawCircle(tone.copy(alpha=alpha),if(large)2.dp.toPx() else 1.3.dp.toPx(),dot)
+  }
  }
 }
 
