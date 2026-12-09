@@ -109,10 +109,10 @@ checks={
     and """theme:['theme',['light','dark']]""" in prototype
     and """edge:['outlineColor',['ocean','purple','pink','green','red','white']]""" in prototype
     and '.put("outlineColor",HunterAppearanceV43.outline(outlineColor))' in read(src+"NativeStore.kt")
-    and 'HunterAppearanceV43.tokens(mode,border)' in read(src+"Design.kt")
+    and 'HunterAppearanceV43.tokens(mode,border,p?.s("lightAccent"))' in read(src+"Design.kt")
     and 'ProfilePicker("Color del borde"' not in read(src+"ComposeProfile.kt")
     and 'emphasis->c.outlineAccent.copy' in read(src+"MonarchOutlineV43.kt"),
- "contorno elegido y acento legible":'val selectedAccent=readableAccent(outlineAccent,bright)' in read(src+"HunterAppearanceV43.kt")
+ "contorno elegido y acento legible":'val selectedAccent=readableAccent(rawAccent,bright)' in read(src+"HunterAppearanceV43.kt")
     and '"--accent" to selectedAccent' in read(src+"HunterAppearanceV43.kt")
     and '"--outlineAccent" to outlineAccent' in read(src+"HunterAppearanceV43.kt")
     and 'color=LocalHunter.current.accent' in read(src+"Design.kt")

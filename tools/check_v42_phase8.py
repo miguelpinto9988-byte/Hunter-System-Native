@@ -44,9 +44,12 @@ check("MonarchCompanionOptions(" not in profile, "Opciones visuales duplicadas e
 check("MonarchAccentPicker(" not in profile, "Selector de acentos adicional visible")
 check("MonarchFloatingCompanion(ui,modifier)" in main, "Flotante nativo no actualizado")
 check("LocalVisualTier.current" in companion, "Presencia flotante no responde a calidad")
-check("CompanionDialogue.message(" in coach, "Panel guía sin interpretación contextual")
+check(all(fragment in coach for fragment in (
+      "val day=store.day(date)", "GroupEvolution.sessionGroup(day,store.profile,store.catalog)",
+      "coachAnswer(store,q)", 'ui.open("exercise"')),
+      "Consulta rápida debe usar la sesión actual, respuestas locales y fichas existentes")
 check('ui33/companion-${companionKey(ui.store.profile)}.webp' in dashboard, "Dashboard no usa avatar escogido")
-check('HunterAppearanceV43.tokens(mode,border)' in design and
+check('HunterAppearanceV43.tokens(mode,border,p?.s("lightAccent"))' in design and
       'emphasis->c.outlineAccent.copy' in (K/"MonarchOutlineV43.kt").read_text(),
       "Color de contorno no aplicado a los marcos")
 check(any(x in gradle for x in ['versionName = "42.7-monarca-fase8"','versionName = "42.8-monarca-fase9"','versionName = "42.9-monarca-fase10"']), "Versión inferior a fase 08")
