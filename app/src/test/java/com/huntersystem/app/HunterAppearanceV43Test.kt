@@ -88,8 +88,13 @@ class HunterAppearanceV43Test {
   val pale=HunterAppearanceV43.tokens("light","eclipse","#FFFFFF")
   assertNotEquals("#FFFFFF",pale.s("--accent"))
   assertEquals(pale.s("--accent"),pale.s("--outlineAccent"))
-  assertEquals(HunterAppearanceV43.tokens("dark","eclipse").toString(),
-   HunterAppearanceV43.tokens("dark","eclipse","#AB427F").toString())
+  val darkBase=HunterAppearanceV43.tokens("dark","eclipse")
+  val darkCustom=HunterAppearanceV43.tokens("dark","eclipse","#AB427F")
+  assertNotEquals(darkBase.s("--accent"),darkCustom.s("--accent"))
+  assertNotEquals(darkBase.s("--selected33"),darkCustom.s("--selected33"))
+  for(key in listOf("--bg","--panel","--surface","--input","--text","--muted","--line")){
+   assertEquals(key,darkBase.s(key),darkCustom.s(key))
+  }
  }
  @Test fun differentThemeMeansDifferentSurfacesAndReadableText() {
   val light=HunterAppearanceV43.tokens("light","nebula")

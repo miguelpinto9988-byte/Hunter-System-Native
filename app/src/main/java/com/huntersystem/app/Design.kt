@@ -90,7 +90,7 @@ fun resolveV39Theme(value:String?,gender:String=""):String=when(value?.lowercase
 /** Tarjetas y acciones con microinteracciones sobre graphicsLayer: no provocan nuevo layout. */
 @Composable fun HPanel(
  modifier:Modifier=Modifier,onClick:(()->Unit)?=null,decor:Boolean=true,
- padding:Int=24,content:@Composable ColumnScope.()->Unit
+ padding:Int=24,accentGlow:Boolean=false,content:@Composable ColumnScope.()->Unit
 ){
  val c=LocalHunter.current
  val motion=LocalMonarchMotion.current
@@ -102,6 +102,9 @@ fun resolveV39Theme(value:String?,gender:String=""):String=when(value?.lowercase
   Box(modifier.fillMaxWidth()
     .then(if(onClick!=null)Modifier.graphicsLayer{scaleX=scale;scaleY=scale} else Modifier)
     .clip(shape).background(c.panel)
+    .then(if(accentGlow)Modifier.background(Brush.verticalGradient(
+      0f to c.accent.copy(alpha=if(c.isLight).08f else .11f),
+      .72f to Color.Transparent)) else Modifier)
     .monarchOutline(shape,pressed=pressed)
     .then(if(onClick!=null)Modifier.clickable(
         interactionSource=interaction,indication=LocalIndication.current,

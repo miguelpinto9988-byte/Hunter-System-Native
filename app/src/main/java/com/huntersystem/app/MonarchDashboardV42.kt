@@ -122,7 +122,7 @@ fun MonarchDashboardMission(ui: NativeUi) {
     }
     val minutes = remember(day, s.revision.intValue) { if(rest || exerciseCount == 0) 0
         else s.planner.minutes(day,s.adjusted()) }
-    HPanel(padding = 16) {
+    HPanel(padding = 16, accentGlow = true) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
@@ -177,7 +177,7 @@ private data class MonarchMetric(val title: String, val value: String, val glyph
 @Composable
 private fun MonarchMetricCard(ui: NativeUi, metric: MonarchMetric, modifier: Modifier) {
     val c = LocalHunter.current
-    HPanel(modifier, onClick = { ui.go("stats") }, padding = 13, decor = false) {
+    HPanel(modifier, onClick = { ui.go("stats") }, padding = 13, decor = false, accentGlow = true) {
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FitnessIcon(metric.glyph, Modifier.size(23.dp), tint = c.accent)
@@ -368,7 +368,7 @@ fun MonarchDashboardGoals(ui:NativeUi) {
     s.revision.intValue
     val c = LocalHunter.current
     val generalGoal = s.profile?.s("finalGoal")?.trim().orEmpty()
-    HPanel(padding = 17) {
+    HPanel(padding = 17, accentGlow = true) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             Heading("Mis metas", size = 25)

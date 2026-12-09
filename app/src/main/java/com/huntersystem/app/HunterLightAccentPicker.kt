@@ -31,14 +31,14 @@ private val accentLabels=listOf("Azul","Rosa","Violeta","Verde","Ámbar")
 private val exactHex=Regex("#[0-9A-Fa-f]{6}")
 
 @Composable
-internal fun HunterLightAccentPicker(selected:String,onSelect:(String)->Unit){
+internal fun HunterLightAccentPicker(mode:String,selected:String,onSelect:(String)->Unit){
  val choice=HunterAppearanceV43.normalizeLightAccent(selected)
- val palette=HunterColors(HunterAppearanceV43.tokens("light","eclipse",choice))
+ val palette=HunterColors(HunterAppearanceV43.tokens(mode,"eclipse",choice))
  var wheelOpen by rememberSaveable{mutableStateOf(false)}
  val foreground=LocalHunter.current
  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
   HText("Color de acento",size=16,bold=true)
-  HText("Cambia los botones, contornos e indicadores del tema claro.",size=13,color=foreground.muted)
+  HText("Cambia los botones, contornos e indicadores en el tema claro y el oscuro.",size=13,color=foreground.muted)
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
    HunterAppearanceV43.outlines.forEachIndexed{index,swatch->
     val active=choice==swatch.id
@@ -62,7 +62,7 @@ internal fun HunterLightAccentPicker(selected:String,onSelect:(String)->Unit){
    }
   }
  }
- if(wheelOpen) HunterAccentWheelDialog(HunterAppearanceV43.lightAccentHex(choice),
+ if(wheelOpen) HunterAccentWheelDialog(mode,HunterAppearanceV43.lightAccentHex(choice),
   onDismiss={wheelOpen=false},onApply={onSelect(it);wheelOpen=false})
 }
 
@@ -78,14 +78,14 @@ private fun fromHex(hex:String):FloatArray=FloatArray(3).also{
 }
 
 @Composable
-private fun HunterAccentWheelDialog(initial:String,onDismiss:()->Unit,onApply:(String)->Unit){
+private fun HunterAccentWheelDialog(mode:String,initial:String,onDismiss:()->Unit,onApply:(String)->Unit){
  val initialHsv=remember(initial){fromHex(initial)}
  var hue by rememberSaveable(initial){mutableFloatStateOf(initialHsv[0])}
  var saturation by rememberSaveable(initial){mutableFloatStateOf(initialHsv[1])}
  var brightness by rememberSaveable(initial){mutableFloatStateOf(initialHsv[2])}
  var entered by rememberSaveable(initial){mutableStateOf(initial)}
  val hex=entered.takeIf{it.matches(exactHex)}
- val colors=HunterColors(HunterAppearanceV43.tokens("light","eclipse",hex?:hsvHex(hue,saturation,brightness)))
+ val colors=HunterColors(HunterAppearanceV43.tokens(mode,"eclipse",hex?:hsvHex(hue,saturation,brightness)))
  fun selectAt(point:Offset,w:Float,h:Float){
   val radius=min(w,h)/2f
   if(radius<=0f)return
@@ -133,7 +133,7 @@ private fun HunterAccentWheelDialog(initial:String,onDismiss:()->Unit,onApply:(S
      }
     },"Código hexadecimal")
     Box(Modifier.fillMaxWidth().height(30.dp).clip(CircleShape).background(colors.accent))
-    HText("El acento se ajusta si hace falta para que se lea sobre blanco.",size=12)
+    HText("El acento se ajusta si hace falta para que se lea en ambos temas.",size=12)
    }
   },
   confirmButton={HButton("Aplicar color",primary=true,enabled=hex!=null){

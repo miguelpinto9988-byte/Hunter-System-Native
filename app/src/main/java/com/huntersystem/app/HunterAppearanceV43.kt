@@ -79,6 +79,14 @@ internal object HunterAppearanceV43 {
   }
   return if(light)"#000000" else "#FFFFFF"
  }
+ private fun accentTint(base:String,accent:String,amount:Double):String {
+  val b=base.removePrefix("#").toInt(16);val a=accent.removePrefix("#").toInt(16)
+  fun part(shift:Int):Int {
+   val x=(b shr shift) and 255;val y=(a shr shift) and 255
+   return (x+(y-x)*amount).toInt()
+  }
+  return "#%02X%02X%02X".format(part(16),part(8),part(0))
+ }
  private val hexPattern=Regex("#[0-9A-Fa-f]{6}")
  fun normalizeLightAccent(value:String?):String{
   val v=value.orEmpty().trim()
@@ -96,10 +104,15 @@ internal object HunterAppearanceV43 {
   val bright=mode(modeValue)=="light"
   val currentMode=if(bright)"light" else "dark"
   val picked=outline(outlineValue)
-  val custom=bright&&lightAccentValue!=null&&lightAccentValue.isNotBlank()
-  val rawAccent=if(custom)lightAccentHex(lightAccentValue) else borderHex(currentMode,picked)
+  val custom=!lightAccentValue.isNullOrBlank()
+  val normalized=normalizeLightAccent(lightAccentValue)
+  val rawAccent=when {
+   !custom -> borderHex(currentMode,picked)
+   normalized.startsWith("#") -> normalized
+   else -> borderHex(currentMode,normalized)
+  }
   val selectedAccent=readableAccent(rawAccent,bright)
-  val outlineAccent=if(custom&&normalizeLightAccent(lightAccentValue).startsWith("#"))selectedAccent else rawAccent
+  val outlineAccent=if(custom&&normalized.startsWith("#"))selectedAccent else rawAccent
   return obj(
    "--mode" to currentMode,
    "--bg" to if(bright)"#FFFFFF" else "#121416",
@@ -111,7 +124,10 @@ internal object HunterAppearanceV43 {
    "--muted" to if(bright)"#435772" else "#B6BFCD",
    "--accent" to selectedAccent,
    "--secondary33" to accentShade(selectedAccent,bright),
-   "--selected33" to if(bright)"#D9E8FF" else "#26334C",
+   "--selected33" to when {
+    !custom||normalized=="eclipse" -> if(bright)"#D9E8FF" else "#26334C"
+    else -> accentTint(if(bright)"#FFFFFF" else "#1B1E23",selectedAccent,if(bright).11 else .14)
+   },
    "--outlineAccent" to outlineAccent,
    "--onAccent" to if(bright)"#FFFFFF" else "#11151B"
   )
