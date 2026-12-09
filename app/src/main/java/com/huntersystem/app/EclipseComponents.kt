@@ -49,7 +49,10 @@ import kotlin.math.*
  val phase=if(!driftingParticles) ambientPhase(if(tier==VisualTier.MAX)1f else .65f) else null
  val mode=when(tier){VisualTier.MAX->"relic";VisualTier.BALANCED->"depth";VisualTier.SAVER->"flat"}
  val glow=tier!=VisualTier.SAVER
- Box(modifier.clip(RoundedCornerShape(24.dp)),contentAlignment=Alignment.Center){
+ val frame=RoundedCornerShape(24.dp)
+ val themeSurface=if(driftingParticles)
+    Modifier.background(if(c.isLight)c.panel else c.surface).monarchOutline(frame) else Modifier
+ Box(modifier.clip(frame).then(themeSurface),contentAlignment=Alignment.Center){
   if(glow)Canvas(Modifier.fillMaxSize()){
    val center=Offset(this.size.width*.5f,this.size.height*.5f);val radius=this.size.minDimension*.5f
    drawCircle(Brush.radialGradient(listOf(c.accent.copy(alpha=.18f),Color.Transparent),center,radius),radius,center)
