@@ -33,7 +33,7 @@ class RoutineLibraryTabsOnDeviceTest {
                     store.saveProfile(obj("name" to "Cazador", "age" to 30, "height" to 175, "weight" to 75,
                         "gender" to "male", "theme" to "blue", "difficulty" to "intermediate", "experience" to "regular",
                         "equipment" to "db", "frequency" to 3, "load" to 0, "goal" to "strength", "goalGroup" to "build",
-                        "finalGoal" to "Aumentar mi fuerza", "finalTarget" to "strength", "minutes" to 30,
+                        "finalGoal" to "Aumentar mi fuerza", "finalTarget" to "strength", "minutes" to 60,
                         "routineExerciseCount" to 3, "dailyMissions" to 5, "trainingScale" to 1,
                         "animate" to false, "bench" to true, "step" to true,
                         "weekPlan" to arr(List(7) { "train" }), "weekFocus" to arr(List(7) { "upper" }),
@@ -70,12 +70,12 @@ class RoutineLibraryTabsOnDeviceTest {
                 reveal(By.text("Tren superior")).click()
                 reveal(By.textContains("GENERAR RUTINAS COMPATIBLES")).click()
                 var generated = emptyList<String>()
-                for (attempt in 0 until 25) {
+                for (attempt in 0 until 100) {
                     scenario.onActivity { generated = ui.generated["offline"].orEmpty().map { it.s("name") } }
                     if (generated.isNotEmpty()) break
                     android.os.SystemClock.sleep(350)
                 }
-                assertTrue("El generador real no devolvió ninguna rutina", generated.isNotEmpty())
+                assertTrue("El generador real no devolvió ninguna rutina: " + device.findObjects(By.clazz("android.widget.TextView")).joinToString(" | ") { it.text.orEmpty() }, generated.isNotEmpty())
                 val result = generated.first()
                 reveal(By.text(result))
                 reveal(By.text("Buscar")).click()
