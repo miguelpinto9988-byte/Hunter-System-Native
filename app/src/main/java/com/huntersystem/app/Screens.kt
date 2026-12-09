@@ -121,7 +121,7 @@ fun rankKey(level:Int)=listOf("E","D","C","B","A","S")[((level-1)/5).coerceIn(0,
     verticalArrangement=Arrangement.spacedBy(20.dp)){
     if(showHeader)Header(ui)
     content()
-    Spacer(Modifier.height(maxOf(25.dp,floatingCompanionBottomClearance())))
+    Spacer(Modifier.height(25.dp))
   }
  }
 }
@@ -211,7 +211,7 @@ fun ExercisesScreen(ui: NativeUi) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp)
         .semantics { testTagsAsResourceId = true }.testTag("exerciseCatalog"),
         verticalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(top = 20.dp, bottom = maxOf(30.dp,floatingCompanionBottomClearance()))) {
+        contentPadding = PaddingValues(top = 20.dp, bottom = 30.dp)) {
         item { Header(ui) }
         item {
             Eyebrow("MONARCA ECLIPSE · V41.20")
