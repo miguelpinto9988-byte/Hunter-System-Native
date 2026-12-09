@@ -112,22 +112,51 @@ import kotlin.math.*
   onPlaybackAvailable={demoPlayable=it},
   onPlaybackCompleted=if(isFiniteDemo) ({ finished: Boolean -> finiteFinished=finished }) else null)
  if(reviewing || archived) return
- if(e.raw.a("instructions").length()==0&&e.raw.s("steps").isNotBlank())
-  HPanel(decor=false,padding=16){Heading("Ejecución",size=25);HText(e.raw.s("steps"),size=17)}
- for((key,label)in listOf("setup" to "Preparación","instructions" to "Ejecución","commonErrors" to "Errores comunes","initialDose" to "Dosis inicial","control" to "Control","breath" to "Respiración","tempo" to "Ritmo","muscles" to "Músculos implicados","cue" to "Punto clave")){val text=if(key=="instructions")e.raw.a(key).strings().mapIndexed{i,t->"${i+1}. $t"}.joinToString("\n") else e.raw.s(key);if(text.isNotBlank())HPanel(decor=false,padding=16){Heading(label,size=25);HText(text,size=17)}}
- performanceProgressions[e.oldFamily]?.let { progression ->
-  HPanel(decor=false,padding=16) {
-   Heading("Progresión",size=25)
-   HText(progression.guidance,size=17)
-   for (next in progression.nextIds.mapNotNull(s.catalog::originalExercise)) HButton(next.name,Modifier.fillMaxWidth()) {
-    ui.open("exercise",obj("id" to next.id,"originalCatalog" to true))
+ val execution=e.raw.a("instructions").strings().filter { it.isNotBlank() }
+ val sections=listOf(
+  "Preparación" to e.raw.s("setup"),
+  "Ejecución" to execution.mapIndexed { i,t -> "${i+1}. $t" }.joinToString("\n").ifBlank { e.raw.s("steps") },
+  "Control" to e.raw.s("control"),
+  "Respiración" to e.raw.s("breath"),
+  "Ritmo" to e.raw.s("tempo"),
+  "Músculos implicados" to e.raw.s("muscles"),
+  "Errores comunes" to e.raw.s("commonErrors"),
+  "Dosis inicial" to e.raw.s("initialDose"),
+  "Punto clave" to e.raw.s("cue")
+ ).filter { (_,body) -> body.isNotBlank() }
+ val progression=performanceProgressions[e.oldFamily]
+ val technicalProgression=e.raw.s("catalogProgression",e.raw.s("progressionV4120"))
+ if(sections.isNotEmpty() || progression!=null || technicalProgression.isNotBlank()){
+  HPanel(Modifier.fillMaxWidth().testTag("exerciseInstructions"),decor=false,padding=16){
+   Heading("Indicaciones",size=25)
+   Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(11.dp)){
+    sections.forEachIndexed { i,(label,body) ->
+     if(i>0) HorizontalDivider(color=c.muted.copy(alpha=.22f))
+     Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+      HText(label,size=16,bold=true,color=if(label=="Punto clave")c.accent else c.text)
+      HText(body,size=16)
+     }
+    }
+    progression?.let { nextProgression ->
+     if(sections.isNotEmpty()) HorizontalDivider(color=c.muted.copy(alpha=.22f))
+     HText("Progresión",size=16,bold=true)
+     HText(nextProgression.guidance,size=16)
+     for(next in nextProgression.nextIds.mapNotNull(s.catalog::originalExercise)){
+      HButton(next.name,Modifier.fillMaxWidth()){
+       ui.open("exercise",obj("id" to next.id,"originalCatalog" to true))
+      }
+     }
+    }
+    if(technicalProgression.isNotBlank()){
+     if(sections.isNotEmpty() || progression!=null) HorizontalDivider(color=c.muted.copy(alpha=.22f))
+     HText("Progresión técnica",size=16,bold=true)
+     HText(technicalProgression,size=16)
+    }
    }
   }
  }
- e.raw.s("catalogProgression", e.raw.s("progressionV4120")).takeIf{it.isNotBlank()}?.let{ HPanel(decor=false,padding=16){Heading("Progresión técnica",size=25);HText(it,size=17)} }
- if(s.catalog.technicalOnly(e) || e.raw.b("requiresSupervision"))HNotice("Practica esta habilidad con supervisión técnica.")
+ if(s.catalog.technicalOnly(e)||e.raw.b("requiresSupervision"))HNotice("Practica esta habilidad con supervisión técnica.")
  if(e.sides)HNotice("Realiza la cantidad indicada en cada lado. El registro especifica si corresponde a un lado o a ambos.")
- if(s.profile!=null){val reasons=s.rules.reasons(e,s.adjusted());HPanel(decor=false,padding=16){Heading("Compatibilidad con tu perfil",size=26);HText(if(reasons.isEmpty())"Incluido por los filtros del perfil actual" else reasons.joinToString("\n"){"· $it"},size=16)}}
 }
 @Composable fun SessionRecord(ui:NativeUi,date:String){val s=ui.store;s.revision.intValue;val l=runCatching{s.log(date)}.getOrNull();if(l==null){HNotice("El registro está disponible en la fecha de hoy.");return};val closed=l.b("complete")||l.b("pain");
  Eyebrow("REGISTRO DETALLADO · $date");Heading("Cada serie cuenta.")
