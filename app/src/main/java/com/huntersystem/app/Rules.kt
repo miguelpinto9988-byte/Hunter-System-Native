@@ -82,6 +82,20 @@ class Rules(val catalog:Catalog){
   return out
  }
  fun reasons(e:Exercise,p:JSONObject,maxPlanningLevel:Int=level(p)):List<String>{if(catalog.blockedNewSelection(e))return listOf("Solo para consulta; no se incluye en sesiones nuevas.");if(e.validationBlocked)return listOf("Pendiente de validación biomecánica y de requisitos; excluido de los generadores.");val g=gate(p);if(!g.ok)return listOf(g.reason);val risk=injuries(p).isNotEmpty()||p.b("limits")||p.o("health").b("special")||p.o("health").s("pain") in listOf("mild","moderate","strong");return (groupReasons(e,p)+materialReasons(e,p,maxPlanningLevel)+clinicalReasons(e,p,risk)).distinct()}
+ // Voluntary library sessions keep safety checks, not the automatic plan's level or equipment.
+ fun optionalRoutineReasons(e:Exercise,p:JSONObject):List<String>{
+  if(catalog.blockedNewSelection(e)||e.validationBlocked)return listOf("Ejercicio no disponible para sesiones nuevas.")
+  val g=gate(p);if(!g.ok)return listOf(g.reason)
+  val risk=active(p)
+  val technical=materialReasons(e,p,2).filterNot{
+   it.startsWith("Falta material:")||it=="Equipo no configurado"||
+   it=="Peso corporal desactivado en Perfil"||it=="Falta la máquina de cardio correspondiente"||
+   it=="Falta declarar el peso de las mancuernas disponibles"||it.startsWith("Nivel superior")||
+   it.startsWith("Nivel de planificación superior")
+  }
+  val clinical=clinicalReasons(e,p,risk).filterNot{!risk&&it=="Nivel superior al seleccionado"}
+  return (groupReasons(e,p)+technical+clinical).distinct()
+ }
  fun compatible(e:Exercise,p:JSONObject,maxPlanningLevel:Int=level(p))=reasons(e,p,maxPlanningLevel).isEmpty()
  fun missionReasons(e:Exercise,p:JSONObject,item:JSONObject):List<String> {
   val selected=level(p)
