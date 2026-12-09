@@ -109,7 +109,7 @@ internal fun mustShowStandaloneProfile(profileExists:Boolean,editorRequested:Boo
  !readError && (!profileExists || editorRequested)
 
 fun rankKey(level:Int)=listOf("E","D","C","B","A","S")[((level-1)/5).coerceIn(0,5)]
-private val SolarHeaderTypeface = FontFamily(Font(R.font.solar_leveling_v8))
+private val SolarHeaderTypeface = FontFamily(Font(R.font.solar_leveling_v10))
 
 @Composable fun Header(ui:NativeUi){
  val s=ui.store
@@ -123,7 +123,7 @@ private val SolarHeaderTypeface = FontFamily(Font(R.font.solar_leveling_v8))
     modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)),
   )
   BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-    // The approved wordmark is 7.76 em wide; leave a small tolerance for Android shaping.
+    // The wordmark with its final swash measures 7.51 em; allow space for Android shaping.
     val scale = LocalDensity.current.fontScale
     val em = (maxWidth.value / (8f * scale)).coerceIn(10f, 26f)
     Text(
@@ -131,6 +131,7 @@ private val SolarHeaderTypeface = FontFamily(Font(R.font.solar_leveling_v8))
       modifier = Modifier.semantics { heading() },
       fontFamily = SolarHeaderTypeface,
       fontSize = em.sp,
+      style = LocalTextStyle.current.copy(fontFeatureSettings = "'calt' 1"),
       lineHeight = (em * 1.3f).sp,
       letterSpacing = 0.sp,
       color = LocalHunter.current.text,
