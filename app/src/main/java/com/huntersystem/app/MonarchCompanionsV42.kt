@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 
@@ -135,12 +134,6 @@ fun MonarchCompanionMood(p:JSONObject?,modifier:Modifier=Modifier) {
 }
 
 /** Movimiento suave y opcional; sin temporizador, WebView ni red. */
-@Composable
-internal fun floatingCompanionBottomClearance():Dp {
-    val tier=LocalVisualTier.current
-    return if(tier==VisualTier.SAVER) 0.dp else floatingCompanionHeight(tier).dp + 22.dp
-}
-
 private fun floatingCompanionHeight(tier:VisualTier)=if(tier==VisualTier.MAX)130 else 106
 
 @Composable
