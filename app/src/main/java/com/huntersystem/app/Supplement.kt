@@ -113,7 +113,7 @@ fun coachAnswer(s:NativeStore,question:String):String{val q=normalize(question);
  val group=GroupEvolution.sessionGroup(s.day(today()),s.profile,s.catalog)?:""
  fun reply(question:String)=CompanionDialogue.message(s.profile,tier,DialogueContext(DialogueMoment.GUIDE,group=group))+
   "\n\n"+coachAnswer(s,question)
- CompanionStage(companionKey(s.profile),Modifier.fillMaxWidth().height(250.dp))
+ CompanionStage(companionKey(s.profile),Modifier.fillMaxWidth().height(250.dp),driftingParticles=true)
  Eyebrow("TU COMPAÑERO");Heading(companionName(s.profile),size=34);Heading("Guía personal",size=26)
  HText(CompanionDialogue.message(s.profile,tier,DialogueContext(DialogueMoment.WELCOME,group=group)),
   size=16,color=LocalHunter.current.muted)
