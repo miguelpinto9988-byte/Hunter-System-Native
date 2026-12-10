@@ -79,3 +79,79 @@ jobs:
           name: coordinator-device-log
           path: ${{ runner.temp }}/coordinator-device.txt
           if-no-files-found: ignore
+  demo3d:
+    name: Validar demostraciones offline en Android (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Match the full pre-release coverage while keeping emulator sessions shorter.
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar Android 36 y aceleración del emulador
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          IMAGE='system-images;android-35;google_apis;x86_64'
+          IMAGE_DIR="$SDK_ROOT/system-images/android-35/google_apis/x86_64"
+          for attempt in 1 2 3; do
+            if "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$IMAGE" &&
+               [[ -s "$IMAGE_DIR/system.img" && -s "$IMAGE_DIR/package.xml" ]]; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep "$((attempt * 15))"
+          done
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      # Share the emulated SDK cache with the other Android 35 test jobs.
+      - name: Recuperar SDK de pruebas de Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/monarca-robolectric-m2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
+          key: ${{ runner.os }}-monarca-robolectric-android-35-i7
+      - name: Compilar y probar los recursos de demostración
+        env:
+          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
+        run: |
+          cat > "$RUNNER_TEMP/coordinator-demo-robolectric.init.gradle" <<'INIT'
+          allprojects {
+            tasks.withType(Test).configureEach {
+              systemProperty "robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2"
+            }
+          }
+          INIT
+          bash gradlew --no-daemon --max-workers=2 -I "$RUNNER_TEMP/coordinator-demo-robolectric.init.gradle" -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --tests 'com.huntersystem.app.MonarcaDemoAssetsTest'
+          python3 tools/replace_catalog_v4120.py --apk app/build/outputs/apk/debug/app-debug.apk
+          python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --minimum 1214 --retired-minimum 168
+          python3 tools/monarca3d/check_no_up_next_art.py app/build/outputs/apk/debug/app-debug.apk
+      - name: Abrir una demostración 3D en la ficha real, en modo avión
+        env:
+          MONARCA_QA_SHARD_COUNT: "6"
+          MONARCA_QA_SHARD_INDEX: ${{ matrix.shard }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash tools/monarca3d/test-android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monarca3d-verificacion-offline-${{ matrix.shard }}
+          path: app/build/qa/monarca3d-*
+          if-no-files-found: ignore
+          retention-days: 5
