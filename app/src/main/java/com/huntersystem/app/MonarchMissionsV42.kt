@@ -204,6 +204,9 @@ fun MonarchMissionContent(ui:NativeUi,date:String) {
                 if(extras>0)" · $extras de cardio extra" else "",size=14,color=c.muted)
             val estimated=day.i("coordinatedSeconds")
             if(estimated>0)HText("≈ "+((estimated+59)/60)+" min con descansos",size=14,color=c.muted)
+            if(day.b("coordinatedTimeLimitedByDose"))
+                HText("No se usa todo el tiempo disponible con la dosis compatible y los ejercicios de hoy.",
+                    size=13,color=c.muted)
             day.s("mainCountNote").takeIf{it.isNotBlank()}?.let{HNotice(it)}
             day.s("blocked381").takeIf{it.isNotBlank()}?.let{HNotice(it)}
             val tests=items.mapNotNull{item->item.optJSONObject("coordinatedTrial")?.let{ trial ->

@@ -166,6 +166,24 @@ class MonarchSinglePlannerIntegrationTest {
         assertTrue(planned>=3)
     }
 
+    @Test fun generatedThreeExerciseTimeIsMeasuredFromTheGuideAndReportsUnfilledTime() {
+        val store=store()
+        val date=LocalDate.now()
+        val profile=store.adjusted().copyJson().put("hunterXpRankIndex",5).put("minutes",15)
+        val results=store.planner.generateRoutineOptions("offline","upper",2,60,
+            "three-exercises-hour",profile,store.logs,date,requestedCount=3)
+        assertTrue(results.isNotEmpty())
+        val seconds=results.map{it.i("coordinatedSeconds")}
+        assertEquals("Present the closest feasible plans first",seconds.sortedDescending(),seconds)
+        results.forEach { plan ->
+            assertEquals(3,plan.a("items").length())
+            assertEquals(60,plan.i("availableMinutes"))
+            assertEquals(store.planner.steps(plan,profile).sumOf{it.i("seconds")},plan.i("coordinatedSeconds"))
+            assertTrue(plan.i("coordinatedSeconds") in 1..3600)
+            if(plan.i("coordinatedSeconds")<=2700)assertTrue(plan.b("coordinatedTimeLimitedByDose"))
+        }
+    }
+
     @Test fun exactRoutineWindowsUseReproducibleDistinctProposalsWithoutChangingMissions() {
         val store = store()
         val before = store.day(today()).toString()

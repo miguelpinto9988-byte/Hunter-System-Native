@@ -490,6 +490,7 @@ object RoutineGenerator {
                  repository: ActivityRepositoryInterface, maxProposals: Int = 6,
                  efforts: List<EffortObservation> = emptyList(),
                  interruptions: List<SessionInterruption> = emptyList(),
+                 quality: ((RoutineProposal)->Long)? = null,
                  accept: (RoutineProposal) -> Boolean = { true }): List<RoutineProposal> {
         require(maxProposals in 0..6)
         val adaptation = CategoryEffortPolicy.decide(efforts, request.date, request.category, interruptions)
@@ -511,7 +512,9 @@ object RoutineGenerator {
             adaptation != Adaptation.RECOVER_ONE || it.intensity == Intensity.LOW
         }
         val goal = PersonalGoalInterpreter.interpret(profile.customGoal).tags
-        val seed = "${request.date}|${request.category.code}|${request.duration}|${request.level}|" +
+        // A time adjustment does not randomize a fixed-count workout.
+        val timeKey=if(quality!=null&&request.requestedCount!=null)"fixed" else request.duration.toString()
+        val seed = "${request.date}|${request.category.code}|$timeKey|${request.level}|" +
             "${request.variation}|${ProfileSignature.of(profile)}"
         val distinct = linkedMapOf<List<String>, RoutineProposal>()
         // If no full-length option fits, try smaller lists instead of returning no compatible routine.
@@ -521,7 +524,7 @@ object RoutineGenerator {
         for (size in min(count, compatibleCount) downTo minimumCount) {
             val tested = mutableSetOf<List<String>>()
             for (index in 0 until 36) {
-                if (distinct.size == maxProposals) break
+                if (distinct.size >= if(quality==null) maxProposals else min(maxProposals*2,12)) break
                 val picked = DeterministicSelection.select(pool, size,
                     "$seed|$index",
                     goal, profile.experience, 0, baseLevel = technicalLimit, primaryGoal = profile.primaryGoal)
@@ -534,7 +537,8 @@ object RoutineGenerator {
             }
             if (distinct.isNotEmpty()) break
         }
-        return distinct.values.toList()
+        val offers=distinct.values.toList()
+        return (quality?.let{offers.sortedByDescending(it)}?:offers).take(maxProposals)
     }
 }
 data class MonarchPlan(val start: LocalDate, val accepted: Boolean, val days: List<DailyMission>)

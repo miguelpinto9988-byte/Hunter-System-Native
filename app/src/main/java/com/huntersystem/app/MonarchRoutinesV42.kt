@@ -392,6 +392,9 @@ fun MonarchRoutineCard(ui:NativeUi,r:JSONObject,p:JSONObject){
         if (r.has("availableMinutes")) {
             val budget=r.i("availableMinutes")
             HText("Tiempo disponible · $budget min", size=13, color=c.muted)
+            if (r.b("coordinatedTimeLimitedByDose") && minutes<budget)
+                HText("Queda tiempo libre con la dosis compatible. Si quieres ocupar más tiempo, prueba con más ejercicios.",
+                    size=13,color=c.muted)
             if (budget>0 && minutes>budget)
                 HText("La guía supera el tiempo elegido con tu configuración actual. Genera otra para ajustarla a ese límite.",
                     size=13,color=c.muted)

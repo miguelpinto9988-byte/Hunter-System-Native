@@ -60,6 +60,29 @@ object TrainingSessionCoordinator {
         return result
     }
 
+    internal data class TimeFit(val seconds:Long,val budget:Long) {
+        val shortfall get() = (budget-seconds).coerceAtLeast(0)
+        val substantialGap get() = seconds>0 && shortfall>=maxOf(300L,budget/4)
+    }
+
+    /** Fit the prescribed work, not an invented dose. Options are ordered
+     * from the lowest allowed dose upwards; one choice per exercise. */
+    internal fun <T> fitGenerated(
+        options:List<List<T>>, budget:Long, seconds:(List<T>)->Long
+    ):List<T>? {
+        if(options.isEmpty()||options.any{it.isEmpty()}||budget<=0)return null
+        val minimum=options.map{it.first()}
+        if(seconds(minimum)>budget)return null
+        var frontier=listOf(minimum)
+        for(index in options.indices){
+            frontier=frontier.flatMap{rows->options[index].map{choice->
+                rows.toMutableList().apply{set(index,choice)}.toList()
+            }}.distinct().map{it to seconds(it)}.filter{it.second<=budget}
+                .sortedByDescending{it.second}.take(8).map{it.first}
+        }
+        return frontier.firstOrNull()
+    }
+
     /** Keep the time estimate typed. It describes the plan, never a measured elapsed time. */
     internal data class SessionClock(val work:Long,val rest:Long,val preparation:Long,val transition:Long) {
         val total get()=work+rest+preparation+transition

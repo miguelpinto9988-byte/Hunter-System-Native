@@ -2,6 +2,7 @@ package com.huntersystem.app
 
 import com.huntersystem.app.planning.Adaptation
 import com.huntersystem.app.planning.ProfileSignature
+import com.huntersystem.app.planning.TrainingSessionCoordinator
 import org.json.JSONObject
 import java.time.LocalDate
 
@@ -90,7 +91,10 @@ internal fun guidedCardioRoutines(
                 "cardioIntervals" to !continuous, "cardioContinuous" to continuous, "items" to arr(listOf(item)),
                 "sourceSequence" to obj("steps" to arr(steps))
             )
-            val estimated = planner.minutes(routine, profile)
-            routine.takeIf { estimated in 1..duration }?.put("minutes", estimated)
+            val exact=planner.steps(routine,profile).sumOf{it.i("seconds").toLong()}
+            routine.takeIf{exact in 1L..(duration*60L)}
+                ?.put("minutes",((exact+59)/60).toInt())
+                ?.put("coordinatedSeconds",exact)
+                ?.put("coordinatedTimeLimitedByDose",TrainingSessionCoordinator.TimeFit(exact,duration*60L).substantialGap)
         }
 }

@@ -268,7 +268,23 @@ class Planner(val catalog:Catalog,val rules:Rules){
    if(row.has("coordinatedSetTargets"))row.put("coordinatedSetTargets",arr(listOf(seriesTarget(row,0))))
    row.remove("coordinatedDoseReason")
   }}
-  items.addAll(TrainingSessionCoordinator.fitDaily(doseOptions,fallback,compact,::elapsed,budget))
+  val fitted=TrainingSessionCoordinator.fitDaily(doseOptions,fallback,compact,::elapsed,budget)
+  if(!fits(doseOptions)&&!fits(fallback)&&fitted.size==fallback.size){
+   val choices=fallback.map { row ->
+    (1..row.i("sets",1).coerceAtLeast(1)).map { count ->
+     if(count==row.i("sets",1)) row else row.copyJson().put("sets",count).also { adjusted ->
+      if(row.has("coordinatedSetTargets"))
+       adjusted.put("coordinatedSetTargets",arr((0 until count).map{seriesTarget(row,it)}))
+      adjusted.remove("coordinatedDoseReason")
+      if(adjusted.b("coordinatedLoadIncrease")){
+       adjusted.remove("coordinatedLoadIncrease")
+       adjusted.remove("coordinatedLoadKg")
+      }
+     }
+    }
+   }
+   items.addAll(TrainingSessionCoordinator.fitGenerated(choices,budget,::elapsed)?:fitted)
+  }else items.addAll(fitted)
   val mainCountNote = when {
    items.size>=profile.dailyLimit || items.isEmpty() -> ""
    limited || stop -> "Hoy: ${items.size} de ${profile.dailyLimit} ejercicios principales por recuperación."
@@ -287,9 +303,11 @@ class Planner(val catalog:Catalog,val rules:Rules){
   for(item in items){val e=catalog.byId[item.s("id")]?:continue
    planned+=PlanRow(date,e.oldFamily,e.group,e.pattern,item.i("sets").coerceAtMost(6))}
   val clock=timing(items+cardioExtras)
+  val budgetStatus=TrainingSessionCoordinator.TimeFit(clock.total,budget)
   return obj("items" to arr(items+cardioExtras),"effective" to kind,"requested" to kind,
    "autoRoutineExtras" to autoRoutineExtras,
-   "count" to items.size,"mainCountNote" to mainCountNote,"coordinatedSeconds" to clock.total,
+   "count" to items.size,"mainCountNote" to mainCountNote,"coordinatedSeconds" to clock.total,"coordinatedAvailableMinutes" to profile.minutes,
+   "coordinatedTimeLimitedByDose" to budgetStatus.substantialGap,
    "coordinatedTimeline" to obj("work" to clock.work,"rest" to clock.rest,
     "preparation" to clock.preparation,"transition" to clock.transition),"progressCategory" to requested.code,
    "progressSettingsHash" to mission.profileHash,
@@ -504,35 +522,55 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val offers = linkedMapOf<List<String>, JSONObject>()
   val count=requestedCount?.coerceIn(1,7)
   val request = RoutineRequest(category, duration, routineLevel, date, "$mode|$variation", count)
-  return RoutineGenerator.generate(request, profile, source,
-   efforts = efforts, interruptions = interruptions) { proposal ->
-   var items = proposal.ids.map { id ->
-    val exercise = catalog.byId.getValue(id)
-    val dose=libraryDose(exercise,doseProfile,kind)
-    val sets=if(kind=="strength" && adaptation!=Adaptation.RECOVER_ONE &&
-     adaptation!=Adaptation.REDUCE_TWO && !rules.active(effective) && !rules.gate(effective).reduced &&
-     profile.experience!=Experience.BEGINNER){
-     minOf(dose.i("sets",1),if(rankIndex>=5)4 else if(rankIndex>=4)3 else if(rankIndex>=2)2 else 1)
-    }else 1
-    dose.put("sets",sets.coerceAtLeast(1)).put("unifiedPlanning",true).put("noAutoLoad",true)
-     .put("hunterRankPlanningLevel",effectiveLevel)
+  val budgetSeconds=duration*60L
+  val conservative=adaptation==Adaptation.RECOVER_ONE||adaptation==Adaptation.REDUCE_TWO||
+    rules.active(effective)||rules.gate(effective).reduced||feedback(logs,date.toString()).strain
+  return RoutineGenerator.generate(request, profile, source, efforts=efforts,interruptions=interruptions,
+   quality={offers[it.ids]?.i("coordinatedSeconds")?.toLong()?:0L}) { proposal ->
+   val exercises=proposal.ids.map{catalog.byId.getValue(it)}
+   val key=ProfileSignature.stable("$date|$mode|$type|$requestedLevel|$duration|$variation",proposal.ids.joinToString("|"))
+   val result=obj("id" to "monarca-routine-$key", "unifiedPlanning" to true,
+    "autoRoutineExtras" to (kind=="strength"),"optionalBodyOnly" to onlyBody,
+    "optionalImpactLimited" to avoidImpact,"progressCategory" to category.code)
+   val choices=exercises.map{exercise ->
+    val base=libraryDose(exercise,doseProfile,kind)
+    val dose=cap(exercise,doseProfile,rules.groupDose(exercise,doseProfile,kind,base,
+      logs,date.toString(),rules.gate(effective),conservative),logs,date.toString(),rules.gate(effective))
+    val repetitions=dose.s("unit",exercise.unit)=="reps"
+    val simple=kind=="strength"&&repetitions&&!conservative&&!exercise.impact&&!exercise.power&&!exercise.raw.b("highSkill46")
+    val last=if(simple) priorConfirmedRepetitions(logs,date.toString(),exercise) else emptyList()
+    val evidenceCeiling=when {
+      !simple -> 1
+      last.isNotEmpty() -> last.size
+      profile.experience==Experience.BEGINNER -> 1
+      else -> if(rankIndex>=5)4 else if(rankIndex>=4)3 else if(rankIndex>=2)2 else 1
+    }.coerceIn(1,4)
+    val maxSets=minOf(dose.i("sets",1).coerceAtLeast(1),evidenceCeiling)
+    val maxTarget=dose.i("target",1).coerceAtLeast(1)
+    val catalogLow=exercise.raw.a("repRange19").optInt(0,maxTarget).coerceIn(1,maxTarget)
+    val minTarget=if(simple)catalogLow else maxTarget
+    val ceilingVolume=last.takeIf{it.isNotEmpty()}?.sum()
+    val options=(1..maxSets).flatMap{s->
+     listOf(minTarget,(minTarget+maxTarget)/2,maxTarget).distinct().mapNotNull{reps->
+      if(ceilingVolume!=null&&s*reps>ceilingVolume)null else dose.copyJson().put("sets",s).put("target",reps)
+       .put("unifiedPlanning",true).put("noAutoLoad",true).put("coordinatedPlan",true)
+       .put("hunterRankPlanningLevel",effectiveLevel)
+     }
+    }
+    options.ifEmpty{listOf(dose.copyJson().put("sets",1)
+     .put("target",minOf(maxTarget,ceilingVolume?:maxTarget)).put("noAutoLoad",true).put("coordinatedPlan",true)
+     .put("unifiedPlanning",true).put("hunterRankPlanningLevel",effectiveLevel))}
    }
-   val exercises = proposal.ids.map { catalog.byId.getValue(it) }
-   val key = ProfileSignature.stable("$date|$mode|$type|$requestedLevel|$duration|$variation",
-    proposal.ids.joinToString("|"))
-   val result = obj("id" to "monarca-routine-$key", "items" to arr(items),
-    "unifiedPlanning" to true, "autoRoutineExtras" to (kind=="strength"),
-    "optionalBodyOnly" to onlyBody, "optionalImpactLimited" to avoidImpact, "progressCategory" to category.code)
-   // Estimate the same finished proposal and restrictions that the guide will play.
-   var estimated = minutes(result, p)
-   // Prefer the higher-rank dose, but preserve the requested count and time.
-   while(estimated>duration && items.any{it.i("sets")>1}){
-    val idx=items.indices.maxByOrNull{items[it].i("sets")}?:break
-    items=items.mapIndexed{i,item->if(i==idx)item.copyJson().put("sets",item.i("sets")-1)else item}
-    result.put("items",arr(items))
-    estimated=minutes(result,p)
+   fun elapsed(rows:List<JSONObject>):Long {
+    result.put("items",arr(rows))
+    return steps(result,p).sumOf{it.i("seconds").toLong()}
    }
-   if (estimated !in 1..duration) return@generate false
+   val items=TrainingSessionCoordinator.fitGenerated(choices,budgetSeconds,::elapsed)?:return@generate false
+   val exact=elapsed(items)
+   if(exact !in 1L..budgetSeconds)return@generate false
+   val estimated=((exact+59)/60).toInt()
+   result.put("coordinatedSeconds",exact)
+   result.put("coordinatedTimeLimitedByDose",TrainingSessionCoordinator.TimeFit(exact,budgetSeconds).substantialGap)
    val group = when(category) {
     Category.UPPER -> "upper"
     Category.CENTRAL -> "core"

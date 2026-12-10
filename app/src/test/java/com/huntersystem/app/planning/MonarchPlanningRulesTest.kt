@@ -137,6 +137,21 @@ class MonarchPlanningRulesTest {
         assertTrue(plan(14,evidence+EffortObservation(since.plusDays(10),Category.UPPER,6,true),1).isEmpty())
     }
 
+    @Test fun generatedPlanUsesAvailableTimeWithoutChangingCountOrInventingDose() {
+        val options=listOf(listOf(40,110,185),listOf(40,130,200),listOf(20,70,120))
+        fun exact(rows:List<Int>)=rows.sumOf{it.toLong()}+60*(rows.size-1L)
+        val short=TrainingSessionCoordinator.fitGenerated(options,300,::exact)!!
+        val medium=TrainingSessionCoordinator.fitGenerated(options,520,::exact)!!
+        val long=TrainingSessionCoordinator.fitGenerated(options,3600,::exact)!!
+        assertEquals(3,short.size)
+        assertEquals(3,medium.size)
+        assertEquals(listOf(185,200,120),long)
+        assertTrue(exact(short)<=300)
+        assertTrue(exact(medium) in (exact(short)+1)..520L)
+        assertTrue(TrainingSessionCoordinator.TimeFit(exact(long),3600).substantialGap)
+        assertNull(TrainingSessionCoordinator.fitGenerated(options,210,::exact))
+    }
+
     private fun profile(week: List<Int> = List(7) { 0 }, experience: Experience = Experience.INTERMEDIATE,
                         equipment: Set<String> = emptySet(), goal: String = "") =
         TrainingProfile(experience, date.minusDays(21), week, equipment = equipment,
