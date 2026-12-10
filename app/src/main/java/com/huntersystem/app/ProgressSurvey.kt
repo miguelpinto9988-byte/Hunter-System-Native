@@ -15,7 +15,8 @@ internal data class SurveyActivity(val id: String, val category: Category?, val 
 
 internal data class ProgressSurveyAnswer(
     val overall: Int = 0, val variants: Map<String, Int> = emptyMap(),
-    val fatigue: Boolean = false, val notes: String = ""
+    val fatigue: Boolean = false, val notes: String = "",
+    val categoryRatings: Map<Category,Int> = emptyMap()
 )
 
 internal object ProgressSurvey {
@@ -59,6 +60,29 @@ internal object ProgressSurvey {
         return obj("global" to global, "variants" to obj(*scores.map { it.key to it.value }.toTypedArray()),
             "categories" to categories, "fatigue" to answer.fatigue, "notes" to answer.notes.take(3000),
             "activityIds" to arr(unique.map { it.id }))
+    }
+
+    /** An explicit single-category daily session can use the same one-tap
+     * effort answer. Mixed sessions never copy their global rating to groups. */
+    fun encodeCoordinatedDaily(log:JSONObject,catalog:Catalog,answer:ProgressSurveyAnswer):JSONObject {
+        val activities=daily(log,catalog)
+        val encoded=encode(activities,answer)
+        if(log.i("coordinatorVersion")!=1)return encoded
+        val extras=log.a("items").objects().filter{it.b("cardioExtra")}.map{it.s("id")}.toSet()
+        val principal=activities.filterNot{it.id in extras}
+        val categories=principal.mapNotNull{it.category}.distinct()
+        val single=categories.singleOrNull()?.takeIf{principal.all{a->a.category==it}}
+        val scoped=encoded.o("categories")
+        categories.forEach { category ->
+            val explicit=answer.categoryRatings[category]
+            val score=explicit ?: answer.overall.takeIf{category==single && it in 1..10}
+            if(score!=null && score in 1..10) {
+                val warning=scoped.i(category.code).takeIf{it>=8}?:0
+                scoped.put(category.code,maxOf(score,warning))
+            }
+        }
+        encoded.put("categories",scoped).put("global",answer.overall)
+        return encoded
     }
 
     fun optionalKey(day: LocalDate, routineId: String) = "routine|$day|$routineId"
@@ -122,12 +146,15 @@ internal object ProgressSurvey {
 @Composable
 internal fun ProgressSurveyForm(
     title: String, activities: List<SurveyActivity>, previous: ProgressSurveyAnswer = ProgressSurveyAnswer(),
+    trials: Set<String> = emptySet(), categoryQuestions: List<Category> = emptyList(),
     onSubmit: (ProgressSurveyAnswer) -> Unit
 ) {
     var overall by remember { mutableStateOf(previous.overall.toString()) }
     var fatigue by remember { mutableStateOf(previous.fatigue) }
     var notes by remember { mutableStateOf(previous.notes) }
     var submitting by remember { mutableStateOf(false) }
+    val trialAnswers=remember{mutableStateMapOf<String,Int>()}
+    val categoryAnswers=remember{mutableStateMapOf<Category,Int>()}
     val choices = listOf("0" to "Sin valorar") + (1..10).map { score ->
         "$score" to "$score / 10" + when (score) {
             1 -> " · Muy fácil"; 3 -> " · Fácil"; 5 -> " · Moderado"
@@ -137,13 +164,25 @@ internal fun ProgressSurveyForm(
     Eyebrow("ENCUESTA ÚNICA DE PROGRESIÓN")
     Heading(title, size = 30)
     HSelect("¿Qué esfuerzo requirió la sesión en general?", overall, choices) { overall = it }
+    categoryQuestions.forEach { category->
+        HSelect("Esfuerzo · "+category.code.replace('_',' '),(categoryAnswers[category]?:0).toString(),choices) {
+            categoryAnswers[category]=it.toIntOrNull()?:0
+        }
+    }
+    activities.filter{it.id in trials}.forEach { trial->
+        HSelect("Ejercicio de prueba · "+trial.label,(trialAnswers[trial.id]?:0).toString(),choices) {
+            trialAnswers[trial.id]=it.toIntOrNull()?:0
+        }
+    }
     HCheck("¿Sentiste fatiga?", fatigue) { fatigue = !fatigue }
     HInput(notes, { notes = it }, "Observaciones opcionales", multiline = true)
     HText("Un esfuerzo bajo no garantiza una subida. Se mantienen los límites y el historial comparable del motor de progresión.", size = 14, color = LocalHunter.current.muted)
     HButton("FINALIZAR Y GUARDAR", Modifier.fillMaxWidth(), primary = true, enabled = !submitting) {
         submitting = true
         try {
-            onSubmit(ProgressSurveyAnswer(overall = overall.toIntOrNull() ?: 0, fatigue = fatigue, notes = notes))
+            onSubmit(ProgressSurveyAnswer(overall = overall.toIntOrNull() ?: 0,
+                variants=trialAnswers.filterValues{it in 1..10},fatigue=fatigue,notes=notes,
+                categoryRatings=categoryAnswers.filterValues{it in 1..10}))
         } finally { submitting = false }
     }
 }
@@ -190,11 +229,16 @@ internal fun ProgressSurveyScreen(ui: NativeUi, data: JSONObject) {
     val legacy = if (scope == "daily" && log != null) ProgressSurveyAnswer(
         overall = log.i("rpe").coerceIn(0, 10),
         fatigue = log.b("fatigue"), notes = log.s("notes")) else ProgressSurveyAnswer()
+    val coordinatedItems=if(scope=="daily"&&log?.i("coordinatorVersion")==1)
+        log.a("items").objects() else emptyList()
+    val trialIds=coordinatedItems.filter{it.has("coordinatedTrial")}.map{it.s("id")}.toSet()
+    val extras=coordinatedItems.filter{it.b("cardioExtra")}.map{it.s("id")}.toSet()
+    val categories=activities.filterNot{it.id in extras}.mapNotNull{it.category}.distinct()
     ProgressSurveyForm(when (scope) {
         "routine" -> "Rutina completada"
         "boss" -> "Desafío completado"
         else -> "Finalizar sesión"
-    }, activities, legacy) { answer ->
+    }, activities, legacy,trials=trialIds,categoryQuestions=categories.takeIf{coordinatedItems.isNotEmpty()&&it.size>1}.orEmpty()) { answer ->
         ui.attempt {
             val beforeXp = store.stats().i("xp")
             when (scope) {

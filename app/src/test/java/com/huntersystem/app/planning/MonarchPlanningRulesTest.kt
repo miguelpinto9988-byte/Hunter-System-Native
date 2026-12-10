@@ -7,6 +7,42 @@ import java.time.LocalDate
 /** Datos sintéticos solo para pruebas: no forman parte del catálogo de producción. */
 class MonarchPlanningRulesTest {
     private val date = LocalDate.of(2026, 11, 16)
+    @Test fun firstSurveyChangesOnlyTheNextPrescriptionAndRedistributesTheSameTotal() {
+        fun plan(score:Int, size:List<Int> = listOf(19)) =
+            TrainingSessionCoordinator.repetitions(score,size,12,3)!!
+        assertEquals(listOf(5,3,1,0,0,0,0,-1,-2,-3),(1..10).map { plan(it).change })
+        assertEquals(listOf(12,12),plan(1).targets)
+        assertEquals(29,plan(1,listOf(12,12)).targets.sum())
+        assertEquals(20,plan(4,listOf(10,10)).targets.sum())
+        assertNull(TrainingSessionCoordinator.repetitions(1,emptyList(),12,3))
+        assertEquals(19,TrainingSessionCoordinator.repetitions(1,listOf(19),12,3,true)!!.targets.sum())
+        assertEquals(18,TrainingSessionCoordinator.repetitions(1,listOf(18),9,2)!!.targets.sum())
+    }
+
+    @Test fun technicalTrialsLearnFromIndividualEffortAndExpandOnlyOnMilestones() {
+        val since = date
+        val selected = (1..3).map { activity("old-$it",level=1,type="type-$it") }
+        val alternatives = (1..3).map { activity("new-$it",level=2,type="type-$it") }
+        fun at(days:Int, prior:List<RecordedTrial> = emptyList(), interrupted:Boolean = false) =
+            TrainingSessionCoordinator.technicalTrials(since.plusDays(days.toLong()),since,Category.UPPER,
+                TrainingHistory(efforts=listOf(
+                    EffortObservation(since.plusDays(days-5L),Category.UPPER,2,true),
+                    EffortObservation(since.plusDays(days-2L),Category.UPPER,3,true)),
+                    interruptions=if(interrupted)listOf(SessionInterruption(since.plusDays(days-1L),Category.UPPER))
+                    else emptyList()),selected,alternatives,prior,true)
+        assertTrue(at(6).isEmpty())
+        assertEquals(1,at(7).count{it.isNew})
+        assertEquals(2,at(14).count{it.isNew})
+        assertEquals(3,at(21).count{it.isNew})
+        assertTrue(at(7,interrupted=true).isEmpty())
+        val first=at(7).single()
+        val accepted=RecordedTrial(first.id,first.slot,since.plusDays(7),7,5,false)
+        assertTrue(at(9,listOf(accepted)).any{it.id==first.id&&!it.isNew})
+        assertTrue(at(9,listOf(accepted.copy(effort=9))).none{it.id==first.id})
+        assertTrue(at(14,listOf(accepted.copy(effort=null))).none{it.isNew})
+        assertTrue(at(28,listOf(accepted)).none{it.isNew})
+    }
+
     private fun profile(week: List<Int> = List(7) { 0 }, experience: Experience = Experience.INTERMEDIATE,
                         equipment: Set<String> = emptySet(), goal: String = "") =
         TrainingProfile(experience, date.minusDays(21), week, equipment = equipment,

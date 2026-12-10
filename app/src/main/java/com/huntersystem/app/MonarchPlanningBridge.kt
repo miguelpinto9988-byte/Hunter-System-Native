@@ -547,6 +547,26 @@ class MonarchProgressRepository(
         if (!planned.b("unifiedPlanning") || planned.s("progressCategory") != category.code ||
             planned.b("customized")) return
         val r = root()
+        if(planned.i("coordinatorVersion")==1 && planned.s("kind")=="strength") {
+            val trials=planned.a("items").objects().filter{it.o("coordinatedTrial").b("new")}
+            if(trials.isEmpty())return
+            val blocks=r.o("blocks")
+            val handled=r.o("volumeMilestones")
+            var changed=false
+            for(trial in trials){
+                val id=trial.s("id").takeIf{it.isNotBlank()}?:continue
+                val marker="automatic|${category.code}|${profile.experienceStart}|${trial.o("coordinatedTrial").i("milestone")}|$id"
+                if(handled.b(marker))continue
+                blocks.put(id,VolumeResetPolicy.block(category,id,profile.experience,day))
+                handled.put(marker,true)
+                changed=true
+            }
+            if(changed){
+                r.put("blocks",blocks).put("volumeMilestones",handled)
+                store.state.put("monarcaPlanningV2",r)
+            }
+            return
+        }
         val phase = phases()[category] ?: TechnicalPhase()
         val window = TechnicalCheckpointPolicy.review(profile, category, day, efforts(),
             phase, interruptions())

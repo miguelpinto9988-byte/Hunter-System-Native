@@ -123,6 +123,25 @@ class MonarchSinglePlannerIntegrationTest {
         val reloaded=MonarchProgressRepository(NativeStore(context)).monarchPlan(monday)
         assertEquals(plan.days.map { it.ids },reloaded.days.map { it.ids })
     }
+    @Test fun coordinatedSurveyPreservesFirstCategoryRatingAndTrialFeedbackSeparately() {
+        val store=store()
+        val e=store.catalog.automaticExercises.first { ex->
+            store.catalog.classification(ex.id)?.category==Category.UPPER && ex.unit=="reps"
+        }
+        val l=obj("coordinatorVersion" to 1,"items" to arr(listOf(
+            obj("id" to e.id,"sets" to 1,"target" to 8,"unit" to "reps",
+                "actual" to arr(listOf(obj("done" to true,"value" to 8)))))))
+        val survey=ProgressSurvey.encodeCoordinatedDaily(l,store.catalog,
+            ProgressSurveyAnswer(overall=1))
+        assertEquals(1,survey.o("categories").i(Category.UPPER.code))
+        assertFalse(survey.o("variants").has(e.id))
+        val trial=ProgressSurvey.encodeCoordinatedDaily(l,store.catalog,
+            ProgressSurveyAnswer(overall=2,variants=mapOf(e.id to 5)))
+        assertEquals(2,trial.i("global"))
+        assertEquals(5,trial.o("variants").i(e.id))
+        assertEquals(2,trial.o("categories").i(Category.UPPER.code))
+    }
+
     @Test fun exactRoutineWindowsUseReproducibleDistinctProposalsWithoutChangingMissions() {
         val store = store()
         val before = store.day(today()).toString()

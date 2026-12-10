@@ -211,6 +211,8 @@ fun MonarchVolumeEditor(ui: NativeUi, date: String, variantId: String) {
 
 @Composable
 fun MonarchTechnicalSection(ui: NativeUi, date: String) {
+    if (ui.store.day(date).let{it.i("coordinatorVersion")==1&&it.s("kind")=="strength"}) return
+
     if (date != today()) return
     val store = ui.store
     val revision = store.revision.intValue

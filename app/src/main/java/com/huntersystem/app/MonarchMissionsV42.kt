@@ -204,6 +204,10 @@ fun MonarchMissionContent(ui:NativeUi,date:String) {
                 if(extras>0)" · $extras de cardio extra" else "",size=14,color=c.muted)
             day.s("mainCountNote").takeIf{it.isNotBlank()}?.let{HNotice(it)}
             day.s("blocked381").takeIf{it.isNotBlank()}?.let{HNotice(it)}
+            val tests=items.mapNotNull{item->item.optJSONObject("coordinatedTrial")?.let{ trial ->
+                (s.catalog.byId[item.s("id")]?.name?:item.s("id")) to trial.i("milestone")
+            }}
+            if(tests.isNotEmpty())HNotice("Revisión técnica · " + tests.joinToString(", "){it.first})
             val adapted=items.firstOrNull{it.optJSONObject("groupAdaptation")!=null}
             adapted?.o("groupAdaptation")?.let{a->
                 val delta=a.i("difference")
@@ -296,6 +300,15 @@ private fun MonarchMissionExercise(
                 .clip(RoundedCornerShape(3.dp)).background(tint))
             Column(Modifier.weight(1f)) {
                 HText(e.name,size=17,bold=true,maxLines=2)
+                if(item.o("coordinatedTrial").b("new"))
+                    HText("Ejercicio de prueba · empieza con su propia dosis",size=12,color=colors.muted)
+                val assigned=item.n("coordinatedLoadKg")
+                if(assigned>0)HText(formatExerciseLoad(assigned)+" kg por mancuerna",size=12,color=colors.muted)
+                item.optJSONObject("coordinatedDoseReason")?.takeIf{it.i("change")!=0}?.let{reason->
+                    val delta=reason.i("change")
+                    HText("Esfuerzo "+reason.i("effort")+"/10 · "+(if(delta>0)"+" else "")+delta+
+                        " repeticiones en total",size=12,color=colors.muted)
+                }
             }
             HButton("Ver") { ui.open("exercise",obj("id" to e.id)) }
         }

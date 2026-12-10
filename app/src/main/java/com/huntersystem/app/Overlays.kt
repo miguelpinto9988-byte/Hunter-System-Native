@@ -183,8 +183,9 @@ import kotlin.math.*
  val a=x.a("actual").optJSONObject(setIndex)?:JSONObject()
  fun number(value:Double)=if(value % 1.0==0.0)value.toInt().toString() else value.toString()
  fun parse(value:String)=value.trim().replace(',','.').toDouble()
- var amount by rememberSaveable(date,itemIndex,setIndex){mutableStateOf(number(a.n("value",x.n("target"))))}
- var load by rememberSaveable(date,itemIndex,setIndex){mutableStateOf(a.n("kg").takeIf{it>0}?.let(::number).orEmpty())}
+ var amount by rememberSaveable(date,itemIndex,setIndex){mutableStateOf(number(a.n("value",s.planner.seriesTarget(x,setIndex).toDouble())))}
+ var load by rememberSaveable(date,itemIndex,setIndex){mutableStateOf((a.n("kg").takeIf{it>0} ?: x.n("coordinatedLoadKg").takeIf{it>0})
+  ?.let(::number).orEmpty())}
  val loadUnit=NativeLoadReferences.unit(e)
  var machine by rememberSaveable(date,itemIndex,setIndex){mutableStateOf(
   NativeLoadReferences.recordedEquipment(a)?:NativeLoadReferences.rememberedEquipment(x))}
@@ -192,6 +193,7 @@ import kotlin.math.*
  var loadEdited by rememberSaveable(date,itemIndex,setIndex){mutableStateOf(false)}
  val revision=s.revision.intValue
  val efforts=remember(s,revision){if(loadUnit==null)emptyList() else MonarchProgressRepository(s).efforts()}
+ val assignedKg=x.n("coordinatedLoadKg").takeIf{it>0}?.takeIf{loadUnit==LoadContextUnit.DUMBBELL}
  val reference=remember(date,itemIndex,setIndex,machine,revision) {
   if(loadUnit==null) null else {
    val p=s.adjusted()
@@ -221,7 +223,9 @@ import kotlin.math.*
   HText("Usa el mismo nombre para el mismo equipo. Si se deja vacío, el peso se registra sin usarlo para progresión.",
    size=15,color=LocalHunter.current.muted)
  }
- if(loadUnit!=null&&reference!=null){
+ if(assignedKg!=null) {
+  HNotice("Carga asignada: "+formatExerciseLoad(assignedKg)+" kg por mancuerna. Confirma la carga que realmente usaste.")
+ } else if(loadUnit!=null&&reference!=null){
   LoadRecommendationCard(reference,loadUnit,canFill=!a.b("done") && !x.b("archived") &&
    !l.b("complete") && !l.b("pain") && !l.b("interrupted")){
    load=number(it)
@@ -465,7 +469,9 @@ import kotlin.math.*
  val recorded=activeLog?.a("items")?.optJSONObject(itemIndex)?.a("actual")
  val needsLoad=isExercise&&canRecord&&e?.let(::guidedExerciseNeedsLoad)==true&&
      (0 until step.i("sets")).any{recorded?.optJSONObject(it)?.b("done")!=true}
- var load by rememberSaveable(signature,sessionKey,itemIndex){mutableStateOf("")}
+ val plannedKg=if(!preview) day.a("items").optJSONObject(itemIndex)?.n("coordinatedLoadKg")
+  ?.takeIf{it>0} else null
+ var load by rememberSaveable(signature,sessionKey,itemIndex){mutableStateOf(plannedKg?.let(::formatExerciseLoad).orEmpty())}
  fun advance(wholeExercise:Boolean=false){
      running=false;cardioClock=null;dismissGuideNotice()
      var next=index+1

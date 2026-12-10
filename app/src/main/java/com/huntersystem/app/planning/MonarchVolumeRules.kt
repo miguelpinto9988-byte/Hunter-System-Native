@@ -49,6 +49,16 @@ object VolumeResetPolicy {
             "|" + since, variantId)
 }
 object VolumeProgressionEngine {
+    internal fun repetitionDelta(rpe: Int?): Int = when (rpe) {
+        1 -> 5
+        2 -> 3
+        3 -> 1
+        8 -> -1
+        9 -> -2
+        10 -> -3
+        else -> 0
+    }
+
     fun review(today: LocalDate, activity: ActivityMetadata, profile: VolumeProfile?,
                history: List<VolumeObservation>, blockId: String,
                categoryHistory: List<EffortObservation> = emptyList(),
@@ -79,15 +89,7 @@ object VolumeProgressionEngine {
         if (matches.any { it.interrupted } || interruptions.any { relevant(it.date, it.category) } ||
             categoryHistory.any { relevant(it.date, it.category) && it.interrupted })
             return result(VolumeDecision.PAUSED, "Interrupción declarada en el período de revisión. Se suspenden los aumentos.")
-        val baseChange = when (latest?.rpe) {
-            1 -> 5
-            2 -> 3
-            3 -> 1
-            8 -> -1
-            9 -> -2
-            10 -> -3
-            else -> 0
-        }
+        val baseChange = repetitionDelta(latest?.rpe)
         val highCategory = categoryHistory.any { relevant(it.date, it.category) && it.rpe >= 8 }
         val highVariant = completed.any { (it.rpe ?: 0) >= 8 }
         if (reference != null && baseChange < 0) {

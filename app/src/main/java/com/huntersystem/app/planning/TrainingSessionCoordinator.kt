@@ -1,6 +1,7 @@
 package com.huntersystem.app.planning
 
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /** Orquesta decisiones; los historiales y las fuentes se leen fuera del motor. */
 data class TrainingHistory(
@@ -16,7 +17,85 @@ data class CoordinatedTrainingPlan(
     val checkpoint: TechnicalCheckpoint?
 )
 
+internal data class CoordinatedRepetitions(val targets: List<Int>, val change: Int)
+internal data class RecordedTrial(val id: String, val slot: String, val day: LocalDate,
+                                  val milestone: Int, val effort: Int?, val interrupted: Boolean)
+internal data class TechnicalTrial(val id: String, val slot: String, val milestone: Int,
+                                   val isNew: Boolean)
+
 object TrainingSessionCoordinator {
+    /** Do not multiply a survey adjustment by the number of series. Split
+     * the same total when it exceeds the catalog's per-series ceiling. */
+    internal fun repetitions(effort: Int?, prior: List<Int>, ceiling: Int, maxSets: Int,
+                             suppressIncrease: Boolean = false): CoordinatedRepetitions? {
+        if (prior.isEmpty() || prior.size > 30 || prior.any { it !in 1..300 } ||
+            ceiling !in 1..300 || maxSets !in 1..30) return null
+        val change = VolumeProgressionEngine.repetitionDelta(effort)
+            .let { if (suppressIncrease) it.coerceAtMost(0) else it }
+        val lastTotal = prior.sum()
+        val total = (lastTotal + change).coerceIn(1, ceiling * maxSets)
+        val sets = maxOf(minOf(prior.size,maxSets), (total + ceiling - 1) / ceiling)
+            .coerceAtMost(total)
+        val reps = List(sets) { i -> total / sets + if(i < total % sets) 1 else 0 }
+        return CoordinatedRepetitions(reps, total - lastTotal)
+    }
+
+    internal fun technicalTrials(
+        date: LocalDate, since: LocalDate, category: Category, history: TrainingHistory,
+        selected: List<ActivityMetadata>, candidates: List<ActivityMetadata>, previous: List<RecordedTrial>,
+        allowUpshift: Boolean
+    ): List<TechnicalTrial> {
+        if (!allowUpshift) return emptyList()
+        val reviewedDay = ChronoUnit.DAYS.between(since,date)
+        val window = listOf(7,14,21).lastOrNull {
+            reviewedDay >= it.toLong() && reviewedDay < it.toLong()+7
+        }
+        val adaptation = CategoryEffortPolicy.decide(history.efforts,date,category,history.interruptions)
+        if (adaptation in setOf(Adaptation.RECOVER_ONE,Adaptation.REDUCE_TWO)) return emptyList()
+        val recent = previous.filter { it.day < date && !it.day.isBefore(since) }
+        val latest = recent.groupBy { it.id }.mapValues { (_, rows) -> rows.maxBy { it.day } }
+        val practiced = history.participation.filter { it.date < date && it.category == category &&
+            it.status == ParticipationStatus.COMPLETED }.map { it.variantId }.toSet()
+        val used = selected.map { it.id }.toMutableSet()
+        val usedFamilies = selected.associate { it.id to it.familyId }.toMutableMap()
+        val additions = mutableListOf<TechnicalTrial>()
+        fun insert(row: ActivityMetadata, slot: ActivityMetadata, milestone: Int, isNew: Boolean) {
+            additions += TechnicalTrial(row.id,slot.id,milestone,isNew)
+            used.remove(slot.id); used.add(row.id)
+            usedFamilies.remove(slot.id); usedFamilies[row.id] = row.familyId
+        }
+        fun compatibleVariant(row: ActivityMetadata, slot: ActivityMetadata) =
+            row.id !in used && row.category == category && row.workUnit == slot.workUnit &&
+                row.typeId == slot.typeId && row.familyId !in usedFamilies.filterKeys { it != slot.id }.values
+        val completed = latest.values.filter { !it.interrupted && (it.effort ?: 0) in 1..7 }
+        for (accepted in completed.sortedWith(compareByDescending<RecordedTrial>{it.day}.thenBy{it.id})) {
+            if(accepted.id in used) {
+                additions += TechnicalTrial(accepted.id,accepted.id,accepted.milestone,false)
+                continue
+            }
+            val row = candidates.firstOrNull { it.id == accepted.id } ?: continue
+            val slot = selected.firstOrNull { it.id !in additions.map { a -> a.slot } &&
+                it.technicalLevel <= row.technicalLevel && compatibleVariant(row,it) } ?: continue
+            insert(row,slot,accepted.milestone,false)
+        }
+        val easyDates = history.efforts.asSequence().filter {
+            it.date >= since && it.date >= date.minusDays(7) && it.date < date &&
+                it.category == category && it.completed && !it.interrupted && it.rpe in 1..3
+        }.map{it.date}.distinct().count()
+        if (window == null || recent.any { it.milestone == window } || easyDates < 2) return additions
+        // Without individual feedback, don't stack fresh trials on top of a pending one.
+        if (latest.values.any { it.effort == null && !it.interrupted }) return additions
+        val cap = when(window) { 7 -> 1; 14 -> 2; else -> 3 }
+        for (slot in selected.filterNot { s -> additions.any { it.slot == s.id } }) {
+            if (additions.count { it.isNew } >= cap) break
+            val row = candidates.filter { compatibleVariant(it,slot) && it.id !in latest && it.id !in practiced &&
+                it.technicalLevel == slot.technicalLevel + 1 }
+                .minByOrNull { ProfileSignature.stable("$since|$window|${category.code}",it.id) } ?: continue
+            insert(row,slot,window,true)
+        }
+        return additions
+    }
+
     fun plan(
         date: LocalDate,
         profile: TrainingProfile,
