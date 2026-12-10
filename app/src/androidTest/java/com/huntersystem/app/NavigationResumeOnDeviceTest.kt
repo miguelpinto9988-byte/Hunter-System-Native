@@ -84,6 +84,13 @@ class NavigationResumeOnDeviceTest {
             val seconds=saved.i("remaining")
             assertTrue("Clock must save a partially elapsed interval: $seconds",seconds in 1 until built[restIndex].i("seconds"))
             SystemClock.sleep(1_500)
+            // A timing-only profile edit is for the next plan; it must not
+            // rebuild the already-started sequence or lose its recorded work.
+            instrument.runOnMainSync {
+                s.saveProfile(checkNotNull(s.profile).copyJson().put("minutes",20).put("restSeconds",90))
+            }
+            assertEquals(saved.s("nativeSignature"),s.state.o("guidedSessions").o(date).s("nativeSignature"))
+            assertEquals(2,countSets())
             scenario.moveToState(Lifecycle.State.RESUMED)
             locate(guideStep(restIndex+1))
             locate(By.desc("Reanudar reloj"))

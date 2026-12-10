@@ -18,3 +18,9 @@ La columna «prueba» indica el criterio, no un resultado de dispositivo físico
 ## Límite de la auditoría
 
 Estas rondas no redefinen el catálogo, la fórmula de XP ni los controles de alarma, perfiles visuales, sonido o ubicación del acompañante. Esas funciones siguen siendo consumidoras o módulos independientes según el [mapa funcional](COORDINADOR-COMPARATIVA-Y-MAPA.md). El objetivo es una única decisión por sesión compatible, no cargar a un solo componente con escrituras ajenas al entrenamiento.
+
+### Casos límite añadidos antes de integrar
+
+- **Entrenamiento semanal:** si una categoría se programa una sola vez por semana, busca dos registros fáciles en los últimos 14 días en lugar de siete. Sigue exigiendo dos días completos, mantiene la revisión por hitos y da prioridad a las señales de recuperación.
+- **Prueba sin valoración:** permanece desconocida, no se consolida ni se considera fallida. Deja de impedir una prueba distinta tras siete días. No se rellenan las respuestas ni se cambia la encuesta anterior.
+- **Guía ya iniciada:** cambiar solo tiempo, descanso u orden en Perfil no reconstruye los pasos ni borra las series confirmadas; se congela la secuencia que el usuario comenzó. Un cambio explícito de categoría sigue archivando íntegros el registro y el punto de la guía anterior en vez de mezclarlos con la nueva categoría. Un filtro de seguridad actual todavía puede impedir continuar un ejercicio incompatible.

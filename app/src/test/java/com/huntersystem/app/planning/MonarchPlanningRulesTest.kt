@@ -39,7 +39,10 @@ class MonarchPlanningRulesTest {
         val accepted=RecordedTrial(first.id,first.slot,since.plusDays(7),7,5,false)
         assertTrue(at(9,listOf(accepted)).any{it.id==first.id&&!it.isNew})
         assertTrue(at(9,listOf(accepted.copy(effort=9))).none{it.id==first.id})
-        assertTrue(at(14,listOf(accepted.copy(effort=null))).none{it.isNew})
+        assertTrue(at(14,listOf(accepted.copy(day=since.plusDays(13),effort=null))).none{it.isNew})
+        val afterUnrated=at(14,listOf(accepted.copy(effort=null)))
+        assertTrue(afterUnrated.any{it.isNew})
+        assertTrue(afterUnrated.none{it.id==accepted.id})
         assertTrue(at(28,listOf(accepted)).none{it.isNew})
     }
 
@@ -116,6 +119,22 @@ class MonarchPlanningRulesTest {
             historicalPriority=mapOf("bench" to 1_000_000))
         assertTrue("body" in planned.mission.ids)
         assertFalse("bench" in planned.mission.ids)
+    }
+
+    @Test fun aWeeklyCategoryStillNeedsTwoEasyDatesButCanReachItsNextCheckpoint() {
+        val since=date
+        val first=activity("first",level=1,type="type")
+        val next=activity("next",level=2,type="type")
+        val evidence=listOf(EffortObservation(since,Category.UPPER,2,true),
+            EffortObservation(since.plusDays(7),Category.UPPER,3,true))
+        fun plan(day:Long,rows:List<EffortObservation>,perWeek:Int)=
+            TrainingSessionCoordinator.technicalTrials(since.plusDays(day),since,Category.UPPER,
+                TrainingHistory(efforts=rows),listOf(first),listOf(next),emptyList(),true,perWeek)
+        assertTrue(plan(7,evidence,1).isEmpty()) // the session for day 7 has not happened yet
+        assertEquals(1,plan(14,evidence,1).size)
+        assertTrue(plan(14,evidence,2).isEmpty())
+        assertTrue(plan(14,evidence.takeLast(1),1).isEmpty())
+        assertTrue(plan(14,evidence+EffortObservation(since.plusDays(10),Category.UPPER,6,true),1).isEmpty())
     }
 
     private fun profile(week: List<Int> = List(7) { 0 }, experience: Experience = Experience.INTERMEDIATE,

@@ -317,10 +317,17 @@ import kotlin.math.*
  s.revision.intValue
  val reasons=if(preview)repository.optionalRoutineBlockers(day) else day.a("items").objects().flatMap{item->s.catalog.byId[item.s("id")]?.let{s.rules.missionReasons(it,p,item)}?:listOf("Ejercicio desconocido")}
  if(reasons.isNotEmpty()){GuidedSessionContent { Heading(if(preview)"No se puede iniciar esta rutina" else "Revisa tu perfil");HNotice(reasons.distinct().joinToString("\n")) };return}
- val steps=remember(day.toString(),p.toString()){s.planner.steps(day,p)}
+ val stored=if(preview)ui.optionalGuideCursors[sessionKey] else s.state.o("guidedSessions").optJSONObject(date)
+ val planIdentity=if(preview)"" else s.guidePlanIdentity(day)
+ val frozen=stored?.optJSONArray("planSteps")?.takeIf{
+     !preview && stored.s("planIdentity")==planIdentity &&
+         hash(it.toString()).toString(16)==stored.s("nativeSignature")
+ }
+ val steps=remember(day.toString(),p.toString(),frozen?.toString()){
+     frozen?.objects() ?: s.planner.steps(day,p)
+ }
  if(steps.isEmpty()){GuidedSessionContent { Heading("No hay ejercicios para esta sesión") };return}
  val signature=hash(arr(steps).toString()).toString(16)
- val stored=if(preview)ui.optionalGuideCursors[sessionKey] else s.state.o("guidedSessions").optJSONObject(date)
  val saved=stored?.takeIf{it.s("nativeSignature")==signature}?:JSONObject()
  var index by remember(signature,sessionKey){mutableIntStateOf(saved.i("index").coerceIn(0,steps.size))}
  var remaining by remember(signature,sessionKey){
@@ -340,6 +347,7 @@ import kotlin.math.*
      if(preview){
          if(ui.optionalGuideCursors[sessionKey]?.toString()!=cursor.toString())ui.optionalGuideCursors[sessionKey]=cursor
      }else if(s.readError==null){
+         cursor.put("planIdentity",planIdentity).put("planSteps",frozen?:arr(steps))
          val all=s.state.o("guidedSessions")
          if(all.optJSONObject(date)?.toString()==cursor.toString())return
          all.put(date,cursor)

@@ -135,6 +135,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
    planning.put("acceptedTechnicalChanges",JSONObject())
   }
   state.put("monarcaPlanningV2",planning)
+  if(previousPlanning!=null)freezeLegacyGuideBeforeEdit(previousPlanning)
   state.put("profile",interpreted);appearance?.let{state.put("appearance33",it.copyJson())};avatar?.let{state.put("avatar",it)}
   val replanToday=previousPlanning!=null&&todayPlanningChanged(previousPlanning,adjusted())&&logs.optJSONObject(today())?.b("complete")!=true
   // Confirmed work remains immutable; pending incompatible records are archived in place.
@@ -144,9 +145,25 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
  private fun todayPlanningChanged(previous:JSONObject,next:JSONObject):Boolean {
   val date=LocalDate.parse(today())
   if(MonarchProfileAdapter.from(previous)?.category(date)!=MonarchProfileAdapter.from(next)?.category(date))return true
+  if(activeLog(logs.optJSONObject(today()))||state.o("guidedSessions").has(today()))return false
   val selected=listOf("difficulty","trainingMode","minutes","restSeconds","blockMode22")
   return selected.any{previous.opt(it)?.toString()!=next.opt(it)?.toString()}||
    profileTrainingItemLimit(previous)!=profileTrainingItemLimit(next)
+ }
+ internal fun guidePlanIdentity(day:JSONObject):String = hash(arr(listOf(
+  day.s("date"),day.s("id"),day.a("items"),day.optJSONObject("sourceSequence"),
+  day.b("autoRoutineExtras"),day.s("progressCategory"))).toString()).toString(16)
+
+ private fun freezeLegacyGuideBeforeEdit(previous:JSONObject){
+  val date=today()
+  val cursors=state.o("guidedSessions")
+  val cursor=cursors.optJSONObject(date)?:return
+  if(cursor.has("planSteps")||cursor.s("nativeSignature").isBlank())return
+  val day=allDays().firstOrNull{it.s("date")==date}?:return
+  val previousSteps=arr(planner.steps(day,previous))
+  if(hash(previousSteps.toString()).toString(16)!=cursor.s("nativeSignature"))return
+  cursor.put("planSteps",previousSteps).put("planIdentity",guidePlanIdentity(day))
+  state.put("guidedSessions",cursors)
  }
  // Keep the overwritten plan, exact recorded sets and the guide cursor separate
  // from the new session. This avoids stale row/event indexes and double count.

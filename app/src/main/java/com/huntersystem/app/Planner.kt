@@ -157,7 +157,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
      !e.power&&!e.impact&&!e.raw.b("highSkill46") &&
       EligibilityPolicy.compatible(m,profile,min(3,baseProfile.experience.ordinal+2)) &&
       rules.compatible(e,p,maxPlanningLevel=rankLevel)}==true},
-    trialHistory,true)
+    trialHistory,true,baseProfile.weekly.count{it==requested.ordinal})
   else emptyList()
   val bySlot=eligibleTrials.associateBy{it.slot}
   fun dose(id:String,trial:TechnicalTrial?=null,allowGrowth:Boolean=true):JSONObject? {

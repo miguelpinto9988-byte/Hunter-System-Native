@@ -96,6 +96,31 @@ class NativeStoreTest {
   assertEquals(1,s.profile!!.i("routineExerciseCount"))
  }
 
+ @Test fun timingOnlyEditKeepsTheCurrentGuideAndRecordedWork() {
+  val store=NativeStore(context)
+  val date=today()
+  val configured=profile().put("trainingMode","routines").put("minutes",30)
+   .put("restSeconds",60).put("weeklyCategories",arr(List(7){0}))
+  store.saveProfile(configured)
+  val day=store.day(date)
+  val steps=arr(store.planner.steps(day,store.adjusted()))
+  val sig=hash(steps.toString()).toString(16)
+  val log=store.log(date)
+  log.a("items").getJSONObject(0).a("actual").getJSONObject(0).put("done",true)
+  val before=log.toString()
+  store.state.put("guidedSessions",obj(date to obj("nativeSignature" to sig,"index" to 1,"remaining" to 12)))
+  store.saveProfile(configured.copyJson().put("restSeconds",90).put("minutes",20))
+  store.refreshWeek()
+  val cursor=store.state.o("guidedSessions").o(date)
+  assertEquals(1,cursor.i("index"))
+  assertEquals(12,cursor.i("remaining"))
+  assertEquals(sig,cursor.s("nativeSignature"))
+  assertEquals(steps.toString(),cursor.a("planSteps").toString())
+  assertEquals(store.guidePlanIdentity(store.day(date)),cursor.s("planIdentity"))
+  assertEquals(before,store.logs.o(date).toString())
+  assertTrue(store.replannedSessionLogs().isEmpty())
+ }
+
  @Test fun profileReplanChangesStartedSessionAndKeepsRecordedWork(){
   val s=NativeStore(context)
   val date=today()

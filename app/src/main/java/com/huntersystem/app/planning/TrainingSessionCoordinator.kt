@@ -106,7 +106,7 @@ object TrainingSessionCoordinator {
     internal fun technicalTrials(
         date: LocalDate, since: LocalDate, category: Category, history: TrainingHistory,
         selected: List<ActivityMetadata>, candidates: List<ActivityMetadata>, previous: List<RecordedTrial>,
-        allowUpshift: Boolean
+        allowUpshift: Boolean, scheduledDaysPerWeek: Int = 2
     ): List<TechnicalTrial> {
         if (!allowUpshift) return emptyList()
         val reviewedDay = ChronoUnit.DAYS.between(since,date)
@@ -141,13 +141,17 @@ object TrainingSessionCoordinator {
                 it.technicalLevel <= row.technicalLevel && compatibleVariant(row,it) } ?: continue
             insert(row,slot,accepted.milestone,false)
         }
+        val evidenceDays = if(scheduledDaysPerWeek == 1) 14L else 7L
+        val lastCategoryEffort=CategoryEffortPolicy.latest(history.efforts,date,category)
         val easyDates = history.efforts.asSequence().filter {
-            it.date >= since && it.date >= date.minusDays(7) && it.date < date &&
+            it.date >= since && it.date >= date.minusDays(evidenceDays) && it.date < date &&
                 it.category == category && it.completed && !it.interrupted && it.rpe in 1..3
         }.map{it.date}.distinct().count()
-        if (window == null || recent.any { it.milestone == window } || easyDates < 2) return additions
+        if (window == null || recent.any { it.milestone == window } || easyDates < 2 ||
+            lastCategoryEffort?.rpe !in listOf(1,2,3)) return additions
         // Without individual feedback, don't stack fresh trials on top of a pending one.
-        if (latest.values.any { it.effort == null && !it.interrupted }) return additions
+        if (latest.values.any { it.effort == null && !it.interrupted && it.day > date.minusDays(7) })
+            return additions
         val cap = when(window) { 7 -> 1; 14 -> 2; else -> 3 }
         for (slot in selected.filterNot { s -> additions.any { it.slot == s.id } }) {
             if (additions.count { it.isNew } >= cap) break
