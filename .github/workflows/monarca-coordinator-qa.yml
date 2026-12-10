@@ -23,11 +23,21 @@ jobs:
           yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Configurar el mirror de dependencias para Robolectric
+        run: |
+          cat > "$RUNNER_TEMP/coordinator-robolectric.init.gradle" <<'INIT'
+          allprojects {
+            tasks.withType(Test).configureEach {
+              systemProperty "robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2"
+            }
+          }
+          INIT
       - name: Compilar y probar políticas e integración nativa
         run: >
-          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest
+          bash gradlew --no-daemon --max-workers=2 -I "$RUNNER_TEMP/coordinator-robolectric.init.gradle" :app:testDebugUnitTest
           --tests 'com.huntersystem.app.MonarchSinglePlannerIntegrationTest'
           --tests 'com.huntersystem.app.planning.MonarchPlanningRulesTest'
           --tests 'com.huntersystem.app.MonarchPlanningPersistenceTest'
           --tests 'com.huntersystem.app.MissionGlobalSurveyUiTest'
           --tests 'com.huntersystem.app.CardioProgressionIntegrationTest'
+          --tests 'com.huntersystem.app.MonarchBossChallengeTest'

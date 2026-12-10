@@ -92,9 +92,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
     if(day>(lastUse[family]?:""))lastUse[family]=day
    }
   }
-  val misses=participation.asSequence().filter{it.category==requested&&it.date<localDate&&
-   it.date>=localDate.minusDays(21)&&it.status==ParticipationStatus.SKIPPED}
-   .groupingBy{it.variantId}.eachCount()
+  val preferences=TrainingSessionCoordinator.movementPreferences(localDate,
+   participation.filter{it.category==requested})
   val load=load(logs,date)
   val categoryEffort=CategoryEffortPolicy.latest(history,localDate,requested)
   val anchorIds=if(trainingProfile!=null && kind=="strength" && categoryEffort?.completed==true &&
@@ -110,7 +109,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     -min(25,(load.third[e.oldFamily]?:0)*7)
     -(lastUse[e.family]?.let{(30-distance(it,date).toInt()).coerceAtLeast(0)}?:0)
     -min(20,planned.filter{distance(it.date,date)<=6&&it.group==e.group}.sumOf{it.sets}*2)
-    -min(40,(misses[e.id]?:0)*15)
+    +(preferences[e.id]?:0)
     +supportScore(e,p)
     +(rules.score(e,p,kind,emptyList())/5.0).coerceIn(-25.0,25.0).roundToInt()
    ).coerceIn(-90,65) + if(item.id in anchorIds) 155 else 0
@@ -266,20 +265,12 @@ class Planner(val catalog:Catalog,val rules:Rules){
   fun fits(rows:List<JSONObject>):Boolean=elapsed(rows)<=budget
   val timeFallback=if(autonomous && !fits(doseOptions)) mission.ids.mapNotNull{dose(it,allowGrowth=false)}
    else baselineOptions
-  val selectedOptions=when {
-   fits(doseOptions)->doseOptions
-   fits(timeFallback)->timeFallback
-   else->timeFallback.ifEmpty{baselineOptions}
-  }
-  val compact=selectedOptions.map{it.copyJson().put("sets",1).also { row ->
+  val fallback=timeFallback.ifEmpty{baselineOptions}
+  val compact=fallback.map{it.copyJson().put("sets",1).also { row ->
    if(row.has("coordinatedSetTargets"))row.put("coordinatedSetTargets",arr(listOf(seriesTarget(row,0))))
    row.remove("coordinatedDoseReason")
   }}
-  when {
-   fits(selectedOptions)->items.addAll(selectedOptions)
-   fits(compact)->items.addAll(compact)
-   else->for(item in compact)if(fits(items+item))items+=item
-  }
+  items.addAll(TrainingSessionCoordinator.fitDaily(doseOptions,fallback,compact,::elapsed,budget))
   val mainCountNote = when {
    items.size>=profile.dailyLimit || items.isEmpty() -> ""
    limited || stop -> "Hoy: ${items.size} de ${profile.dailyLimit} ejercicios principales por recuperación."

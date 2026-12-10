@@ -5,6 +5,9 @@ import com.huntersystem.app.planning.Category
 import com.huntersystem.app.planning.EligibilityPolicy
 import com.huntersystem.app.planning.Experience
 import com.huntersystem.app.planning.TrainingProfile
+import com.huntersystem.app.planning.TrainingSessionCoordinator
+import com.huntersystem.app.planning.DeterministicSelection
+import com.huntersystem.app.planning.PersonalGoalInterpreter
 import com.huntersystem.app.planning.VolumeUnit
 import org.json.JSONObject
 import java.time.Duration
@@ -74,11 +77,11 @@ internal data class BossRun(
 /** Un sorteo para todo el ciclo. El calendario diario no interviene en la selección. */
 internal fun planMonarchBoss(
     boss:MonarchBoss, profile:TrainingProfile, candidates:List<ActivityMetadata>, seed:Long,
-    hasDemonstration:(String)->Boolean={true}
+    priorities:Map<String,Int> = emptyMap(), hasDemonstration:(String)->Boolean={true}
 ):BossOffer? {
     val random=Random(seed)
     val pool=candidates.filter { it.category!=Category.MOBILITY&&it.workUnit!=null&&EligibilityPolicy.compatible(it,profile) }
-        .sortedBy { it.id }.shuffled(random)
+        .sortedBy { it.id }.shuffled(random).sortedByDescending { priorities[it.id]?:0 }
     val selected=mutableListOf<ActivityMetadata>()
     val names=mutableSetOf<String>()
     val available=mutableMapOf<String,Boolean>()
@@ -153,10 +156,15 @@ internal class MonarchBossChallenges(private val store:NativeStore) {
     }
 
     fun offer(date:LocalDate,boss:MonarchBoss=MonarchBoss.IGRIS):BossOffer? {
-        val configured=profile?:return null
+        val configured=store.coordinatedTrainingProfile(date)?:return null
         val seed=date.toEpochDay() xor (current()?.startedAt?:0L) xor boss.name.hashCode().toLong()
         val individual=source.all().filter { store.catalog.byId[it.id]?.isSingleMonarchMovement()==true }
-        return planMonarchBoss(boss,configured,individual,seed) { id ->
+        val progress=MonarchProgressRepository(store)
+        val preferences=TrainingSessionCoordinator.movementPreferences(date,progress.participation())
+        val goal=PersonalGoalInterpreter.interpret(configured.customGoal)
+        val priorities=individual.associate { row -> row.id to ((preferences[row.id]?:0)+
+            DeterministicSelection.goalScore(row,configured.primaryGoal,goal.tags).coerceAtMost(35)) }
+        return planMonarchBoss(boss,configured,individual,seed,priorities=priorities) { id ->
             (MonarcaDemoAssets.find(store.context,id)!=null && MonarcaDemoPosters.find(store.context,id)!=null) ||
                 ExerciseMotions.load(store.context,id)!=null
         }

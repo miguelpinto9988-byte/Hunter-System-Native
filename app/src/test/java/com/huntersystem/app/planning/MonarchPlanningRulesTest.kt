@@ -43,6 +43,32 @@ class MonarchPlanningRulesTest {
         assertTrue(at(28,listOf(accepted)).none{it.isNew})
     }
 
+    @Test fun coordinatorLearnsFromRecentDecisionsWithoutTreatingPendingAsFailure() {
+        fun row(whenDays:Long,variant:String,status:ParticipationStatus,interrupted:Boolean=false)=
+            Participation(date.minusDays(whenDays),variant,Category.UPPER,status,"",interrupted)
+        val facts=listOf(row(1,"skipped",ParticipationStatus.SKIPPED),
+            row(2,"repeat",ParticipationStatus.COMPLETED),
+            row(4,"repeat",ParticipationStatus.COMPLETED),
+            row(5,"interrupted",ParticipationStatus.COMPLETED,true),
+            row(22,"old",ParticipationStatus.SKIPPED),
+            row(1,"pending",ParticipationStatus.PENDING),
+            row(0,"today",ParticipationStatus.COMPLETED))
+        val result=TrainingSessionCoordinator.movementPreferences(date,facts+facts)
+        assertEquals(mapOf("skipped" to -18,"repeat" to 10,"interrupted" to -18),result)
+    }
+
+    @Test fun dailyBudgetKeepsUsefulUpgradesThatFitAndNeverOverrunsTheGuide() {
+        fun seconds(values:List<Int>)=values.sumOf{it.toLong()}+maxOf(0,values.size-1)*20
+        val candidate=listOf(100,70,50)
+        val fallback=listOf(40,40,40)
+        assertEquals(listOf(40,70,40),
+            TrainingSessionCoordinator.fitDaily(candidate,fallback,listOf(30,30,30),::seconds,195))
+        for(cap in 10L..260L) {
+            val result=TrainingSessionCoordinator.fitDaily(candidate,fallback,listOf(30,30,30),::seconds,cap)
+            assertTrue(seconds(result)<=cap)
+        }
+    }
+
     private fun profile(week: List<Int> = List(7) { 0 }, experience: Experience = Experience.INTERMEDIATE,
                         equipment: Set<String> = emptySet(), goal: String = "") =
         TrainingProfile(experience, date.minusDays(21), week, equipment = equipment,

@@ -24,6 +24,42 @@ internal data class TechnicalTrial(val id: String, val slot: String, val milesto
                                    val isNew: Boolean)
 
 object TrainingSessionCoordinator {
+    /** Preference is a ranking signal, never permission to increase load or bypass eligibility.
+     * Omitted days with no record are neutral. Older omissions expire instead of blacklisting a movement. */
+    fun movementPreferences(on:LocalDate, participation:List<Participation>):Map<String,Int> =
+        participation.filter{it.date>=on.minusDays(21)&&it.date<on&&it.status!=ParticipationStatus.PENDING}
+            .groupBy{it.variantId}.mapValues { (_, decisions) ->
+                decisions.groupBy{it.date}.values.map { sameDay ->
+                    val recent=sameDay.first().date>=on.minusDays(7)
+                    when {
+                        sameDay.any{it.interrupted||it.status==ParticipationStatus.SKIPPED} -> if(recent) -18 else -8
+                        sameDay.any{it.status==ParticipationStatus.COMPLETED} -> if(recent) 5 else 2
+                        else -> 0
+                    }
+                }.sum().coerceIn(-45,18)
+            }
+
+    /** Choose one feasible daily plan, then accept useful upgrades individually.
+     * The renderer is supplied by the caller: estimating rest twice would diverge. */
+    internal fun <T> fitDaily(
+        preferred:List<T>, affordable:List<T>, compact:List<T>, seconds: (List<T>)->Long, budget:Long
+    ): List<T> {
+        if(seconds(preferred)<=budget)return preferred
+        if(affordable.size==preferred.size&&seconds(affordable)<=budget){
+            val result=affordable.toMutableList()
+            for(i in result.indices){
+                val before=result[i]
+                result[i]=preferred[i]
+                if(seconds(result)>budget)result[i]=before
+            }
+            return result
+        }
+        if(seconds(compact)<=budget)return compact
+        val result=mutableListOf<T>()
+        for(row in compact)if(seconds(result+row)<=budget)result+=row
+        return result
+    }
+
     /** Do not multiply a survey adjustment by the number of series. Split
      * the same total when it exceeds the catalog's per-series ceiling. */
     internal fun repetitions(effort: Int?, prior: List<Int>, ceiling: Int, maxSets: Int,

@@ -184,10 +184,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
  fun makeDay(date:String,planned:MutableList<PlanRow> = mutableListOf(),used:Set<String> = emptySet(),reuseTodayPin:Boolean=true):JSONObject{
   val p=profile?:return obj("date" to date,"kind" to "rest","items" to JSONArray(),"tasks" to JSONArray(),"title" to "Completa tu perfil")
   val localDate=LocalDate.parse(date)
-  val adapted=MonarchProfileAdapter.from(this)?.let{plan->
-   val goalsText=coordinatorGoalText(date)
-   plan.copy(customGoal=(listOf(plan.customGoal)+goalsText).filter{it.isNotBlank()}.joinToString(". "))
-  }
+  val adapted=coordinatedTrainingProfile(localDate)
    ?:return obj("date" to date,"kind" to "rest","items" to JSONArray(),"tasks" to JSONArray(),"title" to "Revisa tu perfil")
   val category=adapted.category(localDate)
   val kind=when(category){
@@ -426,6 +423,11 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
    it.second.a("items").objects().any(MonarchLegacyHistory::completed)};var series=0;var reps=0.0;var seconds=0.0;var volume=0.0;var exercises=0
   for(l in entries.map{it.second}+replannedSessionLogs())for(x in l.a("items").objects()){val e=catalog.byId[x.s("id")]?:continue;var count=0;for(a in x.a("actual").objects())if(a.b("done")){series++;count++;val n=a.n("value")*(if(e.sides&&(x.s("side").isBlank()||x.s("side")=="both"))2 else 1);if(x.s("unit",e.unit)=="sec")seconds+=n else{reps+=n;volume+=n*a.n("kg")}};if(count>0)exercises++}
   val dates=completed.map{it.first}.toSet();var cursor=if(today() in dates)today() else plus(today(),-1);var streak=0;while(cursor in dates){streak++;cursor=plus(cursor,-1)};val xp=hunterXp();return obj("days" to completed.size,"series" to series,"reps" to reps,"seconds" to seconds,"volume" to volume,"exerciseCount" to exercises,"streak" to streak,"xp" to xp,"rank" to RankXp.rank(xp),"nextRankXp" to RankXp.nextThreshold(xp),"level" to 1+5*RankXp.rankIndex(xp))
+ }
+ internal fun coordinatedTrainingProfile(on:LocalDate)=MonarchProfileAdapter.from(this)?.let{plan->
+  val text=(listOf(plan.customGoal)+coordinatorGoalText(on.toString()))
+   .filter{it.isNotBlank()}.joinToString(". ")
+  plan.copy(customGoal=text)
  }
  // Active goals influence choice as affinity, never as clearance or a deadline-based volume multiplier.
  private fun coordinatorGoalText(on:String):List<String> = state.a("goals").objects().filter{goal->
