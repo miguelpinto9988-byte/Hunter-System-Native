@@ -142,6 +142,27 @@ class MonarchSinglePlannerIntegrationTest {
         assertEquals(2,trial.o("categories").i(Category.UPPER.code))
     }
 
+    @Test fun coordinatedDailyStrengthUsesExactlyTheGuidesTimeInAllSixWindows() {
+        val store=store()
+        val day=LocalDate.now()
+        val limits=listOf(10,15,20,30,45,60)
+        var planned=0
+        for (setting in listOf("basic","intermediate","advanced")) for (minutes in limits) {
+            val p=store.adjusted().copyJson().put("difficulty",setting).put("minutes",minutes)
+                .put("weekCategories",arr(List(7){"tren_superior"}))
+                .put("restSeconds",60)
+            val profile=checkNotNull(MonarchProfileAdapter.from(p,day.minusDays(2)))
+            val result=store.planner.choose(p,"strength","coordinated-time",date=day.toString(),
+                trainingProfile=profile)
+            val steps=store.planner.steps(result,p)
+            assertEquals(steps.sumOf{it.i("seconds")},result.i("coordinatedSeconds"))
+            assertTrue(result.i("coordinatedSeconds") in 0..minutes*60)
+            assertTrue(steps.filter{it.s("kind")=="rest"}.all{it.i("seconds")>=60})
+            if(steps.isNotEmpty())planned++
+        }
+        assertTrue(planned>=3)
+    }
+
     @Test fun exactRoutineWindowsUseReproducibleDistinctProposalsWithoutChangingMissions() {
         val store = store()
         val before = store.day(today()).toString()

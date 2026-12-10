@@ -238,7 +238,8 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
    "progressCatalogHash" to result.s("progressCatalogHash"),
    "progressEquivalentFrom" to result.o("progressEquivalentFrom"),
    "planningNote" to result.s("planningNote","Plan local conservador."),
-   "mainCountNote" to result.s("mainCountNote"),"coordinatorVersion" to 1)
+   "mainCountNote" to result.s("mainCountNote"),"coordinatorVersion" to 1,
+   "coordinatedSeconds" to result.i("coordinatedSeconds"))
  }
  private fun removeRetiredItems(day:JSONObject):JSONObject {
   if(activeLog(logs.optJSONObject(day.s("date"))))return day

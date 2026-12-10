@@ -180,6 +180,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    item.put("technicalLevel",metadata.technicalLevel)
    if(rankLevel>baseline)item.put("hunterRankPlanningLevel",rankLevel)
    item.put("progressStatus","PENDING")
+   if(autonomous)item.put("coordinatedPlan",true)
    item.put("unifiedPlanning",true)
    mission.equivalentFrom[id]?.let { originalId ->
     val original=catalog.byId[originalId]
@@ -257,11 +258,12 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val challenges = trainingProfile!=null && profile.mode=="misiones" && p.s("trainingMode")=="challenges"
   val autoRoutineExtras = kind=="strength" && !challenges
   val dateCategory = requested.code
-  fun fits(rows:List<JSONObject>):Boolean {
+  fun elapsed(rows:List<JSONObject>):Long {
    val tentative=obj("items" to arr(rows),"unifiedPlanning" to true,"autoRoutineExtras" to autoRoutineExtras,
     "progressCategory" to dateCategory,"date" to date)
-   return steps(tentative,p).sumOf{it.i("seconds").toLong()}<=budget
+   return steps(tentative,p).sumOf{it.i("seconds").toLong()}
   }
+  fun fits(rows:List<JSONObject>):Boolean=elapsed(rows)<=budget
   val timeFallback=if(autonomous && !fits(doseOptions)) mission.ids.mapNotNull{dose(it,allowGrowth=false)}
    else baselineOptions
   val selectedOptions=when {
@@ -297,7 +299,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    planned+=PlanRow(date,e.oldFamily,e.group,e.pattern,item.i("sets").coerceAtMost(6))}
   return obj("items" to arr(items+cardioExtras),"effective" to kind,"requested" to kind,
    "autoRoutineExtras" to autoRoutineExtras,
-   "count" to items.size,"mainCountNote" to mainCountNote,"progressCategory" to requested.code,
+   "count" to items.size,"mainCountNote" to mainCountNote,"coordinatedSeconds" to elapsed(items+cardioExtras),"progressCategory" to requested.code,
    "progressSettingsHash" to mission.profileHash,
    "progressCatalogHash" to mission.catalogHash,
    "progressEquivalentFrom" to JSONObject(mission.equivalentFrom),
@@ -459,7 +461,9 @@ class Planner(val catalog:Catalog,val rules:Rules){
      transitionMobility(day,p,relevant.mapNotNull{catalog.byId[it.s("id")]},slot)
       ?.let{out+=it.put("blockIndex",i)}
     }
-    out+=obj("kind" to "rest","label" to "Descanso","seconds" to rest(p),"blockIndex" to i)
+    val restSeconds=if(x.b("coordinatedPlan")) maxOf(rest(p),x.i("rest",rest(p)).coerceIn(30,90))
+     else rest(p)
+    out+=obj("kind" to "rest","label" to "Descanso","seconds" to restSeconds,"blockIndex" to i)
    }}
   }
   addPhase(closing,"cooldown","Cierre suave",if(automatic)30 else sec);return out
