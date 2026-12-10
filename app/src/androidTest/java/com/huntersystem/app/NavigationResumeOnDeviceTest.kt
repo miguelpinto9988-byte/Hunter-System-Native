@@ -36,16 +36,17 @@ class NavigationResumeOnDeviceTest {
         val s=store
         val date=today()
         val exercise=checkNotNull(s.catalog.byId.values.firstOrNull { e ->
-            s.catalog.classification(e.id)!=null && s.rules.compatible(e,s.adjusted())
+            e.unit=="reps" && !e.recordsExternalLoad && s.catalog.classification(e.id)!=null && s.rules.compatible(e,s.adjusted())
         }) { "The QA profile must have a compatible exercise" }
-        val generated=obj("id" to exercise.id,"sets" to 2,"reps" to 10)
+        val generated=obj("id" to exercise.id,"sets" to 2,"target" to 10,"unit" to "reps")
         val another=checkNotNull(s.catalog.byId.values.firstOrNull { e ->
-            e.id!=exercise.id && s.catalog.classification(e.id)!=null && s.rules.compatible(e,s.adjusted())
+            e.id!=exercise.id && e.unit=="reps" && !e.recordsExternalLoad && s.catalog.classification(e.id)!=null && s.rules.compatible(e,s.adjusted())
         })
-        s.customize(date,listOf(generated,obj("id" to another.id,"sets" to 1,"reps" to 10)),
+        s.customize(date,listOf(generated,obj("id" to another.id,"sets" to 1,"target" to 10,"unit" to "reps")),
             emptyList(),"Rutina de reanudación QA")
         val built=s.planner.steps(s.day(date),s.adjusted())
         assertEquals("exercise",built[0].s("kind"))
+        assertEquals("The QA fixture must prescribe a nonzero target",10,built[0].i("target"))
         val lastSetIndex=built.indexOfLast{it.s("kind")=="exercise" && it.i("itemIndex")==built[0].i("itemIndex")}
         val restIndex=lastSetIndex+1
         assertEquals("rest",built[restIndex].s("kind"))
@@ -75,6 +76,7 @@ class NavigationResumeOnDeviceTest {
             locate(By.text("Completar y registrar")).click()
             locate(guideStep(restIndex+1))
             assertEquals("Explicit completion records the two prescribed series",2,countSets())
+            assertTrue(s.logs.o(date).a("items").getJSONObject(0).a("actual").objects().all { it.b("done") && it.i("value")==10 })
             locate(By.desc("Iniciar reloj")).click()
             locate(By.desc("Pausar reloj"))
             SystemClock.sleep(1_400)
