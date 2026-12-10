@@ -8,7 +8,7 @@ permissions:
 jobs:
   coordinator-matrix:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,16 +32,9 @@ jobs:
             }
           }
           INIT
-      - name: Compilar y probar políticas e integración nativa
+      - name: Compilar y ejecutar todas las regresiones
         run: >
           bash gradlew --no-daemon --max-workers=2 -I "$RUNNER_TEMP/coordinator-robolectric.init.gradle" :app:testDebugUnitTest
-          --tests 'com.huntersystem.app.MonarchSinglePlannerIntegrationTest'
-          --tests 'com.huntersystem.app.planning.MonarchPlanningRulesTest'
-          --tests 'com.huntersystem.app.MonarchPlanningPersistenceTest'
-          --tests 'com.huntersystem.app.MissionGlobalSurveyUiTest'
-          --tests 'com.huntersystem.app.CardioProgressionIntegrationTest'
-          --tests 'com.huntersystem.app.MonarchBossChallengeTest'
-          --tests 'com.huntersystem.app.NativeStoreTest'
 
   coordinator-guide-on-android:
     needs: coordinator-matrix
