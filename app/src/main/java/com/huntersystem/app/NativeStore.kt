@@ -214,7 +214,8 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
    old.s("progressSettingsHash").isNotBlank() &&
    old.s("progressSettingsHash")==result.s("progressSettingsHash") &&
    old.s("mainCountNote")==result.s("mainCountNote") && old.i("coordinatorVersion")==1 &&
-   old.a("items").objects().map{it.s("id")}==result.a("items").objects().map{it.s("id")})
+   old.o("coordinatedTimeline").toString()==result.o("coordinatedTimeline").toString() &&
+   old.a("items").toString()==result.a("items").toString())
    return old.copyJson().put("progressCatalogHash",result.s("progressCatalogHash"))
     .put("autoRoutineExtras",result.b("autoRoutineExtras"))
   val blocked=result.s("blocked")
@@ -236,7 +237,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
    "progressEquivalentFrom" to result.o("progressEquivalentFrom"),
    "planningNote" to result.s("planningNote","Plan local conservador."),
    "mainCountNote" to result.s("mainCountNote"),"coordinatorVersion" to 1,
-   "coordinatedSeconds" to result.i("coordinatedSeconds"))
+   "coordinatedSeconds" to result.i("coordinatedSeconds"),"coordinatedTimeline" to result.o("coordinatedTimeline"))
  }
  private fun removeRetiredItems(day:JSONObject):JSONObject {
   if(activeLog(logs.optJSONObject(day.s("date"))))return day

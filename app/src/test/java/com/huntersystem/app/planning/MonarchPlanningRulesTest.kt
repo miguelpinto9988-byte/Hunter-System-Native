@@ -69,6 +69,55 @@ class MonarchPlanningRulesTest {
         }
     }
 
+    @Test fun timelineDistinguishesWorkRestWarmupAndTransitionsWithoutCallingThemActual() {
+        val plan=TrainingSessionCoordinator.sessionClock(listOf("preparation" to 30L,
+            "exercise" to 90L,"rest" to 60L,"mobility" to 15L,"cooldown" to 20L,
+            "work" to 45L,"rest" to 45L))
+        assertEquals(135L,plan.work)
+        assertEquals(105L,plan.rest)
+        assertEquals(50L,plan.preparation)
+        assertEquals(15L,plan.transition)
+        assertEquals(305L,plan.total)
+        assertEquals(0L,TrainingSessionCoordinator.sessionClock(emptyList()).total)
+    }
+
+    @Test fun assignedLoadHonorsInventoryAndDoesNotStackWithVolumeProgression() {
+        fun choose(old:Double?,next:Double?,inventory:List<Double>,grow:Boolean=true,volume:Boolean=false)=
+            TrainingSessionCoordinator.assignedLoad(LoadReference(old,next),inventory,grow,volume)
+        assertEquals(5.5,choose(5.0,5.5,listOf(5.0,5.5)))
+        assertEquals(5.0,choose(5.0,7.5,listOf(5.0,7.5)))
+        assertEquals(5.0,choose(5.0,5.5,listOf(5.0,5.5),volume=true))
+        assertEquals(5.0,choose(5.0,5.5,listOf(5.0)))
+        assertEquals(5.0,choose(5.0,5.5,listOf(5.0,5.5),grow=false))
+        assertNull(choose(5.0,5.5,listOf(5.5)))
+        assertNull(choose(null,5.5,listOf(5.5)))
+    }
+
+    @Test fun repetitionProgressIsBoundedInEverySurveyAndSeriesConfiguration() {
+        for (rpe in 1..10) for (count in 1..5) for (ceiling in listOf(6,12,16,24)) {
+            val actual=List(count){ceiling-1}
+            val proposal=TrainingSessionCoordinator.repetitions(rpe,actual,ceiling,5)!!
+            assertTrue(proposal.targets.size in 1..5)
+            assertTrue(proposal.targets.all{it in 1..ceiling})
+            assertTrue(proposal.targets.sum() <= actual.sum()+5)
+            assertTrue(proposal.targets.max()-proposal.targets.min()<=1)
+        }
+    }
+
+    @Test fun preferenceIsNotPermissionToAssignMissingEquipment() {
+        val body=activity("body")
+        val bench=activity("bench",gear=setOf("bench"))
+        val source=FakeRepo(listOf(body,bench))
+        val history=TrainingHistory(participation=listOf(
+            Participation(date.minusDays(1),"bench",Category.UPPER,ParticipationStatus.COMPLETED,"",false)))
+        val ranks=TrainingSessionCoordinator.movementPreferences(date,history.participation)
+        assertTrue((ranks["bench"]?:0)>0)
+        val planned=TrainingSessionCoordinator.plan(date,profile(),source,history,
+            historicalPriority=mapOf("bench" to 1_000_000))
+        assertTrue("body" in planned.mission.ids)
+        assertFalse("bench" in planned.mission.ids)
+    }
+
     private fun profile(week: List<Int> = List(7) { 0 }, experience: Experience = Experience.INTERMEDIATE,
                         equipment: Set<String> = emptySet(), goal: String = "") =
         TrainingProfile(experience, date.minusDays(21), week, equipment = equipment,

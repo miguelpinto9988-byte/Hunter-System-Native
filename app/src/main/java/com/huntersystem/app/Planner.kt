@@ -179,7 +179,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    item.put("technicalLevel",metadata.technicalLevel)
    if(rankLevel>baseline)item.put("hunterRankPlanningLevel",rankLevel)
    item.put("progressStatus","PENDING")
-   if(autonomous)item.put("coordinatedPlan",true)
+   if(trainingProfile!=null)item.put("coordinatedPlan",true)
    item.put("unifiedPlanning",true)
    mission.equivalentFrom[id]?.let { originalId ->
     val original=catalog.byId[originalId]
@@ -226,7 +226,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
        item.put("sets",dosage.targets.size).put("target",dosage.targets.first())
        item.put("coordinatedSetTargets",arr(dosage.targets))
        item.put("coordinatedDoseReason",obj("effort" to effort,"change" to dosage.change,
-        "previousDate" to categoryEffort?.date?.toString()))
+        "setsChanged" to (dosage.targets.size!=old.size),"previousDate" to categoryEffort?.date?.toString()))
       }
      }
     }
@@ -235,14 +235,11 @@ class Planner(val catalog:Catalog,val rules:Rules){
     p.i("age")>=18&&NativeLoadReferences.unit(e)==LoadContextUnit.DUMBBELL){
     val inventory=NativeLoadReferences.declaredDumbbellWeights(p)
     val load=NativeLoadReferences.reviewDetailed(logs,date,item,e,"",history,requested,false,inventory)
-    val previous=load.reference.rememberedKg?.takeIf{it in inventory}
-    val candidate=load.reference.candidateKg?.takeIf{next->
-     allowGrowth&&previous!=null&&next in inventory&&next<=previous*1.10+0.0001&&
-      item.o("coordinatedDoseReason").i("change")<=0
-    }
-    (candidate?:previous)?.let{kg->
+    val reason=item.o("coordinatedDoseReason")
+    TrainingSessionCoordinator.assignedLoad(load.reference,inventory,allowGrowth,
+      reason.i("change")!=0||reason.b("setsChanged"))?.let{kg->
      item.put("coordinatedLoadKg",kg)
-     item.put("coordinatedLoadIncrease",candidate!=null)
+     item.put("coordinatedLoadIncrease",kg>(load.reference.rememberedKg?:kg))
     }
    }
    return item
@@ -257,11 +254,12 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val challenges = trainingProfile!=null && profile.mode=="misiones" && p.s("trainingMode")=="challenges"
   val autoRoutineExtras = kind=="strength" && !challenges
   val dateCategory = requested.code
-  fun elapsed(rows:List<JSONObject>):Long {
+  fun timing(rows:List<JSONObject>):TrainingSessionCoordinator.SessionClock {
    val tentative=obj("items" to arr(rows),"unifiedPlanning" to true,"autoRoutineExtras" to autoRoutineExtras,
     "progressCategory" to dateCategory,"date" to date)
-   return steps(tentative,p).sumOf{it.i("seconds").toLong()}
+   return TrainingSessionCoordinator.sessionClock(steps(tentative,p).map{it.s("kind") to it.i("seconds").toLong()})
   }
+  fun elapsed(rows:List<JSONObject>):Long=timing(rows).total
   fun fits(rows:List<JSONObject>):Boolean=elapsed(rows)<=budget
   val timeFallback=if(autonomous && !fits(doseOptions)) mission.ids.mapNotNull{dose(it,allowGrowth=false)}
    else baselineOptions
@@ -288,9 +286,12 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
   for(item in items){val e=catalog.byId[item.s("id")]?:continue
    planned+=PlanRow(date,e.oldFamily,e.group,e.pattern,item.i("sets").coerceAtMost(6))}
+  val clock=timing(items+cardioExtras)
   return obj("items" to arr(items+cardioExtras),"effective" to kind,"requested" to kind,
    "autoRoutineExtras" to autoRoutineExtras,
-   "count" to items.size,"mainCountNote" to mainCountNote,"coordinatedSeconds" to elapsed(items+cardioExtras),"progressCategory" to requested.code,
+   "count" to items.size,"mainCountNote" to mainCountNote,"coordinatedSeconds" to clock.total,
+   "coordinatedTimeline" to obj("work" to clock.work,"rest" to clock.rest,
+    "preparation" to clock.preparation,"transition" to clock.transition),"progressCategory" to requested.code,
    "progressSettingsHash" to mission.profileHash,
    "progressCatalogHash" to mission.catalogHash,
    "progressEquivalentFrom" to JSONObject(mission.equivalentFrom),
@@ -347,7 +348,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
  fun phaseSeconds(p:JSONObject)=((if(gentle(p))30 else listOf(30,45,60)[level(p)])*p.n("trainingScale",1.0).coerceIn(.4,1.0)/5).let{floor(it+.5).toInt()*5}.coerceIn(20,60)
  fun warmKey(e:Exercise)=when{Regex("box|shadow|punch").containsMatchIn(e.oldFamily)->"boxing";e.oldFamily in listOf("jog","heelback","highknees")->"running";"march" in e.oldFamily->"marching";else->e.oldFamily}
  fun phase(items:List<JSONObject>,p:JSONObject):Exercise?{val used=items.mapNotNull{catalog.byId[it.s("id")]};return listOf("fastmarch","stepjack","heelback","box","heeldig","sidestep","seatedpunch","seatedmarch","seatedstep").filterNot(catalog::isWithdrawn).mapNotNull{catalog.byId[it]}.filter{e->!e.impact&&!e.power&&used.none{it.family==e.family||warmKey(it)==warmKey(e)}&&rules.compatible(e,p)}.let{xs->xs.firstOrNull{!it.raw.b("seated")}?:xs.firstOrNull()}}
- fun workSeconds(e:Exercise,item:JSONObject):Int{if(item.s("unit",e.unit)=="sec")return item.i("target");return (item.i("target")*e.raw.n("tempoSeconds18",4.0)*(if(e.sides&&item.s("side").isBlank())2 else 1)).roundToInt()}
+ fun workSeconds(e:Exercise,item:JSONObject):Int{if(item.s("unit",e.unit)=="sec")
+  return item.i("target")*(if(item.b("coordinatedPlan")&&e.sides&&item.s("side").isBlank())2 else 1);return (item.i("target")*e.raw.n("tempoSeconds18",4.0)*(if(e.sides&&item.s("side").isBlank())2 else 1)).roundToInt()}
  internal fun challengeCardio(
   main: List<JSONObject>, p: JSONObject, profile: TrainingProfile,
   source: ActivityRepositoryInterface, date: String

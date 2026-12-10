@@ -60,6 +60,33 @@ object TrainingSessionCoordinator {
         return result
     }
 
+    /** Keep the time estimate typed. It describes the plan, never a measured elapsed time. */
+    internal data class SessionClock(val work:Long,val rest:Long,val preparation:Long,val transition:Long) {
+        val total get()=work+rest+preparation+transition
+    }
+
+    internal fun sessionClock(steps:List<Pair<String,Long>>):SessionClock {
+        val totals=steps.groupBy({it.first},{it.second.coerceAtLeast(0L)})
+            .mapValues{it.value.sum()}
+        val work=listOf("exercise","work").sumOf{totals[it]?:0L}
+        val rest=totals["rest"]?:0L
+        val preparation=listOf("preparation","cooldown").sumOf{totals[it]?:0L}
+        return SessionClock(work,rest,preparation,totals.values.sum()-work-rest-preparation)
+    }
+
+    /** The next real increment may be too large. A move in volume or number
+     * of sets and a move in load are independent decisions. */
+    internal fun assignedLoad(reference:LoadReference, inventory:List<Double>, allowIncrease:Boolean,
+                              madeVolumeChange:Boolean):Double? {
+        val available=inventory.mapNotNull(ConfirmedLoadPolicy::kilos).toSet()
+        val previous=reference.rememberedKg?.let(ConfirmedLoadPolicy::kilos)?.takeIf{it in available}
+            ?:return null
+        val next=reference.candidateKg?.let(ConfirmedLoadPolicy::kilos)
+        if(!allowIncrease||madeVolumeChange||next==null||next !in available||next<=previous||
+            10L*next>11L*previous)return previous/100.0
+        return next/100.0
+    }
+
     /** Do not multiply a survey adjustment by the number of series. Split
      * the same total when it exceeds the catalog's per-series ceiling. */
     internal fun repetitions(effort: Int?, prior: List<Int>, ceiling: Int, maxSets: Int,

@@ -24,7 +24,7 @@ class MissionGlobalSurveyUiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test(timeout = 120000)
-    fun oneCompletedExerciseOffersOnlyGlobalSurveyAndFeedsExistingProgressionOnce() {
+    fun oneCompletedExerciseOffersOneSurveyAndScopesItsFeedbackWithoutInventingReps() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.filesDir.listFiles()?.filter { it.name.startsWith("hunter-system-native") }?.forEach { it.delete() }
         val store = NativeStore(context)
@@ -74,13 +74,19 @@ class MissionGlobalSurveyUiTest {
             assertEquals(8, survey.i("global"))
             assertTrue(survey.b("fatigue"))
             assertEquals(0, survey.o("variants").length())
-            assertEquals(0, survey.o("categories").length())
+            assertEquals(8, survey.o("categories").i("tren_superior"))
+            assertEquals(1, survey.o("categories").length())
             assertFalse(store.finishWithSurvey(day, ProgressSurveyAnswer(overall = 3)))
             assertEquals(8, store.logs.o(day).o(ProgressSurvey.KEY).i("global"))
             val effort = MonarchProgressRepository(store).efforts()
                 .single { it.date == LocalDate.parse(day) && it.category == null }
             assertEquals(8, effort.rpe)
             assertTrue(effort.interrupted)
+            val categoryEffort = MonarchProgressRepository(store).efforts()
+                .single { it.date == LocalDate.parse(day) && it.category?.code == "tren_superior" }
+            assertEquals(8,categoryEffort.rpe)
+            assertTrue(categoryEffort.interrupted)
+            assertTrue(log.a("items").objects().all{record->record.a("actual").objects().none{it.b("done")}})
             val priorVolume = MonarchProgressRepository(store).volume().single { it.id == "previous-volume" }
             assertEquals(6, priorVolume.rpe)
             assertTrue(priorVolume.interrupted)

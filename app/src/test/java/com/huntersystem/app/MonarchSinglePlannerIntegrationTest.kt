@@ -156,6 +156,9 @@ class MonarchSinglePlannerIntegrationTest {
                 trainingProfile=profile)
             val steps=store.planner.steps(result,p)
             assertEquals(steps.sumOf{it.i("seconds")},result.i("coordinatedSeconds"))
+            val parts=result.o("coordinatedTimeline")
+            assertEquals(result.i("coordinatedSeconds"),
+                listOf("work","rest","preparation","transition").sumOf{parts.i(it)})
             assertTrue(result.i("coordinatedSeconds") in 0..minutes*60)
             assertTrue(steps.filter{it.s("kind")=="rest"}.all{it.i("seconds")>=60})
             if(steps.isNotEmpty())planned++
