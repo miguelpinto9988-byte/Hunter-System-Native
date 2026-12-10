@@ -7,6 +7,9 @@ import org.json.JSONObject
 import org.json.JSONArray
 import java.io.File
 import java.time.LocalDate
+import com.huntersystem.app.planning.CoordinatorLocalLearning
+import com.huntersystem.app.planning.PaceObservation
+import com.huntersystem.app.planning.WorkoutOutcome
 import kotlin.math.*
 
 class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
@@ -20,6 +23,35 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
  val profile:JSONObject? get()=state.optJSONObject("profile")
  val logs get()=state.o("logs")
  fun adjusted()=goals.forPlanner(profile?:JSONObject()).put("hunterXpRankIndex",RankXp.rankIndex(hunterXp()))
+ internal fun coordinatorLearning():CoordinatorLocalLearning {
+  val pace=mutableListOf<PaceObservation>()
+  val outcomes=mutableListOf<WorkoutOutcome>()
+  val now=LocalDate.now()
+  for((key,raw) in logs.entries()){
+   val date=runCatching{LocalDate.parse(key)}.getOrNull()?:continue
+   if(date.isBefore(now.minusDays(35))||date>now)continue
+   val log=raw as? JSONObject?:continue
+   val risk=listOf("pain","interrupted","fatigue").any{log.b(it)}
+   val survey=log.o(ProgressSurvey.KEY)
+   for(row in log.a("items").objects()){
+    val id=row.s("id").takeIf{it.isNotBlank()}?:continue
+    if(row.b("archived")||row.b("cardioExtra"))continue
+    val category=MonarchLegacyHistory.categoryOf(row,catalog)?:continue
+    val stopped=risk||row.b("interrupted")
+    val done=log.b("complete")&&MonarchLegacyHistory.completed(row)
+    val effort=survey.o("variants").i(id).takeIf{it in 1..10}
+     ?:survey.o("categories").i(category.code).takeIf{it in 1..10}
+    val skipped=row.s("progressStatus")=="SKIPPED"
+    outcomes+=WorkoutOutcome(date,id,category,log.i("coordinatedAvailableMinutes"),effort,done,skipped,stopped)
+    if(!done||stopped||skipped||effort in listOf(8,9,10))continue
+    for(set in row.a("actual").objects().filter{it.b("done")}){
+     val duration=set.optJSONObject("guidedPaceV1")?:continue
+     pace+=PaceObservation(date,id,duration.i("nominal"),duration.optLong("elapsed"))
+    }
+   }
+  }
+  return CoordinatorLocalLearning(pace,outcomes)
+ }
  private fun legacyHunterXp()=logs.entries().sumOf{(date,entry)->
   val l=(entry as? JSONObject)?.takeIf{date<=today()}?:return@sumOf 0
   legacyLogXp(l)
@@ -223,15 +255,19 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
     }.toMap())
   }?:progress.pinned(localDate)
   val q=adjusted()
+  val learning=coordinatorLearning()
   val result=planner.choose(q,kind,"$date|unificado",
    logs,date,used,planned,trainingProfile=adapted,
    observations=progress.efforts(),phases=progress.phases(),pinned=pinned,
-   participation=progress.participation(),interruptions=progress.interruptions())
+   participation=progress.participation(),interruptions=progress.interruptions(),
+   learnedPace=learning.paceFactors(localDate),
+   learnedPriorities=category?.let{learning.priorities(localDate,it,adapted.minutes)}.orEmpty())
   if(reuseTodayPin && old!=null && date==today() && old.s("kind")==kind && old.s("progressCategory")==category?.code &&
    old.s("progressSettingsHash").isNotBlank() &&
    old.s("progressSettingsHash")==result.s("progressSettingsHash") &&
    old.s("mainCountNote")==result.s("mainCountNote") && old.i("coordinatorVersion")==1 &&
    old.o("coordinatedTimeline").toString()==result.o("coordinatedTimeline").toString() &&
+   old.i("learnedEstimatedSeconds")==result.i("learnedEstimatedSeconds") &&
    old.a("items").toString()==result.a("items").toString())
    return old.copyJson().put("progressCatalogHash",result.s("progressCatalogHash"))
     .put("autoRoutineExtras",result.b("autoRoutineExtras"))
@@ -257,6 +293,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
    "planningNote" to result.s("planningNote","Plan local conservador."),
    "mainCountNote" to result.s("mainCountNote"),"coordinatorVersion" to 1,
    "coordinatedSeconds" to result.i("coordinatedSeconds"),
+   "learnedEstimatedSeconds" to result.i("learnedEstimatedSeconds"),
    "coordinatedAvailableMinutes" to result.i("coordinatedAvailableMinutes"),
    "coordinatedTimeLimitedByDose" to result.b("coordinatedTimeLimitedByDose"),"coordinatedTimeline" to result.o("coordinatedTimeline"))
  }
@@ -267,7 +304,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   if(available.size==items.size)return day
   return day.copyJson().put("items",arr(available)).apply{remove("sourceSequence")}
  }
- fun refreshWeek(replanToday:Boolean=false){if(profile==null||readError!=null)return;val monday=LocalDate.now().minusDays((LocalDate.now().dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var c=cycles.objects().firstOrNull{it.s("start")==monday};if(c==null){c=obj("index" to cycles.length()+1,"start" to monday,"days" to JSONArray(),"reviews" to JSONArray());cycles.put(c);state.put("cycles",cycles)};val q=adjusted();val key="monarca-planner-v2|hunter-performance-intervals|main-count-v1|coordinator-time-v2|"+ExerciseUnitRevision.REVISION+"|"+planner.profileKey(q)+"|goals="+hash(coordinatorGoalText(today()).joinToString())+"|rank="+q.i("hunterXpRankIndex")+"|"+today()+"|"+hash(logs.toString()).toString(36)+"|"+MonarchProgressRepository(this).planningRevisionKey();if(c.s("nativeKey")==key&&!replanToday)return
+ fun refreshWeek(replanToday:Boolean=false){if(profile==null||readError!=null)return;val monday=LocalDate.now().minusDays((LocalDate.now().dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var c=cycles.objects().firstOrNull{it.s("start")==monday};if(c==null){c=obj("index" to cycles.length()+1,"start" to monday,"days" to JSONArray(),"reviews" to JSONArray());cycles.put(c);state.put("cycles",cycles)};val q=adjusted();val key="monarca-planner-v2|hunter-performance-intervals|main-count-v1|coordinator-time-v2-local-v1|"+ExerciseUnitRevision.REVISION+"|"+planner.profileKey(q)+"|goals="+hash(coordinatorGoalText(today()).joinToString())+"|rank="+q.i("hunterXpRankIndex")+"|"+today()+"|"+hash(logs.toString()).toString(36)+"|"+MonarchProgressRepository(this).planningRevisionKey();if(c.s("nativeKey")==key&&!replanToday)return
   if(c.a("reviews").objects().lastOrNull()?.s("action")=="pausar")return
   val days=c.a("days").objects().associateBy{it.s("date")};val planned=allDays().filter{it.s("date")>=today()&&locked(it)&&!(replanToday&&it.s("date")==today())}.flatMap{d->d.a("items").objects().mapNotNull{x->catalog.byId[x.s("id")]?.let{PlanRow(d.s("date"),it.oldFamily,it.group,it.pattern,x.i("sets").coerceAtMost(6))}}}.toMutableList();val used=mutableSetOf<String>();val newDays=(0L..6L).map{offset->val date=plus(monday,offset);val old=days[date];val d=when{
    old==null->makeDay(date,planned,used)
@@ -282,7 +319,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
  fun day(date:String)=allDays().firstOrNull{it.s("date")==date}?:previews.getOrPut(date){makeDay(date)}
  fun mutableDay(date:String):JSONObject{LocalDate.parse(date);allDays().firstOrNull{it.s("date")==date}?.let{return it};val start=LocalDate.parse(date).minusDays((LocalDate.parse(date).dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var cycle=cycles.objects().firstOrNull{it.s("start")==start};if(cycle==null){cycle=obj("start" to start,"index" to cycles.length()+1,"days" to arr((0L..6L).map{day(plus(start,it)).copyJson()}));cycles.put(cycle);state.put("cycles",cycles)};return cycle.a("days").objects().first{it.s("date")==date}}
  fun log(date:String=today()):JSONObject{require(date==today()){ "El registro de series está disponible en la fecha de hoy" };logs.optJSONObject(date)?.let{return it};val l=createLogFromDay(date,day(date));val logs=state.o("logs");logs.put(date,l);state.put("logs",logs);save();return l}
- private fun createLogFromDay(date:String,d:JSONObject)=obj("date" to date,"coordinatorVersion" to d.i("coordinatorVersion"),"kind" to d.s("kind"),"trainingGroup" to (GroupEvolution.sessionGroup(d,profile,catalog)?:""),"items" to arr(d.a("items").objects().map{x->(catalog.byId[x.s("id")]?.let{ExerciseUnitRevision.stampCurrent(x,it)}?:x.copyJson()).put("actual",arr((0 until x.i("sets")).map{idx->obj("done" to false,"value" to planner.seriesTarget(x,idx),"kg" to 0)}))}),"progressCategory" to d.a("items").objects().mapNotNull{
+ private fun createLogFromDay(date:String,d:JSONObject)=obj("date" to date,"coordinatorVersion" to d.i("coordinatorVersion"),"coordinatedAvailableMinutes" to d.i("coordinatedAvailableMinutes"),"kind" to d.s("kind"),"trainingGroup" to (GroupEvolution.sessionGroup(d,profile,catalog)?:""),"items" to arr(d.a("items").objects().map{x->(catalog.byId[x.s("id")]?.let{ExerciseUnitRevision.stampCurrent(x,it)}?:x.copyJson()).put("actual",arr((0 until x.i("sets")).map{idx->obj("done" to false,"value" to planner.seriesTarget(x,idx),"kg" to 0)}))}),"progressCategory" to d.a("items").objects().mapNotNull{
     if(it.b("cardioExtra"))null else catalog.classification(it.s("id"))?.category
    }.distinct().singleOrNull()?.code.orEmpty(),"missionTasks" to d.a("tasks").copyJson(),"complete" to false,"pain" to false,"notes" to "")
  fun toggleMission(date:String,index:Int){val l=log(date);require(!l.b("complete")&&!l.b("pain")){"La sesión está cerrada"};val x=l.a("items").getJSONObject(index);require(!x.b("archived")){x.s("archiveReason")};val e=catalog.byId[x.s("id")]?:error("Ejercicio desconocido");require(rules.compatibleWithMission(e,adjusted(),x)){"Revisa la compatibilidad del ejercicio en Perfil"};x.put("missionState",!x.b("missionState"));x.put("progressStatus",if(x.b("missionState"))"COMPLETED" else "PENDING");save()}
@@ -303,7 +340,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
  fun toggleTask(date:String,index:Int){val l=log(date);require(!l.b("complete")&&!l.b("pain"));val x=l.a("missionTasks").getJSONObject(index);x.put("done",!x.b("done"));save()}
  fun confirmSet(date:String,itemIndex:Int,setIndex:Int,value:Double,kg:Double,done:Boolean=true,loadEquipment:String?=null,nextAvailableKg:Double?=null){val l=log(date);require(!l.b("complete")&&!l.b("pain")){"La sesión está cerrada"};val x=l.a("items").getJSONObject(itemIndex);require(!x.b("archived")){x.s("archiveReason")};val e=catalog.byId[x.s("id")]?:error("Ejercicio desconocido");require(rules.compatibleWithMission(e,adjusted(),x)){"Revisa la compatibilidad del ejercicio en Perfil"};require(value.isFinite()&&value>0&&value<=if(x.s("unit",e.unit)=="sec")3600 else 300);require(kg.isFinite()&&kg in 0.0..200.0);val actual=x.a("actual");require(setIndex in 0 until x.i("sets"));val record=obj("done" to done,"value" to value,"kg" to if(e.recordsExternalLoad)kg else 0);NativeLoadReferences.record(record,e,loadEquipment,nextAvailableKg);actual.put(setIndex,record);x.put("actual",actual);if(done&&x.s("progressStatus")=="SKIPPED")x.put("progressStatus","PENDING");save()}
  /** Completa únicamente las series pendientes del ejercicio que muestra la guía. */
- @Synchronized internal fun completeGuidedExercise(date:String,itemIndex:Int,expectedId:String,confirmedKg:Double?){
+ @Synchronized internal fun completeGuidedExercise(date:String,itemIndex:Int,expectedId:String,confirmedKg:Double?, paceMillis:Long?=null, paceSetIndex:Int?=null){
   require(date==today()){"El registro guiado solo está disponible para hoy"}
   val all=logs
   val previous=all.optJSONObject(date)
@@ -329,6 +366,12 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   for(idx in pending){
    val row=obj("done" to true,"value" to amounts.getValue(idx),"kg" to if(weighted)confirmedKg else 0)
    NativeLoadReferences.record(row,e,null,null)
+   // A single measured, confirmed and unweighted set is comparable without guessing.
+   if(pending.size==1 && idx==paceSetIndex && !weighted && item.s("unit",e.unit)=="reps" && paceMillis!=null && !work.b("fatigue")){
+    val seconds=planner.workSeconds(e,item.copyJson().put("target",amounts.getValue(idx)))
+    if(seconds in 3..300 && paceMillis in (seconds*500L)..(seconds*2000L))
+     row.put("guidedPaceV1",obj("nominal" to seconds,"elapsed" to paceMillis))
+   }
    actual.put(idx,row)
   }
   item.put("actual",actual)

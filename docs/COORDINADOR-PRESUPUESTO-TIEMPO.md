@@ -7,3 +7,11 @@
 - Rutinas guardadas y Monarca: no se reescribe lo guardado o iniciado; el plazo de cinco días y el temporizador acumulado de Monarca no se usan como minutos diarios.
 
 Casos de control: 60 minutos y tres ejercicios, tiempos de 10/15/20/30/45/60, recuperación, descanso configurado y discrepancia entre duración del Perfil y Generar. Cumplir el máximo no basta para ocultar un desajuste; 14 de 60 se muestra como duración real estimada y no como estimación de una hora.
+
+## Modelo ligero en el teléfono
+
+El coordinador no usa un chat, una API ni un segundo generador. Un modelo local de estadísticas robustas aporta dos señales:
+1. Conserva la estimación del catálogo hasta reunir mediciones de una serie corporal confirmada en tres fechas del mismo ejercicio. Solo mide el tiempo mientras se usa el reloj de la guía; fuera de pantalla, series agrupadas sin medición individual, datos extremos e intentos interrumpidos no se usan. Si el ritmo observado es más lento, reserva más presupuesto al preparar la próxima guía; no cambia el reloj iniciado ni presupone que un usuario puede entrenar más rápido.
+2. Con tres resultados comparables puede ordenar mejor variantes de la misma categoría y banda de tiempo. A partir de seis, considera la duración elegida con más precisión si hay al menos tres resultados cercanos. Usa registros recientes y distingue valores desconocidos de omisiones o esfuerzo alto.
+
+No modifica límites ni incrementa por sí solo carga o volumen. Los filtros de seguridad y equipo preceden la clasificación; no se exporta información del perfil y no se consulta internet durante la planificación.

@@ -491,6 +491,7 @@ object RoutineGenerator {
                  efforts: List<EffortObservation> = emptyList(),
                  interruptions: List<SessionInterruption> = emptyList(),
                  quality: ((RoutineProposal)->Long)? = null,
+                 preferences: Map<String,Int> = emptyMap(),
                  accept: (RoutineProposal) -> Boolean = { true }): List<RoutineProposal> {
         require(maxProposals in 0..6)
         val adaptation = CategoryEffortPolicy.decide(efforts, request.date, request.category, interruptions)
@@ -527,7 +528,7 @@ object RoutineGenerator {
                 if (distinct.size >= if(quality==null) maxProposals else min(maxProposals*2,12)) break
                 val picked = DeterministicSelection.select(pool, size,
                     "$seed|$index",
-                    goal, profile.experience, 0, baseLevel = technicalLimit, primaryGoal = profile.primaryGoal)
+                    goal, profile.experience, 0, preferences, baseLevel = technicalLimit, primaryGoal = profile.primaryGoal)
                 if (picked.size != size) break
                 val ids = picked.map { it.id }
                 val combination = ids.sorted()

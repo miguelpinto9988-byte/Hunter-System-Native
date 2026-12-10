@@ -152,6 +152,31 @@ class MonarchPlanningRulesTest {
         assertNull(TrainingSessionCoordinator.fitGenerated(options,210,::exact))
     }
 
+    @Test fun smallLocalModelRequiresDistinctEvidenceAndNeverPlansFasterThanCatalog() {
+        fun pace(day:Long, elapsed:Long) = PaceObservation(date.minusDays(day),"carry",20,elapsed)
+        val usable=(1L..3L).map{pace(it,32_000)}
+        assertTrue(CoordinatorLocalLearning(usable.take(2)+usable.take(1)).paceFactors(date).isEmpty())
+        val factor=CoordinatorLocalLearning(usable+pace(4,180_000)+pace(0,36_000)+pace(50,36_000))
+            .paceFactors(date).getValue("carry")
+        assertTrue(factor in 1.3..1.4)
+        assertEquals(28L,CoordinatorLocalLearning.predictedStep(20,factor))
+        val fast=(1L..3L).map{pace(it,11_000)}
+        assertEquals(1.0,CoordinatorLocalLearning(fast).paceFactors(date)["carry"])
+    }
+
+    @Test fun localModelActivatesFinerContextOnlyAfterEnoughOutcomes() {
+        fun outcome(day:Long,minutes:Int,done:Boolean)=WorkoutOutcome(date.minusDays(day),"press",
+            Category.UPPER,minutes,if(done)5 else 9,done,!done,false)
+        val long=(1L..3L).map{outcome(it,60,true)}
+        val mid=(4L..6L).map{outcome(it,45,false)}
+        assertTrue(CoordinatorLocalLearning(outcomes=long.take(2)).priorities(date,Category.UPPER,60).isEmpty())
+        val learner=CoordinatorLocalLearning(outcomes=long+mid)
+        assertTrue(learner.priorities(date,Category.UPPER,60).getValue("press")>0)
+        assertTrue(learner.priorities(date,Category.UPPER,45).getValue("press")<0)
+        assertTrue(learner.priorities(date,Category.LOWER,60).isEmpty())
+        assertTrue(learner.priorities(date,Category.UPPER,10).isEmpty())
+    }
+
     private fun profile(week: List<Int> = List(7) { 0 }, experience: Experience = Experience.INTERMEDIATE,
                         equipment: Set<String> = emptySet(), goal: String = "") =
         TrainingProfile(experience, date.minusDays(21), week, equipment = equipment,

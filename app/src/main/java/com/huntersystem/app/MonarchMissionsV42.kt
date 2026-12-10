@@ -202,8 +202,9 @@ fun MonarchMissionContent(ui:NativeUi,date:String) {
             val extras=items.count{it.b("cardioExtra")}
             if(items.isNotEmpty())HText("${items.size-extras} ejercicios principales"+
                 if(extras>0)" · $extras de cardio extra" else "",size=14,color=c.muted)
-            val estimated=day.i("coordinatedSeconds")
-            if(estimated>0)HText("≈ "+((estimated+59)/60)+" min con descansos",size=14,color=c.muted)
+            val estimateLearned=day.i("learnedEstimatedSeconds")
+            val estimated=maxOf(day.i("coordinatedSeconds"),estimateLearned)
+            if(estimated>0)HText("≈ "+((estimated+59)/60)+" min con descansos"+if(estimateLearned>0)" · según tu ritmo" else "",size=14,color=c.muted)
             if(day.b("coordinatedTimeLimitedByDose"))
                 HText("No se usa todo el tiempo disponible con la dosis compatible y los ejercicios de hoy.",
                     size=13,color=c.muted)

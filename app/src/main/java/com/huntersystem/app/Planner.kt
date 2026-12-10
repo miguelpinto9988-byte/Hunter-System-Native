@@ -51,7 +51,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
             phases:Map<com.huntersystem.app.planning.Category,com.huntersystem.app.planning.TechnicalPhase> = emptyMap(),
             pinned:DailyMission?=null,
             participation:List<Participation> = emptyList(),
-            interruptions:List<SessionInterruption> = MonarchLegacyHistory.interruptions(logs,catalog)):JSONObject{
+            interruptions:List<SessionInterruption> = MonarchLegacyHistory.interruptions(logs,catalog),
+            learnedPace:Map<String,Double> = emptyMap(), learnedPriorities:Map<String,Int> = emptyMap()):JSONObject{
   val gate=rules.gate(p)
   if(!gate.ok)return obj("items" to JSONArray(),"blocked" to gate.reason,"requested" to kind)
   if(kind=="rest")return obj("items" to JSONArray(),"effective" to "rest","requested" to "rest",
@@ -109,7 +110,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     -min(25,(load.third[e.oldFamily]?:0)*7)
     -(lastUse[e.family]?.let{(30-distance(it,date).toInt()).coerceAtLeast(0)}?:0)
     -min(20,planned.filter{distance(it.date,date)<=6&&it.group==e.group}.sumOf{it.sets}*2)
-    +(preferences[e.id]?:0)
+    +(learnedPriorities[e.id]?:preferences[e.id]?:0)
     +supportScore(e,p)
     +(rules.score(e,p,kind,emptyList())/5.0).coerceIn(-25.0,25.0).roundToInt()
    ).coerceIn(-90,65) + if(item.id in anchorIds) 155 else 0
@@ -254,12 +255,12 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val challenges = trainingProfile!=null && profile.mode=="misiones" && p.s("trainingMode")=="challenges"
   val autoRoutineExtras = kind=="strength" && !challenges
   val dateCategory = requested.code
-  fun timing(rows:List<JSONObject>):TrainingSessionCoordinator.SessionClock {
+  fun sessionSteps(rows:List<JSONObject>):List<JSONObject> {
    val tentative=obj("items" to arr(rows),"unifiedPlanning" to true,"autoRoutineExtras" to autoRoutineExtras,
     "progressCategory" to dateCategory,"date" to date)
-   return TrainingSessionCoordinator.sessionClock(steps(tentative,p).map{it.s("kind") to it.i("seconds").toLong()})
+   return steps(tentative,p)
   }
-  fun elapsed(rows:List<JSONObject>):Long=timing(rows).total
+  fun elapsed(rows:List<JSONObject>):Long=predictedSeconds(sessionSteps(rows),learnedPace)
   fun fits(rows:List<JSONObject>):Boolean=elapsed(rows)<=budget
   val timeFallback=if(autonomous && !fits(doseOptions)) mission.ids.mapNotNull{dose(it,allowGrowth=false)}
    else baselineOptions
@@ -302,12 +303,15 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
   for(item in items){val e=catalog.byId[item.s("id")]?:continue
    planned+=PlanRow(date,e.oldFamily,e.group,e.pattern,item.i("sets").coerceAtMost(6))}
-  val clock=timing(items+cardioExtras)
-  val budgetStatus=TrainingSessionCoordinator.TimeFit(clock.total,budget)
+  val finalSteps=sessionSteps(items+cardioExtras)
+  val clock=TrainingSessionCoordinator.sessionClock(finalSteps.map{it.s("kind") to it.i("seconds").toLong()})
+  val estimate=predictedSeconds(finalSteps,learnedPace)
+  val budgetStatus=TrainingSessionCoordinator.TimeFit(estimate,budget)
   return obj("items" to arr(items+cardioExtras),"effective" to kind,"requested" to kind,
    "autoRoutineExtras" to autoRoutineExtras,
    "count" to items.size,"mainCountNote" to mainCountNote,"coordinatedSeconds" to clock.total,"coordinatedAvailableMinutes" to profile.minutes,
    "coordinatedTimeLimitedByDose" to budgetStatus.substantialGap,
+   "learnedEstimatedSeconds" to (estimate.takeIf{it>clock.total}?:0L),
    "coordinatedTimeline" to obj("work" to clock.work,"rest" to clock.rest,
     "preparation" to clock.preparation,"transition" to clock.transition),"progressCategory" to requested.code,
    "progressSettingsHash" to mission.profileHash,
@@ -480,11 +484,19 @@ class Planner(val catalog:Catalog,val rules:Rules){
   addPhase(closing,"cooldown","Cierre suave",if(automatic)30 else sec);return out
  }
  fun minutes(r:JSONObject,p:JSONObject)=ceil(steps(r,p).sumOf{it.n("seconds")}/60).toInt()
+ private fun predictedSeconds(steps:List<JSONObject>, learned:Map<String,Double>):Long =
+  steps.sumOf { step ->
+   val seconds=step.i("seconds").coerceAtLeast(0)
+   val factor=if(step.s("kind")=="exercise"&&step.s("unit")=="reps")learned[step.s("id")] else null
+   CoordinatorLocalLearning.predictedStep(seconds,factor?:1.0)
+  }
+
  fun generateRoutineOptions(mode: String, type: String, requestedLevel: Int,
   duration: Int, variation: String, p: JSONObject, logs: JSONObject,
   date: LocalDate = LocalDate.now(), avoidImpact: Boolean = false,
   onlyBody: Boolean = false, cardioIntervals: Boolean = false, cardioContinuous: Boolean = false,
-  history: TrainingHistory? = null, requestedCount: Int? = null): List<JSONObject> {
+  history: TrainingHistory? = null, requestedCount: Int? = null,
+  learnedPace:Map<String,Double> = emptyMap(),learnedPriorities:Map<String,Int> = emptyMap()): List<JSONObject> {
   if (duration !in setOf(10,15,20,30,45,60) || (mode == "gym" && onlyBody)) return emptyList()
   val category = CategoryMapper.normalize(type) ?: return emptyList()
   val specializedCardio = (cardioIntervals || cardioContinuous) && category == Category.CARDIO
@@ -526,7 +538,9 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val conservative=adaptation==Adaptation.RECOVER_ONE||adaptation==Adaptation.REDUCE_TWO||
     rules.active(effective)||rules.gate(effective).reduced||feedback(logs,date.toString()).strain
   return RoutineGenerator.generate(request, profile, source, efforts=efforts,interruptions=interruptions,
-   quality={offers[it.ids]?.i("coordinatedSeconds")?.toLong()?:0L}) { proposal ->
+   quality={plan->offers[plan.ids]?.let {
+    it.i("learnedEstimatedSeconds",it.i("coordinatedSeconds")).toLong()+plan.ids.sumOf{id->learnedPriorities[id]?:0}
+   }?:0L}, preferences=learnedPriorities) { proposal ->
    val exercises=proposal.ids.map{catalog.byId.getValue(it)}
    val key=ProfileSignature.stable("$date|$mode|$type|$requestedLevel|$duration|$variation",proposal.ids.joinToString("|"))
    val result=obj("id" to "monarca-routine-$key", "unifiedPlanning" to true,
@@ -563,13 +577,15 @@ class Planner(val catalog:Catalog,val rules:Rules){
    }
    fun elapsed(rows:List<JSONObject>):Long {
     result.put("items",arr(rows))
-    return steps(result,p).sumOf{it.i("seconds").toLong()}
+    return predictedSeconds(steps(result,p),learnedPace)
    }
    val items=TrainingSessionCoordinator.fitGenerated(choices,budgetSeconds,::elapsed)?:return@generate false
    val exact=elapsed(items)
    if(exact !in 1L..budgetSeconds)return@generate false
    val estimated=((exact+59)/60).toInt()
-   result.put("coordinatedSeconds",exact)
+   val nominal=steps(result,p).sumOf{it.i("seconds").toLong()}
+   result.put("coordinatedSeconds",nominal)
+   if(exact>nominal)result.put("learnedEstimatedSeconds",exact)
    result.put("coordinatedTimeLimitedByDose",TrainingSessionCoordinator.TimeFit(exact,budgetSeconds).substantialGap)
    val group = when(category) {
     Category.UPPER -> "upper"

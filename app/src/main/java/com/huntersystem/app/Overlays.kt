@@ -335,6 +335,13 @@ import kotlin.math.*
      mutableIntStateOf(saved.i("remaining",initialSeconds).coerceIn(0,initialSeconds))
  }
  var running by remember(signature,sessionKey){mutableStateOf(false)}
+ var paceStarted by remember(signature,sessionKey,index){mutableLongStateOf(0L)}
+ var paceElapsed by remember(signature,sessionKey,index){mutableLongStateOf(0L)}
+ var paceInterrupted by remember(signature,sessionKey,index){mutableStateOf(false)}
+ fun collectPace(){
+     if(paceStarted>0L){paceElapsed+=(SystemClock.elapsedRealtime()-paceStarted).coerceAtLeast(0);paceStarted=0L}
+ }
+ fun resetPace(){paceStarted=0L;paceElapsed=0L;paceInterrupted=false}
  var cardioClock by remember(signature,sessionKey){mutableStateOf<CardioCountdown?>(null)}
  val cardioNotice=remember(signature,sessionKey){arrayOfNulls<CardioLockNotice>(1)}
  val cardioDisconnect=remember(signature,sessionKey){arrayOfNulls<()->Unit>(1)}
@@ -377,6 +384,7 @@ import kotlin.math.*
      cardioDisconnect[0]=null
  }
  fun pauseGuide(keepNotice:Boolean=false){
+     collectPace()
      running=false
      checkpointCardio()
      cardioClock=null
@@ -403,10 +411,13 @@ import kotlin.math.*
          } else cardioNotice[0]?.update(clock.endsAt)
          GuidedCardioNotificationAction.running=true
      }
+     if(!preview && activeStep?.s("kind")=="exercise" && activeStep.s("unit")=="reps" &&
+         paceStarted==0L && remaining>0) paceStarted=SystemClock.elapsedRealtime()
      running=true
  }
  val pauseAndSave by rememberUpdatedState(newValue={ pauseGuide() })
  val capture by rememberUpdatedState(newValue={
+     if(paceStarted>0||paceElapsed>0)paceInterrupted=true
      if(cardioNotice[0]!=null)checkpointCardio() else pauseGuide()
  })
  DisposableEffect(lifecycle,signature,sessionKey){
@@ -481,6 +492,7 @@ import kotlin.math.*
   ?.takeIf{it>0} else null
  var load by rememberSaveable(signature,sessionKey,itemIndex){mutableStateOf(plannedKg?.let(::formatExerciseLoad).orEmpty())}
  fun advance(wholeExercise:Boolean=false){
+     resetPace()
      running=false;cardioClock=null;dismissGuideNotice()
      var next=index+1
      if(wholeExercise){
@@ -516,7 +528,7 @@ import kotlin.math.*
          if(e!=null)GuidedSessionDemo(e,s.catalog,mirror,demoPlaying){demoPlaying=!demoPlaying}
          GuidedSessionTimer(remaining,step.i("seconds"),running,emphasized=kind=="rest",orientative=isExercise&&step.s("unit")=="reps",
              onToggle={if(running)pauseGuide(keepNotice=true) else startGuide()},
-             onRestart={running=false;cardioClock=null;dismissGuideNotice();remaining=step.i("seconds");persist()})
+             onRestart={resetPace();running=false;cardioClock=null;dismissGuideNotice();remaining=step.i("seconds");persist()})
          if(e!=null){
              var showGuide by remember { mutableStateOf(false) }
              Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -561,14 +573,14 @@ import kotlin.math.*
          GuidedSessionButton("Completar y registrar",GuidedSessionGlyph.RECORD,Modifier.fillMaxWidth(),primary=true){
              pauseGuide()
              ui.attempt{
-                 s.completeGuidedExercise(date,itemIndex,e.id,load.trim().replace(',','.').toDoubleOrNull())
+                 s.completeGuidedExercise(date,itemIndex,e.id,load.trim().replace(',','.').toDoubleOrNull(),paceElapsed.takeIf{it>0&&!paceInterrupted},step.i("setIndex",-1))
                  advance(wholeExercise=true)
              }
          }
      }
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
          GuidedSessionButton("Anterior",GuidedSessionGlyph.BACK,Modifier.weight(1f),enabled=index>0){
-             running=false;cardioClock=null;dismissGuideNotice();index--;remaining=steps[index].i("seconds");persist()
+             resetPace();running=false;cardioClock=null;dismissGuideNotice();index--;remaining=steps[index].i("seconds");persist()
          }
          GuidedSessionButton("Siguiente",GuidedSessionGlyph.NEXT,Modifier.weight(1.4f),primary=!isExercise||(!canRecord&&!optionalCanRecord)){
              advance()

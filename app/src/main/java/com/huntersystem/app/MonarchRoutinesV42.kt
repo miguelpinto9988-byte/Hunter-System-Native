@@ -312,6 +312,11 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                     val requestedCount=exerciseCount.toInt()
                     val requestedRevision=s.revision.intValue
                     val logs=s.logs.copyJson()
+                    val now=java.time.LocalDate.now()
+                    val learned=s.coordinatorLearning()
+                    val learnedPace=learned.paceFactors(now)
+                    val learnedPriorities=com.huntersystem.app.planning.CategoryMapper.normalize(category)
+                        ?.let{learned.priorities(now,it,requestedMinutes)}.orEmpty()
                     val progress=MonarchProgressRepository(s)
                     val history=TrainingHistory(efforts=progress.efforts(), interruptions=progress.interruptions())
                     val avoidImpact=noImpact
@@ -326,7 +331,7 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                                 s.planner.generateRoutineOptions(mode,category,requestedLevel,
                                     requestedMinutes,"default",p,logs,avoidImpact=avoidImpact,onlyBody=onlyBody,
                                     cardioIntervals=intervals,cardioContinuous=continuous,history=history,
-                                    requestedCount=requestedCount)
+                                    requestedCount=requestedCount,learnedPace=learnedPace,learnedPriorities=learnedPriorities)
                             }
                             if(s.revision.intValue!=requestedRevision){
                                 info="El perfil cambió mientras se generaban las rutinas. Vuelve a generar para usar la configuración actual."
@@ -368,7 +373,7 @@ fun MonarchRoutineCard(ui:NativeUi,r:JSONObject,p:JSONObject){
     val reasons=remember(r,s.revision.intValue){routineReasons(s,r,p)}
     val valid=reasons.isEmpty()
     val rows=r.a("items").objects()
-    val minutes=remember(r,p) { routineMinutes(s,r,p) }
+    val minutes=remember(r,p) { maxOf(routineMinutes(s,r,p),(r.i("learnedEstimatedSeconds")+59)/60) }
     val tag=r.s("focus3845")
     val tint=routineGroupColors[tag]?:when(r.s("category")){
         "Cardio"->routineGroupColors.getValue("cardio")

@@ -184,6 +184,39 @@ class MonarchSinglePlannerIntegrationTest {
         }
     }
 
+    @Test fun localTrainingHistoryUsesCompletedMeasurementsWithoutLearningFromFutureOrPending() {
+        val store=store()
+        val today=LocalDate.now()
+        val item=store.catalog.automaticExercises.first {
+            it.unit=="reps"&&store.catalog.classification(it.id)?.category==Category.UPPER
+        }
+        val history=store.logs
+        for(days in 0L..5L){
+            val date=today.minusDays(days)
+            val confirmed=days in 1L..3L
+            history.put(date.toString(),obj("complete" to confirmed,"coordinatedAvailableMinutes" to 30,
+                ProgressSurvey.KEY to obj("categories" to obj(Category.UPPER.code to 4)),
+                "items" to arr(listOf(obj("id" to item.id,"unit" to "reps","sets" to 1,
+                    "actual" to arr(listOf(obj("done" to confirmed,"value" to 6,
+                        "guidedPaceV1" to obj("nominal" to 20,"elapsed" to 32000)))))))))
+        }
+        val model=store.coordinatorLearning()
+        assertTrue(model.paceFactors(today).getValue(item.id)>1.0)
+        assertTrue(model.priorities(today,Category.UPPER,30).getValue(item.id)>0)
+        assertTrue(model.priorities(today,Category.UPPER,60).isEmpty())
+        val before=history.toString()
+        val profile=store.adjusted()
+        val learned=store.planner.generateRoutineOptions("offline","upper",2,30,"local",
+            profile,history,today,requestedCount=3,learnedPace=model.paceFactors(today),
+            learnedPriorities=model.priorities(today,Category.UPPER,30))
+        for(option in learned) {
+            val nominal=store.planner.steps(option,profile).sumOf{it.i("seconds")}
+            assertEquals(nominal,option.i("coordinatedSeconds"))
+            assertTrue(option.i("learnedEstimatedSeconds",nominal) in nominal..1800)
+        }
+        assertEquals(before,history.toString())
+    }
+
     @Test fun exactRoutineWindowsUseReproducibleDistinctProposalsWithoutChangingMissions() {
         val store = store()
         val before = store.day(today()).toString()
