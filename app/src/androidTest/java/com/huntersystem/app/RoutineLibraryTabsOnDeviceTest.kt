@@ -43,9 +43,20 @@ class RoutineLibraryTabsOnDeviceTest {
                         "weeklyCategories" to arr(List(7) { 0 })))
                     ui = NativeUi(store)
                     ui.go("routines")
-                    ui.library = "offline"
                     activity.setContent { HunterTheme(store) { HunterRoot(ui) } }
                 }
+                val title = compose.onNodeWithText("Hunter System")
+                val profile = compose.onNodeWithContentDescription("Abrir perfil")
+                val homeTitle = title.getUnclippedBoundsInRoot()
+                val homeProfile = profile.getUnclippedBoundsInRoot()
+                for (library in listOf("Biblioteca Hunter", "Modo gimnasio")) {
+                    compose.onNodeWithText(library).performClick()
+                    compose.onNodeWithTag("routineLibrary").assertIsDisplayed()
+                    assertEquals("Título en $library", homeTitle, title.getUnclippedBoundsInRoot())
+                    assertEquals("Perfil en $library", homeProfile, profile.getUnclippedBoundsInRoot())
+                    compose.onNodeWithText("VOLVER AL CENTRO", substring = true).performClick()
+                }
+                compose.onNodeWithText("Biblioteca Hunter").performClick()
                 val scroll=compose.onNodeWithTag("routineLibrary")
                 fun expose(label:String,substring:Boolean=false){
                     scroll.performScrollToNode(hasText(label,substring=substring))
