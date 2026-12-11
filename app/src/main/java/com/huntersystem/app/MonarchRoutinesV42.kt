@@ -180,15 +180,16 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
             (!safeOnly||routineReasons(s,r,p).isEmpty())
         }
     }
-    Column(Modifier.fillMaxSize()){
+    Column(Modifier.fillMaxSize().wrapContentWidth(Alignment.CenterHorizontally)
+        .widthIn(max=960.dp).fillMaxWidth().padding(start=18.dp,top=20.dp,end=18.dp)){
         Header(ui)
-        Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=6.dp),
+        Column(Modifier.fillMaxWidth().padding(vertical=6.dp),
             verticalArrangement=Arrangement.spacedBy(6.dp)){
             HButton("‹ VOLVER AL CENTRO",Modifier.fillMaxWidth()){ui.library=""}
             Heading(if(mode=="gym")"Centro de gimnasio" else "Biblioteca de rutinas",size=30)
             Chips(listOf("generate" to "Generar","search" to "Buscar"),tab){tab=it}
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("routineLibrary").padding(horizontal=18.dp),
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("routineLibrary"),
             state=if(tab=="generate")generatedScroll else searchScroll,
             verticalArrangement=Arrangement.spacedBy(15.dp),
             contentPadding=PaddingValues(top=8.dp,bottom=35.dp)){
