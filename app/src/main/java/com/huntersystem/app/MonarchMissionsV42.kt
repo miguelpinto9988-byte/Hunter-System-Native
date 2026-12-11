@@ -78,14 +78,26 @@ fun MonarchMissionsScreen(ui:NativeUi) {
     // Fuerza la relectura sin sustituir los datos del motor por estado UI.
     SceneColumn(ui) {
         MonarchMissionsTitle(store)
-        key(revision) {
-            MonarchMissionsWeek(ui, selected) { selected = it }
+        if(LocalHunterLandscape.current){
+            HunterLandscapePair(
+                first={ key(revision) { MonarchMissionsWeek(ui,selected){ selected=it } } },
+                second={
+                    MonarchMissionContent(ui,selected)
+                    if(store.logs.o(selected).b("complete")) HunterMissionCompletedCard(ui,selected)
+                }
+            )
+            HunterLandscapePair(
+                first={ key(revision) { MonarchMissionsProgress(ui) } },
+                second={ MonarchMissionsActions(ui) }
+            )
+        }else{
+            key(revision) { MonarchMissionsWeek(ui,selected){ selected=it } }
+            MonarchMissionContent(ui,selected)
+            // Solo aparece una recompensa cuando la fecha elegida se guardó.
+            if(store.logs.o(selected).b("complete")) HunterMissionCompletedCard(ui,selected)
+            key(revision) { MonarchMissionsProgress(ui) }
+            MonarchMissionsActions(ui)
         }
-        MonarchMissionContent(ui, selected)
-        // La recompensa solo aparece cuando la fecha seleccionada quedó realmente guardada.
-        if(store.logs.o(selected).b("complete")) HunterMissionCompletedCard(ui,selected)
-        key(revision) { MonarchMissionsProgress(ui) }
-        MonarchMissionsActions(ui)
     }
 }
 

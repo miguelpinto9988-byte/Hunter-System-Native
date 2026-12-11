@@ -102,39 +102,57 @@ fun HunterRoot(ui:NativeUi){
         ui.stack.isNotEmpty() ||
         (hasProfile && (profileStandalone || ui.library.isNotBlank() || ui.tab!="home"))
     ){ui.back()}
-    Scaffold(
-        containerColor=androidx.compose.ui.graphics.Color.Transparent,
-        bottomBar={
-            if(hasProfile && !profileStandalone && store.readError==null)
-                MonarchBottomNavigation(ui)
+    val saveableScreens=rememberSaveableStateHolder()
+    val showNavigation=hasProfile && !profileStandalone && store.readError==null
+    BoxWithConstraints(Modifier.fillMaxSize()){
+        val horizontal=hunterUsesSideRail(maxWidth.value,maxHeight.value)
+        val shortHorizontal=horizontal && maxHeight<480.dp
+        val showRail=horizontal && showNavigation
+        val railWide=horizontal && maxWidth>=900.dp && !shortHorizontal
+        val companionGap=when {
+            !horizontal || LocalVisualTier.current==VisualTier.SAVER -> 0.dp
+            shortHorizontal -> 79.dp
+            else -> 114.dp
         }
-    ){insets->
-        Box(Modifier.fillMaxSize().padding(insets)){
-            HunterFlatBackground(Modifier.matchParentSize())
-            when {
-                store.readError!=null -> MonarchRecoveryScreen(ui,store.readError!!)
-                profileStandalone -> ProfileScreen(ui)
-                else -> {
-                    val saveableScreens=rememberSaveableStateHolder()
-                    Box(Modifier.fillMaxSize()){
-                        MonarchScreenTransition(ui.tab,Modifier.fillMaxSize()){route->
-                            saveableScreens.SaveableStateProvider(route){
-                                when(route){
-                                    "home"->HomeScreen(ui)
-                                    "plan"->PlanScreen(ui)
-                                    "objectives"->ObjectivesScreen(ui)
-                                    "routines"->RoutinesScreen(ui)
-                                    "book"->ExercisesScreen(ui)
-                                    "stats"->ProgressScreen(ui)
-                                    else->HomeScreen(ui)
+        CompositionLocalProvider(
+            LocalHunterLandscape provides horizontal,
+            LocalHunterShortLandscape provides shortHorizontal
+        ) {
+            Scaffold(
+                containerColor=androidx.compose.ui.graphics.Color.Transparent,
+                contentWindowInsets=if(horizontal) WindowInsets.safeDrawing else ScaffoldDefaults.contentWindowInsets,
+                bottomBar={ if(showNavigation && !showRail) MonarchBottomNavigation(ui) }
+            ){insets->
+                Box(Modifier.fillMaxSize().padding(insets)){
+                    HunterFlatBackground(Modifier.matchParentSize())
+                    Row(Modifier.fillMaxSize()){
+                        if(showRail) MonarchSideNavigation(ui,wide=railWide)
+                        Box(Modifier.weight(1f).fillMaxHeight()){
+                            when {
+                                store.readError!=null -> MonarchRecoveryScreen(ui,store.readError!!)
+                                profileStandalone -> ProfileScreen(ui)
+                                else -> {
+                                    MonarchScreenTransition(ui.tab,
+                                        Modifier.fillMaxSize().padding(end=companionGap)
+                                    ){route->
+                                        saveableScreens.SaveableStateProvider(route){
+                                            when(route){
+                                                "home"->HomeScreen(ui)
+                                                "plan"->PlanScreen(ui)
+                                                "objectives"->ObjectivesScreen(ui)
+                                                "routines"->RoutinesScreen(ui)
+                                                "book"->ExercisesScreen(ui)
+                                                "stats"->ProgressScreen(ui)
+                                                else->HomeScreen(ui)
+                                            }
+                                        }
+                                    }
+                                    FloatingCompanion(ui,Modifier.align(Alignment.BottomEnd)
+                                        .padding(end=if(horizontal)7.dp else 14.dp,
+                                            bottom=if(horizontal)4.dp else 12.dp))
                                 }
                             }
                         }
-                        FloatingCompanion(
-                            ui,
-                            Modifier.align(Alignment.BottomEnd)
-                                .padding(end=14.dp,bottom=12.dp)
-                        )
                     }
                 }
             }

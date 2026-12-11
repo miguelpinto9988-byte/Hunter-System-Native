@@ -148,20 +148,26 @@ fun MonarchDashboardMission(ui: NativeUi) {
                 color = c.accent)
         }
         HProgress(progress)
-        HButton(when {
+        val missionLabel=when {
             finished -> "Ver misión completada"
             paused -> "Revisar mi sesión"
             rest -> "Ver descanso del día"
             count == 0 -> "Ver misión de hoy"
             s.activeLog(log) -> "Ver sesión en curso"
             else -> "Ver rutina de hoy"
-        }, Modifier.fillMaxWidth(), primary = true) {
-            ui.open("mission", obj("date" to currentDate))
         }
-        if (!finished && !paused && !s.activeLog(log)) {
-            HButton("Personalizar misión", Modifier.fillMaxWidth()) {
-                ui.open("custom", obj("date" to currentDate))
-            }
+        val personalize=!finished && !paused && !s.activeLog(log)
+        val horizontal=LocalHunterLandscape.current
+        val missionAction = { ui.open("mission", obj("date" to currentDate)) }
+        val customAction = { ui.open("custom", obj("date" to currentDate)) }
+        if(horizontal && personalize) {
+            HunterLandscapePair(
+                first={ HButton(missionLabel, Modifier.fillMaxWidth(), primary=true, onClick=missionAction) },
+                second={ HButton("Personalizar misión", Modifier.fillMaxWidth(), onClick=customAction) }
+            )
+        }else{
+            HButton(missionLabel, Modifier.fillMaxWidth(), primary=true, onClick=missionAction)
+            if(personalize) HButton("Personalizar misión", Modifier.fillMaxWidth(), onClick=customAction)
         }
     }
 }
@@ -198,7 +204,7 @@ fun MonarchDashboardMetrics(ui: NativeUi, stats: JSONObject) {
             }, size = 13, color = LocalHunter.current.accent, bold = true)
         }
         BoxWithConstraints {
-            val wide = maxWidth >= 700.dp
+            val wide = maxWidth >= 700.dp || hunterUsesLandscapeColumns(LocalHunterLandscape.current,maxWidth.value)
             if (wide) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     metrics.forEach { MonarchMetricCard(ui, it, Modifier.weight(1f)) }
@@ -247,7 +253,7 @@ fun MonarchDashboardShortcuts(ui:NativeUi) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Heading("Accesos rápidos", size = 25)
         BoxWithConstraints {
-            val wide = maxWidth >= 700.dp
+            val wide = maxWidth >= 700.dp || hunterUsesLandscapeColumns(LocalHunterLandscape.current,maxWidth.value)
             if (wide) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     shortcuts.forEach { MonarchShortcutCard(ui, it, Modifier.weight(1f)) }

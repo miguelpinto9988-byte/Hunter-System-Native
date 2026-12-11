@@ -163,10 +163,11 @@ private val SolarHeaderTypeface = FontFamily(Font(R.font.solar_leveling_v10))
 }
 @Composable fun SceneColumn(ui:NativeUi,showHeader:Boolean=true,content:@Composable ColumnScope.()->Unit){
  val scroll=rememberSaveable(ui.tab,ui.library,saver=ScrollState.Saver){ScrollState(0)}
+ val horizontal=LocalHunterLandscape.current
  Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter){
-  Column(Modifier.widthIn(max=960.dp).fillMaxWidth().fillMaxHeight()
-    .verticalScroll(scroll).padding(horizontal=18.dp,vertical=20.dp),
-    verticalArrangement=Arrangement.spacedBy(20.dp)){
+  Column(Modifier.widthIn(max=if(horizontal)1180.dp else 960.dp).fillMaxWidth().fillMaxHeight()
+    .verticalScroll(scroll).padding(horizontal=18.dp,vertical=if(horizontal)12.dp else 20.dp),
+    verticalArrangement=Arrangement.spacedBy(if(horizontal)14.dp else 20.dp)){
     if(showHeader)Header(ui)
     content()
     Spacer(Modifier.height(25.dp))
@@ -256,74 +257,96 @@ fun ExercisesScreen(ui: NativeUi) {
                 }
         }.groupBy(::categoryCode)
     }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp)
-        .semantics { testTagsAsResourceId = true }.testTag("exerciseCatalog"),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(top = 20.dp, bottom = 30.dp)) {
-        item { Header(ui) }
-        item {
-            Eyebrow("MONARCA ECLIPSE · V41.20")
-            Heading("Catálogo de ejercicios")
-            val count = sections.values.sumOf { it.size }
-            val countLabel = when(count) { 0 -> "0 ejercicios"; 1 -> "1 ficha"; else -> "$count fichas" }
-            HText(countLabel, size = 14, color = LocalHunter.current.muted)
+    val exerciseCard: @Composable (Exercise,Modifier) -> Unit = { exercise, modifier ->
+        HPanel(modifier = modifier, padding = 18) {
+            val levelLabel = levels[(CardioProgression.placementLevel(exercise)
+                ?: exercise.raw.i("level")).coerceIn(0, 2)]
+            val equipment = exercise.equipmentKeys
+                .filter { it != "gym" || exercise.equipmentKeys.size == 1 }
+                .map(store.catalog::equipmentLabel).joinToString(" · ")
+                .ifBlank { "Sin equipo declarado" }
+            Eyebrow("$levelLabel · $equipment")
+            Heading(exercise.name, size = 27)
+            if (exercise.validationBlocked)
+                HText("PENDIENTE DE VALIDACIÓN", size = 13,
+                    color = LocalHunter.current.accent, bold = true)
+            val tags = listOfNotNull("Potencia".takeIf { exercise.isExplosiveMovement },
+                "Impacto".takeIf { exercise.impact },
+                if (exercise.unit == "sec") "Por tiempo" else "Por repeticiones")
+            HText(tags.joinToString(" · "), size = 15, color = LocalHunter.current.muted)
+            HButton("Ver demostración", Modifier.fillMaxWidth()
+                .testTag("view-demo-${exercise.id}").semantics {
+                    contentDescription = "Abrir ejercicio: ${exercise.name}"
+                }) { ui.open("exercise", obj("id" to exercise.id, "originalCatalog" to true)) }
         }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                HInput(query, { query = it }, "Buscar ejercicio")
-                HSelect("Categoría", category, listOf("" to "Todas las categorías") +
-                    trainingCategoryLabels.map { (key, name) -> key.code to name },
-                    Modifier.fillMaxWidth()) { category = it; group = "" }
-                HButton(if (showFilters) "Ocultar filtros" else "Más filtros", Modifier.fillMaxWidth()) {
-                    showFilters = !showFilters
+    }
+    val horizontal=LocalHunterLandscape.current
+    BoxWithConstraints(Modifier.fillMaxSize()){
+        val grid=hunterUsesLandscapeColumns(horizontal,maxWidth.value-36f)
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp)
+            .semantics { testTagsAsResourceId = true }.testTag("exerciseCatalog"),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(top = if(horizontal)12.dp else 20.dp, bottom = 30.dp)) {
+            item { Header(ui) }
+            item {
+                Eyebrow("MONARCA ECLIPSE · V41.20")
+                Heading("Catálogo de ejercicios")
+                val count = sections.values.sumOf { it.size }
+                val countLabel = when(count) { 0 -> "0 ejercicios"; 1 -> "1 ficha"; else -> "$count fichas" }
+                HText(countLabel, size = 14, color = LocalHunter.current.muted)
+            }
+            item {
+                val filterLabel=if(showFilters)"Ocultar filtros" else "Más filtros"
+                val categories=listOf("" to "Todas las categorías") +
+                    trainingCategoryLabels.map{(key,name)->key.code to name}
+                if(grid) Row(
+                    Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),
+                    verticalAlignment=Alignment.Bottom
+                ){
+                    HInput(query,{query=it},"Buscar ejercicio",Modifier.weight(1.2f))
+                    HSelect("Categoría",category,categories,Modifier.weight(1f)){category=it;group=""}
+                    HButton(filterLabel,Modifier.weight(.7f)){showFilters=!showFilters}
+                }else Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    HInput(query,{query=it},"Buscar ejercicio")
+                    HSelect("Categoría",category,categories,Modifier.fillMaxWidth()){category=it;group=""}
+                    HButton(filterLabel,Modifier.fillMaxWidth()){showFilters=!showFilters}
                 }
             }
-        }
-        if (showFilters) item {
-            HSelect("Tipo de ejercicio", focus.name,
-                CatalogFocus.entries.filter { it != CatalogFocus.MOBILITY }.map { it.name to it.label },
-                Modifier.fillMaxWidth()) { selected ->
-                focus = CatalogFocus.valueOf(selected)
-                group = ""
+            if (showFilters) item {
+                HSelect("Tipo de ejercicio", focus.name,
+                    CatalogFocus.entries.filter { it != CatalogFocus.MOBILITY }.map { it.name to it.label },
+                    Modifier.fillMaxWidth()) { selected ->
+                    focus = CatalogFocus.valueOf(selected)
+                    group = ""
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    HSelect("Familia", group, listOf(all) + families.map { it to it },
+                        Modifier.weight(1f)) { group = it }
+                    HSelect("Nivel", difficulty, listOf(all) + levels.mapIndexed { index, label ->
+                        index.toString() to label
+                    }, Modifier.weight(1f)) { difficulty = it }
+                }
+                HSelect("Equipo", gear, listOf(all, "body" to "Sin equipo declarado") +
+                    store.catalog.originalEquipmentOptions, Modifier.fillMaxWidth()) { gear = it }
+                HCheck("Aplicar mis restricciones", restricted) { restricted = !restricted }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                HSelect("Familia", group, listOf(all) + families.map { it to it },
-                    Modifier.weight(1f)) { group = it }
-                HSelect("Nivel", difficulty, listOf(all) + levels.mapIndexed { index, label ->
-                    index.toString() to label
-                }, Modifier.weight(1f)) { difficulty = it }
-            }
-            HSelect("Equipo", gear, listOf(all, "body" to "Sin equipo declarado") +
-                store.catalog.originalEquipmentOptions, Modifier.fillMaxWidth()) { gear = it }
-            HCheck("Aplicar mis restricciones", restricted) { restricted = !restricted }
-        }
-        if (sections.isEmpty()) item { HNotice("No se encontraron ejercicios con estos filtros.") }
-        for ((code, label) in trainingCategoryLabels.map { (key, name) -> key.code to name } +
-            ("" to "Otros ejercicios")) {
-            val rows = sections[code].orEmpty()
-            if (rows.isEmpty()) continue
-            item(key = "catalog-category-$code") { Heading(label, size = 24) }
-            items(rows, key = { "catalog-exercise-${it.id}" }) { exercise ->
-                HPanel(padding = 18) {
-                    val levelLabel = levels[(CardioProgression.placementLevel(exercise)
-                        ?: exercise.raw.i("level")).coerceIn(0, 2)]
-                    val equipment = exercise.equipmentKeys
-                        .filter { it != "gym" || exercise.equipmentKeys.size == 1 }
-                        .map(store.catalog::equipmentLabel).joinToString(" · ")
-                        .ifBlank { "Sin equipo declarado" }
-                    Eyebrow("$levelLabel · $equipment")
-                    Heading(exercise.name, size = 27)
-                    if (exercise.validationBlocked)
-                        HText("PENDIENTE DE VALIDACIÓN", size = 13,
-                            color = LocalHunter.current.accent, bold = true)
-                    val tags = listOfNotNull("Potencia".takeIf { exercise.isExplosiveMovement },
-                        "Impacto".takeIf { exercise.impact },
-                        if (exercise.unit == "sec") "Por tiempo" else "Por repeticiones")
-                    HText(tags.joinToString(" · "), size = 15, color = LocalHunter.current.muted)
-                    HButton("Ver demostración", Modifier.fillMaxWidth()
-                        .testTag("view-demo-${exercise.id}").semantics {
-                            contentDescription = "Abrir ejercicio: ${exercise.name}"
-                        }) { ui.open("exercise", obj("id" to exercise.id, "originalCatalog" to true)) }
+            if (sections.isEmpty()) item { HNotice("No se encontraron ejercicios con estos filtros.") }
+            for ((code, label) in trainingCategoryLabels.map { (key, name) -> key.code to name } +
+                ("" to "Otros ejercicios")) {
+                val rows = sections[code].orEmpty()
+                if (rows.isEmpty()) continue
+                item(key = "catalog-category-$code") { Heading(label, size = 24) }
+                if(grid){
+                    items(rows.chunked(2), key = { "catalog-exercise-row-${it.first().id}" }) { pair ->
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp)){
+                            pair.forEach { exercise -> exerciseCard(exercise,Modifier.weight(1f)) }
+                            if(pair.size==1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }else{
+                    items(rows,key={ "catalog-exercise-${it.id}" }){ exercise ->
+                        exerciseCard(exercise,Modifier)
+                    }
                 }
             }
         }

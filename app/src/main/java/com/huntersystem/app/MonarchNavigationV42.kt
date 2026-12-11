@@ -12,6 +12,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -81,7 +83,7 @@ fun MonarchBootScreen(error:String?,animate:Boolean=true,retry:()->Unit){
 
 @Composable
 private fun MonarchNavItem(
- destination:MonarchDestination,selected:Boolean,onSelect:()->Unit
+ destination:MonarchDestination,selected:Boolean,horizontalLabel:Boolean=false,onSelect:()->Unit
 ){
  val c=LocalHunter.current
  val tint by animateColorAsState(
@@ -101,7 +103,14 @@ private fun MonarchNavItem(
      }
      .clickable(interactionSource=interaction,indication=LocalIndication.current,
        role=Role.Tab,onClick=onSelect)
- Column(item.fillMaxWidth().fillMaxHeight().padding(vertical=5.dp),
+ if(horizontalLabel){
+     Row(item.fillMaxSize().padding(horizontal=10.dp),
+         verticalAlignment=Alignment.CenterVertically,
+         horizontalArrangement=Arrangement.spacedBy(8.dp)){
+         FitnessIcon(destination.id,Modifier.size(22.dp),tint)
+         HText(destination.title,size=13,bold=selected,color=tint,maxLines=1)
+     }
+ }else Column(item.fillMaxWidth().fillMaxHeight().padding(vertical=5.dp),
      horizontalAlignment=Alignment.CenterHorizontally,
      verticalArrangement=Arrangement.spacedBy(4.dp,Alignment.CenterVertically)){
      FitnessIcon(destination.id,Modifier.size(23.dp),tint)
@@ -123,6 +132,37 @@ fun MonarchBottomNavigation(ui:NativeUi){
             Box(Modifier.weight(1f).height(57.dp)){
                 MonarchNavItem(destination,
                     selected=MonarchNavigation.activeTab(ui.tab)==destination.id,
+                    onSelect={if(ui.tab!=destination.id)ui.go(destination.id)})
+            }
+        }
+    }
+}
+
+/**
+ * Fixed start rail for both horizontal phones and tablets.
+ * A short viewport can scroll the rail without scrolling the active destination.
+ */
+@Composable
+internal fun MonarchSideNavigation(ui:NativeUi,wide:Boolean){
+    val c=LocalHunter.current
+    Column(Modifier.width(if(wide)128.dp else 74.dp).fillMaxHeight()
+        .background(c.panel).border(.8.dp,c.line.copy(alpha=.68f))
+        .testTag("hunter-side-navigation").verticalScroll(rememberScrollState())
+        .padding(horizontal=5.dp,vertical=6.dp),
+        verticalArrangement=Arrangement.spacedBy(4.dp),
+        horizontalAlignment=Alignment.CenterHorizontally){
+        Image(
+            painterResource(R.drawable.launcher_sello_ascenso),
+            contentDescription=null,
+            modifier=Modifier.padding(vertical=4.dp).size(if(wide)39.dp else 33.dp)
+                .clip(RoundedCornerShape(9.dp))
+        )
+        for(destination in MonarchNavigation.tabs){
+            Box(Modifier.fillMaxWidth().height(if(wide)53.dp else 50.dp)
+                .testTag("hunter-side-${destination.id}")){
+                MonarchNavItem(destination,
+                    selected=MonarchNavigation.activeTab(ui.tab)==destination.id,
+                    horizontalLabel=wide,
                     onSelect={if(ui.tab!=destination.id)ui.go(destination.id)})
             }
         }

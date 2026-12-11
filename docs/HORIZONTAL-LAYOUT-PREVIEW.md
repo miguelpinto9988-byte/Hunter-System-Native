@@ -1,0 +1,6 @@
+# Navegación y paneles de Hunter System en horizontal
+- La orientación se decide por la ventana. La barra izquierda usa exactamente las rutas actuales de Panel, Misiones, Rutinas y Ejercicios. Conserva la selección al girar. La barra inferior en vertical y los accesos del perfil quedan como estaban.
+- Un teléfono compacto usa iconos y sus etiquetas; una tablet con suficiente ancho usa botones de icono y texto en línea. La barra lateral puede desplazarse en ventanas muy bajas.
+- El Panel conserva todas sus tarjetas y su orden, incluido el historial de desafíos cuando corresponda. Misiones, las entradas de ambas bibliotecas y el catálogo distribuyen sus componentes existentes en dos columnas únicamente si caben. No cambian ejercicios, resultados, validaciones, filtros ni generadores.
+- El acompañante baja en horizontal y tiene espacio propio al lado derecho. En vertical conserva la posición existente. El modo de ahorro respeta la ocultación que ya tenía.
+- Pendiente de compilar y validar en Android cuando se apruebe el paso a main: giro en las cuatro pestañas, retorno y filtros activos, bibliotecas, selecciones de misión, demostraciones, lector de pantalla y ausencia de solapes en celular y tablet. No se ejecutaron compilaciones de la rama.

@@ -94,16 +94,25 @@ private fun routineMinutes(s:NativeStore,r:JSONObject,p:JSONObject)=
         Heading("Centro de rutinas",size=36)
         HText("Elige una secuencia de la biblioteca o genera una sesión adaptada a tu perfil, totalmente sin conexión.",
             size=16,color=LocalHunter.current.muted)
-        MonarchRoutineModeCard(
-            title="Biblioteca Hunter",subtitle="$normal rutinas originales · sin conexión",
-            tag="01  /  ENTRENAR SIN EQUIPO DE GIMNASIO",
-            count="$normal",color=routineGroupColors.getValue("upper")
-        ){ui.library="offline"}
-        MonarchRoutineModeCard(
-            title="Modo gimnasio",subtitle="$gym rutinas especializadas · equipamiento configurable",
-            tag="02  /  ENTRENAMIENTO CON MÁQUINAS Y PESAS",
-            count="$gym",color=routineGroupColors.getValue("core")
-        ){ui.library="gym"}
+        val hunterLibrary: @Composable () -> Unit = {
+            MonarchRoutineModeCard(
+                title="Biblioteca Hunter",subtitle="$normal rutinas originales · sin conexión",
+                tag="01  /  ENTRENAR SIN EQUIPO DE GIMNASIO",
+                count="$normal",color=routineGroupColors.getValue("upper")
+            ){ui.library="offline"}
+        }
+        val gymLibrary: @Composable () -> Unit = {
+            MonarchRoutineModeCard(
+                title="Modo gimnasio",subtitle="$gym rutinas especializadas · equipamiento configurable",
+                tag="02  /  ENTRENAMIENTO CON MÁQUINAS Y PESAS",
+                count="$gym",color=routineGroupColors.getValue("core")
+            ){ui.library="gym"}
+        }
+        if(LocalHunterLandscape.current) HunterLandscapePair(hunterLibrary,gymLibrary)
+        else {
+            hunterLibrary()
+            gymLibrary()
+        }
         Heading("Entrenadores de referencia",size=27)
         for((idx,ch)in s.catalog.editorial.a("channels").objects().withIndex()){
             HPanel(onClick={ui.open("creator",obj("key" to ch.s("key")))},padding=16) {
