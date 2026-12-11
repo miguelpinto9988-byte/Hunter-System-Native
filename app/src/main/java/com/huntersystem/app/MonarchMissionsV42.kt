@@ -369,8 +369,6 @@ private fun MonarchMissionsProgress(ui:NativeUi) {
         HText(summary.completed.toString()+" completadas · "+
             summary.skipped+" omitidas · "+summary.pending+" pendientes",
             size=15,color=c.muted)
-        HText("Tasa solo entre actividades completadas u omitidas. Descanso y pendientes no se penalizan.",
-            size=13,color=c.muted)
         HButton("REVISIÓN DE MI SEMANA  ↗",Modifier.fillMaxWidth()) {
             ui.open("review")
         }
@@ -382,12 +380,9 @@ private fun MonarchMissionsProgress(ui:NativeUi) {
 
 @Composable
 private fun MonarchMissionsActions(ui:NativeUi) {
-    val colors=LocalHunter.current
     HPanel(padding=16) {
         Eyebrow("04  ·  PLANIFICACIÓN")
         Heading("Preparación y avisos",size=23)
-        HText("Consulta al acompañante, configura recordatorios o modifica tus días desde Perfil.",
-            size=15,color=colors.muted)
         HButton("✦  CONSULTAR ACOMPAÑANTE",Modifier.fillMaxWidth()) {
             ui.open("coach")
         }
