@@ -241,8 +241,6 @@ fun MonarchMissionContent(ui:NativeUi,date:String) {
                 }
             }
             MonarchTechnicalSection(ui,date)
-            HText("Las casillas confirman actividades realizadas; no añaden series, repeticiones ni cargas. Para registrar cantidades utiliza «Registro detallado».",
-                size=13,color=c.muted)
             if(canStart) {
                 HButton("▶  INICIAR SESIÓN GUIADA",Modifier.fillMaxWidth(),primary=true) {
                     ui.open("session",obj("date" to date))
