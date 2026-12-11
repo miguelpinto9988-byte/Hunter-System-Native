@@ -1,7 +1,5 @@
 name: Monarca - Arranque adaptable
 on:
-  push:
-    branches: [feature/pantalla-carga-jinwoo]
   workflow_dispatch:
 permissions:
   contents: read
