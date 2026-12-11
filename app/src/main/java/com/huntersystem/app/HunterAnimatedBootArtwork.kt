@@ -126,6 +126,7 @@ fun HunterAnimatedBootArtwork(
         val emblemSize = minOf(maxWidth * .106f, maxHeight * .064f, 66.dp)
         val bottom = maxHeight * if (wide) .071f else .110f
         val gap = minOf(maxHeight * .011f, 16.dp)
+        val indicatorGap = minOf(maxHeight * .032f, 30.dp)
         Column(
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottom)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
@@ -147,7 +148,7 @@ fun HunterAnimatedBootArtwork(
                 colorFilter = ColorFilter.tint(Color(0xFFF1F7FC))
             )
             if (showIndicator) {
-                Spacer(Modifier.height(minOf(maxHeight * .032f, 30.dp)))
+                Spacer(Modifier.height(indicatorGap))
                 Canvas(
                     Modifier.width(wordmarkWidth * .80f).height(5.dp)
                         .testTag("hunter-boot-indeterminate")
