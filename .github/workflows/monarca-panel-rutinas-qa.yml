@@ -1,0 +1,80 @@
+name: Monarca - Panel Misiones y Rutinas
+on:
+  push:
+    branches: [feature/ajustes-panel-principal]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Preparar SDK Android
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Configurar el mirror de dependencias para Robolectric
+        run: |
+          cat > "$RUNNER_TEMP/coordinator-robolectric.init.gradle" <<'INIT'
+          allprojects {
+            tasks.withType(Test).configureEach {
+              systemProperty "robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2"
+            }
+          }
+          INIT
+      - name: Compilar y ejecutar todas las regresiones
+        run: >
+          bash gradlew --no-daemon --max-workers=2 -I "$RUNNER_TEMP/coordinator-robolectric.init.gradle" :app:testDebugUnitTest
+
+  routine-header-on-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compilar APK interna e instrumentación
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+          sudo chmod a+rw /dev/kvm
+          bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Comprobar ambos encabezados y pestañas en Android sin conexión
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            adb shell wm size 480x960
+            adb shell wm density 160
+            adb install app/build/outputs/apk/debug/app-debug.apk
+            adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell cmd connectivity airplane-mode enable
+            test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
+            adb shell am instrument -w -e class 'com.huntersystem.app.RoutineLibraryTabsOnDeviceTest' com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/routine-header-device.txt"
+            cat "$RUNNER_TEMP/routine-header-device.txt"
+            grep -F 'OK (1 test)' "$RUNNER_TEMP/routine-header-device.txt"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: routine-header-device-log
+          path: ${{ runner.temp }}/routine-header-device.txt
+          if-no-files-found: ignore
