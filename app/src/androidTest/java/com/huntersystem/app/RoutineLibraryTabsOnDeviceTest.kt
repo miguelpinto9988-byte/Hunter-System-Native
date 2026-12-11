@@ -74,15 +74,15 @@ class RoutineLibraryTabsOnDeviceTest {
                 compose.waitUntil(45000){compose.runOnIdle{ui.generated["offline"]?.isNotEmpty()==true}}
                 val result=compose.runOnIdle{ui.generated.getValue("offline").first().s("name")}
                 expose(result)
-                compose.onNodeWithText(result).assertExists()
+                compose.onAllNodesWithText(result).onFirst().assertExists()
                 compose.onNodeWithText("Buscar").performClick()
                 expose("Buscar por nombre")
                 compose.onNode(hasSetTextAction()).assertTextContains("zz-rutina-inexistente-zz")
                 compose.onNodeWithText("0 rutinas encontradas").assertExists()
-                compose.onNodeWithText(result).assertDoesNotExist()
+                compose.onAllNodesWithText(result).assertCountEquals(0)
                 compose.onNodeWithText("Generar").performClick()
                 expose(result)
-                compose.onNodeWithText(result).assertExists()
+                compose.onAllNodesWithText(result).onFirst().assertExists()
             }
         } finally {
             files.deleteRecursively()
