@@ -191,17 +191,11 @@ fun MonarchMissionContent(ui:NativeUi,date:String) {
                 HText(summary.label,size=16,color=c.accent,bold=true)
             }
             summary.percent?.let { HProgress(it / 100f) }
-            HText("${summary.planned} planificados · ${summary.completed} completados · " +
-                "${summary.skipped} omitidos · ${summary.pending} pendientes",
-                size=14,color=c.muted)
             if(tasks.isNotEmpty())HText("${tasks.size} tareas personales",size=14,color=c.muted)
             if(date>today())HNotice("Vista previa. No se permite confirmar ni registrar actividades futuras.")
             if(date<today())HNotice("Historial de solo lectura. Los días anteriores no pueden modificarse.")
             if(log?.b("complete")==true)HNotice("✓ Misión completada y guardada.")
             if(log?.b("pain")==true)HNotice("Sesión detenida por molestias. Consulta tu perfil antes de entrenar.")
-            val extras=items.count{it.b("cardioExtra")}
-            if(items.isNotEmpty())HText("${items.size-extras} ejercicios principales"+
-                if(extras>0)" · $extras de cardio extra" else "",size=14,color=c.muted)
             val estimateLearned=day.i("learnedEstimatedSeconds")
             val estimated=maxOf(day.i("coordinatedSeconds"),estimateLearned)
             if(estimated>0)HText("≈ "+((estimated+59)/60)+" min con descansos"+if(estimateLearned>0)" · según tu ritmo" else "",size=14,color=c.muted)
