@@ -59,7 +59,7 @@ import kotlin.math.*
  "exercise"->ExerciseDetail(ui,overlay.data.s("id"),overlay.data.b("originalCatalog"))
  "monarch-boss"->MonarchBossScreen(ui,overlay.data)
  "monarch-boss-exercise"->MonarchBossExercise(ui,overlay.data)
- "mission"->{val date=overlay.data.s("date",today());Eyebrow(date);MissionContent(ui,date)}
+ "mission"->MissionContent(ui,overlay.data.s("date",today()))
  "mission-calendar"->{Eyebrow("CALENDARIO DE MISIONES");Heading("Selecciona una fecha",size=28);MonarchMissionsCalendar(ui)}
  "progress-survey"->ProgressSurveyScreen(ui,overlay.data)
  "record"->SessionRecord(ui,overlay.data.s("date",today()))
