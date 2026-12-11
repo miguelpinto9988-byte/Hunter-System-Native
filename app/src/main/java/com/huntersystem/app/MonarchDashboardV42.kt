@@ -80,10 +80,7 @@ fun MonarchDashboardHero(ui: NativeUi, stats: JSONObject) {
 fun MonarchDashboardWelcome(ui: NativeUi) {
     val first = ui.store.profile?.s("name", "Cazador")
         ?.trim()?.substringBefore(" ")?.take(24).orEmpty().ifBlank { "Cazador" }
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Eyebrow("PANEL · DISPONIBLE SIN CONEXIÓN")
-        Heading("Bienvenido, $first", size = 24)
-    }
+    Heading("Bienvenido, $first", size = 24)
 }
 
 @Composable
