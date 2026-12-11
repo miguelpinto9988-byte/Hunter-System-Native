@@ -1,0 +1,57 @@
+name: Monarca - Arranque adaptable
+on:
+  push:
+    branches: [feature/pantalla-carga-jinwoo]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  startup-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar Android y compilar las pruebas
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests 'com.huntersystem.app.HunterBootArtworkTest' :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Verificar inicio sin conexión y dimensiones del diseño
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -eu
+            adb shell wm size 1100x1400
+            adb shell wm density 160
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell cmd connectivity airplane-mode enable
+            test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
+            adb logcat -c
+            adb shell am start -W -n com.huntersystem.app/.MainActivity
+            for i in $(seq 1 32); do if adb logcat -d -s HunterStartup:I | grep -Fq 'Controller attached'; then break; fi; sleep 1; done
+            adb logcat -d -s HunterStartup:I | grep -F 'Controller attached'
+            adb shell am force-stop com.huntersystem.app
+            adb shell am instrument -w -e class 'com.huntersystem.app.StartupArtworkOnDeviceTest' com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/startup-device.txt"
+            cat "$RUNNER_TEMP/startup-device.txt"
+            grep -F 'OK (3 tests)' "$RUNNER_TEMP/startup-device.txt"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: startup-device-log
+          path: ${{ runner.temp }}/startup-device.txt
+          if-no-files-found: ignore

@@ -42,7 +42,7 @@ object MonarchNavigation {
 /**
  * Pantalla de carga 100% nativa. Sustituye la composición de arranque Monarca V42
  * por la ilustración animada aprobada; conserva la vía de recuperación al fallar.
- * La barra que aparece dentro del arte es decorativa, no un porcentaje falso.
+ * La barra es indeterminada y no representa un porcentaje.
  */
 @Composable
 fun MonarchBootScreen(error:String?,animate:Boolean=true,retry:()->Unit){
@@ -53,7 +53,8 @@ fun MonarchBootScreen(error:String?,animate:Boolean=true,retry:()->Unit){
                     if(error == null) "Preparando datos locales" else "Error al iniciar"
                 if(error == null) progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
             },
-            animate=animate
+            animate=animate,
+            showIndicator=error==null
         )
         if(error != null) {
             Column(
