@@ -30,6 +30,10 @@ class ProfileOnDeviceTest {
                 "Missing Compose control: $label"
             }
             fun capture(name: String) {
+                // Accessibility changes can precede the compositor frame after a theme or step change.
+                device.waitForIdle()
+                SystemClock.sleep(550)
+                device.waitForIdle()
                 val image = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
                 try {
                     var bright = 0
