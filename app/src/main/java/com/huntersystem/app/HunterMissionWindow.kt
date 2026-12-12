@@ -1,18 +1,21 @@
 package com.huntersystem.app
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.StrokeCap
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collect
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.lerp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
@@ -29,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -122,38 +124,65 @@ internal fun hunterMissionDoseLabel(targets: List<Int>, timed: Boolean, perSide:
     return grouped.joinToString(" + "){(target,count)->"$count × $target"}+unit+side
 }
 
-/** Brighten the entire control together while pressed, without affecting other primary buttons. */
+
+/** A short, local electrical burst at the actual press position, not a perimeter animation. */
 @Composable
 internal fun HunterMissionStartButton(onClick: () -> Unit) {
     val c = LocalHunter.current
     val reduced = LocalMonarchMotion.current.reduced || !android.animation.ValueAnimator.areAnimatorsEnabled()
     val shape = RoundedCornerShape(HunterDesignSystem.Dimensions.cornerButton)
     val interactions = remember { MutableInteractionSource() }
-    val pressed by interactions.collectIsPressedAsState()
+    val energy = remember { Animatable(0f) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
     var activating by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val lit = pressed || activating
-    val fill by animateColorAsState(
-        if (lit) lerp(c.accent, Color.White, if (c.isLight) .16f else .25f) else c.accent,
-        if (reduced) snap() else tween(if (lit) 60 else 135), label = "guided-start-fill"
-    )
-    val edge by animateColorAsState(
-        if (lit) lerp(c.accent, Color.White, if (c.isLight) .94f else .78f) else lerp(c.accent, Color.Black, if (c.isLight) .24f else .39f),
-        if (reduced) snap() else tween(if (lit) 60 else 135), label = "guided-start-edge"
-    )
-    val sheen by animateColorAsState(
-        Color.White.copy(alpha = if (lit) { if (c.isLight) .24f else .15f } else 0f),
-        if (reduced) snap() else tween(if (lit) 60 else 135), label = "guided-start-white-sheen"
-    )
+    if (!reduced) {
+        LaunchedEffect(interactions) {
+            var sparkJob: Job? = null
+            interactions.interactions.collect { event ->
+                if (event is PressInteraction.Press) {
+                    sparkJob?.cancel()
+                    origin = event.pressPosition
+                    sparkJob = launch {
+                        energy.snapTo(0f)
+                        energy.animateTo(1f, tween(210))
+                    }
+                }
+            }
+        }
+    }
     Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = HunterDesignSystem.Dimensions.touchTarget)
-        .clip(shape).background(fill)
-        .background(Brush.verticalGradient(0f to sheen, .7f to Color.Transparent))
-        .border(2.dp, edge, shape)
-        .clickable(interactionSource = interactions, indication = LocalIndication.current, role = Role.Button) {
+        .background(c.accent, shape)
+        .drawWithContent {
+            drawContent()
+            if (reduced) return@drawWithContent
+            val elapsed = energy.value
+            if (elapsed <= 0f || elapsed >= 1f || !origin.x.isFinite() || !origin.y.isFinite()) return@drawWithContent
+            val fade = ((1f - elapsed) * 1.8f).coerceIn(0f, 1f)
+            val reach = .38f + .62f * elapsed
+            val ink = if (c.isLight) Color(0xFFE8FBFF) else Color(0xFF103278)
+            for (ray in 0 until 7) {
+                val angle = .22f + ray * .8976f
+                val dx = cos(angle)
+                val dy = sin(angle)
+                val length = (14 + (ray * 11) % 20).dp.toPx() * reach
+                val arc = Path().apply {
+                    moveTo(origin.x, origin.y)
+                    for (k in 1..5) {
+                        val distance = length * k / 5
+                        val kink = if (k == 5) 0f else (if ((k + ray) % 2 == 0) 1 else -1) * 2.4.dp.toPx() * reach
+                        lineTo(origin.x + dx * distance - dy * kink, origin.y + dy * distance + dx * kink)
+                    }
+                }
+                drawPath(arc, ink.copy(alpha = fade * .95f),
+                    style = Stroke(width = 1.45.dp.toPx(), cap = StrokeCap.Round))
+            }
+        }
+        .clickable(interactionSource = interactions, indication = null, role = Role.Button) {
             if (!activating) {
                 activating = true
                 if (reduced) onClick() else scope.launch {
-                    delay(105)
+                    delay(135)
                     onClick()
                 }
             }
