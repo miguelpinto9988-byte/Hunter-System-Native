@@ -52,7 +52,8 @@ check("fun MonarchEvolutionScreen(" not in progress and
       "La ventana de evolución retirada sigue siendo accesible")
 rank_xp = (app / "RankXp.kt").read_text(encoding="utf-8")
 check('"xp" to xp' in store and '"rank" to RankXp.rank(xp)' in store
-      and 'RankXp.reward(hunterXp(),difficulty,primary)' in store
+      and ('RankXp.reward(hunterXp(),difficulty,primary)' in store
+           or re.search(r'val\s+(\w+)\s*=\s*hunterXp\(\)\s*\n[^\n]*RankXp\.reward\(\1,\s*difficulty,\s*primary\)', store))
       and 'intArrayOf(0, 1_000, 3_000, 6_000, 10_000, 16_000)' in rank_xp
       and 'fun migrationBaseline(legacyXp: Int)' in rank_xp,
       "La progresión XP unificada y la migración histórica deben conservarse")
