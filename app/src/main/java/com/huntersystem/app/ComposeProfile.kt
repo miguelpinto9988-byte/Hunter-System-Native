@@ -60,6 +60,8 @@ private val gearChoices = listOf("body" to "Peso corporal / sin equipo") + mater
 private val companions = listOf("knight" to "${profileArt}igris.webp", "insect" to "${profileArt}beru.webp",
     "bear" to "${profileArt}tank.webp", "tusk" to "ui33/companion-tusk.webp",
     "warrior" to "${profileArt}iron.webp", "scientist" to "ui33/companion-dokja.webp")
+private val companionDisplayNames = mapOf("knight" to "Igris", "insect" to "Beru", "bear" to "Tank",
+    "warrior" to "Iron", "tusk" to "Tusk", "scientist" to "Dokja")
 private val scenes = listOf("templo-del-ocaso" to "Ruinas arcanas", "biblioteca-lunar" to "Niebla violeta",
     "trono-volcanico" to "Obsidiana", "reino-de-las-nubes" to "Aurora dorada", "jardin-sagrado" to "Bosque ancestral")
 private val gender = listOf("male" to "Masculino", "female" to "Femenino", "unspecified" to "No especificado")
@@ -189,14 +191,14 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
                 HorizontalDivider(color = palette.line)
                 Row(Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (step in 1..3 || step == 0 && editing)
-                        FrameAction("ATRÁS", Modifier.weight(.8f), false, onClick = ::back)
+                        FrameAction("ATRÁS", Modifier.weight(.29f), false, onClick = ::back)
                     val label = when {
                         step < 3 -> "SIGUIENTE"
                         step == 4 -> "ENTRAR AL SISTEMA"
                         editing -> "GUARDAR CAMBIOS"
                         else -> "ACTIVAR PERFIL"
                     }
-                    FrameAction(label, Modifier.weight(1.2f), true, step != 3 || confirmed) {
+                    FrameAction(label, Modifier.weight(.71f), true, step != 3 || confirmed) {
                         when (step) {
                             0 -> {
                                 issue = profileIdentityIssue(fields).orEmpty()
@@ -285,11 +287,17 @@ private fun FrameAction(label: String, modifier: Modifier, primary: Boolean, ena
     Box(modifier.heightIn(min=48.dp).clip(shape).background(fill).border(1.dp,p.line,shape)
         .clickable(enabled=enabled,role=Role.Button,onClick=onClick).padding(7.dp),
         contentAlignment=Alignment.Center) {
-        Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically) {
-            val tint=if(!enabled)p.muted else if(primary)p.onAccent else p.ink
-            if(!primary) HunterApprovedIcon(HunterApprovedGlyph.BACK,Modifier.size(15.dp),tint)
-            Text(label,color=tint,fontFamily=FitnessSans,fontWeight=FontWeight.SemiBold,textAlign=TextAlign.Center,fontSize=12.sp)
-            if(primary) HunterApprovedIcon(if(label.startsWith("SIGUIENTE")) HunterApprovedGlyph.PLAY else HunterApprovedGlyph.RECORD,Modifier.size(15.dp),tint)
+        val tint=if(!enabled)p.muted else if(primary)p.onAccent else p.ink
+        if (primary) {
+            Text(label, Modifier.fillMaxWidth().padding(horizontal=22.dp), color=tint, fontFamily=FitnessSans,
+                fontWeight=FontWeight.Bold, textAlign=TextAlign.Center,fontSize=13.sp)
+            HunterApprovedIcon(if(label == "SIGUIENTE") HunterApprovedGlyph.PLAY else HunterApprovedGlyph.RECORD,
+                Modifier.align(Alignment.CenterEnd).padding(end=7.dp).size(15.dp),tint)
+        } else {
+            Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically) {
+                HunterApprovedIcon(HunterApprovedGlyph.BACK,Modifier.size(15.dp),tint)
+                Text(label,color=tint,fontFamily=FitnessSans,fontWeight=FontWeight.SemiBold,fontSize=12.sp)
+            }
         }
     }
 }
@@ -305,6 +313,31 @@ private fun ProfileModule(title: String, icon: String, content: @Composable Colu
             Text(title,color=p.ink,fontFamily=FitnessSans,fontWeight=FontWeight.Bold,fontSize=15.sp)
         }
         content()
+    }
+}
+
+@Composable
+private fun ProfileColumns(minCell: Int = 120, cells: List<@Composable () -> Unit>) {
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= (minCell * cells.size * fontScale + 6 * (cells.size - 1)).dp) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                cells.forEach { cell -> Box(Modifier.weight(1f)) { cell() } }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                cells.forEach { cell -> cell() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileCompactPicker(title: String, options: List<Pair<String, String>>, value: String,
+    icon: String, select: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        ProfileNote(title)
+        ProfilePicker(title,options,value,icon,Modifier.fillMaxWidth(),compact=true,select=select)
     }
 }
 
@@ -445,23 +478,25 @@ private fun ProfileIdentity(fields: JSONObject, photo: String, set: (String, Str
     ProfileIdentityField("Edad en años", "Ingresa tu edad", "calendar", fields.s("age"), KeyboardType.Number, true) {
         set("age", it.filter(Char::isDigit))
     }
-    ProfileIdentityField("Estatura (cm) · Opcional", "Ej. 175", "ruler", fields.s("height"), KeyboardType.Decimal) {
-        set("height", it)
-    }
-    ProfileIdentityField("Peso (kg) · Opcional", "Ej. 70", "weight", fields.s("weight"), KeyboardType.Decimal) {
-        set("weight", it)
-    }
+    ProfileColumns(cells = listOf({
+        ProfileIdentityField("Estatura (cm) · Opcional", "Ej. 175", "ruler", fields.s("height"), KeyboardType.Decimal) { set("height", it) }
+    }, {
+        ProfileIdentityField("Peso (kg) · Opcional", "Ej. 70", "weight", fields.s("weight"), KeyboardType.Decimal) { set("weight", it) }
+    }))
+    ProfileNote("Género")
+    ProfileChoices(gender, fields.s("gender"), emptyList()) { set("gender", it) }
     }
     }, second = {
-    ProfileModule("Género", "person") {
-        ProfileChoices(gender, fields.s("gender"), listOf("shield", "heart", "person")) { set("gender", it) }
-    }
     ProfileModule("Fotografía del perfil", "camera") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             val avatar = Modifier.size(56.dp).clip(CircleShape).border(1.dp, LocalProfilePalette.current.line, CircleShape)
             if (photo.isBlank()) ProfileArt(profileArt + "avatar.webp", avatar)
             else Avatar(photo, fields.s("name"), avatar)
-            ProfileChoice("Elegir fotografía", Modifier.weight(1f), icon = "camera", onClick = pickPhoto)
+            Column(Modifier.weight(1f)) {
+                Text("Foto de perfil",color=LocalProfilePalette.current.ink,fontSize=13.sp,fontWeight=FontWeight.Bold)
+                ProfileNote("Opcional")
+            }
+            ProfileChoice("Elegir foto", onClick = pickPhoto)
         }
     }
     })
@@ -479,78 +514,48 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
     set: (String, String) -> Unit,
     equipment: (String, Boolean) -> Unit, cycleDay: (Int) -> Unit, health: () -> Unit) {
     HunterWindowSections(minimumWidth=610, spacing=8, first = {
-    ProfileModule("Nivel", "bars") {
-        ProfileChoices(levels, fields.s("difficulty"), listOf("shield", "bars", "crown")) { set("difficulty", it) }
+    var showEquipment by rememberSaveable { mutableStateOf(false) }
+    ProfileModule("Nivel y objetivo", "heart") {
+        ProfileChoices(levels, fields.s("difficulty"), emptyList()) { set("difficulty", it) }
+        ProfileColumns(cells = listOf({
+            ProfileCompactPicker("Objetivo principal", objectives.toList(), fields.s("objective"), "heart") { set("objective", it) }
+        }, {
+            ProfileInput("Objetivo personalizado", "Mi objetivo", fields.s("finalGoal"), multiline = true) { set("finalGoal", it) }
+        }))
     }
-    ProfileModule("Objetivo principal", "heart") {
-        ProfilePicker("Objetivo principal", objectives.toList(), fields.s("objective"), "heart",
-            optionIcons = listOf("heart", "dumbbell", "pulse", "move", "calendar"), compact = true) { set("objective", it) }
-    }
-    ProfileModule("Objetivo personalizado", "pen") {
-        ProfileInput("Objetivo personalizado", "Describe tu objetivo con tus propias palabras",
-            fields.s("finalGoal"), multiline = true) { set("finalGoal", it) }
-    }
-    ProfileModule("Modalidad del sistema", "flag") {
-        ProfileChoices(modes, fields.s("trainingMode"), listOf("flag", "calendar")) { set("trainingMode", it) }
-        if (fields.s("trainingMode") == "routines") {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                ProfilePicker("Descanso", rests, fields.s("restSeconds"), "clock", Modifier.weight(1f)) { set("restSeconds", it) }
-                ProfilePicker("Organización", formats, fields.s("blockMode22"), "cycle", Modifier.weight(1f)) { set("blockMode22", it) }
+    ProfileModule("Modalidad y equipo", "dumbbell") {
+        ProfileChoices(modes, fields.s("trainingMode"), emptyList()) { set("trainingMode", it) }
+        val equipmentCell: @Composable () -> Unit = {
+            ProfileChoice(if (showEquipment) "Cerrar equipo" else "Ver equipo", Modifier.fillMaxWidth(), selected = showEquipment) {
+                showEquipment = !showEquipment
             }
-            ProfilePicker("Tiempo disponible", times, fields.s("minutes"), "clock") { set("minutes", it) }
-            ProfilePicker("Cantidad de ejercicios", routineCounts, fields.s("routineExerciseCount"), "flag") { set("routineExerciseCount", it) }
+        }
+        if (fields.s("trainingMode") == "routines") {
+            ProfileColumns(cells = listOf({
+                ProfileCompactPicker("Tiempo disponible", times, fields.s("minutes"), "clock") { set("minutes", it) }
+            }, {
+                ProfileCompactPicker("Cantidad de ejercicios", routineCounts, fields.s("routineExerciseCount"), "flag") { set("routineExerciseCount", it) }
+            }))
+            ProfileColumns(minCell = 84, cells = listOf({
+                ProfileCompactPicker("Descanso", rests, fields.s("restSeconds"), "clock") { set("restSeconds", it) }
+            }, {
+                ProfileCompactPicker("Organización", formats, fields.s("blockMode22"), "cycle") { set("blockMode22", it) }
+            }, {
+                ProfileNote("Equipo")
+                equipmentCell()
+            }))
             ProfileNote("No cuenta el cardio ni la movilidad automáticos. El tiempo y las restricciones pueden reducir la cantidad.")
         } else {
-            ProfilePicker("Cantidad de misiones", missions, fields.s("dailyMissions"), "flag") { set("dailyMissions", it) }
+            ProfileColumns(cells = listOf({
+                ProfileCompactPicker("Cantidad de misiones", missions, fields.s("dailyMissions"), "flag") { set("dailyMissions", it) }
+            }, {
+                ProfileNote("Equipo")
+                equipmentCell()
+            }))
             ProfileNote("Las misiones pueden incluir actividades ligeras, aprendizaje y descansos.")
         }
     }
-    }, second = {
-    ProfileModule("Planificación semanal", "calendar") {
-        val p=LocalProfilePalette.current
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(2.dp)) {
-            week.forEachIndexed { index,group ->
-                val color=categoryColors[group]
-                Box(Modifier.weight(1f).heightIn(min=48.dp).clickable(role=Role.Button){cycleDay(index)}
-                    .semantics { contentDescription="${dayNames[index]}: ${categories[group]}" },
-                    contentAlignment=Alignment.Center) {
-                    BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
-                        Box(Modifier.size(maxWidth.coerceAtMost(40.dp)).clip(CircleShape)
-                            .background(color.copy(alpha=.17f)).border(1.dp,color,CircleShape),contentAlignment=Alignment.Center) {
-                            Text("LMXJVSD"[index].toString(),color=p.ink,fontWeight=FontWeight.Bold,fontSize=12.sp)
-                        }
-                    }
-                }
-            }
-        }
-        selectableWeekCategories.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                pair.forEach { n ->
-                    Row(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Box(Modifier.size(7.dp).background(categoryColors[n],CircleShape))
-                        ProfileNote(categories[n])
-                    }
-                }
-            }
-        }
-    }
-    ProfileModule("Indicaciones y restricciones","shield") {
-        val p=LocalProfilePalette.current
-        val active=fields.s("optionalFiltersEnabled","true")=="true"
-        var expanded by rememberSaveable { mutableStateOf(false) }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
-            Text("Filtros opcionales",Modifier.weight(1f),color=p.ink,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
-            Text(if(active)"ACTIVOS" else "PAUSADOS",color=if(active)p.highlight else p.muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
-            Switch(checked=active,onCheckedChange={set("optionalFiltersEnabled",it.toString())},
-                modifier=Modifier.semantics { contentDescription="Filtros opcionales" })
-        }
-        ProfileChoice(if(expanded)"Ocultar" else "Ver o editar",Modifier.fillMaxWidth(),icon="frame"){expanded=!expanded}
-        if(expanded){
-            ProfileCheck("Evitar saltos e impactos",fields.s("optionalNoImpact")=="true",null){set("optionalNoImpact",it.toString())}
-            ProfileCheck("Evitar carga externa",fields.s("optionalNoLoad")=="true",null){set("optionalNoLoad",it.toString())}
-            ProfileChoice("Indicaciones de salud",Modifier.fillMaxWidth(),icon="shield",onClick=health)
-        }
-    }
+    if (showEquipment) {
     ProfileModule("Equipamiento disponible", "dumbbell") {
         gearChoices.forEachIndexed { index, (id, label) ->
             ProfileCheck(label, gear.b(id), listOf("move", "mat", "wall", "chair", "dumbbell", "gym")[index]) { equipment(id, it) }
@@ -576,6 +581,61 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
         Modifier.fillMaxWidth(), icon = "shield") { showCapabilities = !showCapabilities }
     if (showCapabilities) capabilityOptions.forEach { (id, label) ->
         ProfileCheck(label, gear.b("cap_$id"), null) { equipment("cap_$id", it) }
+    }
+    }
+    }, second = {
+    ProfileModule("Planificación semanal", "calendar") {
+        val p=LocalProfilePalette.current
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+            week.forEachIndexed { index,group ->
+                val color=categoryColors[group]
+                Box(Modifier.weight(1f).heightIn(min=48.dp).clickable(role=Role.Button){cycleDay(index)}
+                    .semantics { contentDescription="${dayNames[index]}: ${categories[group]}" },
+                    contentAlignment=Alignment.Center) {
+                    BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+                        Box(Modifier.size(maxWidth.coerceAtMost(40.dp)).clip(CircleShape)
+                            .background(color.copy(alpha=.17f)).border(1.dp,color,CircleShape),contentAlignment=Alignment.Center) {
+                            Text("LMXJVSD"[index].toString(),color=p.ink,fontWeight=FontWeight.Bold,fontSize=12.sp)
+                        }
+                    }
+                }
+            }
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val names = mapOf(0 to "Superior", 1 to "Central", 2 to "Inferior", 5 to "Descanso")
+            val columns = if (maxWidth >= (250 * scale).dp) 4 else 2
+            Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                selectableWeekCategories.chunked(columns).forEach { group ->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                        group.forEach { n ->
+                            Row(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(3.dp),
+                                verticalAlignment=Alignment.CenterVertically) {
+                                Box(Modifier.size(6.dp).background(categoryColors[n],CircleShape))
+                                ProfileNote(names.getValue(n))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    ProfileModule("Indicaciones y restricciones","shield") {
+        val p=LocalProfilePalette.current
+        val active=fields.s("optionalFiltersEnabled","true")=="true"
+        var expanded by rememberSaveable { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text("Filtros opcionales",Modifier.weight(1f),color=p.ink,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+            Text(if(active)"ACTIVOS" else "PAUSADOS",color=if(active)p.highlight else p.muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
+            Switch(checked=active,onCheckedChange={set("optionalFiltersEnabled",it.toString())},
+                modifier=Modifier.semantics { contentDescription="Filtros opcionales" })
+        }
+        ProfileChoice(if(expanded)"Ocultar" else "Ver o editar",Modifier.fillMaxWidth(),icon="frame"){expanded=!expanded}
+        if(expanded){
+            ProfileCheck("Evitar saltos e impactos",fields.s("optionalNoImpact")=="true",null){set("optionalNoImpact",it.toString())}
+            ProfileCheck("Evitar carga externa",fields.s("optionalNoLoad")=="true",null){set("optionalNoLoad",it.toString())}
+            ProfileChoice("Indicaciones de salud",Modifier.fillMaxWidth(),icon="shield",onClick=health)
+        }
     }
     })
 
@@ -645,24 +705,31 @@ private fun ProfileAppearance(fields: JSONObject, rank: String,
             companions.forEachIndexed { index, (id, image) ->
                 val selected = fields.s("companionCharacter") == id
                 val shape = RoundedCornerShape(7.dp)
-                ProfileArt(image, Modifier.size(60.dp).clip(shape).background(p.bottom)
+                Column(Modifier.width(70.dp).clip(shape).background(if(selected)p.highlight.copy(alpha=.13f) else p.bottom)
                     .border(if (selected) 2.dp else 1.dp, if (selected) p.highlight else p.line, shape)
                     .selectable(selected, role = Role.Button) { set("companionCharacter", id) }
-                    .semantics { contentDescription = "Acompañante ${index + 1}" })
+                    .semantics { contentDescription = "Acompañante ${index + 1}" }.padding(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    ProfileArt(image, Modifier.size(52.dp))
+                    Text(companionDisplayNames.getValue(id),color=p.ink,fontSize=11.sp,fontWeight=FontWeight.SemiBold)
+                }
             }
         }
     }
     ProfileModule("Apariencia", "frame") {
-        ProfilePicker("Tema del sistema", themes, fields.s("theme"), "moon", Modifier.fillMaxWidth()) { set("theme", it) }
+        ProfileChoices(listOf("light" to "Claro", "dark" to "Oscuro"), fields.s("theme"), emptyList()) { set("theme", it) }
         HunterLightAccentPicker(fields.s("theme"),fields.s("lightAccent")){
             set("lightAccent",it)
         }
-        CardAppearancePicker("Personaje de la tarjeta", profileHunterFigures, fields.s("collection"), "person", figureArt) {
-            set("collection", it)
-        }
-        CardAppearancePicker("Fondo de tarjeta", scenes, fields.s("scene"), "landscape", sceneArt) {
-            set("scene", it)
-        }
+        ProfileColumns(cells = listOf({
+            CardAppearancePicker("Personaje de la tarjeta", profileHunterFigures, fields.s("collection"), "person", figureArt) {
+                set("collection", it)
+            }
+        }, {
+            CardAppearancePicker("Fondo de tarjeta", scenes, fields.s("scene"), "landscape", sceneArt) {
+                set("scene", it)
+            }
+        }))
     }
     }, second = {
     ProfileModule("Vista previa del cazador", "frame") {
@@ -697,10 +764,12 @@ private fun ProfileReview(fields: JSONObject, gear: JSONObject, week: List<Int>,
         if (gear.b("db") && fields.s("dumbbellWeights").isNotBlank()) add(fields.s("dumbbellWeights") + " kg")
         if (gear.b("gym")) gymOptions.filter { gear.b("gym_" + it.first) }.forEach { add(it.second) }
     }
-    ProfileTitle("VERIFICACIÓN DEL REGISTRO", 14, Modifier.fillMaxWidth())
     ProfileSummary("Identidad del cazador", "person", listOf(
         fields.s("name"), detail("age", "años"), "Estatura · ${detail("height", "cm")}",
-        "Peso · ${detail("weight", "kg")}", label("gender", gender)))
+        "Peso · ${detail("weight", "kg")}", label("gender", gender)),
+        summary = listOf(fields.s("name").ifBlank { "Cazador" },
+            listOf("age" to "años", "height" to "cm", "weight" to "kg").filter { fields.s(it.first).isNotBlank() }
+                .joinToString(" · ") { detail(it.first, it.second) }))
     ProfileSummary("Entrenamiento", "dumbbell", buildList {
         add("Nivel · ${label("difficulty", levels)}")
         add(label("objective", objectives.toList()))
@@ -714,16 +783,22 @@ private fun ProfileReview(fields: JSONObject, gear: JSONObject, week: List<Int>,
         add("Descanso configurado · ${label("restSeconds", rests)}")
         week.forEachIndexed { index, group -> add("${dayNames[index]} · ${categories[group]}") }
         add(equipment.joinToString().ifBlank { "Sin equipo declarado" })
-    })
+    }, summary = listOf(
+        "${label("objective", objectives.toList())} · ${label("difficulty", levels)}",
+        if (routine) "${label("trainingMode", modes)} · ${label("minutes", times)} · ${label("routineExerciseCount", routineCounts)}"
+        else "${label("trainingMode", modes)} · ${label("dailyMissions", missions)}",
+        "Plan semanal · ${week.count { it != 5 }} días de entrenamiento"))
     ProfileSummary("Personalización", "frame", listOf(label("theme", themes),
-        "Acompañante elegido", "Silueta elegida", label("scene", scenes)))
+        label("collection", profileHunterFigures), label("scene", scenes)), summary = listOf(
+        companionDisplayNames[fields.s("companionCharacter")] ?: "Acompañante sin indicar",
+        "${label("collection", profileHunterFigures)} · ${label("scene", scenes)}"))
     ProfileModule("", "check") {
         ProfileCheck("He revisado mi información y deseo activar mi perfil de cazador.", confirmed, null, confirm)
     }
 }
 
 @Composable
-private fun ProfileSummary(title: String, icon: String, lines: List<String>) {
+private fun ProfileSummary(title: String, icon: String, lines: List<String>, summary: List<String>) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val p = LocalProfilePalette.current
     val shape = RoundedCornerShape(7.dp)
@@ -733,9 +808,15 @@ private fun ProfileSummary(title: String, icon: String, lines: List<String>) {
             .semantics { stateDescription = if (expanded) "Expandido" else "Contraído" }
             .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ProfilePanelIcon(icon)
+            Text(title, Modifier.weight(1f), color = p.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Text(if (expanded) "▾" else "▸", color = p.highlight)
-            ProfileGlyph(icon)
-            Text(title, color = p.ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        }
+        Column(Modifier.padding(start=32.dp,end=10.dp,bottom=10.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+            summary.filter { it.isNotBlank() }.forEachIndexed { index, line ->
+                if (index == 0) Text(line,color=p.ink,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+                else ProfileNote(line)
+            }
         }
         if (expanded) Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
