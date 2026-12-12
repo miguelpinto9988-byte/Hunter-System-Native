@@ -1,7 +1,7 @@
 name: Capturas reales del perfil Hunter
 on:
   push:
-    branches: [main, feature/perfil-monarca-aprobado]
+    branches: [main, feature/perfil-monarca-aprobado, qa/capturas-perfil-43.12.131]
     paths:
       - 'app/**'
       - 'tools/test_profile_android.sh'
