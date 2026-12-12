@@ -2,10 +2,13 @@ package com.huntersystem.app
 
 import android.animation.ValueAnimator
 import android.graphics.PathMeasure
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Size
@@ -20,7 +23,6 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.isActive
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.pow
@@ -37,13 +39,13 @@ internal fun Modifier.hunterWindowComets(
 ): Modifier {
     if (LocalMonarchMotion.current.reduced || !ValueAnimator.areAnimatorsEnabled()) return this
     val widthDp = hunterCometWidthDp(LocalConfiguration.current.smallestScreenWidthDp)
-    val phase = produceState(0f) {
-        val start = withFrameNanos { it }
-        val period = hunterCometLoopMillis * 1_000_000L
-        while (isActive) {
-            withFrameNanos { now -> value = ((now - start) % period).toFloat() / period }
-        }
-    }
+    // Compose distinguishes continuous decoration from layout work so UI tests can idle.
+    val phase = rememberInfiniteTransition(label = "hunter-window-comets").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(hunterCometLoopMillis.toInt(), easing = LinearEasing)),
+        label = "hunter-comet-phase",
+    )
     return drawWithCache {
         val stroke = widthDp.dp.toPx()
         val inset = stroke / 2 + .45.dp.toPx()

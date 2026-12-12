@@ -255,14 +255,6 @@ jobs:
           python3 tools/monarca3d/check_apk.py "$APK" --minimum 1214 --retired-minimum 168
           python3 tools/monarca3d/check_no_up_next_art.py "$APK"
 
-      - name: Publicar APK instalable
-        uses: actions/upload-artifact@v4
-        with:
-          name: Hunter-System-V43-12-Monarca-Eclipse-APK
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
-          retention-days: 14
-
       # Robolectric resolves the emulated Android SDK at test runtime, outside the Gradle cache.
       - name: Recuperar SDK de pruebas de Robolectric
         uses: actions/cache@v4
@@ -274,3 +266,11 @@ jobs:
         env:
           MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
         run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest
+
+      - name: Publicar APK instalable
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hunter-System-V43-12-Monarca-Eclipse-APK
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
