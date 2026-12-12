@@ -304,25 +304,49 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }}
   val durationBand=TrainingSessionCoordinator.durationBand(profile.minutes)
   val fitted=TrainingSessionCoordinator.fitDaily(doseOptions,fallback,compact,::elapsed,budget)
-  val preferredFits=fits(doseOptions)
-  val alternatives=fallback.mapIndexed { index, row ->
-   val preferred=doseOptions.getOrNull(index)?.takeIf{it.s("id")==row.s("id")} ?: row
-   val e=catalog.byId.getValue(row.s("id"))
-   val adjustable=kind=="strength" && !stop && !limited && !groupFeedback.strain &&
-    row.s("unit",e.unit)=="reps" && !e.power && !e.impact &&
-    !e.raw.b("highSkill46") && !row.has("progressionFromLevel") && !row.has("coordinatedTrial") &&
-    !mission.equivalentFrom.containsKey(e.id)
-   val top=if(preferredFits)preferred else row
-   adjustableDoses(e,top,doseProfile,adjustable,raiseWithinCatalog=adjustable &&
-    priorConfirmedRepetitions(logs,date,e).isEmpty())
+  fun fitTimed(rows:List<JSONObject>, preferredRows:List<JSONObject>):List<JSONObject>? {
+   val preferredFits=fits(preferredRows)
+   val alternatives=rows.mapIndexed { index, row ->
+    val preferred=preferredRows.getOrNull(index)?.takeIf{it.s("id")==row.s("id")} ?: row
+    val e=catalog.byId.getValue(row.s("id"))
+    val adjustable=kind=="strength" && !stop && !limited && !groupFeedback.strain &&
+     row.s("unit",e.unit)=="reps" && !e.power && !e.impact &&
+     !e.raw.b("highSkill46") && !row.has("progressionFromLevel") && !row.has("coordinatedTrial") &&
+     !mission.equivalentFrom.containsKey(e.id)
+    val top=if(preferredFits)preferred else row
+    adjustableDoses(e,top,doseProfile,adjustable,raiseWithinCatalog=adjustable &&
+     priorConfirmedRepetitions(logs,date,e).isEmpty())
+   }
+   return TrainingSessionCoordinator.fitGenerated(alternatives,budget,::elapsed,durationBand.first) { row ->
+    val metadata=source.byId(row.s("id"))
+    val e=catalog.byId[row.s("id")]
+    if(metadata==null||e==null)0L else goalWork(row,e,metadata,profile.primaryGoal,tags)
+   }
   }
-  val balanced=TrainingSessionCoordinator.fitGenerated(alternatives,budget,::elapsed,durationBand.first) { row ->
-   val metadata=source.byId(row.s("id"))
-   val e=catalog.byId[row.s("id")]
-   if(metadata==null||e==null)0L else goalWork(row,e,metadata,profile.primaryGoal,tags)
-  }
-  items.addAll(if(balanced!=null && (!fits(fitted)||elapsed(balanced)>=durationBand.first ||
-    elapsed(balanced)>elapsed(fitted))) balanced else fitted)
+  val balanced=fitTimed(fallback,doseOptions)
+  val firstFit=if(balanced!=null && (!fits(fitted)||elapsed(balanced)>=durationBand.first ||
+    elapsed(balanced)>elapsed(fitted))) balanced else fitted
+  val firstInBand=firstFit.size==profile.dailyLimit && elapsed(firstFit) in durationBand
+  val mayTryAlternatives=trainingProfile!=null && profile.mode=="rutinas" && !firstInBand &&
+   kind=="strength" && !stop && !limited && !groupFeedback.strain && pinned==null &&
+   anchorIds.isEmpty() && eligibleTrials.isEmpty() && mission.equivalentFrom.isEmpty() &&
+   categoryEffort==null
+  // A first-time timed assignment can try another set of eligible movements.
+  // Use the same count, equipment, health filters and dose ceilings.
+  val alternative=if(mayTryAlternatives){
+   val tried=mutableSetOf(mission.ids.toSet())
+   (1..8).asSequence().mapNotNull { attempt ->
+    val other=TrainingSessionCoordinator.plan(localDate,profile,safeSource,trainingHistory,
+     null,priority,excluded,"$seed|timed|$attempt").mission
+    if(other.ids.size!=profile.dailyLimit || other.equivalentFrom.isNotEmpty() ||
+      !tried.add(other.ids.toSet())) return@mapNotNull null
+    val rows=other.ids.mapNotNull{dose(it,allowGrowth=false)}
+    if(rows.size!=profile.dailyLimit || rows.any{it.has("progressionFromLevel") ||
+      it.has("coordinatedTrial") || it.has("coordinatedSetTargets")}) return@mapNotNull null
+    fitTimed(rows,rows)?.takeIf{elapsed(it) in durationBand}
+   }.firstOrNull()
+  }else null
+  items.addAll(alternative?:firstFit)
   }
   val mainCountNote = when {
    items.size>=profile.dailyLimit || items.isEmpty() -> ""
@@ -340,7 +364,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val estimate=predictedSeconds(finalSteps,learnedPace)
   val missesBand=!challenges && estimate>0 && estimate !in TrainingSessionCoordinator.durationBand(profile.minutes)
   val wouldDropRequestedExercises=!stop && !limited && items.size != profile.dailyLimit
-  if(trainingProfile!=null && profile.mode=="rutinas" && (missesBand || (items.isNotEmpty() && wouldDropRequestedExercises))){
+  if(trainingProfile!=null && profile.mode=="rutinas" && (missesBand || wouldDropRequestedExercises)){
    return obj("items" to JSONArray(),"effective" to kind,"requested" to kind,
     "progressCategory" to requested.code,"coordinatedAvailableMinutes" to profile.minutes,
     "progressSettingsHash" to mission.profileHash,"progressCatalogHash" to mission.catalogHash,
