@@ -262,7 +262,7 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
             }
             MonarchTechnicalSection(ui,date)
             if(canStart) {
-                HButton("▶  INICIAR SESIÓN GUIADA",Modifier.fillMaxWidth(),primary=true) {
+                HunterMissionStartButton {
                     ui.open("session",obj("date" to date))
                 }
             }

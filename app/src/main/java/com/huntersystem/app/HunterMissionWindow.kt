@@ -1,5 +1,20 @@
 package com.huntersystem.app
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.lerp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -104,4 +119,40 @@ internal fun hunterMissionDoseLabel(targets: List<Int>, timed: Boolean, perSide:
         else grouped+=target to 1
     }
     return grouped.joinToString(" + "){(target,count)->"$count × $target"}+unit+side
+}
+
+/** Brighten the entire control together while pressed, without affecting other primary buttons. */
+@Composable
+internal fun HunterMissionStartButton(onClick: () -> Unit) {
+    val c = LocalHunter.current
+    val reduced = LocalMonarchMotion.current.reduced || !android.animation.ValueAnimator.areAnimatorsEnabled()
+    val shape = RoundedCornerShape(HunterDesignSystem.Dimensions.cornerButton)
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    var activating by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val lit = pressed || activating
+    val fill by animateColorAsState(
+        if (lit) lerp(c.accent, Color.White, if (c.isLight) .11f else .25f) else c.accent,
+        if (reduced) snap() else tween(if (lit) 60 else 135), label = "guided-start-fill"
+    )
+    val edge by animateColorAsState(
+        if (lit) lerp(c.accent, Color(0xFFD2EAFF), .71f) else lerp(c.accent, Color.Black, if (c.isLight) .24f else .39f),
+        if (reduced) snap() else tween(if (lit) 60 else 135), label = "guided-start-edge"
+    )
+    Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = HunterDesignSystem.Dimensions.touchTarget)
+        .clip(shape).background(fill).border(2.dp, edge, shape)
+        .clickable(interactionSource = interactions, indication = LocalIndication.current, role = Role.Button) {
+            if (!activating) {
+                activating = true
+                if (reduced) onClick() else scope.launch {
+                    delay(105)
+                    onClick()
+                }
+            }
+        }
+        .padding(horizontal = 16.dp, vertical = 11.dp), contentAlignment = Alignment.Center
+    ) {
+        HText("▶  INICIAR SESIÓN GUIADA", size = 16, bold = true, color = c.onAccent)
+    }
 }
