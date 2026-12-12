@@ -30,6 +30,10 @@ class ProfileOnDeviceTest {
                 "Missing Compose control: $label"
             }
             fun capture(name: String) {
+                // Accessibility changes can precede the compositor frame after a theme or step change.
+                device.waitForIdle()
+                SystemClock.sleep(550)
+                device.waitForIdle()
                 val image = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
                 try {
                     var bright = 0
@@ -140,23 +144,23 @@ class ProfileOnDeviceTest {
             assertTrue("The two required inputs are not visible again", requiredInputs.size >= 2)
             requiredInputs[0].text = "Auditoría Android"
             requiredInputs[1].text = "14"
-            awaitText("SIGUIENTE ›").click()
+            awaitText("SIGUIENTE").click()
             awaitText("PASO 2 DE 4")
             capture("2-claro")
-            awaitText("SIGUIENTE ›").click()
+            awaitText("SIGUIENTE").click()
             awaitText("PASO 3 DE 4")
             capture("3-claro")
-            awaitText("SIGUIENTE ›").click()
+            awaitText("SIGUIENTE").click()
             awaitText("PASO 4 DE 4")
             capture("4-claro")
-            awaitText("‹ ATRÁS").click()
+            awaitText("ATRÁS").click()
             awaitText("PASO 3 DE 4")
             assertTrue("The border color selector must not appear", !device.hasObject(By.textContains("Color del borde")))
             val theme = checkNotNull(device.wait(Until.findObject(By.textContains("Tema del sistema")), 10_000))
             theme.click()
             awaitText("Negro").click()
             capture("3-oscuro")
-            awaitText("‹ ATRÁS").click()
+            awaitText("ATRÁS").click()
             awaitText("PASO 2 DE 4")
             capture("2-oscuro")
             repeat(7) { if(!device.hasObject(By.text("Indicaciones y restricciones"))) scrollForm(true) }
@@ -165,14 +169,14 @@ class ProfileOnDeviceTest {
             filterSwitch.click()
             awaitText("PAUSADOS")
             capture("2-restricciones-oscuro")
-            awaitText("‹ ATRÁS").click()
+            awaitText("ATRÁS").click()
             awaitText("PASO 1 DE 4")
             capture("1-oscuro")
-            awaitText("SIGUIENTE ›").click()
+            awaitText("SIGUIENTE").click()
             awaitText("PASO 2 DE 4")
-            awaitText("SIGUIENTE ›").click()
+            awaitText("SIGUIENTE").click()
             awaitText("PASO 3 DE 4")
-            awaitText("SIGUIENTE ›").click()
+            awaitText("SIGUIENTE").click()
             awaitText("PASO 4 DE 4")
             capture("4-oscuro")
             // The visible Text can expose its own Android accessibility node.
