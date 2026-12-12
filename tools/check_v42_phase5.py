@@ -39,7 +39,8 @@ for fun in ("MonarchMissionsScreen", "MonarchMissionContent",
     check(f"fun {fun}(" in m, f"Falta función nativa de misiones: {fun}")
 
 check("MonarchMissionsScreen(ui)" in screens, "PlanScreen no abre la nueva vista")
-check("MonarchMissionContent(ui,date)" in screens, "El detalle antiguo no delega")
+check(bool(re.search(r"MonarchMissionContent\(ui\s*,\s*date(?:\s*,\s*notificationStyle\s*=\s*true)?\)", screens)),
+      "El detalle de la misión no comparte el contenido nativo")
 check("MonarchMissionsCalendar(ui)" in screens and
       '"mission-calendar"' in overlays, "Calendario no enlazado")
 check('s.day(date)' in m and 's.logs.optJSONObject(date)' in m,

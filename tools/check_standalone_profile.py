@@ -17,7 +17,10 @@ checks={
      'profileEditorOpen by mutableStateOf(store.profile==null)' in screens,
  "edicion desde avatar":'ui.go("profile")' in screens and
      'fun openProfile()' in screens and 'if(t=="profile" || store.profile==null)' in screens,
- "sin barra inferior en perfil":'if(hasProfile && !profileStandalone' in main and
+ "sin barra inferior en perfil":('val showNavigation=hasProfile && !profileStandalone && store.readError==null' in main
+      and 'if(showNavigation && !showRail) MonarchBottomNavigation(ui)' in main
+      and 'val showRail=horizontal && showNavigation' in main
+      and 'if(showRail) MonarchSideNavigation(ui,' in main) and
      'ComposeHunterProfile(ui,session,' in profile,
  "el perfil no es una pestaña":'setOf("objectives","stats","profile")' not in nav and
      'MonarchScreenTransition(ui.tab' in main,

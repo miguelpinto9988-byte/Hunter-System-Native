@@ -16,7 +16,10 @@ if any(x in main for x in ("ModalNavigationDrawer(","ModalDrawerSheet(","Monarch
     errors.append("Persisten los componentes de navegación lateral")
 if "MonarchBottomNavigation(ui)" not in main or "!tablet" in main:
     errors.append("La navegación inferior no se usa en todas las pantallas")
-if "if(hasProfile && !profileStandalone" not in main:
+if not ('val showNavigation=hasProfile && !profileStandalone && store.readError==null' in main
+      and 'if(showNavigation && !showRail) MonarchBottomNavigation(ui)' in main
+      and 'val showRail=horizontal && showNavigation' in main
+      and 'if(showRail) MonarchSideNavigation(ui,' in main):
     errors.append("La navegación inferior no debe aparecer en la pantalla de perfil")
 if 'setOf("objectives","stats","profile")' in nav:
     errors.append("El perfil no debe ser una pestaña del menú principal")

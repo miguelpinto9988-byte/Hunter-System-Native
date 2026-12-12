@@ -43,7 +43,10 @@ checks={
     and "openMenu" not in read(src+"Screens.kt")
     and "MonarchBottomNavigation(ui)" in read(src+"MainActivity.kt"),
  "perfil inicial independiente":'profileStandalone -> ProfileScreen(ui)' in read(src+"MainActivity.kt")
-    and 'if(hasProfile && !profileStandalone' in read(src+"MainActivity.kt")
+    and ('val showNavigation=hasProfile && !profileStandalone && store.readError==null' in read(src+"MainActivity.kt")
+      and 'if(showNavigation && !showRail) MonarchBottomNavigation(ui)' in read(src+"MainActivity.kt")
+      and 'val showRail=horizontal && showNavigation' in read(src+"MainActivity.kt")
+      and 'if(showRail) MonarchSideNavigation(ui,' in read(src+"MainActivity.kt"))
     and 'fun openProfile()' in read(src+"Screens.kt")
     and 'fun profileSaved()' in read(src+"Screens.kt")
     and 'ComposeHunterProfile(ui,session,' in read(src+"Profile.kt")

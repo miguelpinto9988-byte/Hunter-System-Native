@@ -39,7 +39,9 @@ checks=[
     ("filtros con efecto pulsación","chip-press" in design),
     ("barra progreso accesible","progressBarRangeInfo" in design),
     ("transición de rutas reducible","EnterTransition.None togetherWith ExitTransition.None" in nav),
-    ("pulso splash desactivable","LocalMonarchMotion.current.reduced" in read("HunterAnimatedBootArtwork.kt") and re.search(r"if \(!reducedMotion(?:\)| && )", read("HunterAnimatedBootArtwork.kt")) is not None),
+    ("pulso splash desactivable", "val moving = animate && !LocalMonarchMotion.current.reduced" in read("HunterAnimatedBootArtwork.kt")
+     and "if (moving) rememberInfiniteTransition" in read("HunterAnimatedBootArtwork.kt")
+     and "transition?.animateFloat" in read("HunterAnimatedBootArtwork.kt")),
     ("movimiento acompañante suspendido","LocalMonarchMotion.current.reduced || amplitude==0f" in companion),
     ("estadísticas respetan duración", "motion.spec(480)" in stats and "motion.spec(340)" in stats),
     ("microinteracciones sin nuevas conexiones de red",not any("java.net." in src for src in [motion,design,nav,companion])),
