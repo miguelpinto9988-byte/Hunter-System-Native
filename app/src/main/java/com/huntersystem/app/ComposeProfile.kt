@@ -515,6 +515,25 @@ private fun ProfileNote(text: String) {
 }
 
 @Composable
+private fun ProfileGoalField(value: String, change: (String) -> Unit) {
+    val p = LocalProfilePalette.current
+    val shape = RoundedCornerShape(7.dp)
+    val label = "Objetivo personalizado"
+    BasicTextField(value, change, Modifier.fillMaxWidth().then(profileFieldVisibility())
+        .semantics { contentDescription = label },
+        textStyle = TextStyle(color = p.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold),
+        cursorBrush = SolidColor(p.highlight), maxLines = 3,
+        decorationBox = { editor ->
+            Box(Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(shape).background(p.top)
+                .border(1.dp, p.line, shape).padding(horizontal = 8.dp, vertical = 6.dp),
+                contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) Text(label, color = p.muted, fontSize = 12.sp)
+                editor()
+            }
+        })
+}
+
+@Composable
 private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int>,
     accessories: List<Pair<String, String>>, capabilityOptions: List<Pair<String, String>>,
     set: (String, String) -> Unit,
@@ -523,71 +542,65 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
     var showEquipment by rememberSaveable { mutableStateOf(false) }
     ProfileModule("Nivel y objetivo", "heart") {
         ProfileChoices(levels, fields.s("difficulty"), emptyList()) { set("difficulty", it) }
-        ProfileColumns(cells = listOf({
-            ProfileCompactPicker("Objetivo principal", objectives.toList(), fields.s("objective"), "heart") { set("objective", it) }
-        }, {
-            ProfileInput("Objetivo personalizado", "Mi objetivo", fields.s("finalGoal"), multiline = true) { set("finalGoal", it) }
-        }))
+        ProfileCompactPicker("Objetivo principal", objectives.toList(), fields.s("objective"), "heart") { set("objective", it) }
+        ProfileGoalField(fields.s("finalGoal")) { set("finalGoal", it) }
     }
     ProfileModule("Modalidad y equipo", "dumbbell") {
         ProfileChoices(modes, fields.s("trainingMode"), emptyList()) { set("trainingMode", it) }
-        val equipmentCell: @Composable () -> Unit = {
-            ProfileChoice(if (showEquipment) "Cerrar equipo" else "Ver equipo", Modifier.fillMaxWidth(), selected = showEquipment) {
-                showEquipment = !showEquipment
-            }
-        }
         if (fields.s("trainingMode") == "routines") {
             ProfileColumns(cells = listOf({
                 ProfileCompactPicker("Tiempo disponible", times, fields.s("minutes"), "clock") { set("minutes", it) }
             }, {
                 ProfileCompactPicker("Cantidad de ejercicios", routineCounts, fields.s("routineExerciseCount"), "flag") { set("routineExerciseCount", it) }
             }))
-            ProfileColumns(minCell = 84, cells = listOf({
+            ProfileColumns(cells = listOf({
                 ProfileCompactPicker("Descanso", rests, fields.s("restSeconds"), "clock") { set("restSeconds", it) }
             }, {
                 ProfileCompactPicker("Organización", formats, fields.s("blockMode22"), "cycle") { set("blockMode22", it) }
-            }, {
-                ProfileNote("Equipo")
-                equipmentCell()
             }))
             ProfileNote("No cuenta el cardio ni la movilidad automáticos. El tiempo y las restricciones pueden reducir la cantidad.")
         } else {
-            ProfileColumns(cells = listOf({
-                ProfileCompactPicker("Cantidad de misiones", missions, fields.s("dailyMissions"), "flag") { set("dailyMissions", it) }
-            }, {
-                ProfileNote("Equipo")
-                equipmentCell()
-            }))
+            ProfileCompactPicker("Cantidad de misiones", missions, fields.s("dailyMissions"), "flag") { set("dailyMissions", it) }
             ProfileNote("Las misiones pueden incluir actividades ligeras, aprendizaje y descansos.")
         }
-    }
-    if (showEquipment) {
-    ProfileModule("Equipamiento disponible", "dumbbell") {
-        gearChoices.forEachIndexed { index, (id, label) ->
-            ProfileCheck(label, gear.b(id), listOf("move", "mat", "wall", "chair", "dumbbell", "gym")[index]) { equipment(id, it) }
+        val p = LocalProfilePalette.current
+        val equipmentShape = RoundedCornerShape(7.dp)
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(equipmentShape)
+            .background(p.highlight.copy(alpha = .13f)).border(1.dp, p.highlight, equipmentShape)
+            .semantics { stateDescription = if (showEquipment) "Desplegado" else "Cerrado" }
+            .clickable(role = Role.Button) { showEquipment = !showEquipment }
+            .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (showEquipment) "Cerrar equipo" else "Ver equipo", Modifier.weight(1f),
+                color = p.highlight, fontSize = 12.sp)
+            Text(if (showEquipment) "⌃" else "⌄", color = p.highlight)
         }
-        if (gear.b("db")) ProfileInput("Pesos disponibles (kg), separados por comas", "2, 4, 6",
-            fields.s("dumbbellWeights")) { set("dumbbellWeights", it) }
-        if (gear.b("gym")) gymOptions.forEachIndexed { index, (id, label) ->
-            val icon = listOf("cycle", "gym", "chair", "dumbbell", "bike", "move", "pulse", "gym", "bike", "cycle", "cycle")[index]
-            ProfileCheck(label, gear.b("gym_$id"), icon) {
-                equipment("gym_$id", it)
+        if (showEquipment) {
+            ProfileNote("Equipamiento disponible")
+            gearChoices.forEachIndexed { index, (id, label) ->
+                ProfileCheck(label, gear.b(id), listOf("move", "mat", "wall", "chair", "dumbbell", "gym")[index]) { equipment(id, it) }
+            }
+            if (gear.b("db")) ProfileInput("Pesos disponibles (kg), separados por comas", "2, 4, 6",
+                fields.s("dumbbellWeights")) { set("dumbbellWeights", it) }
+            if (gear.b("gym")) gymOptions.forEachIndexed { index, (id, label) ->
+                val icon = listOf("cycle", "gym", "chair", "dumbbell", "bike", "move", "pulse", "gym", "bike", "cycle", "cycle")[index]
+                ProfileCheck(label, gear.b("gym_$id"), icon) {
+                    equipment("gym_$id", it)
+                }
+            }
+            var showAccessories by rememberSaveable { mutableStateOf(false) }
+            ProfileChoice(if (showAccessories) "Ocultar complementos" else "Ver complementos",
+                Modifier.fillMaxWidth(), icon = "gym") { showAccessories = !showAccessories }
+            if (showAccessories) accessories.forEach { (id, label) ->
+                ProfileCheck(label, gear.b(id), null) { equipment(id, it) }
+            }
+            ProfileCheck("Permitir intensidad moderada en el plan", gear.b("moderatePlan"), null) { equipment("moderatePlan", it) }
+            var showCapabilities by rememberSaveable { mutableStateOf(false) }
+            ProfileChoice(if (showCapabilities) "Ocultar habilidades" else "Habilidades de entrenamiento",
+                Modifier.fillMaxWidth(), icon = "shield") { showCapabilities = !showCapabilities }
+            if (showCapabilities) capabilityOptions.forEach { (id, label) ->
+                ProfileCheck(label, gear.b("cap_$id"), null) { equipment("cap_$id", it) }
             }
         }
-        var showAccessories by rememberSaveable { mutableStateOf(false) }
-        ProfileChoice(if (showAccessories) "Ocultar complementos" else "Ver complementos",
-            Modifier.fillMaxWidth(), icon = "gym") { showAccessories = !showAccessories }
-        if (showAccessories) accessories.forEach { (id, label) ->
-            ProfileCheck(label, gear.b(id), null) { equipment(id, it) }
-        }
-    }
-    ProfileCheck("Permitir intensidad moderada en el plan", gear.b("moderatePlan"), null) { equipment("moderatePlan", it) }
-    var showCapabilities by rememberSaveable { mutableStateOf(false) }
-    ProfileChoice(if (showCapabilities) "Ocultar habilidades" else "Habilidades de entrenamiento",
-        Modifier.fillMaxWidth(), icon = "shield") { showCapabilities = !showCapabilities }
-    if (showCapabilities) capabilityOptions.forEach { (id, label) ->
-        ProfileCheck(label, gear.b("cap_$id"), null) { equipment("cap_$id", it) }
-    }
     }
     }, second = {
     ProfileModule("Planificación semanal", "calendar") {
