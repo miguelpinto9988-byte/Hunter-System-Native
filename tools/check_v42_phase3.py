@@ -60,7 +60,17 @@ check("MonarchRecoveryScreen(ui,store.readError!!)" in main,
       "No hay recuperación de guardados corruptos")
 check("rememberSaveable(ui.tab,ui.library,saver=ScrollState.Saver)" in screens,
       "Las pantallas no conservan el scroll")
-check("widthIn(max=960.dp)" in screens, "No está limitado el contenido en tablets")
+legacy_width_limit = "widthIn(max=960.dp)" in screens
+adaptive_width_limit = bool(re.search(
+    r"widthIn\(max\s*=\s*if\s*\(horizontal\)\s*1180\.dp\s*else\s*960\.dp\)", screens
+))
+check(legacy_width_limit or adaptive_width_limit, "No está limitado el contenido en tablets")
+if adaptive_width_limit:
+    check("val horizontal=hunterUsesSideRail(maxWidth.value,maxHeight.value)" in main
+          and "val showRail=horizontal && showNavigation" in main
+          and "if(showRail) MonarchSideNavigation(ui," in main
+          and "if(showNavigation && !showRail) MonarchBottomNavigation(ui)" in main,
+          "La barra lateral debe activarse solo en horizontal y conservar la inferior en vertical")
 version_match = re.search(r'versionName\s*=\s*"42\.(\d+)-monarca-fase\d+"', gradle)
 check(version_match is not None and int(version_match.group(1)) >= 2,
       "La fase 03 requiere versión 42.2 o posterior")

@@ -203,7 +203,10 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           APK="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
           test -n "$APK"
-          "$SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          "$SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
+          BADGING="$("$SDK_ROOT/build-tools/36.0.0/aapt" dump badging "$APK" | sed -n '/^package: /p')"
+          printf '%s\n' "$BADGING"
+          test -n "$BADGING"
 
       - name: Verificar recursos visuales de la APK
         run: |
