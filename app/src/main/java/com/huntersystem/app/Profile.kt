@@ -221,8 +221,9 @@ private fun ProfileSupplement(ui:NativeUi,session:ProfileRegistration,mode:Strin
  Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=!landscape)) {
   BoxWithConstraints {
   val frame=if(landscape)Modifier.padding(10.dp).widthIn(max=840.dp).fillMaxWidth() else Modifier
+  val contentMaxHeight=if(landscape)(maxHeight-54.dp).coerceAtLeast(1.dp) else 560.dp
   HPanel(frame) {
-   Column(Modifier.heightIn(max=if(landscape)(maxHeight-54.dp).coerceAtLeast(1.dp) else 560.dp).verticalScroll(rememberScrollState()),
+   Column(Modifier.heightIn(max=contentMaxHeight).verticalScroll(rememberScrollState()),
     verticalArrangement=Arrangement.spacedBy(8.dp)) {
     if(mode=="health") {
      Heading("Indicaciones y restricciones")
