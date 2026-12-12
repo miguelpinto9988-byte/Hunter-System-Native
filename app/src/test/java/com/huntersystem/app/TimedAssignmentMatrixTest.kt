@@ -64,7 +64,9 @@ class TimedAssignmentMatrixTest {
         val window = windows.getValue(minutes)
         val summary = mutableListOf<String>()
         var checks = 0
-        var offersSeen = 0
+        val positiveCells = mutableMapOf<String, Int>()
+        var profile45WithFive = 0
+        val failures = mutableListOf<String>()
         for (flow in listOf("perfil", "offline", "gym")) {
             for ((index, count) in counts.getValue(minutes).withIndex()) {
                 val gym = flow == "gym"
@@ -87,10 +89,25 @@ class TimedAssignmentMatrixTest {
                             f.level, minutes, variation, p, logs, day, requestedCount=count)
                     }
                     val label = "$flow:${f.level}/$count/$variation"
-                    val rendered = cases.map { validate(planner, p, it, window, count, "$minutes min $label") }
-                    summary += "$label=${rendered.joinToString(",").ifEmpty { "SIN_PROPUESTA" }}"
+                    val rendered = cases.mapNotNull { plan ->
+                        try {
+                            validate(planner, p, plan, window, count, "$minutes min $label")
+                        } catch (failure: AssertionError) {
+                            failures += "$label: ${failure.message}"
+                            null
+                        }
+                    }
+                    val cellResult = when {
+                        cases.size != rendered.size -> "INVALIDA"
+                        rendered.isEmpty() -> "SIN_PROPUESTA"
+                        else -> rendered.joinToString(",")
+                    }
+                    summary += "$label=$cellResult"
                     checks++
-                    offersSeen += cases.size
+                    if (cellResult != "INVALIDA" && rendered.isNotEmpty()) {
+                        positiveCells[flow] = (positiveCells[flow] ?: 0) + 1
+                        if (minutes == 45 && flow == "perfil" && count == 5) profile45WithFive++
+                    }
                     assertEquals("La consulta no modifica el perfil", before, p.toString())
                     assertEquals("La consulta no registra actividad", 0, logs.length())
                 }
@@ -98,10 +115,12 @@ class TimedAssignmentMatrixTest {
         }
         println("HUNTER_DURATION_MATRIX=$minutes|${summary.joinToString("|")}")
         assertEquals(30, checks)
-        // Short scenarios have already produced compatible routines on the real catalog.
-        // Preserve that positive coverage; do not count empty responses as offers.
-        if (minutes == 10 || minutes == 30)
-            assertTrue("Sin ofertas en $minutes min: $summary", offersSeen > 0)
+        for (flow in listOf("perfil", "offline", "gym")) {
+            if ((positiveCells[flow] ?: 0) == 0) failures += "$minutes min: $flow no obtuvo ninguna propuesta compatible"
+        }
+        if (minutes == 45 && profile45WithFive == 0)
+            failures += "Perfil: no se reprodujo una rutina de 43–45 min con 5 ejercicios principales"
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
     @Test fun variants10Minutes() = matrix(10)
