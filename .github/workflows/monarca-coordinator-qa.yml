@@ -36,6 +36,21 @@ jobs:
         run: >
           bash gradlew --no-daemon --max-workers=2 -I "$RUNNER_TEMP/coordinator-robolectric.init.gradle" :app:testDebugUnitTest
 
+      - name: Extraer tres casos reales para revisión visual
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+          import json
+          report = Path("app/build/test-results/testDebugUnitTest/TEST-com.huntersystem.app.MonarchSinglePlannerIntegrationTest.xml")
+          if report.is_file():
+              for line in ElementTree.parse(report).getroot().findtext("system-out", "").splitlines():
+                  if line.startswith("HUNTER_COORDINATOR_EXAMPLES="):
+                      print("HUNTER_COORDINATOR_EXAMPLES=" + json.dumps(json.loads(line.split("=", 1)[1]), ensure_ascii=False))
+          PY
+
   coordinator-guide-on-android:
     needs: coordinator-matrix
     runs-on: ubuntu-latest

@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.huntersystem.app.planning.*
 import java.time.LocalDate
 import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -183,6 +184,67 @@ class MonarchSinglePlannerIntegrationTest {
         assertEquals(0,short.i("coordinatedAvailableMinutes",-1))
         assertFalse(short.b("coordinatedTimeLimitedByDose"))
         assertTrue(short.i("coordinatedSeconds")>0)
+    }
+
+    @Test fun captureCoordinatorExamplesForVisualReview() {
+        val store=store()
+        val planner=store.planner
+        val day=LocalDate.of(2026,12,7)
+        val p=store.adjusted().copyJson().put("age",25).put("bodyAvailable",true)
+            .put("restSeconds",60).put("weekCategories",arr(List(7){"tren_superior"}))
+            .put("intensityPreference","moderada").put("hunterXpRankIndex",2)
+        fun example(origin:String, profile:JSONObject, result:JSONObject, requested:Int, count:Int,
+            level:String, goal:String, group:String, parameter:String):JSONObject {
+            val guide=planner.steps(result,profile)
+            val elapsed=guide.sumOf{it.i("seconds")}
+            assertEquals(elapsed,result.i("coordinatedSeconds"))
+            val rows=result.a("items").objects().map { row ->
+                obj("name" to store.catalog.byId.getValue(row.s("id")).name,
+                    "sets" to arr((0 until row.i("sets",1)).map{planner.seriesTarget(row,it)}),
+                    "unit" to row.s("unit"), "extra" to row.b("cardioExtra"))
+            }
+            return obj("origin" to origin,"level" to level,"goal" to goal,"group" to group,
+                "parameter" to parameter,"requestedMinutes" to requested,"requestedCount" to count,
+                "estimatedSeconds" to elapsed,"underBand" to result.b("coordinatedTimeLimitedByDose"),
+                "steps" to arr(rows))
+        }
+        fun request(mode:String, profile:JSONObject, category:String, level:Int, minutes:Int, count:Int,
+            avoidImpact:Boolean=false, onlyBody:Boolean=false):List<JSONObject> =
+            planner.generateRoutineOptions(mode,category,level,minutes,"visual-examples",profile,JSONObject(),day,
+                avoidImpact=avoidImpact,onlyBody=onlyBody,requestedCount=count)
+        val home=p.copyJson().put("equipment","body").put("difficulty","basic")
+            .put("profileObjective","strength").put("custom_goal","Fuerza funcional y empuje")
+        val homeExample=listOf(15 to 2,10 to 3,20 to 4).firstNotNullOf { (minutes,count) ->
+            request("offline",home,"upper",0,minutes,count,true,true).firstOrNull()?.let {
+                example("Biblioteca Hunter",home,it,minutes,count,"Básico","Fuerza funcional",
+                    "Tren superior","Sin equipo · Sin saltos")
+            }
+        }
+        val machines=store.catalog.automaticExercises.filter{it.gym}
+        val allEquipment=machines.flatMap{it.gymRequirements+it.equipmentKeys}.distinct()
+        val gym=p.copyJson().put("equipment","gym").put("difficulty","intermediate").put("profileObjective","muscle")
+            .put("gymEquipment23",arr(allEquipment)).put("materials46",arr(allEquipment))
+        val gymExample=listOf(30 to 5,20 to 4,45 to 6).firstNotNullOfOrNull { (minutes,count) ->
+            request("gym",gym,"lower",1,minutes,count).firstOrNull()?.let {
+                example("Modo gimnasio",gym,it,minutes,count,"Intermedio","Ganar masa muscular",
+                    "Tren inferior","Equipamiento de gimnasio")
+            }
+        } ?: listOf(30 to 5,20 to 4,45 to 6).firstNotNullOf { (minutes,count) ->
+            val dumbbells=gym.copyJson().put("equipment","db").put("dumbbellsAvailable",true)
+            request("offline",dumbbells,"lower",1,minutes,count,true).firstOrNull()?.let {
+                example("Biblioteca Hunter",dumbbells,it,minutes,count,"Intermedio","Ganar masa muscular",
+                    "Tren inferior","Mancuernas · Sin saltos")
+            }
+        }
+        val mission=p.copyJson().put("equipment","body").put("difficulty","advanced")
+            .put("trainingMode","challenges").put("dailyMissions",3).put("profileObjective","strength")
+            .put("custom_goal","Tracción y espalda")
+        val profile=checkNotNull(MonarchProfileAdapter.from(mission,day.minusDays(2)))
+        val result=planner.choose(mission,"strength","visual-examples",date=day.toString(),trainingProfile=profile)
+        assertTrue(result.i("count")>0)
+        val missionExample=example("Misiones diarias",mission,result,0,3,"Avanzado","Fuerza con énfasis en tracción",
+            "Tren superior","Peso corporal · Sin tiempo objetivo")
+        println("HUNTER_COORDINATOR_EXAMPLES="+arr(listOf(homeExample,gymExample,missionExample)))
     }
 
     @Test fun generatedThreeExerciseTimeIsMeasuredFromTheGuideAndReportsUnfilledTime() {
