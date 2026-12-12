@@ -51,6 +51,21 @@ jobs:
                       print("HUNTER_COORDINATOR_EXAMPLES=" + json.dumps(json.loads(line.split("=", 1)[1]), ensure_ascii=False))
           PY
 
+
+      - name: Registrar matriz de los seis tiempos
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+          report = Path("app/build/test-results/testDebugUnitTest/TEST-com.huntersystem.app.TimedAssignmentMatrixTest.xml")
+          if report.is_file():
+              for line in ElementTree.parse(report).getroot().findtext("system-out", "").splitlines():
+                  if line.startswith("HUNTER_DURATION_MATRIX="):
+                      print(line)
+          PY
+
   coordinator-guide-on-android:
     needs: coordinator-matrix
     runs-on: ubuntu-latest
