@@ -352,10 +352,13 @@ private fun ProfileColumns(minCell: Int = 120, cells: List<@Composable () -> Uni
 
 @Composable
 private fun ProfileCompactPicker(title: String, options: List<Pair<String, String>>, value: String,
-    icon: String, select: (String) -> Unit) {
+    icon: String, optionFamily: String? = null, select: (String) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         ProfileNote(title)
-        ProfilePicker(title,options,value,icon,Modifier.fillMaxWidth(),compact=true,select=select)
+        val optionIcons = optionFamily?.let { family ->
+            options.map { (id,_) -> profileStepTwoIcon(family,id) }
+        }.orEmpty()
+        ProfilePicker(title,options,value,icon,Modifier.fillMaxWidth(),optionIcons=optionIcons,compact=true,select=select)
     }
 }
 
@@ -385,7 +388,7 @@ private fun ProfileChoice(label: String, modifier: Modifier = Modifier, selected
         .border(if (selected) 2.dp else 1.dp, if (selected) p.highlight else p.line, shape)
         .selectable(selected, role = Role.Button, onClick = onClick).padding(3.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        if (icon != null) ProfileGlyph(icon)
+        if (icon != null) ProfileStepTwoOrLegacyIcon(icon,p.highlight,20)
         Text(label, color = p.ink, fontSize = 11.sp, lineHeight = 14.sp, textAlign = TextAlign.Center)
     }
 }
@@ -414,6 +417,11 @@ private fun ProfilePicker(title: String, options: List<Pair<String, String>>, va
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(p.top)
                 .border(1.dp, p.line, shape).clickable(role = Role.Button) { open = true }
                 .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                val choiceIndex = options.indexOfFirst { it.first == value }
+                optionIcons.getOrNull(choiceIndex)?.takeIf { it.startsWith("step2:") }?.let { currentIcon ->
+                    ProfileStepTwoOrLegacyIcon(currentIcon,p.highlight,17)
+                    Spacer(Modifier.width(6.dp))
+                }
                 Text(current, Modifier.weight(1f), color = p.ink, fontSize = 12.sp)
                 Text("⌄", color = p.muted)
             }
@@ -432,7 +440,7 @@ private fun ProfilePicker(title: String, options: List<Pair<String, String>>, va
                         when {
                             artwork != null -> ProfileArt(artwork(id), Modifier.size(64.dp, 56.dp))
                             swatches.getOrNull(index) != null -> Box(Modifier.size(20.dp).background(swatches[index], CircleShape))
-                            else -> ProfileGlyph(optionIcons.getOrNull(index) ?: icon)
+                            else -> ProfileStepTwoOrLegacyIcon(optionIcons.getOrNull(index) ?: icon,p.highlight)
                         }
                     },
                     trailingIcon = if (id == value && !hideNames) ({ Text("✓", color = p.highlight) }) else null,
@@ -554,25 +562,26 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
     var showEquipment by rememberSaveable { mutableStateOf(false) }
     ProfileModule("Nivel y objetivo", "heart") {
         ProfileChoices(levels, fields.s("difficulty"), emptyList()) { set("difficulty", it) }
-        ProfileCompactPicker("Objetivo principal", objectives.toList(), fields.s("objective"), "heart") { set("objective", it) }
+        ProfileCompactPicker("Objetivo principal", objectives.toList(), fields.s("objective"), "heart", optionFamily="objective") { set("objective", it) }
         ProfileGoalField(fields.s("finalGoal")) { set("finalGoal", it) }
     }
     ProfileModule("Modalidad y equipo", "dumbbell") {
-        ProfileChoices(modes, fields.s("trainingMode"), emptyList()) { set("trainingMode", it) }
+        ProfileChoices(modes, fields.s("trainingMode"),
+            listOf("step2:checklist","step2:habit")) { set("trainingMode", it) }
         if (fields.s("trainingMode") == "routines") {
             ProfileColumns(cells = listOf({
-                ProfileCompactPicker("Tiempo disponible", times, fields.s("minutes"), "clock") { set("minutes", it) }
+                ProfileCompactPicker("Tiempo disponible", times, fields.s("minutes"), "clock", optionFamily="minutes") { set("minutes", it) }
             }, {
-                ProfileCompactPicker("Cantidad de ejercicios", routineCounts, fields.s("routineExerciseCount"), "flag") { set("routineExerciseCount", it) }
+                ProfileCompactPicker("Cantidad de ejercicios", routineCounts, fields.s("routineExerciseCount"), "flag", optionFamily="exercises") { set("routineExerciseCount", it) }
             }))
             ProfileColumns(cells = listOf({
-                ProfileCompactPicker("Descanso", rests, fields.s("restSeconds"), "clock") { set("restSeconds", it) }
+                ProfileCompactPicker("Descanso", rests, fields.s("restSeconds"), "clock", optionFamily="rest") { set("restSeconds", it) }
             }, {
-                ProfileCompactPicker("Organización", formats, fields.s("blockMode22"), "cycle") { set("blockMode22", it) }
+                ProfileCompactPicker("Organización", formats, fields.s("blockMode22"), "cycle", optionFamily="organization") { set("blockMode22", it) }
             }))
             ProfileNote("No cuenta el cardio ni la movilidad automáticos. El tiempo y las restricciones pueden reducir la cantidad.")
         } else {
-            ProfileCompactPicker("Cantidad de misiones", missions, fields.s("dailyMissions"), "flag") { set("dailyMissions", it) }
+            ProfileCompactPicker("Cantidad de misiones", missions, fields.s("dailyMissions"), "flag", optionFamily="missions") { set("dailyMissions", it) }
             ProfileNote("Las misiones pueden incluir actividades ligeras, aprendizaje y descansos.")
         }
         val p = LocalProfilePalette.current
@@ -582,35 +591,36 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
             .semantics { stateDescription = if (showEquipment) "Desplegado" else "Cerrado" }
             .clickable(role = Role.Button) { showEquipment = !showEquipment }
             .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            ProfileStepTwoOrLegacyIcon("step2:accessories",p.highlight,18)
+            Spacer(Modifier.width(7.dp))
             Text(if (showEquipment) "Cerrar equipo" else "Ver equipo", Modifier.weight(1f),
                 color = p.highlight, fontSize = 12.sp)
             Text(if (showEquipment) "⌃" else "⌄", color = p.highlight)
         }
         if (showEquipment) {
             ProfileNote("Equipamiento disponible")
-            gearChoices.forEachIndexed { index, (id, label) ->
-                ProfileCheck(label, gear.b(id), listOf("move", "mat", "wall", "chair", "dumbbell", "gym")[index]) { equipment(id, it) }
+            gearChoices.forEach { (id, label) ->
+                ProfileCheck(label, gear.b(id), profileStepTwoIcon("equipment",id)) { equipment(id, it) }
             }
             if (gear.b("db")) ProfileInput("Pesos disponibles (kg), separados por comas", "2, 4, 6",
                 fields.s("dumbbellWeights")) { set("dumbbellWeights", it) }
-            if (gear.b("gym")) gymOptions.forEachIndexed { index, (id, label) ->
-                val icon = listOf("cycle", "gym", "chair", "dumbbell", "bike", "move", "pulse", "gym", "bike", "cycle", "cycle")[index]
-                ProfileCheck(label, gear.b("gym_$id"), icon) {
+            if (gear.b("gym")) gymOptions.forEach { (id, label) ->
+                ProfileCheck(label, gear.b("gym_$id"), profileStepTwoIcon("equipment",id)) {
                     equipment("gym_$id", it)
                 }
             }
             var showAccessories by rememberSaveable { mutableStateOf(false) }
             ProfileChoice(if (showAccessories) "Ocultar complementos" else "Ver complementos",
-                Modifier.fillMaxWidth(), icon = "gym") { showAccessories = !showAccessories }
+                Modifier.fillMaxWidth(), icon = "step2:accessories") { showAccessories = !showAccessories }
             if (showAccessories) accessories.forEach { (id, label) ->
-                ProfileCheck(label, gear.b(id), null) { equipment(id, it) }
+                ProfileCheck(label, gear.b(id), "step2:accessories") { equipment(id, it) }
             }
-            ProfileCheck("Permitir intensidad moderada en el plan", gear.b("moderatePlan"), null) { equipment("moderatePlan", it) }
+            ProfileCheck("Permitir intensidad moderada en el plan", gear.b("moderatePlan"), "step2:cardio") { equipment("moderatePlan", it) }
             var showCapabilities by rememberSaveable { mutableStateOf(false) }
             ProfileChoice(if (showCapabilities) "Ocultar habilidades" else "Habilidades de entrenamiento",
-                Modifier.fillMaxWidth(), icon = "shield") { showCapabilities = !showCapabilities }
+                Modifier.fillMaxWidth(), icon = "step2:skill") { showCapabilities = !showCapabilities }
             if (showCapabilities) capabilityOptions.forEach { (id, label) ->
-                ProfileCheck(label, gear.b("cap_$id"), null) { equipment("cap_$id", it) }
+                ProfileCheck(label, gear.b("cap_$id"), "step2:skill") { equipment("cap_$id", it) }
             }
         }
     }
@@ -656,16 +666,17 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
         val active=fields.s("optionalFiltersEnabled","true")=="true"
         var expanded by rememberSaveable { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
+            ProfileStepTwoOrLegacyIcon("step2:filters",p.highlight,17)
             Text("Filtros opcionales",Modifier.weight(1f),color=p.ink,fontSize=13.sp,fontWeight=FontWeight.Bold)
             Text(if(active)"ACTIVOS" else "PAUSADOS",color=if(active)p.highlight else p.muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
             Switch(checked=active,onCheckedChange={set("optionalFiltersEnabled",it.toString())},
                 modifier=Modifier.semantics { contentDescription="Filtros opcionales" })
         }
-        ProfileChoice(if(expanded)"Ocultar" else "Ver o editar",Modifier.fillMaxWidth(),icon="frame"){expanded=!expanded}
+        ProfileChoice(if(expanded)"Ocultar" else "Ver o editar",Modifier.fillMaxWidth(),icon=if(expanded)"step2:filters" else "step2:view"){expanded=!expanded}
         if(expanded){
-            ProfileCheck("Evitar saltos e impactos",fields.s("optionalNoImpact")=="true",null){set("optionalNoImpact",it.toString())}
-            ProfileCheck("Evitar carga externa",fields.s("optionalNoLoad")=="true",null){set("optionalNoLoad",it.toString())}
-            ProfileChoice("Indicaciones de salud",Modifier.fillMaxWidth(),icon="shield",onClick=health)
+            ProfileCheck("Evitar saltos e impactos",fields.s("optionalNoImpact")=="true","step2:no-impact"){set("optionalNoImpact",it.toString())}
+            ProfileCheck("Evitar carga externa",fields.s("optionalNoLoad")=="true","step2:no-load"){set("optionalNoLoad",it.toString())}
+            ProfileChoice("Indicaciones de salud",Modifier.fillMaxWidth(),icon="step2:health",onClick=health)
         }
     }
     })
@@ -679,7 +690,7 @@ private fun ProfileCheck(label: String, checked: Boolean, icon: String?, change:
         .toggleable(checked, role = Role.Checkbox, onValueChange = change),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Checkbox(checked, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = p.highlight, uncheckedColor = p.line))
-        if (icon != null) ProfileGlyph(icon)
+        if (icon != null) ProfileStepTwoOrLegacyIcon(icon,p.highlight,20)
         Text(label, color = p.ink, fontSize = 12.sp)
     }
 }
