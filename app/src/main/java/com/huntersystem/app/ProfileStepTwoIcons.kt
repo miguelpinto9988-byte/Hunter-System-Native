@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -26,7 +27,7 @@ private val approved = mapOf(
     "view" to HunterApprovedGlyph.VIEW
 )
 
-// One accent, no tinted badge. Use the same main-icon spacing and 24-unit drawing grid.
+// No tinted badge. Keep the approved silhouettes and add two coordinated inks.
 private val paths = mapOf(
     "general" to "M12 20 4.7 12.8C.2 8.2 6.4 3 10 6.8l2 2 2-2c3.6-3.8 9.8 1.4 5.3 6L12 20z M6 12h3l1.4-2.4 2.3 4.5 1.4-2.1H18",
     "mobility" to "M4 10l3-3 3 3m-3-3v5a5 5 0 0 0 5 5h4m-1-3 3 3-3 3m5-6a7 7 0 0 0-7-7h-1",
@@ -66,15 +67,69 @@ internal fun profileStepTwoIcon(category: String, id: String): String = prefix +
     else -> id.takeIf { it in paths.keys || it in approved.keys } ?: "filters"
 }
 
+
+private val stepTwoPalette = mapOf(
+        "general" to "rose",
+        "strength" to "blue",
+        "endurance" to "mint",
+        "mobility" to "violet",
+        "habit" to "amber",
+        "time" to "blue",
+        "rest" to "amber",
+        "rounds" to "violet",
+        "exercise" to "blue",
+        "mission-count" to "mint",
+        "exercise-count" to "blue",
+        "checklist" to "mint",
+        "body" to "mint",
+        "mat" to "violet",
+        "wall" to "blue",
+        "chair" to "amber",
+        "db" to "blue",
+        "gym" to "violet",
+        "cable" to "blue",
+        "machine" to "violet",
+        "bench" to "amber",
+        "barbell" to "blue",
+        "bike" to "mint",
+        "rower" to "mint",
+        "elliptical" to "blue",
+        "smith" to "violet",
+        "airbike" to "mint",
+        "skierg" to "blue",
+        "cardio" to "rose",
+        "accessories" to "amber",
+        "skill" to "violet",
+        "filters" to "blue",
+        "view" to "mint",
+        "no-impact" to "amber",
+        "no-load" to "rose",
+        "health" to "mint"
+)
+private val stepTwoColors = mapOf(
+    "blue" to listOf(Color(0xff215cb1), Color(0xff007383), Color(0xff8bb8ff), Color(0xff6adbdc)),
+    "mint" to listOf(Color(0xff087060), Color(0xff2458a1), Color(0xff69d9ba), Color(0xff8db9ff)),
+    "violet" to listOf(Color(0xff553d98), Color(0xff176da3), Color(0xffbca4ff), Color(0xff7dc7fc)),
+    "amber" to listOf(Color(0xff87500e), Color(0xff8a365c), Color(0xffffd084), Color(0xfff69fc0)),
+    "rose" to listOf(Color(0xffa4355f), Color(0xff6544a1), Color(0xffffa3c6), Color(0xffc3a6ff))
+)
+internal fun profileStepTwoInks(key: String, dark: Boolean): Pair<Color, Color> {
+    val family = stepTwoPalette[key.removePrefix(prefix).substringBefore(':')] ?: "blue"
+    val inks = stepTwoColors.getValue(family)
+    val offset = if (dark) 2 else 0
+    return inks[offset] to inks[offset + 1]
+}
+
 @Composable
-internal fun ProfileStepTwoOrLegacyIcon(name: String, tint: Color, iconSize: Int = 21) {
+internal fun ProfileStepTwoOrLegacyIcon(name: String, tint: Color, iconSize: Int = 21, dark: Boolean = false) {
     if (!name.startsWith(prefix)) {
         ProfileGlyph(name, iconSize)
         return
     }
     val key = name.removePrefix(prefix)
+    val (bodyInk, detailInk) = profileStepTwoInks(key,dark)
     approved[key]?.let { glyph ->
-        HunterApprovedIcon(glyph, Modifier.size(iconSize.dp), tint)
+        HunterApprovedIcon(glyph, Modifier.size(iconSize.dp), bodyInk, secondary = detailInk)
         return
     }
     val mode = key.substringBefore(':')
@@ -87,33 +142,34 @@ internal fun ProfileStepTwoOrLegacyIcon(name: String, tint: Color, iconSize: Int
         translate(center.x - 12f * factor, center.y - 12f * factor) {
             scale(factor, factor, pivot = Offset.Zero) {
                 if (shape != null) {
-                    drawPath(shape, tint, style = line)
+                    drawPath(shape, Brush.linearGradient(listOf(bodyInk, detailInk),
+                        start=Offset(1f,3f),end=Offset(22f,23f)),style=line)
                 } else when (mode) {
                     "time", "rest" -> {
                         val rest = mode == "rest"
                         val cc = Offset(12f, if (rest) 13f else 12f)
                         val r = if (rest) 8f else 9f
                         val arc = (if (rest) amount / 120f else amount / 60f) * 360f
-                        drawCircle(tint, radius = r, center = cc, style = line)
-                        if (arc > 0f) drawArc(tint, -90f, arc, true,
+                        drawCircle(bodyInk, radius = r, center = cc, style = line)
+                        if (arc > 0f) drawArc(detailInk, -90f, arc, true,
                             topLeft = cc - Offset(r-2f,r-2f), size = Size((r-2f)*2,(r-2f)*2))
                         if (rest) {
-                            drawLine(tint, Offset(10f,2f), Offset(14f,2f), 2f, StrokeCap.Round)
-                            drawLine(tint, Offset(12f,2f), Offset(12f,5f), 2f, StrokeCap.Round)
+                            drawLine(bodyInk, Offset(10f,2f), Offset(14f,2f), 2f, StrokeCap.Round)
+                            drawLine(bodyInk, Offset(12f,2f), Offset(12f,5f), 2f, StrokeCap.Round)
                         }
                     }
                     "mission-count", "exercise-count" -> {
                         val mission = mode == "mission-count"
                         if (mission) {
-                            drawRoundRect(tint, Offset(3f,4f), Size(18f,17f),
+                            drawRoundRect(bodyInk, Offset(3f,4f), Size(18f,17f),
                                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f), style = line)
-                            drawLine(tint, Offset(9f,3f), Offset(15f,3f), 2f, StrokeCap.Round)
-                        } else drawLine(tint, Offset(3f,19f), Offset(21f,19f), 2f, StrokeCap.Round)
+                            drawLine(bodyInk, Offset(9f,3f), Offset(15f,3f), 2f, StrokeCap.Round)
+                        } else drawLine(bodyInk, Offset(3f,19f), Offset(21f,19f), 2f, StrokeCap.Round)
                         repeat(amount.coerceIn(1,7)) { i ->
                             val px = 6.5f + (i % 4)*3.6f
                             val py = 9f + (i / 4)*5f
-                            if(mission) drawCircle(tint, 1.15f, Offset(px,py))
-                            else drawLine(tint, Offset(px,py-1f), Offset(px,py+1f), 2.1f, StrokeCap.Round)
+                            if(mission) drawCircle(detailInk, 1.15f, Offset(px,py))
+                            else drawLine(detailInk, Offset(px,py-1f), Offset(px,py+1f), 2.1f, StrokeCap.Round)
                         }
                     }
                 }

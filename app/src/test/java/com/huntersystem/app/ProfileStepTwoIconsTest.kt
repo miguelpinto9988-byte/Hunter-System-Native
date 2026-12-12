@@ -5,6 +5,15 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class ProfileStepTwoIconsTest {
+    @Test fun matchingIconUsesTwoDifferentInksAndAdaptsToBothThemes() {
+        for (key in listOf("strength","time:15","rest:90","exercise-count:7","mat","health")) {
+            val light=profileStepTwoInks(key,false)
+            val dark=profileStepTwoInks(key,true)
+            assertNotEquals(light.first,light.second)
+            assertNotEquals(dark.first,dark.second)
+            assertNotEquals(light,dark)
+        }
+    }
     @Test fun chooserOptionsHaveDistinctIcons() {
         fun distinguish(category: String, ids: List<String>) {
             assertEquals(category,ids.size,ids.map { profileStepTwoIcon(category,it) }.toSet().size)

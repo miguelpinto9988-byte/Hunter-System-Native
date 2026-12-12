@@ -389,7 +389,7 @@ private fun ProfileChoice(label: String, modifier: Modifier = Modifier, selected
         .border(if (selected) 2.dp else 1.dp, if (selected) p.highlight else p.line, shape)
         .selectable(selected, role = Role.Button, onClick = onClick).padding(3.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        if (icon != null) ProfileStepTwoOrLegacyIcon(icon,p.highlight,20)
+        if (icon != null) ProfileStepTwoOrLegacyIcon(icon,p.highlight,20,dark=p.dark)
         Text(label, color = p.ink, fontSize = 11.sp, lineHeight = 14.sp, textAlign = TextAlign.Center)
     }
 }
@@ -424,7 +424,7 @@ private fun ProfilePicker(title: String, options: List<Pair<String, String>>, va
                 .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val choiceIndex = options.indexOfFirst { it.first == value }
                 optionIcons.getOrNull(choiceIndex)?.takeIf { it.startsWith("step2:") }?.let { currentIcon ->
-                    ProfileStepTwoOrLegacyIcon(currentIcon,p.highlight,17)
+                    ProfileStepTwoOrLegacyIcon(currentIcon,p.highlight,17,dark=p.dark)
                     Spacer(Modifier.width(6.dp))
                 }
                 Text(current, Modifier.weight(1f), color = p.ink, fontSize = 12.sp)
@@ -449,7 +449,7 @@ private fun ProfilePicker(title: String, options: List<Pair<String, String>>, va
                         when {
                             artwork != null -> ProfileArt(artwork(id), Modifier.size(64.dp, 56.dp))
                             swatches.getOrNull(index) != null -> Box(Modifier.size(20.dp).background(swatches[index], CircleShape))
-                            else -> ProfileStepTwoOrLegacyIcon(optionIcons.getOrNull(index) ?: icon,p.highlight)
+                            else -> ProfileStepTwoOrLegacyIcon(optionIcons.getOrNull(index) ?: icon,p.highlight,dark=p.dark)
                         }
                     },
                     trailingIcon = if (id == value && !hideNames) ({ Text("✓", color = p.highlight) }) else null,
@@ -604,7 +604,7 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
             .semantics { stateDescription = if (showEquipment) "Desplegado" else "Cerrado" }
             .clickable(role = Role.Button) { showEquipment = !showEquipment }
             .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            ProfileStepTwoOrLegacyIcon("step2:accessories",p.highlight,18)
+            ProfileStepTwoOrLegacyIcon("step2:accessories",p.highlight,18,dark=p.dark)
             Spacer(Modifier.width(7.dp))
             Text(if (showEquipment) "Cerrar equipo" else "Ver equipo", Modifier.weight(1f),
                 color = p.highlight, fontSize = 12.sp)
@@ -679,7 +679,7 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
         val active=fields.s("optionalFiltersEnabled","true")=="true"
         var expanded by rememberSaveable { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
-            ProfileStepTwoOrLegacyIcon("step2:filters",p.highlight,17)
+            ProfileStepTwoOrLegacyIcon("step2:filters",p.highlight,17,dark=p.dark)
             Text("Filtros opcionales",Modifier.weight(1f),color=p.ink,fontSize=13.sp,fontWeight=FontWeight.Bold)
             Text(if(active)"ACTIVOS" else "PAUSADOS",color=if(active)p.highlight else p.muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
             Switch(checked=active,onCheckedChange={set("optionalFiltersEnabled",it.toString())},
@@ -703,7 +703,7 @@ private fun ProfileCheck(label: String, checked: Boolean, icon: String?, change:
         .toggleable(checked, role = Role.Checkbox, onValueChange = change),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Checkbox(checked, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = p.highlight, uncheckedColor = p.line))
-        if (icon != null) ProfileStepTwoOrLegacyIcon(icon,p.highlight,20)
+        if (icon != null) ProfileStepTwoOrLegacyIcon(icon,p.highlight,20,dark=p.dark)
         Text(label, color = p.ink, fontSize = 12.sp)
     }
 }

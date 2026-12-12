@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -36,7 +37,7 @@ internal enum class HunterApprovedGlyph(
 }
 
 @Composable
-internal fun HunterApprovedIcon(glyph: HunterApprovedGlyph, modifier: Modifier, tint: Color) {
+internal fun HunterApprovedIcon(glyph: HunterApprovedGlyph, modifier: Modifier, tint: Color, secondary: Color? = null) {
     val path=remember(glyph) {
         PathParser().parsePathString(glyph.data).toPath().apply {
             fillType=if(glyph.union) PathFillType.NonZero else PathFillType.EvenOdd
@@ -48,8 +49,15 @@ internal fun HunterApprovedIcon(glyph: HunterApprovedGlyph, modifier: Modifier, 
             scale(pxScale,pxScale,pivot=Offset.Zero) {
                 translate(glyph.offsetX,glyph.offsetY) {
                     scale(glyph.factor,glyph.factor,pivot=Offset.Zero) {
-                        drawPath(path,tint)
-                        drawPath(path,tint,style=Stroke(width=.40f,join=StrokeJoin.Round))
+                        val outline=Stroke(width=.40f,join=StrokeJoin.Round)
+                        if(secondary==null){
+                            drawPath(path,tint)
+                            drawPath(path,tint,style=outline)
+                        }else{
+                            val ink=Brush.linearGradient(listOf(tint,secondary),Offset(2f,4f),Offset(30f,29f))
+                            drawPath(path,ink)
+                            drawPath(path,ink,style=outline)
+                        }
                     }
                 }
             }
