@@ -39,7 +39,9 @@ private fun HunterAlarmHourDialog(time: LocalTime, onDismiss: () -> Unit, onAppl
   ){
    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical=16.dp),
     horizontalAlignment=Alignment.CenterHorizontally){
-    Heading("Cambiar hora",size=24)
+    Box(Modifier.fillMaxWidth().padding(horizontal=14.dp)){
+     HunterCenteredWindowBanner("Cambiar hora",size=24)
+    }
     Spacer(Modifier.height(12.dp))
     val horizontalClock=wide && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=540
     TimePicker(state=state,layoutType=if(horizontalClock)TimePickerLayoutType.Horizontal else TimePickerLayoutType.Vertical,
@@ -236,7 +238,7 @@ fun HunterAlarmScreen(ui:NativeUi){
  if(deleteId!=null){
   AlertDialog(onDismissRequest={deleteId=null},
    modifier=Modifier.hunterWindowComets(accent=colors.accent,light=colors.isLight),
-   title={HText("Eliminar alarma",size=23,bold=true)},
+   title={HunterCenteredWindowBanner("Eliminar alarma")},
    text={HText("Dejará de sonar sin alterar tus misiones ni tus registros.",size=15)},
    confirmButton={TextButton(onClick={
     val id=deleteId!!

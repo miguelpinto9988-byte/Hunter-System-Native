@@ -130,11 +130,12 @@ internal fun GuidedSessionToolbar(onBack:()->Unit,onClose:()->Unit){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(8.dp)){
             GuidedSessionButton("Volver",GuidedSessionGlyph.BACK,iconOnly=true,onClick=onBack)
-            SessionGlyph(GuidedSessionGlyph.PLAN,c.sessionGold,size=20)
-            GuidedSessionTitle("Sesión paso a paso",Modifier.weight(1f),size=19)
+            Text("Sesión paso a paso",Modifier.weight(1f),color=c.text,fontFamily=FontFamily.Serif,
+                fontSize=19.sp,lineHeight=22.sp,fontWeight=FontWeight.Bold,maxLines=2,
+                textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             GuidedSessionButton("Cerrar",GuidedSessionGlyph.CLOSE,iconOnly=true,onClick=onClose)
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line.copy(alpha=.65f)))
+        HunterWindowHeaderDivider()
     }
 }
 

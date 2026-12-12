@@ -105,7 +105,7 @@ private fun HunterAccentWheelDialog(mode:String,initial:String,onDismiss:()->Uni
   modifier=(if(landscape)Modifier.padding(12.dp).widthIn(max=680.dp).fillMaxWidth() else Modifier)
    .hunterWindowComets(accent=colors.accent,light=colors.isLight),
   properties=DialogProperties(usePlatformDefaultWidth=!landscape),
-  title={HText("Rueda de color",size=24,bold=true)},
+  title={HunterCenteredWindowBanner("Rueda de color",size=24)},
   text={
    Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
     HunterWindowSections(minimumWidth=520, first = {

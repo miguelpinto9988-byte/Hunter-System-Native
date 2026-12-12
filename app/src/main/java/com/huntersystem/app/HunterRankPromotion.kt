@@ -51,7 +51,7 @@ internal fun HunterRankPromotionDialog(promotion: HunterRankPromotion, dismiss: 
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
             val wide = maxWidth >= 570.dp && maxWidth > maxHeight
             val veryShort = maxHeight < 290.dp
-            val artHeight = if (wide) (maxHeight - (if (veryShort) 14.dp else 30.dp)).coerceIn(120.dp, 458.dp)
+            val artHeight = if (wide) (maxHeight - (if (veryShort) 66.dp else 74.dp)).coerceIn(120.dp, 458.dp)
             else (maxHeight * .65f).coerceIn(155.dp, 510.dp)
             val shell = Modifier.widthIn(max = if (wide) 780.dp else 470.dp).fillMaxWidth()
                 .heightIn(max = maxHeight).clip(shape).background(c.bg)
@@ -59,7 +59,9 @@ internal fun HunterRankPromotionDialog(promotion: HunterRankPromotion, dismiss: 
                 .hunterWindowComets(shape, c.accent, c.isLight)
                 .testTag("hunter-rank-promotion")
             if (wide) {
-                Row(shell.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(18.dp),
+                Column(shell.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                  HunterCenteredWindowBanner("Notificación del sistema", size = 15)
+                  Row(horizontalArrangement = Arrangement.spacedBy(18.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     PromotionArt(promotion, timeline.value, motion, Modifier.weight(1.3f).height(artHeight))
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
@@ -67,10 +69,12 @@ internal fun HunterRankPromotionDialog(promotion: HunterRankPromotion, dismiss: 
                         PromotionHeading(promotion, confirm)
                         HButton("Continuar", Modifier.fillMaxWidth(), primary = true, onClick = dismiss)
                     }
+                  }
                 }
             } else {
                 Column(shell.verticalScroll(rememberScrollState()).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HunterCenteredWindowBanner("Notificación del sistema", size = 15)
                     PromotionHeading(promotion, confirm)
                     PromotionArt(promotion, timeline.value, motion, Modifier.fillMaxWidth().height(artHeight))
                     HButton("Continuar", Modifier.fillMaxWidth(), primary = true, onClick = dismiss)
@@ -84,7 +88,6 @@ internal fun HunterRankPromotionDialog(promotion: HunterRankPromotion, dismiss: 
 private fun PromotionHeading(promotion: HunterRankPromotion, confirm: Boolean) {
     val c = LocalHunter.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Eyebrow("SISTEMA MONARCA")
         Text(if (confirm) "Rango ${promotion.to} confirmado" else "Verificando ascenso",
             color = c.text, fontSize = 26.sp,
             lineHeight = 31.sp, fontFamily = FontFamily(Font(R.font.solar_leveling_v10)))

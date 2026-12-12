@@ -232,11 +232,11 @@ private fun ProfileSupplement(ui:NativeUi,session:ProfileRegistration,mode:Strin
   BoxWithConstraints {
   val frame=if(landscape)Modifier.padding(10.dp).widthIn(max=840.dp).fillMaxWidth() else Modifier
   val contentMaxHeight=if(landscape)(maxHeight-54.dp).coerceAtLeast(1.dp) else 560.dp
-  HPanel(frame) {
+  HPanel(frame.hunterWindowComets(androidx.compose.foundation.shape.RoundedCornerShape(HunterDesignSystem.Dimensions.cornerCard))) {
    Column(Modifier.heightIn(max=contentMaxHeight).verticalScroll(rememberScrollState()),
     verticalArrangement=Arrangement.spacedBy(8.dp)) {
     if(mode=="health") {
-     Heading("Indicaciones y restricciones")
+     HunterCenteredWindowBanner("Indicaciones y restricciones")
      val healthExpanded=remember { mutableStateMapOf<String,Boolean>() }
      var injuryZone by remember { mutableStateOf("knee") }
      var injuryType by remember { mutableStateOf("joint") }
@@ -255,7 +255,7 @@ private fun ProfileSupplement(ui:NativeUi,session:ProfileRegistration,mode:Strin
      HButton("Añadir zona"){session.injuries+=obj("zone" to injuryZone,"type" to injuryType,"stage" to injuryStage)}
      })
     } else {
-     Heading("Ajustes de la aplicación")
+     HunterCenteredWindowBanner("Ajustes de la aplicación")
      HunterWindowSections(minimumWidth=540, first = {
      HButton("Alarmas del cazador",Modifier.fillMaxWidth()){close();ui.open("reminders")}
      HSelect("Rendimiento visual",visualTier(store).id,

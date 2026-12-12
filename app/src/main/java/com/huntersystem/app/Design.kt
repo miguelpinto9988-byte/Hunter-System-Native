@@ -103,7 +103,7 @@ private val HunterBoldTypography = Typography().let { base ->
   ){content()}
  }
 }
-@Composable fun HText(text:String,modifier:Modifier=Modifier,size:Int=18,color:Color=LocalHunter.current.text,bold:Boolean=false,maxLines:Int=Int.MAX_VALUE){Text(text,modifier,color=color,fontFamily=FitnessSans,fontSize=size.sp,lineHeight=(size*1.4).sp,fontWeight=if(bold)FontWeight.ExtraBold else FontWeight.Bold,maxLines=maxLines)}
+@Composable fun HText(text:String,modifier:Modifier=Modifier,size:Int=18,color:Color=LocalHunter.current.text,bold:Boolean=false,maxLines:Int=Int.MAX_VALUE,textAlign:androidx.compose.ui.text.style.TextAlign?=null){Text(text,modifier,color=color,fontFamily=FitnessSans,fontSize=size.sp,lineHeight=(size*1.4).sp,fontWeight=if(bold)FontWeight.ExtraBold else FontWeight.Bold,maxLines=maxLines,textAlign=textAlign)}
 @Composable fun Heading(text:String,modifier:Modifier=Modifier,size:Int=36){Text(text,modifier,fontFamily=FitnessSans,fontWeight=FontWeight.ExtraBold,fontSize=size.sp,lineHeight=(size*1.12).sp,color=LocalHunter.current.text)}
 @Composable fun Eyebrow(text:String,modifier:Modifier=Modifier){Text(text,modifier,fontFamily=FitnessSans,fontSize=12.sp,lineHeight=16.sp,letterSpacing=.55.sp,fontWeight=FontWeight.Bold,color=LocalHunter.current.accent)}
 /** Tarjetas y acciones con microinteracciones sobre graphicsLayer: no provocan nuevo layout. */

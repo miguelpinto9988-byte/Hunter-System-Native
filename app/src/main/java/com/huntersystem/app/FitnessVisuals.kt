@@ -90,19 +90,38 @@ internal fun FitnessWindowToolbar(title:String,onBack:()->Unit,onClose:(()->Unit
     Column {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),
             verticalAlignment=Alignment.CenterVertically) {
-            val actions=listOf(Triple("back","Volver",onBack),Triple("close","Cerrar",onClose))
-            for((key,label,click) in actions){
-                if(key=="close") HText(title,Modifier.weight(1f),size=16,bold=true,maxLines=2)
-                if(click==null) continue
-                Box(Modifier.size(48.dp).clip(shape).background(c.panel)
-                    .monarchOutline(shape)
-                    .clickable(role=Role.Button,onClick=click)
-                    .semantics{contentDescription=label},contentAlignment=Alignment.Center){
-                    FitnessIcon(key,Modifier.size(20.dp),c.muted)
-                }
-            }
+            FitnessWindowAction("back","Volver",onBack)
+            HText(title,Modifier.weight(1f),size=16,bold=true,maxLines=2,
+                textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            if(onClose!=null) FitnessWindowAction("close","Cerrar",onClose)
+            else Spacer(Modifier.width(48.dp))
         }
         Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line.copy(alpha=.64f)))
+        HunterWindowHeaderDivider()
+    }
+}
+
+@Composable
+private fun FitnessWindowAction(key:String,label:String,click:()->Unit){
+    val c=LocalHunter.current
+    val shape=RoundedCornerShape(12.dp)
+    Box(Modifier.size(48.dp).clip(shape).background(c.panel).monarchOutline(shape)
+        .clickable(role=Role.Button,onClick=click)
+        .semantics{contentDescription=label},contentAlignment=Alignment.Center){
+        FitnessIcon(key,Modifier.size(20.dp),c.muted)
+    }
+}
+
+@Composable
+internal fun HunterWindowHeaderDivider(){
+    Box(Modifier.fillMaxWidth().height(1.dp).background(LocalHunter.current.line.copy(alpha=.64f)))
+}
+
+@Composable
+internal fun HunterCenteredWindowBanner(title:String,size:Int=23){
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        HText(title,Modifier.fillMaxWidth(),size=size,bold=true,maxLines=3,
+            textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+        HunterWindowHeaderDivider()
     }
 }
