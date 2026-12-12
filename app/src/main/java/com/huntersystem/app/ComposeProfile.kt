@@ -604,8 +604,9 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
             val names = mapOf(0 to "Superior", 1 to "Central", 2 to "Inferior", 5 to "Descanso")
+            val columns = if (maxWidth >= (250 * scale).dp) 4 else 2
             Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                selectableWeekCategories.chunked(if(maxWidth >= (250 * scale).dp) 4 else 2).forEach { group ->
+                selectableWeekCategories.chunked(columns).forEach { group ->
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                         group.forEach { n ->
                             Row(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(3.dp),
