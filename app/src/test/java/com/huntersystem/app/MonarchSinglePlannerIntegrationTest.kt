@@ -166,6 +166,25 @@ class MonarchSinglePlannerIntegrationTest {
         assertTrue(planned>=3)
     }
 
+    @Test fun dailyMissionsDoNotInheritTheMinutesSavedForRoutines() {
+        val store=store()
+        val day=LocalDate.now()
+        val p=store.adjusted().copyJson().put("trainingMode","challenges")
+            .put("dailyMissions",3).put("weekCategories",arr(List(7){"tren_superior"}))
+        fun generate(minutes:Int):JSONObject {
+            val settings=p.copyJson().put("minutes",minutes)
+            val profile=checkNotNull(MonarchProfileAdapter.from(settings,day.minusDays(2)))
+            return store.planner.choose(settings,"strength","untimed-mission",date=day.toString(),trainingProfile=profile)
+        }
+        val short=generate(10)
+        val long=generate(60)
+        assertTrue(short.i("count")>0)
+        assertEquals(short.a("items").toString(),long.a("items").toString())
+        assertEquals(0,short.i("coordinatedAvailableMinutes",-1))
+        assertFalse(short.b("coordinatedTimeLimitedByDose"))
+        assertTrue(short.i("coordinatedSeconds")>0)
+    }
+
     @Test fun generatedThreeExerciseTimeIsMeasuredFromTheGuideAndReportsUnfilledTime() {
         val store=store()
         val date=LocalDate.now()

@@ -81,7 +81,11 @@ class Planner(val catalog:Catalog,val rules:Rules){
   week[index]=requested.ordinal
   val baseline=baseProfile.experience.ordinal
   val rankLevel=if(gate.reduced||rules.active(p)) baseline else RankXp.trainingLevel(baseline,p.i("hunterXpRankIndex"))
-  val profile=baseProfile.copy(weekly=week,experience=Experience.values()[rankLevel])
+  val challenges=trainingProfile!=null && baseProfile.mode=="misiones" && p.s("trainingMode")=="challenges"
+  // This value has no bearing on the mission; normalize the inactive field
+  // so a duration previously saved in Rutinas cannot reseed daily missions.
+  val profile=baseProfile.copy(weekly=week,experience=Experience.values()[rankLevel],
+   minutes=if(challenges)20 else baseProfile.minutes)
   val doseProfile=p.copyJson().put("difficulty",listOf("basic","intermediate","advanced")[rankLevel])
   val source=planningSource(p)
   val history=observations?:MonarchLegacyHistory.efforts(logs,catalog)
@@ -110,7 +114,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     -min(25,(load.third[e.oldFamily]?:0)*7)
     -(lastUse[e.family]?.let{(30-distance(it,date).toInt()).coerceAtLeast(0)}?:0)
     -min(20,planned.filter{distance(it.date,date)<=6&&it.group==e.group}.sumOf{it.sets}*2)
-    +(learnedPriorities[e.id]?:preferences[e.id]?:0)
+    +((if(challenges)null else learnedPriorities[e.id])?:preferences[e.id]?:0)
     +supportScore(e,p)
     +(rules.score(e,p,kind,emptyList())/5.0).coerceIn(-25.0,25.0).roundToInt()
    ).coerceIn(-90,65) + if(item.id in anchorIds) 155 else 0
@@ -252,7 +256,6 @@ class Planner(val catalog:Catalog,val rules:Rules){
 
   val items=mutableListOf<JSONObject>()
   val budget=profile.minutes.toLong()*60
-  val challenges = trainingProfile!=null && profile.mode=="misiones" && p.s("trainingMode")=="challenges"
   val autoRoutineExtras = kind=="strength" && !challenges
   val dateCategory = requested.code
   fun sessionSteps(rows:List<JSONObject>):List<JSONObject> {
@@ -261,7 +264,24 @@ class Planner(val catalog:Catalog,val rules:Rules){
    return steps(tentative,p)
   }
   fun elapsed(rows:List<JSONObject>):Long=predictedSeconds(sessionSteps(rows),learnedPace)
-  fun fits(rows:List<JSONObject>):Boolean=elapsed(rows)<=budget
+  fun fits(rows:List<JSONObject>):Boolean=challenges || elapsed(rows)<=budget
+  val tags=PersonalGoalInterpreter.interpret(profile.customGoal).tags
+  fun goalAffinity(row:JSONObject):Int=source.byId(row.s("id"))?.let {
+    DeterministicSelection.goalScore(it,profile.primaryGoal,tags)
+   }?:0
+  if(challenges){
+   // Untimed missions use compatible prescribed doses and prioritize the day’s objective.
+   // Do not infer a repetition maximum or prescribe training to failure.
+   val focus=doseOptions.maxOfOrNull(::goalAffinity)?:0
+   items.addAll(doseOptions.map { row ->
+    val e=catalog.byId.getValue(row.s("id"))
+    val isAccessory=e.role=="accessory" && focus-goalAffinity(row)>=14
+    val canTrim=kind=="strength" && !stop && !limited && !groupFeedback.strain &&
+     row.s("unit",e.unit)=="reps" && !row.has("coordinatedSetTargets") && !row.has("coordinatedTrial") &&
+     !row.has("progressionFromLevel") && !row.b("coordinatedLoadIncrease")
+    if(isAccessory&&canTrim&&row.i("sets",1)>1)row.copyJson().put("sets",row.i("sets")-1) else row
+   }.let { if(!stop&&!limited&&doseOptions.none{it.has("coordinatedTrial")})it.sortedByDescending(::goalAffinity) else it })
+  }else{
   val timeFallback=if(autonomous && !fits(doseOptions)) mission.ids.mapNotNull{dose(it,allowGrowth=false)}
    else baselineOptions
   val fallback=timeFallback.ifEmpty{baselineOptions}
@@ -271,7 +291,6 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }}
   val durationBand=TrainingSessionCoordinator.durationBand(profile.minutes)
   val fitted=TrainingSessionCoordinator.fitDaily(doseOptions,fallback,compact,::elapsed,budget)
-  val tags=PersonalGoalInterpreter.interpret(profile.customGoal).tags
   val preferredFits=fits(doseOptions)
   val alternatives=fallback.mapIndexed { index, row ->
    val preferred=doseOptions.getOrNull(index)?.takeIf{it.s("id")==row.s("id")} ?: row
@@ -291,30 +310,27 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
   items.addAll(if(balanced!=null && (!fits(fitted)||elapsed(balanced)>=durationBand.first ||
     elapsed(balanced)>elapsed(fitted))) balanced else fitted)
+  }
   val mainCountNote = when {
    items.size>=profile.dailyLimit || items.isEmpty() -> ""
    limited || stop -> "Hoy: ${items.size} de ${profile.dailyLimit} ejercicios principales por recuperación."
-   items.size<doseOptions.size -> "Caben ${items.size} de ${profile.dailyLimit} ejercicios principales en ${profile.minutes} min, con sus descansos."
+   !challenges && items.size<doseOptions.size -> "Caben ${items.size} de ${profile.dailyLimit} ejercicios principales en ${profile.minutes} min, con sus descansos."
    else -> "Solo hay ${items.size} de ${profile.dailyLimit} ejercicios principales compatibles con tu perfil."
   }
   val cardioExtras=mutableListOf<JSONObject>()
   if(challenges && kind=="strength" && items.isNotEmpty() && !stop && !limited){
    val proposals=challengeCardio(items,p,profile,source,date)
-   for(extra in proposals)if(fits(items+cardioExtras+extra))cardioExtras+=extra
-   if(cardioExtras.isEmpty() && proposals.isNotEmpty() && fits(compact+proposals.first())){
-    items.clear();items.addAll(compact)
-    cardioExtras+=proposals.first()
-   }
+   cardioExtras.addAll(proposals)
   }
   for(item in items){val e=catalog.byId[item.s("id")]?:continue
    planned+=PlanRow(date,e.oldFamily,e.group,e.pattern,item.i("sets").coerceAtMost(6))}
   val finalSteps=sessionSteps(items+cardioExtras)
   val clock=TrainingSessionCoordinator.sessionClock(finalSteps.map{it.s("kind") to it.i("seconds").toLong()})
   val estimate=predictedSeconds(finalSteps,learnedPace)
-  val missesBand=estimate>0 && estimate !in durationBand
+  val missesBand=!challenges && estimate>0 && estimate !in TrainingSessionCoordinator.durationBand(profile.minutes)
   return obj("items" to arr(items+cardioExtras),"effective" to kind,"requested" to kind,
    "autoRoutineExtras" to autoRoutineExtras,
-   "count" to items.size,"mainCountNote" to mainCountNote,"coordinatedSeconds" to clock.total,"coordinatedAvailableMinutes" to profile.minutes,
+   "count" to items.size,"mainCountNote" to mainCountNote,"coordinatedSeconds" to clock.total,"coordinatedAvailableMinutes" to (if(challenges)0 else profile.minutes),
    "coordinatedTimeLimitedByDose" to missesBand,
    "learnedEstimatedSeconds" to (estimate.takeIf{it>clock.total}?:0L),
    "coordinatedTimeline" to obj("work" to clock.work,"rest" to clock.rest,
@@ -323,7 +339,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    "progressCatalogHash" to mission.catalogHash,
    "progressEquivalentFrom" to JSONObject(mission.equivalentFrom),
    "planningNote" to mission.explanation,
-   "blocked" to if(items.isEmpty()&&doseOptions.isNotEmpty())
+   "blocked" to if(!challenges&&items.isEmpty()&&doseOptions.isNotEmpty())
     "Ninguna actividad compatible cabe en el tiempo disponible."
    else if(items.isEmpty())mission.explanation else "")
  }
