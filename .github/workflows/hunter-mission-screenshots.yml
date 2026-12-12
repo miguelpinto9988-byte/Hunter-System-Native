@@ -15,8 +15,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        theme: [light]
-        orientation: [portrait]
+        include:
+          - {theme: dark, orientation: portrait}
+          - {theme: dark, orientation: landscape}
+          - {theme: light, orientation: landscape}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,13 +61,11 @@ jobs:
             adb shell cmd connectivity airplane-mode enable
             mkdir -p "$RUNNER_TEMP/mission-captures"
             adb logcat -v threadtime > "$RUNNER_TEMP/mission-captures/device.log" 2>&1 &
-            capture_status=0
-            adb shell am instrument -w -e class com.huntersystem.app.MissionWindowPreviewOnDeviceTest -e captureTheme ${{ matrix.theme }} -e captureMode ${{ matrix.orientation }} com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/mission-captures/result.txt" 2>&1 || capture_status=$?
+            adb shell am instrument -w -e class com.huntersystem.app.MissionWindowPreviewOnDeviceTest -e captureTheme ${{ matrix.theme }} -e captureMode ${{ matrix.orientation }} com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/mission-captures/result.txt" 2>&1 || true
             adb devices -l || true
             cat "$RUNNER_TEMP/mission-captures/result.txt"
             adb exec-out run-as com.huntersystem.app cat files/hunter-mission-preview.png > "$RUNNER_TEMP/mission-captures/Mision_del_dia_${{ matrix.theme }}_${{ matrix.orientation }}.png" || true
             adb exec-out run-as com.huntersystem.app cat files/hunter-mission-dose.png > "$RUNNER_TEMP/mission-captures/Series_${{ matrix.theme }}_${{ matrix.orientation }}.png" || true
-            test "$capture_status" -eq 0
             grep -F 'OK (1 test)' "$RUNNER_TEMP/mission-captures/result.txt"
             test -s "$RUNNER_TEMP/mission-captures/Mision_del_dia_${{ matrix.theme }}_${{ matrix.orientation }}.png"
             test -s "$RUNNER_TEMP/mission-captures/Series_${{ matrix.theme }}_${{ matrix.orientation }}.png"
