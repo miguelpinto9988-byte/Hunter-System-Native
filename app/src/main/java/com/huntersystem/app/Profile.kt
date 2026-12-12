@@ -7,6 +7,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import org.json.JSONObject
 import java.time.LocalDate
 
@@ -216,9 +217,12 @@ fun ProfileScreen(ui:NativeUi) {
 @Composable
 private fun ProfileSupplement(ui:NativeUi,session:ProfileRegistration,mode:String,close:()->Unit) {
  val store=ui.store
- Dialog(onDismissRequest=close) {
-  HPanel {
-   Column(Modifier.heightIn(max=560.dp).verticalScroll(rememberScrollState()),
+ val landscape=LocalHunterLandscape.current
+ Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=!landscape)) {
+  BoxWithConstraints {
+  val frame=if(landscape)Modifier.padding(10.dp).widthIn(max=840.dp).fillMaxWidth() else Modifier
+  HPanel(frame) {
+   Column(Modifier.heightIn(max=if(landscape)(maxHeight-54.dp).coerceAtLeast(1.dp) else 560.dp).verticalScroll(rememberScrollState()),
     verticalArrangement=Arrangement.spacedBy(8.dp)) {
     if(mode=="health") {
      Heading("Indicaciones y restricciones")
@@ -232,17 +236,22 @@ private fun ProfileSupplement(ui:NativeUi,session:ProfileRegistration,mode:Strin
      for((i,injury) in session.injuries.withIndex())HButton(
       (zoneLabels[injury.s("zone")]?:injury.s("zone"))+" · Quitar",
       Modifier.fillMaxWidth()){session.injuries.removeAt(i)}
+     HunterWindowSections(minimumWidth=540, first = {
      HSelect("Zona",injuryZone,zoneLabels.toList()){injuryZone=it}
      HSelect("Tipo",injuryType,typeLabels.toList()){injuryType=it}
+     }, second = {
      HSelect("Estado",injuryStage,listOf("current" to "Actual","past" to "Anterior")){injuryStage=it}
      HButton("Añadir zona"){session.injuries+=obj("zone" to injuryZone,"type" to injuryType,"stage" to injuryStage)}
+     })
     } else {
      Heading("Ajustes de la aplicación")
+     HunterWindowSections(minimumWidth=540, first = {
      HButton("Alarmas del cazador",Modifier.fillMaxWidth()){close();ui.open("reminders")}
      HSelect("Rendimiento visual",visualTier(store).id,
       listOf("max" to "Máxima calidad","balanced" to "Equilibrado","saver" to "Ahorro de energía")){
       store.state.put("visualQuality",it);store.save()
      }
+     }, second = {
      HButton("Exportar copia de seguridad",Modifier.fillMaxWidth()){ui.export()}
      HButton("Restaurar copia",Modifier.fillMaxWidth()){ui.import()}
      HCheck("Actualizar entrenadores automáticamente",store.state.b("creatorAuto",true)){
@@ -251,9 +260,11 @@ private fun ProfileSupplement(ui:NativeUi,session:ProfileRegistration,mode:Strin
       CreatorFeedNative.schedule(store.context,enabled)
      }
      HButton("Fuentes y publicaciones",Modifier.fillMaxWidth()){close();ui.open("sources")}
+     })
     }
     HButton("Cerrar",Modifier.fillMaxWidth(),onClick=close)
    }
+  }
   }
  }
 }

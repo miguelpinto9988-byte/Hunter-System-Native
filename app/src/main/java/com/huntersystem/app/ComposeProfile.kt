@@ -148,11 +148,16 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
     val palette = ProfilePalette(fields.s("theme") == "dark")
     CompositionLocalProvider(LocalProfilePalette provides palette) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF081527))) {
-            ProfileArt(profileArt + backgrounds[step.coerceAtMost(3)] + ".webp", Modifier.matchParentSize(), ContentScale.FillBounds)
-            val left = maxWidth * if (step == 0) .263f else .287f
-            val right = maxWidth * .025f
-            val top = (maxHeight * if (step == 0) .115f else .096f).coerceAtLeast(66.dp)
-            val bottom = maxHeight * .075f
+            val landscape=LocalHunterLandscape.current
+            val short=LocalHunterShortLandscape.current
+            ProfileArt(profileArt + backgrounds[step.coerceAtMost(3)] + ".webp", Modifier.matchParentSize(),
+                if(landscape) ContentScale.Crop else ContentScale.FillBounds,
+                if(landscape) Alignment.CenterStart else Alignment.Center)
+            val left = if(landscape) (maxWidth*.22f).coerceIn(104.dp,260.dp)
+                else maxWidth * if (step == 0) .263f else .287f
+            val right = if(landscape) 14.dp else maxWidth * .025f
+            val top = if(short)56.dp else (maxHeight * if (step == 0) .115f else .096f).coerceAtLeast(66.dp)
+            val bottom = if(landscape) 10.dp else maxHeight * .075f
             val wordmarkSize = (maxWidth.value * .052f).coerceIn(16f, 31f).sp
             val titleSize = (maxWidth.value * (if (step == 0) .0405f else .0435f)).toInt().coerceIn(15, 25)
             Column(Modifier.fillMaxWidth().padding(start = left, end = right, top = 3.dp),
@@ -220,12 +225,13 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
 }
 
 @Composable
-private fun ProfileArt(path: String, modifier: Modifier, scale: ContentScale = ContentScale.Crop) {
+private fun ProfileArt(path: String, modifier: Modifier, scale: ContentScale = ContentScale.Crop,
+    alignment: Alignment = Alignment.Center) {
     val context = LocalContext.current
     val image = remember(path, context) {
         runCatching { context.assets.open(path).use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
     }
-    if (image != null) Image(image, null, modifier, contentScale = scale)
+    if (image != null) Image(image, null, modifier, alignment = alignment, contentScale = scale)
 }
 
 @Composable
@@ -402,6 +408,7 @@ private fun ProfileIdentityField(label: String, placeholder: String, icon: Strin
 
 @Composable
 private fun ProfileIdentity(fields: JSONObject, photo: String, set: (String, String) -> Unit, pickPhoto: () -> Unit) {
+    HunterWindowSections(minimumWidth=525, spacing=8, first = {
     ProfileIdentityField("Nombre del cazador", "Escribe tu nombre", "person", fields.s("name"), required = true) {
         set("name", it.take(40))
     }
@@ -414,6 +421,7 @@ private fun ProfileIdentity(fields: JSONObject, photo: String, set: (String, Str
     ProfileIdentityField("Peso (kg) · Opcional", "Ej. 70", "weight", fields.s("weight"), KeyboardType.Decimal) {
         set("weight", it)
     }
+    }, second = {
     ProfileModule("Género", "person") {
         ProfileChoices(gender, fields.s("gender"), listOf("shield", "heart", "person")) { set("gender", it) }
     }
@@ -425,6 +433,7 @@ private fun ProfileIdentity(fields: JSONObject, photo: String, set: (String, Str
             ProfileChoice("Elegir fotografía", Modifier.weight(1f), icon = "camera", onClick = pickPhoto)
         }
     }
+    })
     ProfileNote("El nombre y la edad son obligatorios. La edad no limita el acceso a los ejercicios.")
 }
 
@@ -438,6 +447,7 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
     accessories: List<Pair<String, String>>, capabilityOptions: List<Pair<String, String>>,
     set: (String, String) -> Unit,
     equipment: (String, Boolean) -> Unit, cycleDay: (Int) -> Unit, health: () -> Unit) {
+    HunterWindowSections(minimumWidth=610, spacing=8, first = {
     ProfileModule("Nivel", "bars") {
         ProfileChoices(levels, fields.s("difficulty"), listOf("shield", "bars", "crown")) { set("difficulty", it) }
     }
@@ -464,6 +474,7 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
             ProfileNote("Las misiones pueden incluir actividades ligeras, aprendizaje y descansos.")
         }
     }
+    }, second = {
     ProfileModule("Planificación semanal", "calendar") {
         val p = LocalProfilePalette.current
         val dayIcons = listOf("dumbbell", "shield", "move", "cycle", "pulse", "moon")
@@ -522,6 +533,8 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
         ProfileCheck(label, gear.b("cap_$id"), null) { equipment("cap_$id", it) }
     }
     ProfileChoice("Indicaciones y restricciones", Modifier.fillMaxWidth(), icon = "shield", onClick = health)
+    })
+
 }
 
 @Composable
@@ -580,6 +593,7 @@ private fun ProfileAppearance(fields: JSONObject, rank: String,
             ?: hunterEvolutionAssetPath(id, fields.s("gender"), rank)
     }
     val sceneArt: (String) -> String = ::chosenSceneArtwork
+    HunterWindowSections(minimumWidth=570, spacing=8, first = {
     ProfileModule("Acompañante del sistema", "person") {
         ProfileNote("Desliza para ver todos los acompañantes.")
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -606,6 +620,7 @@ private fun ProfileAppearance(fields: JSONObject, rank: String,
             set("scene", it)
         }
     }
+    }, second = {
     ProfileModule("Vista previa del cazador", "frame") {
         val color = p.line
         val frame = RoundedCornerShape(11.dp)
@@ -622,6 +637,8 @@ private fun ProfileAppearance(fields: JSONObject, rank: String,
         }
     }
     if (settings != null) ProfileChoice("Ajustes de la aplicación", Modifier.fillMaxWidth(), icon = "frame", onClick = settings)
+    })
+
 }
 
 @Composable

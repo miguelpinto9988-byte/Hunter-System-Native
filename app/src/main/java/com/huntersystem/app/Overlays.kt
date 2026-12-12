@@ -28,9 +28,22 @@ import kotlin.math.*
 
 @Composable fun OverlayRoot(ui:NativeUi,overlay:Overlay){val c=LocalHunter.current;Dialog(onDismissRequest={ui.back()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
  val frame=if(overlay.type=="session")GuidedSessionFrame else RoundedCornerShape(HunterDesignSystem.Dimensions.cornerDialog)
- Box(Modifier.fillMaxWidth().fillMaxHeight(.96f).padding(horizontal=10.dp,vertical=8.dp).clip(frame).background(c.bg).monarchOutline(frame)){
+ val landscape=LocalHunterLandscape.current
+ val guided=overlay.type=="session"
+ BoxWithConstraints(contentAlignment=Alignment.Center){
+ val short=landscape && maxHeight<480.dp
+ val side=if(short)8.dp else 16.dp
+ val edge=if(short)4.dp else 10.dp
+ val shell=if(landscape){
+    Modifier.padding(horizontal=side,vertical=edge)
+     .widthIn(max=hunterWindowWidthLimit(overlay.type).dp).fillMaxWidth()
+     .heightIn(max=(maxHeight-edge*2).coerceAtLeast(1.dp))
+     .then(if(guided)Modifier.fillMaxHeight() else Modifier)
+ }else Modifier.fillMaxWidth().fillMaxHeight(.96f).padding(horizontal=10.dp,vertical=8.dp)
+ Box(shell.clip(frame).background(c.bg).monarchOutline(frame)){
  HunterFlatBackground(Modifier.matchParentSize())
- Column(Modifier.fillMaxSize().padding(16.dp)){
+ val inset=if(short)10.dp else if(landscape)20.dp else 16.dp
+ Column((if(!landscape||guided)Modifier.fillMaxSize() else Modifier.fillMaxWidth()).padding(inset)){
  if(overlay.type=="session"){
   GuidedSessionToolbar(onBack={ui.back()},onClose={ui.stack.clear()})
  }else if(overlay.type=="monarch-boss"||overlay.type=="monarch-boss-exercise"){
@@ -53,9 +66,9 @@ import kotlin.math.*
   key(overlay.type,overlay.data.toString()){SessionPlayer(ui,overlay.data)}
  }else{
  val scroll = if(overlay.type.startsWith("monarch-boss")) key(overlay.type,overlay.data.toString()) { rememberScrollState() } else rememberScrollState()
- Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
-    .padding(top=18.dp,bottom=20.dp),
-    verticalArrangement=Arrangement.spacedBy(16.dp)){key(overlay.type,overlay.data.toString()){when(overlay.type){
+ Column(Modifier.weight(1f,fill=!landscape).fillMaxWidth().verticalScroll(scroll)
+    .padding(top=if(short)8.dp else 18.dp,bottom=if(short)10.dp else 20.dp),
+    verticalArrangement=Arrangement.spacedBy(if(short)10.dp else 16.dp)){key(overlay.type,overlay.data.toString()){when(overlay.type){
  "exercise"->ExerciseDetail(ui,overlay.data.s("id"),overlay.data.b("originalCatalog"))
  "monarch-boss"->MonarchBossScreen(ui,overlay.data)
  "monarch-boss-exercise"->MonarchBossExercise(ui,overlay.data)
@@ -85,7 +98,7 @@ import kotlin.math.*
  else->HNotice("Selecciona una sección para continuar.")
  }}}
  }
- }}}}
+ }}}}}
 @Composable fun ExerciseDetail(ui:NativeUi,id:String,originalCatalog:Boolean=false){val s=ui.store;val e=(if(originalCatalog)s.catalog.originalExercise(id) else s.catalog.byId[id])?:return;val c=LocalHunter.current;var mirror by remember(id){mutableStateOf(false)}
  var play by remember(id){mutableStateOf(true)}
  var demoPlayable by remember(id){mutableStateOf(false)}
@@ -96,6 +109,7 @@ import kotlin.math.*
  val archived = s.catalog.archivedInUpdate(e.id)
  if(archived) HNotice("Ficha histórica de consulta. No forma parte de la biblioteca activa ni de las selecciones automáticas.")
  val reviewing = CoreExerciseClips.hasInconsistentInstructions(e)
+ val preview: @Composable () -> Unit = {
  if(!reviewing && !e.id.startsWith("elite4120-")) Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
   if(demoPlayable && !finiteFinished) HButton(if(play)"Pausar demostración" else "Reanudar demostración"){play=!play}
   HButton(if(mirror)"⇄ ESPEJO ✓" else "⇄ ESPEJO"){mirror=!mirror}
@@ -110,10 +124,18 @@ import kotlin.math.*
   play = true
   replayRevision++
  }
- MonarchExerciseStage(e,s.catalog,mirror,height=360,play=play,reset=replayRevision,
+ if(LocalHunterLandscape.current) {
+  BoxWithConstraints(Modifier.fillMaxWidth()){
+   MonarchExerciseStage(e,s.catalog,mirror,height=(maxWidth.value*.72f).toInt().coerceIn(180,510),
+    play=play,reset=replayRevision,onPlaybackAvailable={demoPlayable=it},
+    onPlaybackCompleted=if(isFiniteDemo) ({ finished: Boolean -> finiteFinished=finished }) else null)
+  }
+ } else MonarchExerciseStage(e,s.catalog,mirror,height=360,play=play,reset=replayRevision,
   onPlaybackAvailable={demoPlayable=it},
   onPlaybackCompleted=if(isFiniteDemo) ({ finished: Boolean -> finiteFinished=finished }) else null)
- if(reviewing || archived) return
+ }
+ if(reviewing || archived){preview();return}
+ val details: @Composable () -> Unit = {
  val execution=e.raw.a("instructions").strings().filter { it.isNotBlank() }
  val sections=listOf(
   "Preparación" to e.raw.s("setup"),
@@ -157,11 +179,14 @@ import kotlin.math.*
  }
  if(s.catalog.technicalOnly(e)||e.raw.b("requiresSupervision"))HNotice("Practica esta habilidad con supervisión técnica.")
  if(e.sides)HNotice("Realiza la cantidad indicada en cada lado. El registro especifica si corresponde a un lado o a ambos.")
+ }
+ HunterWindowSections(minimumWidth=590,firstFraction=.54f,first=preview,second=details)
 }
 @Composable fun SessionRecord(ui:NativeUi,date:String){val s=ui.store;s.revision.intValue;val l=runCatching{s.log(date)}.getOrNull();if(l==null){HNotice("El registro está disponible en la fecha de hoy.");return};val closed=l.b("complete")||l.b("pain");
  Eyebrow("REGISTRO DETALLADO · $date");Heading("Cada serie cuenta.")
  HNotice("Confirma únicamente lo que hayas realizado. Marcar la misión no añade series ni cantidades a este registro.")
- for((i,x)in l.a("items").objects().withIndex()){val e=s.catalog.byId[x.s("id")]?:continue;HPanel(padding=15){Heading(e.name,size=27);if(x.b("archived"))HNotice(x.s("archiveReason"));HText("${x.i("sets")} × ${x.i("target")} ${if(x.s("unit",e.unit)=="sec")"s" else "repeticiones"}${if(e.sides)" por lado" else ""}",size=15);for(si in 0 until x.i("sets")){val actual=x.a("actual").optJSONObject(si);Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){HText("${if(actual?.b("done")==true)"✓" else "○"} Serie ${si+1}",Modifier.weight(1f),size=17);HText(if(actual?.b("done")==true)"${actual.n("value")} ${if(x.s("unit",e.unit)=="sec")"s" else "rep"} · ${actual.n("kg")} kg" else "Pendiente",size=15,color=LocalHunter.current.muted);if(!closed&&!x.b("archived"))HButton("Registrar"){ui.open("series",obj("date" to date,"itemIndex" to i,"setIndex" to si))}}}}}
+ val visible=l.a("items").objects().withIndex().filter{s.catalog.byId[it.value.s("id")]!=null}
+ HunterWindowCards(visible.size,minimumWidth=650){row->val (i,x)=visible[row];val e=s.catalog.byId.getValue(x.s("id"));HPanel(padding=15){Heading(e.name,size=27);if(x.b("archived"))HNotice(x.s("archiveReason"));HText("${x.i("sets")} × ${x.i("target")} ${if(x.s("unit",e.unit)=="sec")"s" else "repeticiones"}${if(e.sides)" por lado" else ""}",size=15);for(si in 0 until x.i("sets")){val actual=x.a("actual").optJSONObject(si);Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){HText("${if(actual?.b("done")==true)"✓" else "○"} Serie ${si+1}",Modifier.weight(1f),size=17);HText(if(actual?.b("done")==true)"${actual.n("value")} ${if(x.s("unit",e.unit)=="sec")"s" else "rep"} · ${actual.n("kg")} kg" else "Pendiente",size=15,color=LocalHunter.current.muted);if(!closed&&!x.b("archived"))HButton("Registrar"){ui.open("series",obj("date" to date,"itemIndex" to i,"setIndex" to si))}}}}}
  if(!closed){
   val ready=s.canFinish(date)
   if(!ready)HNotice("Antes de finalizar, confirma los ejercicios y tareas realizados o marca como omitido lo que no hiciste.")
@@ -208,6 +233,7 @@ import kotlin.math.*
  HText(CompanionDialogue.message(s.profile,LocalVisualTier.current,DialogueContext(
   DialogueMoment.SERIES,group=e.type,exercise=e.name,set=setIndex+1,sets=x.i("sets"))),
   size=15,color=LocalHunter.current.muted)
+ val loadContext: @Composable () -> Unit = {
  if(loadUnit==LoadContextUnit.GYM){
   HInput(machine,{ text ->
     val updated=text.take(48)
@@ -234,6 +260,8 @@ import kotlin.math.*
    if(nextWeight.replace(',','.').toDoubleOrNull()?.let{ next -> next<=it }==true)nextWeight=""
   }
  }
+ }
+ val entry: @Composable () -> Unit = {
  HInput(amount,{amount=it},if(x.s("unit",e.unit)=="sec")"Segundos realizados" else "Repeticiones realizadas",number=true)
  if(e.sides)HText("Indica la cantidad por lado.",size=16,color=LocalHunter.current.muted)
  if(e.recordsExternalLoad){
@@ -247,6 +275,10 @@ import kotlin.math.*
    HText("El peso disponible no se guarda como carga utilizada.",size=14,color=LocalHunter.current.muted)
   }
  }
+ }
+ if(loadUnit==LoadContextUnit.GYM || assignedKg!=null || (loadUnit!=null&&reference!=null))
+  HunterWindowSections(first=loadContext,second=entry)
+ else { loadContext(); entry() }
  HButton("Confirmar serie realizada",Modifier.fillMaxWidth(),primary=true){ui.attempt{
   s.confirmSet(date,itemIndex,setIndex,parse(amount),if(load.isBlank())0.0 else parse(load),
    loadEquipment=machine.takeIf{loadUnit!=null&&(loadEdited||NativeLoadReferences.recordedContext(a,e,machine))},
@@ -279,8 +311,10 @@ import kotlin.math.*
   HText("Calentamiento progresivo · ${phase.name}",bold=true)
   HText("${s.planner.phaseSeconds(p)} s",size=15)
  }
- rows.forEachIndexed { index,x ->
-  val e=s.catalog.byId[x.s("id")]?:return@forEachIndexed
+ val visible=rows.withIndex().filter{s.catalog.byId[it.value.s("id")]!=null}
+ HunterWindowCards(visible.size,minimumWidth=650) { row ->
+  val (index,x)=visible[row]
+  val e=s.catalog.byId.getValue(x.s("id"))
   HPanel(padding=16){
    Heading(e.name,size=26)
    HText("${x.i("sets")} × ${x.i("target")} ${if(x.s("unit",e.unit)=="sec")"segundos" else "repeticiones"}${if(e.sides)" por lado" else ""} · ${x.i("rest",s.planner.rest(p))} s descanso",
@@ -524,8 +558,11 @@ import kotlin.math.*
  val title=if(kind=="preparation"||kind=="cooldown") e?.name?:step.s("label") else step.s("label")
  key(index){
      GuidedSessionContent {
-         GuidedSessionStep(title,summary,kind)
-         if(e!=null)GuidedSessionDemo(e,s.catalog,mirror,demoPlaying){demoPlaying=!demoPlaying}
+         val stage: @Composable () -> Unit = {
+             GuidedSessionStep(title,summary,kind)
+             if(e!=null)GuidedSessionDemo(e,s.catalog,mirror,demoPlaying){demoPlaying=!demoPlaying}
+         }
+         val controls: @Composable () -> Unit = {
          GuidedSessionTimer(remaining,step.i("seconds"),running,emphasized=kind=="rest",orientative=isExercise&&step.s("unit")=="reps",
              onToggle={if(running)pauseGuide(keepNotice=true) else startGuide()},
              onRestart={resetPace();running=false;cardioClock=null;dismissGuideNotice();remaining=step.i("seconds");persist()})
@@ -554,9 +591,14 @@ import kotlin.math.*
                      s.catalog.byId[next.s("id")],s.catalog,mirror)
              }
          }
+         }
+         if(e!=null) HunterWindowSections(minimumWidth=552,firstFraction=.54f,spacing=8,
+             first=stage,second=controls)
+         else { stage(); controls() }
      }
  }
  GuidedSessionFooter {
+     val recording: @Composable () -> Unit = {
      if(optionalCanRecord){
          val done=itemIndex in optionalMarks
          GuidedSessionButton(if(done)"Realizado · continuar" else "Completar y registrar",GuidedSessionGlyph.RECORD,Modifier.fillMaxWidth(),primary=true){
@@ -578,6 +620,8 @@ import kotlin.math.*
              }
          }
      }
+     }
+     val navigation: @Composable () -> Unit = {
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
          GuidedSessionButton("Anterior",GuidedSessionGlyph.BACK,Modifier.weight(1f),enabled=index>0){
              resetPace();running=false;cardioClock=null;dismissGuideNotice();index--;remaining=steps[index].i("seconds");persist()
@@ -593,5 +637,9 @@ import kotlin.math.*
              ui.open("pain",obj("date" to date))
          }
      }
+     }
+     if(optionalCanRecord||(isExercise&&canRecord&&e!=null))
+         HunterWindowSections(minimumWidth=552,spacing=6,first=recording,second=navigation)
+     else navigation()
  }
 }

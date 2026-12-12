@@ -234,10 +234,10 @@ fun MonarchMissionContent(ui:NativeUi,date:String) {
             )
             if(items.isNotEmpty()) {
                 Eyebrow("EJERCICIOS DE LA MISIÓN")
-                items.forEachIndexed { index,item ->
-                    val e=s.catalog.byId[item.s("id")]
-                    if(e!=null)MonarchMissionExercise(ui,date,index,item,
-                        readOnly,style.tint)
+                val visible=items.withIndex().filter{s.catalog.byId[it.value.s("id")]!=null}
+                HunterWindowCards(visible.size,minimumWidth=650) { row ->
+                    val (index,item)=visible[row]
+                    MonarchMissionExercise(ui,date,index,item,readOnly,style.tint)
                 }
             }
             if(tasks.isNotEmpty()) {
@@ -419,7 +419,8 @@ fun MonarchMissionsCalendar(ui:NativeUi) {
     val locale=Locale("es")
     val offset=month.atDay(1).dayOfWeek.value-1
     val count=month.lengthOfMonth()
-    HPanel(padding=14) {
+    val short=LocalHunterShortLandscape.current
+    HPanel(padding=if(short)10 else 14) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
             verticalAlignment=Alignment.CenterVertically) {
             HButton("‹"){month=month.minusMonths(1)}
@@ -450,7 +451,7 @@ fun MonarchMissionsCalendar(ui:NativeUi) {
                         val current=date==today()
                         val shape=RoundedCornerShape(9.dp)
                         Column(Modifier.weight(1f)
-                            .defaultMinSize(minHeight=55.dp)
+                            .defaultMinSize(minHeight=if(short)48.dp else 55.dp)
                             .clip(shape)
                             .background(if(current)c.selected else c.input)
                             .monarchPressable(shape,active=current,role=Role.Button) {

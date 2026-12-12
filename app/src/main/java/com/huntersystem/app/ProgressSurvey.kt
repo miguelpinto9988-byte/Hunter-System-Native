@@ -163,7 +163,8 @@ internal fun ProgressSurveyForm(
     }
     Eyebrow("ENCUESTA ÚNICA DE PROGRESIÓN")
     Heading(title, size = 30)
-    HSelect("¿Qué esfuerzo requirió la sesión en general?", overall, choices) { overall = it }
+    HunterWindowSections(minimumWidth=590, first = {
+ HSelect("¿Qué esfuerzo requirió la sesión en general?", overall, choices) { overall = it }
     categoryQuestions.forEach { category->
         HSelect("Esfuerzo · "+category.code.replace('_',' '),(categoryAnswers[category]?:0).toString(),choices) {
             categoryAnswers[category]=it.toIntOrNull()?:0
@@ -174,9 +175,13 @@ internal fun ProgressSurveyForm(
             trialAnswers[trial.id]=it.toIntOrNull()?:0
         }
     }
-    HCheck("¿Sentiste fatiga?", fatigue) { fatigue = !fatigue }
+
+ }, second = {
+ HCheck("¿Sentiste fatiga?", fatigue) { fatigue = !fatigue }
     HInput(notes, { notes = it }, "Observaciones opcionales", multiline = true)
-    HText("Un esfuerzo bajo no garantiza una subida. Se mantienen los límites y el historial comparable del motor de progresión.", size = 14, color = LocalHunter.current.muted)
+
+ })
+ HText("Un esfuerzo bajo no garantiza una subida. Se mantienen los límites y el historial comparable del motor de progresión.", size = 14, color = LocalHunter.current.muted)
     HButton("FINALIZAR Y GUARDAR", Modifier.fillMaxWidth(), primary = true, enabled = !submitting) {
         submitting = true
         try {

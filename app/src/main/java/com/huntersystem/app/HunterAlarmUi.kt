@@ -29,17 +29,19 @@ internal fun alarmDisplayHour(time: LocalTime): String = time.format(alarm12Hour
 @Composable
 private fun HunterAlarmHourDialog(time: LocalTime, onDismiss: () -> Unit, onApply: (LocalTime) -> Unit) {
  val colors=LocalHunter.current
+ val wide=LocalHunterLandscape.current
  val state=rememberTimePickerState(initialHour=time.hour,initialMinute=time.minute,is24Hour=false)
  Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
   Surface(
-   modifier=Modifier.padding(horizontal=8.dp,vertical=12.dp).widthIn(max=418.dp).fillMaxWidth(),
+   modifier=Modifier.padding(horizontal=8.dp,vertical=12.dp).widthIn(max=if(wide)650.dp else 418.dp).fillMaxWidth(),
    shape=RoundedCornerShape(24.dp),color=colors.panel,contentColor=colors.text
   ){
    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical=16.dp),
     horizontalAlignment=Alignment.CenterHorizontally){
     Heading("Cambiar hora",size=24)
     Spacer(Modifier.height(12.dp))
-    TimePicker(state=state,layoutType=TimePickerLayoutType.Vertical,
+    val horizontalClock=wide && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=540
+    TimePicker(state=state,layoutType=if(horizontalClock)TimePickerLayoutType.Horizontal else TimePickerLayoutType.Vertical,
      colors=TimePickerDefaults.colors(selectorColor=colors.accent,clockDialColor=colors.input,
       timeSelectorSelectedContainerColor=colors.selected,
       timeSelectorUnselectedContainerColor=colors.input,
@@ -147,7 +149,8 @@ fun HunterAlarmScreen(ui:NativeUi){
    HButton("Crear mi primera alarma",Modifier.fillMaxWidth(),primary=true){edit()}
   }
  }
- for(item in alarms){
+ HunterWindowCards(alarms.size,minimumWidth=690) { index ->
+  val item=alarms[index]
   val next=HunterAlarms.next(item,now)
   HPanel(padding=15,decor=false){
    Row(verticalAlignment=Alignment.CenterVertically,
@@ -177,7 +180,8 @@ fun HunterAlarmScreen(ui:NativeUi){
   HPanel(padding=17){
    Eyebrow(if(editId==null)"NUEVA ALARMA" else "EDITAR ALARMA")
    Heading("Configura tu aviso",size=25)
-   HInput(title,{title=it.take(70)},"Nombre de la alarma")
+   HunterWindowSections(minimumWidth=540, first = {
+ HInput(title,{title=it.take(70)},"Nombre de la alarma")
    HButton("◷  "+alarmDisplayHour(time)+"  ·  Cambiar hora",Modifier.fillMaxWidth()){
     choosingTime=true
    }
@@ -191,12 +195,16 @@ fun HunterAlarmScreen(ui:NativeUi){
      }
     }
    }
-   HSelect("Intensidad del aviso",tone,listOf(
+
+ }, second = {
+ HSelect("Intensidad del aviso",tone,listOf(
     "energetic" to "Enérgico · alarma",
     "soft" to "Suave · notificación"
    )){tone=it}
    HInput(detail,{detail=it.take(140)},"Nota opcional",multiline=true)
-   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+
+ })
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
     HButton("Cancelar",Modifier.weight(1f)){editing=false}
     HButton("Guardar",Modifier.weight(1f),primary=true){
      ui.attempt{

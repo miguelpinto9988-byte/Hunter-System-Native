@@ -200,7 +200,9 @@ internal fun GuidedSessionDemo(
     exercise:Exercise,catalog:Catalog,mirror:Boolean,playing:Boolean,onToggle:()->Unit
 ){
     val (widthDp, heightDp) = LocalGuidedContentSize.current
-    val demoHeight = guidedSessionDemoHeight(widthDp, heightDp)
+    val wide = LocalHunterLandscape.current && widthDp >= 552f
+    val demoHeight = if (wide) hunterWideDemoHeight((widthDp - 8f) * .54f, heightDp)
+        else guidedSessionDemoHeight(widthDp, heightDp)
     Box(Modifier.fillMaxWidth().testTag("guided-demo-stage")){
         MonarchExerciseStage(exercise,catalog,mirror,height=demoHeight,play=playing,
             showExerciseName=false,onTogglePlayback=onToggle)

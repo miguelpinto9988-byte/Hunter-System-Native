@@ -19,24 +19,28 @@ import java.util.Locale
 @Composable fun CustomEditor(ui:NativeUi,type:String,data:JSONObject){val s=ui.store;val custom=type=="custom";val date=data.s("date",today());val source=if(custom)s.day(date) else JSONObject();val list=remember{mutableStateListOf<JSONObject>().apply{addAll(source.a("items").objects().map{it.copyJson()})}};val tasks=remember{mutableStateListOf<String>().apply{addAll(source.a("tasks").objects().map{it.s("text")})}};var title by remember{mutableStateOf(source.s("title",if(custom)"Mi misión" else "Mi rutina"))};var query by remember{mutableStateOf("")};var newTask by remember{mutableStateOf("")};var category by remember{mutableStateOf("strength")}
  Heading(if(custom)"Personalizar misión" else "Crear mi rutina",size=33)
  if(custom&&(date<today()||s.activeLog(s.logs.optJSONObject(date)))){HNotice("Este día ya tiene actividad o pertenece al pasado. Sus registros se conservan.");return}
+ HunterWindowSections(minimumWidth=640, firstFraction=.55f, first = {
  HInput(title,{title=it},"Nombre");if(!custom)HSelect("Tipo",category,listOf("strength" to "Fuerza","cardio" to "Cardio","recovery" to "Movilidad","mixed" to "Mixta")){category=it}
  for((i,x)in list.withIndex()){val e=s.catalog.byId[x.s("id")]?:continue;HPanel(padding=15){Heading(e.name,size=26);Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){HSelect("Series",x.i("sets").toString(),(1..4).map{it.toString() to it.toString()},Modifier.weight(1f)){v->val changed=x.copyJson().put("sets",v.toInt());list[i]=s.planner.cap(e,s.adjusted(),s.rules.groupDose(e,s.adjusted(),if(e.type=="cardio")"cardio" else if(e.type=="mobility")"recovery" else "strength",changed),s.logs)};HInput(x.i("target").toString(),{v->v.toIntOrNull()?.takeIf{it in 1..if(x.s("unit",e.unit)=="sec")300 else 50}?.let{n->val changed=x.copyJson().put("target",n);list[i]=s.planner.cap(e,s.adjusted(),s.rules.groupDose(e,s.adjusted(),if(e.type=="cardio")"cardio" else if(e.type=="mobility")"recovery" else "strength",changed),s.logs)}},if(x.s("unit",e.unit)=="sec")"Segundos" else "Repeticiones",Modifier.weight(1f),number=true)};Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){HButton("↑",enabled=i>0){val x2=list.removeAt(i);list.add(i-1,x2)};HButton("↓",enabled=i<list.lastIndex){val x2=list.removeAt(i);list.add(i+1,x2)};HButton("Quitar"){list.removeAt(i)}}}}
+ }, second = {
  HInput(query,{query=it},"Buscar ejercicio para añadir");if(query.isNotBlank()){val candidates=s.catalog.activeExercises.filter{s.catalog.matchesExercise(it,normalize(query))&&list.none{x->s.catalog.byId[x.s("id")]?.id==it.id}&&s.rules.compatible(it,s.adjusted())}.take(16);if(candidates.isEmpty())HNotice("No hay ejercicios compatibles con esa búsqueda.");for(e in candidates)HButton("+ ${e.name}"){val kind=if(e.type=="cardio")"cardio" else if(e.type=="mobility")"recovery" else "strength";list+=s.planner.cap(e,s.adjusted(),s.rules.groupDose(e,s.adjusted(),kind,s.planner.libraryDose(e,s.adjusted(),kind)),s.logs);query=""}}
  if(custom){Heading("Objetivos personales del día",size=27);for((i,t)in tasks.withIndex())Row(verticalAlignment=Alignment.CenterVertically){HText(t,Modifier.weight(1f),size=16);HButton("×"){tasks.removeAt(i)}};HInput(newTask,{newTask=it},"Nuevo objetivo");HButton("+ Añadir objetivo"){if(newTask.isNotBlank()){tasks+=newTask;newTask=""}}}
+ })
  HButton("Guardar",Modifier.fillMaxWidth(),primary=true){ui.attempt{require(title.isNotBlank());if(custom)s.customize(date,list.toList(),tasks.toList(),title) else{require(list.isNotEmpty()){"Añade al menos un ejercicio"};val r=obj("id" to "custom-"+System.currentTimeMillis(),"name" to title.take(160),"category" to if(category=="mixed")"Mixta" else kindLabel(category),"level" to level(s.profile?:JSONObject()),"items" to arr(list.toList()),"description" to "Rutina personal","custom" to true);r.put("minutes",s.planner.minutes(r,s.adjusted()));val rs=s.state.a("customRoutines");rs.put(r);s.state.put("customRoutines",rs);s.save()};ui.back();ui.message(if(custom)"Misión guardada" else "Rutina guardada en tu biblioteca")}}
 }
-@Composable fun Academy(ui:NativeUi){val e=ui.store.catalog.editorial;Eyebrow("ACADEMIA DEL CAZADOR");Heading("Aprende a entrenar.");HText("Guías y demostraciones disponibles sin conexión. Los enlaces de consulta se abren con Internet.",color=LocalHunter.current.muted);HButton("Biblioteca de anatomía y motricidad"){ui.open("body")};for((i,g)in e.a("guides").objects().withIndex())HPanel(onClick={ui.open("guide",obj("index" to i))},padding=17){Eyebrow(g.s("group"));Heading(g.s("title"),size=26)};Heading("Galería de movimientos",size=31);var query by remember{mutableStateOf("")};HInput(query,{query=it},"Buscar demostración");val all=ui.store.catalog.activeExercises.filter{it.raw.s("variant")=="base"&&normalize(it.name).contains(normalize(query))};HText("${all.size} movimientos",size=15);for(pair in all.take(if(query.isBlank())64 else 40).chunked(2))Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){for(x in pair)HPanel(Modifier.weight(1f),onClick={ui.open("exercise",obj("id" to x.id))},padding=12){HText("◉ 2D",color=LocalHunter.current.accent,size=28);HText(x.name,size=16)};if(pair.size==1)Spacer(Modifier.weight(1f))};HText("Recursos visuales originales; no se redistribuyen vídeos de terceros.",size=14,color=LocalHunter.current.muted)}
+@Composable fun Academy(ui:NativeUi){val e=ui.store.catalog.editorial;Eyebrow("ACADEMIA DEL CAZADOR");Heading("Aprende a entrenar.");HText("Guías y demostraciones disponibles sin conexión. Los enlaces de consulta se abren con Internet.",color=LocalHunter.current.muted);HButton("Biblioteca de anatomía y motricidad"){ui.open("body")};val guides=e.a("guides").objects();HunterWindowCards(guides.size){i->val g=guides[i];HPanel(onClick={ui.open("guide",obj("index" to i))},padding=17){Eyebrow(g.s("group"));Heading(g.s("title"),size=26)}};Heading("Galería de movimientos",size=31);var query by remember{mutableStateOf("")};HInput(query,{query=it},"Buscar demostración");val all=ui.store.catalog.activeExercises.filter{it.raw.s("variant")=="base"&&normalize(it.name).contains(normalize(query))};HText("${all.size} movimientos",size=15);for(pair in all.take(if(query.isBlank())64 else 40).chunked(2))Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){for(x in pair)HPanel(Modifier.weight(1f),onClick={ui.open("exercise",obj("id" to x.id))},padding=12){HText("◉ 2D",color=LocalHunter.current.accent,size=28);HText(x.name,size=16)};if(pair.size==1)Spacer(Modifier.weight(1f))};HText("Recursos visuales originales; no se redistribuyen vídeos de terceros.",size=14,color=LocalHunter.current.muted)}
 @Composable fun GuideDetail(ui:NativeUi,index:Int){val editorial=ui.store.catalog.editorial;val g=editorial.a("guides").optJSONObject(index)?:return;Eyebrow(g.s("group"));Heading(g.s("title"),size=33);HText(g.s("body"));for(t in g.a("points").strings())HText("• $t");for(key in g.a("sources").strings()){val src=editorial.o("sources").o(key);HButton(src.s("name",key)){ui.openUrl(src.s("url"))}}}
-@Composable fun BodyLibrary(ui:NativeUi){val editorial=ui.store.catalog.editorial;var query by remember{mutableStateOf("")};Heading("Anatomía y motricidad",size=33);HInput(query,{query=it},"Buscar concepto");for(x in editorial.a("body").objects().filter{query.isBlank()||normalize(it.toString()).contains(normalize(query))})HPanel(padding=17){Eyebrow(x.s("category"));Heading(x.s("title"),size=26);HText(x.s("body"),size=17);val src=editorial.o("bodySources").o(x.s("source"));if(src.s("url").isNotBlank())HButton(src.s("name")){ui.openUrl(src.s("url"))}}}
+@Composable fun BodyLibrary(ui:NativeUi){val editorial=ui.store.catalog.editorial;var query by remember{mutableStateOf("")};Heading("Anatomía y motricidad",size=33);HInput(query,{query=it},"Buscar concepto");val cards=editorial.a("body").objects().filter{query.isBlank()||normalize(it.toString()).contains(normalize(query))};HunterWindowCards(cards.size){index->val x=cards[index];HPanel(padding=17){Eyebrow(x.s("category"));Heading(x.s("title"),size=26);HText(x.s("body"),size=17);val src=editorial.o("bodySources").o(x.s("source"));if(src.s("url").isNotBlank())HButton(src.s("name")){ui.openUrl(src.s("url"))}}}}
 @Composable fun Sources(ui:NativeUi){
  Heading("Fuentes y publicaciones",size=33)
- for((_,v)in ui.store.catalog.editorial.o("sources").entries()){
-  val source=v as? JSONObject?:continue
+ val sources=ui.store.catalog.editorial.o("sources").entries().mapNotNull{(_,v)->v as? JSONObject}
+ HunterWindowCards(sources.size,minimumWidth=590){i->
+  val source=sources[i]
   HPanel(padding=16){Heading(source.s("name"),size=25);HButton("Abrir fuente ↗"){ui.openUrl(source.s("url"))}}
  }
  HText("Las referencias educativas no validan clínicamente cada ejercicio ni sustituyen las indicaciones individuales.",size=15,color=LocalHunter.current.muted)
 }
-@Composable fun CreatorDetail(ui:NativeUi,key:String){val s=ui.store;val channel=s.state.o("creatorData").a("channels").objects().firstOrNull{it.s("key")==key}?:s.catalog.editorial.a("channels").objects().firstOrNull{it.s("key")==key}?:return;Heading(channel.s("name"),size=34);HButton("Abrir canal original ↗",Modifier.fillMaxWidth(),primary=true){ui.openUrl(channel.s("url"))};HButton("Actualizar publicaciones"){ui.open("creator-refresh")};HNotice("Los títulos y enlaces de referencia no se convierten en rutinas ni cantidades de entrenamiento.");var query by remember{mutableStateOf("")};HInput(query,{query=it},"Buscar publicación");val videos=channel.a("videos").objects().filter{query.isBlank()||normalize(it.s("title")).contains(normalize(query))};HText("${videos.size} publicaciones guardadas",size=16);for(video in videos)HPanel(onClick={ui.openUrl(video.s("url"))},padding=16){HText(video.s("title"),bold=true);HText(video.s("published").take(10)+"  ↗",size=15,color=LocalHunter.current.muted)};if(videos.isEmpty())HNotice("No hay publicaciones guardadas para este canal.")}
+@Composable fun CreatorDetail(ui:NativeUi,key:String){val s=ui.store;val channel=s.state.o("creatorData").a("channels").objects().firstOrNull{it.s("key")==key}?:s.catalog.editorial.a("channels").objects().firstOrNull{it.s("key")==key}?:return;Heading(channel.s("name"),size=34);HButton("Abrir canal original ↗",Modifier.fillMaxWidth(),primary=true){ui.openUrl(channel.s("url"))};HButton("Actualizar publicaciones"){ui.open("creator-refresh")};HNotice("Los títulos y enlaces de referencia no se convierten en rutinas ni cantidades de entrenamiento.");var query by remember{mutableStateOf("")};HInput(query,{query=it},"Buscar publicación");val videos=channel.a("videos").objects().filter{query.isBlank()||normalize(it.s("title")).contains(normalize(query))};HText("${videos.size} publicaciones guardadas",size=16);HunterWindowCards(videos.size){i->val video=videos[i];HPanel(onClick={ui.openUrl(video.s("url"))},padding=16){HText(video.s("title"),bold=true);HText(video.s("published").take(10)+"  ↗",size=15,color=LocalHunter.current.muted)}};if(videos.isEmpty())HNotice("No hay publicaciones guardadas para este canal.")}
 @Composable fun CreatorRefresh(ui:NativeUi){val s=ui.store;var status by remember{mutableStateOf("Consultando los canales…")};var done by remember{mutableStateOf(false)};LaunchedEffect(Unit){try{val data=withContext(Dispatchers.IO){CreatorFeedNative.refresh(s)};s.state.put("creatorData",data);s.save();val ok=data.a("channels").objects().count{it.s("status")=="ok"};status="${ok} de 5 canales actualizados. Se conservan las publicaciones anteriores cuando no hay conexión."}catch(e:Exception){status="No se pudo actualizar. Se conservan las publicaciones guardadas."}finally{done=true}};Heading("Publicaciones de entrenadores",size=32);HNotice(status);if(done)HButton("Continuar",primary=true){ui.back()}}
 private val goalDateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
  .withLocale(Locale.forLanguageTag("es-PE"))
@@ -65,9 +69,12 @@ internal fun goalTimingLabel(goal:JSONObject):String {
  val target=parseGoalTargetDate(targetDate)
  Heading(if(id.isBlank())"Añadir objetivo" else "Editar objetivo",size=34)
  HPanel {
-  HText("¿Qué quieres lograr?",bold=true)
+  HunterWindowSections(minimumWidth=540, first = {
+ HText("¿Qué quieres lograr?",bold=true)
   HInput(title,{title=it.take(200)},"Escribe tu objetivo",multiline=true)
-  HText("Plazo",bold=true)
+
+ }, second = {
+ HText("Plazo",bold=true)
   Chips(listOf("dated" to "Con fecha objetivo","long_term" to "A largo plazo"),
    if(hasDate)"dated" else "long_term"){hasDate=it=="dated"}
   if(hasDate){
@@ -82,6 +89,8 @@ internal fun goalTimingLabel(goal:JSONObject):String {
    HText("Sin fecha límite",size=16,color=LocalHunter.current.muted)
    HText("Puedes marcarlo como logrado cuando alcances tu objetivo.",size=14,color=LocalHunter.current.muted)
   }
+ })
+
  }
  HButton("Guardar objetivo",Modifier.fillMaxWidth(),primary=true,
   enabled=title.isNotBlank()&&(!hasDate||target!=null)){
@@ -91,7 +100,7 @@ internal fun goalTimingLabel(goal:JSONObject):String {
   }
  }
 }
-@Composable fun HistoryDetail(ui:NativeUi,date:String){val l=ui.store.logs.o(date);Eyebrow(date);Heading(kindLabel(l.s("kind")),size=34);HText("${if(l.b("complete"))"Completado" else if(l.b("pain"))"Detenido" else "Parcial"} · Esfuerzo ${l.i("rpe")}/10");for(x in l.a("items").objects())HPanel(padding=16){Heading(ui.store.catalog.byId[x.s("id")]?.name?:x.s("id"),size=26);for((i,a)in x.a("actual").objects().withIndex())if(a.b("done"))HText("✓ Serie ${i+1}: ${a.n("value")} · ${a.n("kg")} kg",size=16);if(x.b("missionState"))HText("Objetivo marcado",size=15,color=LocalHunter.current.muted)};HText(l.s("notes"));if(date==today()&&!l.b("complete")&&!l.b("pain"))HButton("Continuar registro"){ui.open("record",obj("date" to date))}}
+@Composable fun HistoryDetail(ui:NativeUi,date:String){val l=ui.store.logs.o(date);Eyebrow(date);Heading(kindLabel(l.s("kind")),size=34);HText("${if(l.b("complete"))"Completado" else if(l.b("pain"))"Detenido" else "Parcial"} · Esfuerzo ${l.i("rpe")}/10");val items=l.a("items").objects();HunterWindowCards(items.size){j->val x=items[j];HPanel(padding=16){Heading(ui.store.catalog.byId[x.s("id")]?.name?:x.s("id"),size=26);for((i,a)in x.a("actual").objects().withIndex())if(a.b("done"))HText("✓ Serie ${i+1}: ${a.n("value")} · ${a.n("kg")} kg",size=16);if(x.b("missionState"))HText("Objetivo marcado",size=15,color=LocalHunter.current.muted)}};HText(l.s("notes"));if(date==today()&&!l.b("complete")&&!l.b("pain"))HButton("Continuar registro"){ui.open("record",obj("date" to date))}}
 /** Compatibilidad con la ruta histórica de recordatorios. */
 @Composable fun ReminderPanel(ui:NativeUi)=HunterAlarmScreen(ui)
 @Composable fun ReviewPanel(ui:NativeUi){val s=ui.store;val fb=s.planner.feedback(s.logs,today());Heading("Adaptación según tus registros",size=33);HText("${fb.completed} sesiones completadas · Esfuerzo medio ${"%.1f".format(fb.avg)} · Adherencia ${(fb.adherence*100).toInt()} %");HNotice(if(fb.strain)"Se registraron molestias, fatiga o esfuerzo alto. Revisa el volumen pendiente y tu perfil." else if(fb.canProgress)"Hay registros favorables para revisar una progresión compatible con tu nivel." else "Faltan sesiones completadas y datos de esfuerzo suficientes. Se mantiene el volumen.");HButton("Mantener próximas misiones",Modifier.fillMaxWidth(),primary=true){ui.attempt{s.review("mantener");ui.back()}};HButton("Reducir próximas misiones",Modifier.fillMaxWidth()){ui.attempt{s.review("reducir");ui.back()}};HButton("Pausar asignación automática",Modifier.fillMaxWidth()){ui.attempt{s.review("pausar");ui.back()}}}
@@ -147,8 +156,10 @@ fun coachAnswer(s:NativeStore,question:String):String{val q=normalize(question);
     }
  }
 
- CompanionStage(coach.asset,Modifier.fillMaxWidth().height(250.dp),
+ HunterWindowSections(minimumWidth=570, firstFraction=.42f, first = {
+ CompanionStage(coach.asset,Modifier.fillMaxWidth().height(if(LocalHunterLandscape.current&&!LocalHunterShortLandscape.current)340.dp else 250.dp),
     description="Ilustración de $displayName",driftingParticles=true)
+ }, second = {
  Eyebrow("${coach.title} · GUÍA PERSONAL")
  Heading("Pregúntale a $displayName",size=28)
  HText("Sobre tu plan, tu equipo o un ejercicio.",size=15,color=colors.muted)
@@ -167,4 +178,6 @@ fun coachAnswer(s:NativeStore,question:String):String{val q=normalize(question);
  HButton(todayQuestion,Modifier.fillMaxWidth()){ask(todayQuestion)}
  if(first!=null)HButton(exerciseQuestion,Modifier.fillMaxWidth()){ask(exerciseQuestion)}
  HText("Respuestas basadas en tus datos y el catálogo. Funcionan sin conexión.",size=13,color=colors.muted)
+ })
+
 }

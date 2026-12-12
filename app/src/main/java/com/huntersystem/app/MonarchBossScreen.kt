@@ -130,7 +130,8 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
             Heading("Objetivos del desafío",size=26)
             HText(if(showRun&&status==BossStatus.ACTIVE) "Toca un ejercicio para ver su demostración y registrar tu avance."
                 else "Las metas son acumuladas durante los cinco días.",size=14,color=LocalHunter.current.muted)
-            for(goal in offer.goals) {
+            HunterWindowCards(offer.goals.size,minimumWidth=680){index->
+                val goal=offer.goals[index]
                 val exercise=store.catalog.byId[goal.id]
                 val legacyCompound=exercise?.isSingleMonarchMovement()==false
                 HPanel(onClick={ui.open("monarch-boss-exercise",obj("id" to goal.id,"target" to goal.target,"unit" to goal.unit.name,
@@ -286,11 +287,16 @@ internal fun MonarchBossExercise(ui:NativeUi,data:JSONObject) {
         return
     }
     var demoPlayable by remember(exercise.id) { mutableStateOf(false) }
-    MonarchExerciseStage(exercise,store.catalog,mirror,height=265,play=play,onPlaybackAvailable={demoPlayable=it})
+    HunterWindowSections(minimumWidth=610, firstFraction=.54f, first = {
+    if(LocalHunterLandscape.current) BoxWithConstraints(Modifier.fillMaxWidth()){
+        MonarchExerciseStage(exercise,store.catalog,mirror,height=(maxWidth.value*.70f).toInt().coerceIn(175,435),
+            play=play,onPlaybackAvailable={demoPlayable=it})
+    }else MonarchExerciseStage(exercise,store.catalog,mirror,height=265,play=play,onPlaybackAvailable={demoPlayable=it})
     Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
         if(demoPlayable) HButton(if(play) "Pausar demostración" else "Reanudar demostración"){play=!play}
         HButton(if(mirror) "Espejo ✓" else "Espejo"){mirror=!mirror}
     }
+    }, second = {
     if(timerCompatible&&(canRecord||ownTimer!=null)){
         HPanel(decor=false,padding=14){
             Heading("Temporizador de cardio",size=24)
@@ -373,6 +379,8 @@ internal fun MonarchBossExercise(ui:NativeUi,data:JSONObject) {
             else -> HNotice("Revisa el equipo y las restricciones de tu perfil para registrar este ejercicio.")
         }
     }
+    })
+
 }
 
 private fun remainingTime(millis:Long):String {

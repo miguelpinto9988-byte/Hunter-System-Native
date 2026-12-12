@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import kotlin.math.*
 
 private val accentLabels=listOf("Azul","Rosa","Violeta","Verde","Ámbar")
@@ -99,9 +100,14 @@ private fun HunterAccentWheelDialog(mode:String,initial:String,onDismiss:()->Uni
  val spectrum=remember{
   listOf(Color.Red,Color.Yellow,Color.Green,Color.Cyan,Color.Blue,Color.Magenta,Color.Red)
  }
- AlertDialog(onDismissRequest=onDismiss,title={HText("Rueda de color",size=24,bold=true)},
+ val landscape=LocalHunterLandscape.current
+ AlertDialog(onDismissRequest=onDismiss,
+  modifier=if(landscape)Modifier.padding(12.dp).widthIn(max=680.dp).fillMaxWidth() else Modifier,
+  properties=DialogProperties(usePlatformDefaultWidth=!landscape),
+  title={HText("Rueda de color",size=24,bold=true)},
   text={
    Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    HunterWindowSections(minimumWidth=520, first = {
     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
      Canvas(Modifier.widthIn(max=196.dp).fillMaxWidth().aspectRatio(1f)
       .semantics { contentDescription="Rueda cromática. También puedes escribir el código hexadecimal." }
@@ -123,6 +129,7 @@ private fun HunterAccentWheelDialog(mode:String,initial:String,onDismiss:()->Uni
       drawCircle(parseColor(hsvHex(hue,saturation,brightness)),3.dp.toPx(),marker)
      }
     }
+    }, second = {
     HText("Brillo",size=14,bold=true)
     Slider(value=brightness,onValueChange={brightness=it;entered=hsvHex(hue,saturation,it)},
      modifier=Modifier.semantics { contentDescription="Brillo del color" })
@@ -134,6 +141,7 @@ private fun HunterAccentWheelDialog(mode:String,initial:String,onDismiss:()->Uni
     },"Código hexadecimal")
     Box(Modifier.fillMaxWidth().height(30.dp).clip(CircleShape).background(colors.accent))
     HText("El acento se ajusta si hace falta para que se lea en ambos temas.",size=12)
+    })
    }
   },
   confirmButton={HButton("Aplicar color",primary=true,enabled=hex!=null){

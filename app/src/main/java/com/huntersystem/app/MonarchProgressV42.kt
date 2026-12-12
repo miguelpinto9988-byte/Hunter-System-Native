@@ -407,8 +407,9 @@ fun MonarchProgressScreen(ui:NativeUi){
             HChip("SERIES",graph=="sets",Modifier.weight(1f)){graph="sets"}
             HChip("SESIONES",graph=="sessions",Modifier.weight(1f)){graph="sessions"}
         }
-        MonarchProgressTrend(data,graph=="sets")
-        MonarchKindDistribution(data)
+        HunterWindowSections(minimumWidth=700,firstFraction=.55f,
+            first={MonarchProgressTrend(data,graph=="sets")},
+            second={MonarchKindDistribution(data)})
         if(data.quickCompletions>0){
             HNotice("${data.quickCompletions} sesiones se confirmaron sin registrar series "+
                 "en este período. Cuentan como completadas, pero no inventamos repeticiones ni series.")

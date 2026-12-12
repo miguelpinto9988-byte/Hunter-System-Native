@@ -156,9 +156,10 @@ fun HunterRoot(ui:NativeUi){
                     }
                 }
             }
+            // Native dialogs inherit the actual viewport, including split-screen windows.
+            if(ui.stack.isNotEmpty())OverlayRoot(ui,ui.stack.last())
         }
     }
-    if(ui.stack.isNotEmpty())OverlayRoot(ui,ui.stack.last())
 }
 
 @Composable fun BottomNav(ui:NativeUi)=MonarchBottomNavigation(ui)

@@ -215,10 +215,13 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
                 item(key="search-filters"){
                     HPanel(padding=16){
                         Heading("Encuentra tu sesión",size=26)
-                        HInput(query,{query=it},"Buscar por nombre")
+                        HunterWindowSections(minimumWidth=512, spacing=10, first = {
+ HInput(query,{query=it},"Buscar por nombre")
                         Eyebrow("NIVEL DE ENTRENAMIENTO")
                         Chips(routineLevels,n.toString()){n=it.toInt()}
-                        HSelect("Categoría",category,routineCategories){category=it}
+
+ }, second = {
+ HSelect("Categoría",category,routineCategories){category=it}
                         HSelect("Duración estimada",duration,routineDurations){duration=it}
                         HButton(if(moreFilters)"Ocultar más filtros" else "Más filtros",Modifier.fillMaxWidth()){
                             moreFilters=!moreFilters
@@ -228,7 +231,9 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
                             HSelect("Impacto y potencia",impact,routineImpact){impact=it}
                             HCheck("Mostrar solo rutinas compatibles con mi perfil",safeOnly){safeOnly=!safeOnly}
                         }
-                        HText("${list.size} rutinas encontradas",size=16,color=c.accent,bold=true)
+
+ })
+ HText("${list.size} rutinas encontradas",size=16,color=c.accent,bold=true)
                         if(category.isNotBlank()||duration.isNotBlank()||equipment!="all"||
                             impact!="all"||query.isNotBlank()||safeOnly||
                             n!=level(s.profile?:JSONObject())){
@@ -270,13 +275,16 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
         Heading("Genera una rutina",size=29)
         HText("Elige una categoría, el tiempo disponible y el nivel técnico.",
             size=15,color=c.muted)
-        HSelect("Grupo de trabajo",selected,listOf("" to "Elige un grupo")+groupLabels.toList()){
+        HunterWindowSections(minimumWidth=512, spacing=10, first = {
+ HSelect("Grupo de trabajo",selected,listOf("" to "Elige un grupo")+groupLabels.toList()){
             selected=it
         }
         HSelect("Tiempo disponible",duration,listOf(10,15,20,30,45,60).map{it.toString() to "$it min"}){
             duration=it
         }
-        HSelect("Nivel técnico",level,routineLevels){level=it}
+
+ }, second = {
+ HSelect("Nivel técnico",level,routineLevels){level=it}
         HButton(if(extras)"Ocultar ajustes extra" else "Ajustes extra",Modifier.fillMaxWidth()){
             extras=!extras
         }
@@ -306,7 +314,9 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                 HText("Modo gimnasio: solo usa el material declarado en Perfil.",size=14,color=c.muted)
             }
         }
-        HButton(if(busy)"GENERANDO…" else "✦  GENERAR RUTINAS COMPATIBLES",
+
+ })
+ HButton(if(busy)"GENERANDO…" else "✦  GENERAR RUTINAS COMPATIBLES",
             Modifier.fillMaxWidth(),primary=true,enabled=!busy) {
             val gate=s.rules.gate(s.adjusted())
             when {
