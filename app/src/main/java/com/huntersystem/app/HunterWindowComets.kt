@@ -60,9 +60,8 @@ internal fun Modifier.hunterWindowComets(
         val segment = Path()
         val scratch = segment.asAndroidPath()
         val position = FloatArray(2)
-        val line = Stroke(width = stroke, cap = StrokeCap.Butt)
         val main = if (light) lerp(accent, Color(0xFF14233D), .10f) else accent
-        val turn = lerp(accent, Color(0xFFF6FBFF), if (light) .43f else .52f)
+        val turn = lerp(accent, Color(0xFFF6FBFF), .95f)
         val cornerReach = min(46.dp.toPx(), min(inner.width, inner.height) * .31f)
         onDrawWithContent {
             drawContent()
@@ -78,21 +77,22 @@ internal fun Modifier.hunterWindowComets(
                 val pulse = proximity * proximity * (3f - 2f * proximity)
                 val chunks = 42
                 val step = tail / chunks
-                fun paint(from: Float, to: Float, color: Color) {
+                fun paint(from: Float, to: Float, color: Color, line: Stroke) {
                     if (to <= from) return
                     scratch.rewind()
                     if (measure.getSegment(from, to, scratch, true)) drawPath(segment, color, style = line)
                 }
+                val line = Stroke(width = stroke * (1f + pulse * .32f), cap = StrokeCap.Butt)
                 for (i in 0 until chunks) {
                     val along = (i + .5f) / chunks
-                    val glow = pulse * (.28f + .72f * along.pow(1.5f))
+                    val glow = pulse * along.pow(2.7f)
                     val color = lerp(main, turn, glow).copy(
                         alpha = (along.pow(1.18f) * strength * (.84f + pulse * .24f)).coerceIn(0f, 1f)
                     )
                     val from = (head - tail + i * step + length) % length
                     val to = from + step + .45f
-                    paint(from, min(to, length), color)
-                    if (to > length) paint(0f, to - length, color)
+                    paint(from, min(to, length), color, line)
+                    if (to > length) paint(0f, to - length, color, line)
                 }
             }
             translate(inset, inset) {
