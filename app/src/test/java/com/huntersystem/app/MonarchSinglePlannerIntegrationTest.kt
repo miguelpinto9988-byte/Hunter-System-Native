@@ -190,9 +190,14 @@ class MonarchSinglePlannerIntegrationTest {
         val store=store()
         val planner=store.planner
         val day=LocalDate.of(2026,12,7)
-        val p=store.adjusted().copyJson().put("age",25).put("bodyAvailable",true)
-            .put("restSeconds",60).put("weekCategories",arr(List(7){"tren_superior"}))
-            .put("intensityPreference","moderada").put("hunterXpRankIndex",2)
+        // Explicit demo settings: don't inherit historical health, recovery,
+        // equipment, rounds or eligibility flags from an unrelated golden case.
+        val p=obj("name" to "Perfil de prueba", "age" to 25,"bodyAvailable" to true,
+            "restSeconds" to 60,"weeklyCategories" to arr(List(7){0}),
+            "intensityPreference" to "moderada","hunterXpRankIndex" to 0,
+            "experience" to "beginner","difficulty" to "basic","trainingScale" to 1.0,
+            "trainingMode" to "routines","minutes" to 20,
+            "goalGroup" to "build","goal" to "strength","finalTarget" to "strength")
         fun example(origin:String, profile:JSONObject, result:JSONObject, requested:Int, count:Int,
             level:String, goal:String, group:String, parameter:String):JSONObject {
             val guide=planner.steps(result,profile)
@@ -214,15 +219,22 @@ class MonarchSinglePlannerIntegrationTest {
                 avoidImpact=avoidImpact,onlyBody=onlyBody,requestedCount=count)
         val home=p.copyJson().put("equipment","body").put("difficulty","basic")
             .put("profileObjective","strength").put("custom_goal","Fuerza funcional y empuje")
-        val homeExample=listOf(15 to 2,10 to 2,10 to 4,15 to 4,20 to 4,10 to 5,15 to 5,20 to 5,10 to 6,15 to 6,10 to 7,15 to 7,10 to 1).firstNotNullOfOrNull { (minutes,count) ->
-            request("offline",home,"upper",0,minutes,count,true,true).firstOrNull()?.let {
-                example("Biblioteca Hunter",home,it,minutes,count,"Básico","Fuerza funcional",
-                    "Tren superior","Sin equipo · Sin saltos")
-            }
-        } ?: error("No feasible timed strength example for the basic home profile")
+        val shortCases=listOf(15 to 2,10 to 2,10 to 4,15 to 4,20 to 4,10 to 5,15 to 5,
+            20 to 5,10 to 6,15 to 6,10 to 7,15 to 7,10 to 1)
+        val homeExample=listOf(home to "Peso corporal · Sin saltos",
+            home.copyJson().put("equipment","db").put("dumbbellsAvailable",true) to "Mancuernas disponibles · Sin saltos")
+            .firstNotNullOfOrNull { (homeProfile, detail) ->
+                shortCases.firstNotNullOfOrNull { (minutes,count) ->
+                    val options=request("offline",homeProfile,"upper",0,minutes,count,true,detail.startsWith("Peso"))
+                    options.firstOrNull()?.let {
+                        example("Biblioteca Hunter",homeProfile,it,minutes,count,"Básico","Fuerza funcional",
+                            "Tren superior",detail)
+                    }
+                }
+            } ?: error("No feasible timed strength example for the basic home profile")
         val machines=store.catalog.automaticExercises.filter{it.gym}
         val allEquipment=machines.flatMap{it.gymRequirements+it.equipmentKeys}.distinct()
-        val gym=p.copyJson().put("equipment","gym").put("difficulty","intermediate").put("profileObjective","muscle")
+        val gym=p.copyJson().put("equipment","gym").put("experience","intermediate").put("hunterXpRankIndex",2).put("difficulty","intermediate").put("profileObjective","muscle")
             .put("gymEquipment23",arr(allEquipment)).put("materials46",arr(allEquipment))
         val gymExample=listOf(30 to 5,20 to 4,45 to 6,20 to 6,15 to 4,15 to 5,10 to 2,10 to 4,10 to 5,15 to 6,20 to 7).filter {
             it.first!=homeExample.i("requestedMinutes") && it.second!=homeExample.i("requestedCount")
@@ -240,7 +252,7 @@ class MonarchSinglePlannerIntegrationTest {
                     "Tren inferior","Mancuernas · Sin saltos")
             }
         }
-        val mission=p.copyJson().put("equipment","body").put("difficulty","advanced")
+        val mission=p.copyJson().put("equipment","body").put("experience","advanced").put("difficulty","advanced")
             .put("trainingMode","challenges").put("dailyMissions",3).put("profileObjective","strength")
             .put("custom_goal","Tracción y espalda")
         val profile=checkNotNull(MonarchProfileAdapter.from(mission,day.minusDays(2)))

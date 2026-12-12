@@ -339,7 +339,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val clock=TrainingSessionCoordinator.sessionClock(finalSteps.map{it.s("kind") to it.i("seconds").toLong()})
   val estimate=predictedSeconds(finalSteps,learnedPace)
   val missesBand=!challenges && estimate>0 && estimate !in TrainingSessionCoordinator.durationBand(profile.minutes)
-  if(trainingProfile!=null && profile.mode=="rutinas" && missesBand){
+  val wouldDropRequestedExercises=!stop && !limited && items.size != profile.dailyLimit
+  if(trainingProfile!=null && profile.mode=="rutinas" && (missesBand || (items.isNotEmpty() && wouldDropRequestedExercises))){
    return obj("items" to JSONArray(),"effective" to kind,"requested" to kind,
     "progressCategory" to requested.code,"coordinatedAvailableMinutes" to profile.minutes,
     "progressSettingsHash" to mission.profileHash,"progressCatalogHash" to mission.catalogHash,
