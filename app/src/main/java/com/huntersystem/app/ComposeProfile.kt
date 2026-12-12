@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -410,12 +411,16 @@ private fun ProfilePicker(title: String, options: List<Pair<String, String>>, va
     select: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val p = LocalProfilePalette.current
-    Box(modifier) {
+    val differentiated = compact && optionIcons.any { it.startsWith("step2:") }
+    BoxWithConstraints(modifier) {
         val current = if (hideNames) "Elegir retrato" else options.toMap()[value] ?: "Opción guardada"
         if (compact) {
             val shape = RoundedCornerShape(7.dp)
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(p.top)
-                .border(1.dp, p.line, shape).clickable(role = Role.Button) { open = true }
+                .border(1.dp, p.line, shape)
+                .then(if(differentiated) Modifier.testTag("profile-picker:$title")
+                    .semantics { stateDescription = if(open) "Desplegado" else "Cerrado" } else Modifier)
+                .clickable(role = Role.Button) { open = true }
                 .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val choiceIndex = options.indexOfFirst { it.first == value }
                 optionIcons.getOrNull(choiceIndex)?.takeIf { it.startsWith("step2:") }?.let { currentIcon ->
@@ -428,8 +433,12 @@ private fun ProfilePicker(title: String, options: List<Pair<String, String>>, va
         } else {
             ProfileChoice("$title\n$current  ⌄", Modifier.fillMaxWidth(), icon = icon) { open = true }
         }
+        val menuLayout = if(differentiated)
+            Modifier.widthIn(min=220.dp,max=maxWidth.coerceIn(270.dp,380.dp)).heightIn(max=360.dp)
+                .testTag("profile-menu:$title")
+            else Modifier.widthIn(max=270.dp)
         DropdownMenu(expanded = open, onDismissRequest = { open = false },
-            modifier = Modifier.widthIn(max = 270.dp).background(p.card)) {
+            modifier = menuLayout.background(p.card)) {
             options.forEachIndexed { index, (id, label) ->
                 DropdownMenuItem(
                     text = {
@@ -444,7 +453,11 @@ private fun ProfilePicker(title: String, options: List<Pair<String, String>>, va
                         }
                     },
                     trailingIcon = if (id == value && !hideNames) ({ Text("✓", color = p.highlight) }) else null,
-                    modifier = if (hideNames) Modifier.semantics { contentDescription = "Silueta ${index + 1}" } else Modifier,
+                    modifier = when {
+                        hideNames -> Modifier.semantics { contentDescription = "Silueta ${index + 1}" }
+                        differentiated -> Modifier.testTag("profile-option:$title:$id")
+                        else -> Modifier
+                    },
                     onClick = { select(id); open = false }
                 )
             }

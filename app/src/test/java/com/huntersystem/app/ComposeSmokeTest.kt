@@ -103,6 +103,31 @@ class ComposeSmokeTest {
   compose.onNodeWithText("Identidad del cazador").assertIsDisplayed()
   compose.onNodeWithText("PASO 1 DE 4").assertIsDisplayed()
  }
+ @Test(timeout=120000) fun profileTrainingMenusOpenScrollChooseAndClose() {
+  compose.runOnIdle { store.state.put("profile", JSONObject.NULL); store.save(); ui.openProfile() }
+  compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("Prueba de menús")
+  compose.onAllNodes(hasSetTextAction())[1].performTextReplacement("26")
+  compose.onNodeWithText("SIGUIENTE").performClick()
+  compose.onNodeWithText("Entrenamiento").assertIsDisplayed()
+  fun choose(title: String, id: String, label: String) {
+   val picker=compose.onNodeWithTag("profile-picker:$title")
+   picker.performScrollTo().performClick()
+   compose.onNodeWithTag("profile-menu:$title").assertExists()
+   compose.onNodeWithTag("profile-option:$title:$id").performScrollTo().performClick()
+   compose.onNodeWithTag("profile-menu:$title").assertDoesNotExist()
+   picker.assertTextContains(label)
+  }
+  choose("Objetivo principal","strength","Desarrollar fuerza funcional")
+  compose.onNodeWithText("Misiones diarias").performScrollTo().performClick()
+  choose("Cantidad de misiones","7","7 misiones")
+  compose.onNodeWithText("Rutinas").performScrollTo().performClick()
+  choose("Tiempo disponible","60","60 minutos")
+  choose("Cantidad de ejercicios","7","7 ejercicios")
+  choose("Descanso","90","90 segundos")
+  choose("Organización","rounds","Por rondas")
+  compose.onNodeWithText("Ver equipo").performScrollTo().performClick()
+  compose.onNodeWithText("Mancuernas").performScrollTo().assertIsDisplayed()
+ }
  @Test(timeout=120000) fun composeProfileNavigatesAndRequiresConsent() {
   compose.runOnIdle { store.state.put("profile", JSONObject.NULL); store.save(); ui.openProfile() }
   capture("profile-01-identidad-claro")
