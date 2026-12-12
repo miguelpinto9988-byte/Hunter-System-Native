@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.graphics.graphicsLayer
@@ -32,6 +33,7 @@ import java.io.ByteArrayOutputStream
 
 class MainActivity:ComponentActivity(){
  private var ui:NativeUi?=null
+ private var dailyForeground by mutableStateOf<String?>(null)
  private var pendingWindows:Bundle?=null
  private val createBackup=registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->if(uri!=null)lifecycleScope.launch{runCatching{withContext(Dispatchers.IO){contentResolver.openOutputStream(uri,"wt")!!.use{it.write(ui!!.store.export().toByteArray())}}}.onSuccess{toast("Copia guardada")}.onFailure{toast("No se pudo exportar: ${it.message}")}}}
  private val openBackup=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)lifecycleScope.launch{runCatching{withContext(Dispatchers.IO){contentResolver.openInputStream(uri)!!.use{JSONObject(readBounded(it,40*1024*1024).toString(Charsets.UTF_8))}.let{ui!!.store.validateBackup(it)}}}.onSuccess{ui?.open("confirm-import",it)}.onFailure{toast("No se pudo leer la copia: ${it.message}")}}}
@@ -51,7 +53,7 @@ class MainActivity:ComponentActivity(){
     }
   }
   LaunchedEffect(Unit){try{val s=withContext(Dispatchers.IO){Log.i("HunterStartup","Opening local catalog and saved state");HunterRepository.get(this@MainActivity).also{Log.i("HunterStartup","Catalog opened; saved state present: "+(it.profile!=null));if(it.readError==null)it.refreshWeek()}};Log.i("HunterStartup","Repository prepared");val controller=NativeUi(s);controller.message={toast(it)};controller.export={createBackup.launch("Hunter-System-Backup-${today()}.json")};controller.import={openBackup.launch(arrayOf("application/json","text/plain","application/octet-stream"))};controller.chooseAvatar={pickAvatar.launch("image/*")};controller.requestNotifications={if(android.os.Build.VERSION.SDK_INT>=33)notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)};controller.openUrl={url->runCatching{val uri=Uri.parse(url);require(uri.scheme=="https");startActivity(Intent(Intent.ACTION_VIEW,uri))}.onFailure{toast("No se pudo abrir el enlace")}};val snapshot=pendingWindows ?: if(savedInstanceState?.containsKey("tab")!=true&&intent?.action!=HunterAlarms.OPEN)withContext(Dispatchers.IO){NativeNavigationSnapshot.readForNextLaunch(this@MainActivity)}else null;if(snapshot!=null){NativeNavigationSnapshot.restore(controller,snapshot)}else{savedInstanceState?.getString("tab")?.let{if(it=="profile")controller.openProfile() else if(it in MonarchNavigation.routes&&s.profile!=null)controller.tab=it};savedInstanceState?.getString("library")?.let{if(s.profile!=null)controller.library=it};savedInstanceState?.getString("top")?.let{controller.top=it};if(savedInstanceState?.getBoolean("profileOpen")==true)controller.openProfile();};pendingWindows=null;ui=controller;if(s.readError==null)MonarchCardioTimer.restore(s);repository=s;error=null;Log.i("HunterStartup","Controller attached");if(savedInstanceState==null&&intent?.action==HunterAlarms.OPEN)controller.open("reminders");if(s.readError==null)HunterAlarms.sync(s);if(s.readError==null)CreatorFeedNative.schedule(this@MainActivity,s.state.b("creatorAuto",true)) }catch(e:CancellationException){throw e}catch(e:Exception){Log.e("HunterStartup","Startup failed",e);error=e.message?:"No se pudo abrir Hunter System"}}
- val s=repository;MonarchMotionProvider { if(s!=null){HunterTheme(s){FitnessSystemBars();HunterRoot(ui!!)}}else Box(Modifier.fillMaxSize()){
+ val s=repository;MonarchMotionProvider { if(s!=null){HunterTheme(s){FitnessSystemBars();HunterRoot(ui!!,dailyForeground)}}else Box(Modifier.fillMaxSize()){
      MonarchBootScreen(error, animate=!slowLoading && error==null){recreate()}
      if(error==null && slowLoading) Text(
        "Cargando el catálogo y tus datos locales…",
@@ -74,8 +76,8 @@ class MainActivity:ComponentActivity(){
   }
  }
  override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);if(intent.action==HunterAlarms.OPEN)ui?.open("reminders")}
- override fun onStart(){super.onStart();CardioNoticeVisibility.setVisible(true)}
- override fun onStop(){CardioNoticeVisibility.setVisible(false);super.onStop()}
+ override fun onStart(){super.onStart();dailyForeground=today();CardioNoticeVisibility.setVisible(true)}
+ override fun onStop(){dailyForeground=null;CardioNoticeVisibility.setVisible(false);super.onStop()}
  override fun onResume(){super.onResume();ui?.let{if(it.store.readError==null)runCatching{HunterAlarms.sync(it.store);MonarchCardioTimer.restore(it.store)}}}
  override fun onPause(){
   ui?.takeIf{it.store.readError==null}?.let{NativeNavigationSnapshot.saveForNextLaunch(this,it)}
@@ -88,7 +90,7 @@ class MainActivity:ComponentActivity(){
  }
 }
 @Composable
-fun HunterRoot(ui:NativeUi){
+fun HunterRoot(ui:NativeUi,dailyForeground:String?=null){
     val store=ui.store
     store.revision.intValue
     val hasProfile=store.profile!=null
@@ -104,6 +106,15 @@ fun HunterRoot(ui:NativeUi){
     ){ui.back()}
     val saveableScreens=rememberSaveableStateHolder()
     val showNavigation=hasProfile && !profileStandalone && store.readError==null
+    var dailyNoticeDate by rememberSaveable { mutableStateOf<String?>(null) }
+    val hasWindow=ui.stack.isNotEmpty()
+    val rankPromotion=store.rankPromotion
+    LaunchedEffect(dailyForeground,showNavigation,hasWindow,rankPromotion,store.revision.intValue) {
+        val date=dailyForeground ?: return@LaunchedEffect
+        if(date!=today() || !ui.hadProfileAtLaunch || !showNavigation || hasWindow || rankPromotion!=null)
+            return@LaunchedEffect
+        if(store.claimDailyMissionNotice(date)) dailyNoticeDate=date
+    }
     BoxWithConstraints(Modifier.fillMaxSize()){
         val horizontal=hunterUsesSideRail(maxWidth.value,maxHeight.value)
         val shortHorizontal=horizontal && maxHeight<480.dp
@@ -158,8 +169,16 @@ fun HunterRoot(ui:NativeUi){
             }
             // Native dialogs inherit the actual viewport, including split-screen windows.
             if(ui.stack.isNotEmpty())OverlayRoot(ui,ui.stack.last())
-            store.rankPromotion?.let { promotion ->
-                HunterRankPromotionDialog(promotion) { store.dismissRankPromotion(promotion) }
+            if(rankPromotion!=null){
+                HunterRankPromotionDialog(rankPromotion) { store.dismissRankPromotion(rankPromotion) }
+            }else if(showNavigation && !hasWindow){
+                dailyNoticeDate?.takeIf { it==today() }?.let { date ->
+                    val notice=remember(date,store.revision.intValue){ store.dailyMissionNotice(date) }
+                    HunterDailyMissionDialog(notice,onDismiss={dailyNoticeDate=null},onViewRoutine={
+                        dailyNoticeDate=null
+                        ui.open("mission",obj("date" to date))
+                    })
+                }
             }
         }
     }

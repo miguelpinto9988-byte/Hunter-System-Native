@@ -26,6 +26,26 @@ class NativeStoreTest {
  fun profile():JSONObject {val tests=JSONArray(javaClass.classLoader!!.getResource("groups-golden.json")!!.readText()).objects();return tests[7].o("p").copyJson().put("name","Cazador").put("animate",false).put("goalGroup","build").put("finalGoal","Aumentar mi fuerza").put("finalTarget","strength").put("weekPlan",arr(List(7){"train"})).put("weekFocus",arr(List(7){"upper"}))}
  fun store()=NativeStore(context).also{it.saveProfile(profile())}
  @Test(timeout=30000) fun checkboxesDoNotInventQuantitiesAndPersist(){val s=store();val d=s.day(today());assertTrue(d.a("items").length()>0);s.toggleMission(today(),0);assertEquals(0,s.stats().i("series"));assertEquals(0,s.stats().i("reps"));assertTrue(s.logs.o(today()).a("items").getJSONObject(0).b("missionState"));val reopened=NativeStore(context);assertTrue(reopened.logs.o(today()).a("items").getJSONObject(0).b("missionState"));assertEquals(0,reopened.stats().i("series"));val l=reopened.log();for(i in 1 until l.a("items").length())reopened.toggleMission(today(),i);for(i in 0 until l.a("missionTasks").length())reopened.toggleTask(today(),i);reopened.feedback(today(),6,"Sesión hecha");reopened.finish(today());assertEquals(1,reopened.stats().i("days"));assertEquals(0,reopened.stats().i("series"));assertEquals(0,reopened.stats().i("reps"));assertTrue(reopened.stats().i("xp")>0)}
+ @Test fun firstDailyMissionNoticeIsReadOnlyAndOnlyOncePerLocalDate() {
+  val s=store()
+  val first="2041-01-01"
+  context.getSharedPreferences("hunter-daily-mission-notice",Context.MODE_PRIVATE).edit().clear().commit()
+  s.state.put("guidedSessions",obj(first to obj("index" to 1)))
+  assertFalse(s.claimDailyMissionNotice(first))
+  s.state.remove("guidedSessions")
+  val before=s.export()
+  val d=s.dailyMissionNotice(today())
+  assertEquals(s.day(today()).a("items").objects().count { !it.b("archived") && s.catalog.byId.containsKey(it.s("id")) },
+    d.exercises.size)
+  assertEquals(before,s.export())
+  assertEquals(0,s.logs.length())
+  assertTrue(s.claimDailyMissionNotice(first))
+  assertFalse(s.claimDailyMissionNotice(first))
+  val reopened=NativeStore(context)
+  assertFalse(reopened.claimDailyMissionNotice(first))
+  assertTrue(reopened.claimDailyMissionNotice("2041-01-02"))
+  context.getSharedPreferences("hunter-daily-mission-notice",Context.MODE_PRIVATE).edit().clear().commit()
+ }
  @Test fun rankPromotionOnlyAfterCommittedAwardAndNeverOnReload(){
   val s=store()
   s.state.o("hunterXpV1").put("baseline",950)

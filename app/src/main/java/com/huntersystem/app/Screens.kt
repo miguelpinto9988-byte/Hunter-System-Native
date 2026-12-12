@@ -39,6 +39,7 @@ import kotlin.math.*
 
 data class Overlay(val type:String,val data:JSONObject=JSONObject())
 class NativeUi(val store:NativeStore){
+ internal val hadProfileAtLaunch=store.profile!=null
  var tab by mutableStateOf("home")
  var profileEditorOpen by mutableStateOf(store.profile==null)
  var top by mutableStateOf("home")

@@ -133,6 +133,8 @@ internal object MonarchCardioTimer {
         } else pause(store,token,receivedAt)
     }
 
+    internal fun hasOngoingBlock():Boolean = active != null
+
     fun restore(store:NativeStore) {
         if(active!=null) {
             val block=active!!
