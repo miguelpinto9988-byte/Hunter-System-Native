@@ -93,7 +93,7 @@ internal fun guidedCardioRoutines(
                 "sourceSequence" to obj("steps" to arr(steps))
             )
             val exact=planner.steps(routine,profile).sumOf{it.i("seconds").toLong()}
-            routine.takeIf{exact in 1L..(duration*60L)}
+            routine.takeIf{exact in band}
                 ?.put("minutes",((exact+59)/60).toInt())
                 ?.put("coordinatedSeconds",exact)
                 ?.put("coordinatedTimeLimitedByDose",exact !in band)

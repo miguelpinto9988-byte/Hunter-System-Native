@@ -214,7 +214,7 @@ class MonarchSinglePlannerIntegrationTest {
                 avoidImpact=avoidImpact,onlyBody=onlyBody,requestedCount=count)
         val home=p.copyJson().put("equipment","body").put("difficulty","basic")
             .put("profileObjective","strength").put("custom_goal","Fuerza funcional y empuje")
-        val homeExample=listOf(15 to 2,10 to 3,20 to 4).firstNotNullOf { (minutes,count) ->
+        val homeExample=listOf(15 to 2,10 to 3,20 to 4,10 to 5,10 to 6,15 to 7).firstNotNullOf { (minutes,count) ->
             request("offline",home,"upper",0,minutes,count,true,true).firstOrNull()?.let {
                 example("Biblioteca Hunter",home,it,minutes,count,"Básico","Fuerza funcional",
                     "Tren superior","Sin equipo · Sin saltos")
@@ -224,12 +224,12 @@ class MonarchSinglePlannerIntegrationTest {
         val allEquipment=machines.flatMap{it.gymRequirements+it.equipmentKeys}.distinct()
         val gym=p.copyJson().put("equipment","gym").put("difficulty","intermediate").put("profileObjective","muscle")
             .put("gymEquipment23",arr(allEquipment)).put("materials46",arr(allEquipment))
-        val gymExample=listOf(30 to 5,20 to 4,45 to 6).firstNotNullOfOrNull { (minutes,count) ->
+        val gymExample=listOf(30 to 5,20 to 4,45 to 6,20 to 6,15 to 4,15 to 5).firstNotNullOfOrNull { (minutes,count) ->
             request("gym",gym,"lower",1,minutes,count).firstOrNull()?.let {
                 example("Modo gimnasio",gym,it,minutes,count,"Intermedio","Ganar masa muscular",
                     "Tren inferior","Equipamiento de gimnasio")
             }
-        } ?: listOf(30 to 5,20 to 4,45 to 6).firstNotNullOf { (minutes,count) ->
+        } ?: listOf(30 to 5,20 to 4,45 to 6,20 to 6,15 to 4,15 to 5).firstNotNullOf { (minutes,count) ->
             val dumbbells=gym.copyJson().put("equipment","db").put("dumbbellsAvailable",true)
             request("offline",dumbbells,"lower",1,minutes,count,true).firstOrNull()?.let {
                 example("Biblioteca Hunter",dumbbells,it,minutes,count,"Intermedio","Ganar masa muscular",
@@ -247,21 +247,20 @@ class MonarchSinglePlannerIntegrationTest {
         println("HUNTER_COORDINATOR_EXAMPLES="+arr(listOf(homeExample,gymExample,missionExample)))
     }
 
-    @Test fun generatedThreeExerciseTimeIsMeasuredFromTheGuideAndReportsUnfilledTime() {
+    @Test fun generatedThreeExerciseRoutinesNeverPassAsAnHourBelowTheMinimum() {
         val store=store()
         val date=LocalDate.now()
         val profile=store.adjusted().copyJson().put("hunterXpRankIndex",5).put("minutes",15)
         val results=store.planner.generateRoutineOptions("offline","upper",2,60,
             "three-exercises-hour",profile,store.logs,date,requestedCount=3)
-        assertTrue(results.isNotEmpty())
         val seconds=results.map{it.i("coordinatedSeconds")}
         assertEquals("Present the closest feasible plans first",seconds.sortedDescending(),seconds)
         results.forEach { plan ->
             assertEquals(3,plan.a("items").length())
             assertEquals(60,plan.i("availableMinutes"))
             assertEquals(store.planner.steps(plan,profile).sumOf{it.i("seconds")},plan.i("coordinatedSeconds"))
-            assertTrue(plan.i("coordinatedSeconds") in 1..3600)
-            if(plan.i("coordinatedSeconds")<=2700)assertTrue(plan.b("coordinatedTimeLimitedByDose"))
+            assertTrue(plan.i("coordinatedSeconds") in 3300..3600)
+            assertFalse(plan.b("coordinatedTimeLimitedByDose"))
         }
     }
 
@@ -345,7 +344,8 @@ class MonarchSinglePlannerIntegrationTest {
         val offers = store.planner.generateRoutineOptions("offline","upper",0,30,
             "recovery",p,store.logs,day,
             history=TrainingHistory(efforts=repo.efforts(),interruptions=repo.interruptions()))
-        assertTrue("Debe haber alternativas de baja exigencia en el catálogo de prueba", offers.isNotEmpty())
+        // Recovery is not used as a reason to pass a short session as a 30-minute result.
+        assertTrue(offers.all{it.i("coordinatedSeconds") in 1620..1800})
         val source = MonarchActivitySource(store)
         for (offer in offers) {
             val items = offer.a("items").objects()

@@ -21,7 +21,7 @@ internal object OfflineStrengthDosePolicy {
 
     fun maximumSets(
         declaredLevel: Int, catalogSets: Int, completedRepetitions: List<Int>,
-        restricted: Boolean, higherDemandMovement: Boolean, adult: Boolean
+        restricted: Boolean, higherDemandMovement: Boolean, adult: Boolean, sessionCount: Int = 1
     ): Int {
         val catalogLimit = catalogSets.coerceAtLeast(1)
         if (restricted) return 1
@@ -33,6 +33,7 @@ internal object OfflineStrengthDosePolicy {
             !verified -> level.unfamiliar
             else -> minOf(level.familiar, maxOf(level.unfamiliar, completedRepetitions.size))
         }
-        return minOf(catalogLimit, ceiling)
+        val crowded = if (sessionCount >= 6 && declaredLevel == 0) 1 else ceiling
+        return minOf(catalogLimit, ceiling, crowded)
     }
 }

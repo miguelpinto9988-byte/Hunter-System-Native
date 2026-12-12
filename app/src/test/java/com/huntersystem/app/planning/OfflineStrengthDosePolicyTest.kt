@@ -10,6 +10,11 @@ class OfflineStrengthDosePolicyTest {
         assertEquals(listOf(2,3,3), (0..2).map(::limits))
     }
 
+    @Test fun basicDailyMissionsWithSevenExercisesUseASmallerDose() {
+        assertEquals(1, OfflineStrengthDosePolicy.maximumSets(0,4,emptyList(),false,false,true,7))
+        assertEquals(2, OfflineStrengthDosePolicy.maximumSets(0,4,emptyList(),false,false,true,2))
+    }
+
     @Test fun actualSetsCanSupportACompatibleHigherCeilingButNeverOverrideRestrictions() {
         val known = listOf(12,12,10,8)
         fun limit(sets: Int, restricted: Boolean=false, hard: Boolean=false, adult: Boolean=true) =

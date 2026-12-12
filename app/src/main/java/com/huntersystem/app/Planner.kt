@@ -177,7 +177,14 @@ class Planner(val catalog:Catalog,val rules:Rules){
     val completed=if(!e.impact&&!e.power&&!e.raw.b("highSkill46")) priorConfirmedRepetitions(logs,date,e)
      else emptyList()
     first.put("sets",OfflineStrengthDosePolicy.maximumSets(baseline,first.i("sets",1),completed,
-     stop||groupFeedback.strain||rules.active(p),e.impact||e.power||e.raw.b("highSkill46"),p.i("age")>=18))
+     stop||groupFeedback.strain||rules.active(p),e.impact||e.power||e.raw.b("highSkill46"),p.i("age")>=18,
+     sessionCount=if(challenges)profile.dailyLimit else 1))
+   }
+   if(challenges && profile.dailyLimit>=6 && baseline==0 && first.s("unit",e.unit)=="reps" &&
+    !e.impact && !e.power && !e.raw.b("highSkill46") &&
+    priorConfirmedRepetitions(logs,date,e).isEmpty()){
+    val target=first.i("target",1)
+    first.put("target", maxOf(1,target-(target/5)))
    }
    if(stop)first.put("sets",1)
    else if(limited)first.put("sets",min(2,first.i("sets",1)))
@@ -228,8 +235,11 @@ class Planner(val catalog:Catalog,val rules:Rules){
      val ceiling=e.raw.o("doseCap46").i("initial",
       e.raw.a("repRange19").optInt(1,24)).coerceIn(1,24)
      if(!stop && !limited && !groupFeedback.strain || effort>=8) {
-      val capSets=if(stop||limited) item.i("sets",1) else
-       e.raw.o("doseCap46").i("sets",maxOf(item.i("sets",1),2))
+      val baseCap=e.raw.o("doseCap46").i("sets",maxOf(item.i("sets",1),2))
+      val capSets=if(stop||limited) item.i("sets",1) else if(challenges)
+       OfflineStrengthDosePolicy.maximumSets(rankLevel,baseCap,old,groupFeedback.strain,
+        false,p.i("age")>=18,sessionCount=profile.dailyLimit)
+       else baseCap
       val held=if(stop||limited)old.take(capSets.coerceAtLeast(1)).map{min(it,item.i("target",1))} else old
       val dosage=TrainingSessionCoordinator.repetitions(effort,held,ceiling,capSets.coerceIn(1,5),
        !allowGrowth||suppressedIncrease(p,groupFeedback.strain||categoryEffort?.interrupted==true))
@@ -328,12 +338,18 @@ class Planner(val catalog:Catalog,val rules:Rules){
    val proposals=challengeCardio(items,p,profile,source,date)
    cardioExtras.addAll(proposals)
   }
-  for(item in items){val e=catalog.byId[item.s("id")]?:continue
-   planned+=PlanRow(date,e.oldFamily,e.group,e.pattern,item.i("sets").coerceAtMost(6))}
   val finalSteps=sessionSteps(items+cardioExtras)
   val clock=TrainingSessionCoordinator.sessionClock(finalSteps.map{it.s("kind") to it.i("seconds").toLong()})
   val estimate=predictedSeconds(finalSteps,learnedPace)
   val missesBand=!challenges && estimate>0 && estimate !in TrainingSessionCoordinator.durationBand(profile.minutes)
+  if(trainingProfile!=null && profile.mode=="rutinas" && missesBand){
+   return obj("items" to JSONArray(),"effective" to kind,"requested" to kind,
+    "progressCategory" to requested.code,"coordinatedAvailableMinutes" to profile.minutes,
+    "progressSettingsHash" to mission.profileHash,"progressCatalogHash" to mission.catalogHash,
+    "blocked" to "No hay una rutina compatible que cumpla el tiempo elegido. Ajusta la duración o la cantidad de ejercicios.")
+  }
+  for(item in items){val e=catalog.byId[item.s("id")]?:continue
+   planned+=PlanRow(date,e.oldFamily,e.group,e.pattern,item.i("sets").coerceAtMost(6))}
   return obj("items" to arr(items+cardioExtras),"effective" to kind,"requested" to kind,
    "autoRoutineExtras" to autoRoutineExtras,
    "count" to items.size,"mainCountNote" to mainCountNote,"coordinatedSeconds" to clock.total,"coordinatedAvailableMinutes" to (if(challenges)0 else profile.minutes),
@@ -634,7 +650,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     source.byId(ex.id)?.let{goalWork(row,ex,it,profile.primaryGoal,tags)}?:0L
    }?:return@generate false
    val exact=elapsed(items)
-   if(exact !in 1L..budgetSeconds)return@generate false
+   if(exact !in band)return@generate false
    val estimated=((exact+59)/60).toInt()
    val nominal=steps(result,p).sumOf{it.i("seconds").toLong()}
    result.put("coordinatedSeconds",nominal)
