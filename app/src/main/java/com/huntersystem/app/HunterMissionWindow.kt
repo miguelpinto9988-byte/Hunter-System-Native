@@ -2,14 +2,8 @@ package com.huntersystem.app
 
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.graphics.StrokeCap
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.collect
-import kotlin.math.cos
-import kotlin.math.sin
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -125,64 +119,26 @@ internal fun hunterMissionDoseLabel(targets: List<Int>, timed: Boolean, perSide:
 }
 
 
-/** A short, local electrical burst at the actual press position, not a perimeter animation. */
+
+/** Only the two moving tails change color when pressed; the button has no extra border. */
 @Composable
 internal fun HunterMissionStartButton(onClick: () -> Unit) {
     val c = LocalHunter.current
     val reduced = LocalMonarchMotion.current.reduced || !android.animation.ValueAnimator.areAnimatorsEnabled()
     val shape = RoundedCornerShape(HunterDesignSystem.Dimensions.cornerButton)
     val interactions = remember { MutableInteractionSource() }
-    val energy = remember { Animatable(0f) }
-    var origin by remember { mutableStateOf(Offset.Zero) }
+    val pressed = interactions.collectIsPressedAsState()
     var activating by remember { mutableStateOf(false) }
+    val lit = remember(pressed) { derivedStateOf { pressed.value || activating } }
     val scope = rememberCoroutineScope()
-    if (!reduced) {
-        LaunchedEffect(interactions) {
-            var sparkJob: Job? = null
-            interactions.interactions.collect { event ->
-                if (event is PressInteraction.Press) {
-                    sparkJob?.cancel()
-                    origin = event.pressPosition
-                    sparkJob = launch {
-                        energy.snapTo(0f)
-                        energy.animateTo(1f, tween(210))
-                    }
-                }
-            }
-        }
-    }
     Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = HunterDesignSystem.Dimensions.touchTarget)
         .background(c.accent, shape)
-        .drawWithContent {
-            drawContent()
-            if (reduced) return@drawWithContent
-            val elapsed = energy.value
-            if (elapsed <= 0f || elapsed >= 1f || !origin.x.isFinite() || !origin.y.isFinite()) return@drawWithContent
-            val fade = ((1f - elapsed) * 1.8f).coerceIn(0f, 1f)
-            val reach = .38f + .62f * elapsed
-            val ink = if (c.isLight) Color(0xFFE8FBFF) else Color(0xFF103278)
-            for (ray in 0 until 7) {
-                val angle = .22f + ray * .8976f
-                val dx = cos(angle)
-                val dy = sin(angle)
-                val length = (14 + (ray * 11) % 20).dp.toPx() * reach
-                val arc = Path().apply {
-                    moveTo(origin.x, origin.y)
-                    for (k in 1..5) {
-                        val distance = length * k / 5
-                        val kink = if (k == 5) 0f else (if ((k + ray) % 2 == 0) 1 else -1) * 2.4.dp.toPx() * reach
-                        lineTo(origin.x + dx * distance - dy * kink, origin.y + dy * distance + dx * kink)
-                    }
-                }
-                drawPath(arc, ink.copy(alpha = fade * .95f),
-                    style = Stroke(width = 1.45.dp.toPx(), cap = StrokeCap.Round))
-            }
-        }
+        .hunterWindowComets(shape, c.accent, c.isLight, buttonPress = lit)
         .clickable(interactionSource = interactions, indication = null, role = Role.Button) {
             if (!activating) {
                 activating = true
                 if (reduced) onClick() else scope.launch {
-                    delay(135)
+                    delay(105)
                     onClick()
                 }
             }
