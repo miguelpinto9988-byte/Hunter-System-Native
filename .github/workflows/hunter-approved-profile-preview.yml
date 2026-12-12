@@ -1,0 +1,56 @@
+name: Capturas reales del perfil Hunter
+on:
+  push:
+    branches: [feature/perfil-monarca-aprobado]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compilar variante interna de prueba
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+          for n in 1 2 3; do
+            if "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'system-images;android-35;google_apis;x86_64' &&
+              test -s "$SDK_ROOT/system-images/android-35/google_apis/x86_64/system.img"; then break; fi
+            test "$n" -lt 3 || exit 1
+            sleep "$((15*n))"
+          done
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+          bash gradlew --stop
+      - name: Recorrer creación de perfil en Android
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          HUNTER_PROFILE_ALREADY_BUILT: '1'
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            adb shell wm size 720x1600
+            adb shell wm density 280
+            bash tools/test_profile_android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hunter-perfil-capturas-reales
+          path: app/build/qa/
+          if-no-files-found: ignore
+          retention-days: 14

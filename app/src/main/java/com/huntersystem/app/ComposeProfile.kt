@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -44,7 +45,8 @@ import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 
 private const val profileArt = "profile-monarca/"
-private val backgrounds = listOf("identity", "training", "appearance", "activation")
+private val profileHeaderGlyphs = listOf(HunterApprovedGlyph.PROFILE, HunterApprovedGlyph.EXERCISES, HunterApprovedGlyph.VIEW, HunterApprovedGlyph.MISSIONS)
+private val profileHeaderSubtitles = listOf("Registra tus datos básicos.", "Define cómo quieres entrenar.", "Elige la apariencia de tu perfil.", "Confirma los datos antes de entrar.")
 private val titles = listOf("Identidad del cazador", "Entrenamiento", "Personalización",
     "Activación del sistema", "Sistema activado")
 private val dayNames = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
@@ -52,7 +54,6 @@ private val categories = listOf("Tren superior", "Tren central", "Tren inferior"
 internal val selectableWeekCategories = listOf(0, 1, 2, 5)
 internal fun nextSelectableWeekCategory(current: Int): Int =
     selectableWeekCategories[(selectableWeekCategories.indexOf(current) + 1) % selectableWeekCategories.size]
-private val categoryIcons = listOf("↑", "◆", "↓", "≈", "♥", "–")
 private val categoryColors = listOf(0xFF258FE6, 0xFF9A68F2, 0xFF34BC91, 0xFF168887, 0xFFD8732D, 0xFF62738B).map(::Color)
 private val gearChoices = listOf("body" to "Peso corporal / sin equipo") + materials +
     listOf("db" to "Mancuernas", "gym" to "Gimnasio")
@@ -71,8 +72,8 @@ private val times = listOf(10, 15, 20, 30, 45, 60).map { "$it" to "$it minutos" 
 private val routineCounts = (1..7).map { "$it" to if (it == 1) "1 ejercicio" else "$it ejercicios" }
 private val missions = (1..7).map { "$it" to if (it == 1) "1 misión" else "$it misiones" }
 
-private class ProfilePalette(val dark:Boolean) {
-    private val colors=HunterColors(HunterAppearanceV43.tokens(if(dark)"dark" else "light","eclipse"))
+private class ProfilePalette(val dark:Boolean, accent:String?=null) {
+    private val colors=HunterColors(HunterAppearanceV43.tokens(if(dark)"dark" else "light","eclipse",accent))
     val top=colors.panel
     val bottom=colors.bg
     val card=colors.surface
@@ -145,34 +146,25 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
     }
     BackHandler(enabled = !overlayOpen) { back() }
 
-    val palette = ProfilePalette(fields.s("theme") == "dark")
+    val palette = ProfilePalette(fields.s("theme") == "dark",fields.s("lightAccent"))
     CompositionLocalProvider(LocalProfilePalette provides palette) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF081527))) {
+        Box(Modifier.fillMaxSize().background(palette.bottom),contentAlignment=Alignment.TopCenter) {
             val landscape=LocalHunterLandscape.current
-            val short=LocalHunterShortLandscape.current
-            ProfileArt(profileArt + backgrounds[step.coerceAtMost(3)] + ".webp", Modifier.matchParentSize(),
-                if(landscape) ContentScale.Crop else ContentScale.FillBounds,
-                if(landscape) Alignment.CenterStart else Alignment.Center)
-            val left = if(landscape) (maxWidth*.22f).coerceIn(104.dp,260.dp)
-                else maxWidth * if (step == 0) .263f else .287f
-            val right = if(landscape) 14.dp else maxWidth * .025f
-            val top = if(short)56.dp else (maxHeight * if (step == 0) .115f else .096f).coerceAtLeast(66.dp)
-            val bottom = if(landscape) 10.dp else maxHeight * .075f
-            val wordmarkSize = (maxWidth.value * .052f).coerceIn(16f, 31f).sp
-            val titleSize = (maxWidth.value * (if (step == 0) .0405f else .0435f)).toInt().coerceIn(15, 25)
-            Column(Modifier.fillMaxWidth().padding(start = left, end = right, top = 3.dp),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                HunterWordmark(wordmarkSize, modifier = Modifier.padding(top = 10.dp), tint = Color.White)
-                Text("MONARCA ECLIPSE", color = Color(0xFFDCE7FA), letterSpacing = 1.sp, fontSize = 10.sp)
-            }
-            val cut = RoundedCornerShape(19.dp)
-            Column(Modifier.fillMaxSize().padding(start = left, end = right, top = top, bottom = bottom)
-                .clip(cut).background(palette.bottom).border(1.dp,palette.line,cut)) {
+            val titleSize=if(landscape)24 else 22
+            Column(Modifier.widthIn(max=if(landscape)1120.dp else 680.dp).fillMaxSize()
+                .padding(horizontal=if(landscape)18.dp else 14.dp)) {
+                Row(Modifier.fillMaxWidth().padding(vertical=8.dp),
+                    horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Image(painterResource(R.drawable.startup_emblem),null,Modifier.size(30.dp))
+                    HunterWordmark(if(landscape)24.sp else 21.sp,tint=palette.ink)
+                    Spacer(Modifier.weight(1f))
+                    Text("MONARCA ECLIPSE",color=palette.muted,fontSize=9.sp,fontWeight=FontWeight.Bold)
+                }
                 key(step) {
                     val fieldsScroll = rememberScrollState()
                     CompositionLocalProvider(LocalProfileFieldScroll provides fieldsScroll) {
                     // Only the scrollable fields avoid the keyboard; the art, panel and footer retain their layout.
-                    Column(Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(fieldsScroll).padding(8.dp),
+                    Column(Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(fieldsScroll).padding(top=12.dp,bottom=10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ProfileHeader(step, titleSize)
                         when (step) {
@@ -242,27 +234,44 @@ private fun ProfileTitle(text: String, size: Int = 15, modifier: Modifier = Modi
 
 @Composable
 private fun ProfileHeader(step: Int, titleSize: Int) {
-    val p = LocalProfilePalette.current
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(if (step < 4) "◆" else "◇", color = p.highlight, fontSize = if (step < 4) 11.sp else 29.sp,
-            lineHeight = if (step < 4) 11.sp else 29.sp)
-        if (step < 4) Box(Modifier.border(1.dp, p.line, RoundedCornerShape(8.dp)).padding(horizontal = 18.dp, vertical = 3.dp)) {
-            ProfileTitle("PASO ${step + 1} DE 4", 12)
-        }
-        ProfileTitle(titles[step].uppercase(), titleSize)
-        HorizontalDivider(color = p.highlight.copy(alpha = .55f))
-        if (step < 4) Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            repeat(4) { index ->
-                if (index > 0) HorizontalDivider(Modifier.weight(1f), color = p.line)
-                val selected = index == step
-                Box(Modifier.size(28.dp).clip(CircleShape)
-                    .background(if (selected) p.highlight.copy(alpha = .22f) else p.card)
-                    .border(if (selected) 2.dp else 1.dp, if (selected) p.highlight else p.line, CircleShape),
-                    contentAlignment = Alignment.Center) {
-                    Text("${index + 1}", color = if (selected) p.highlight else p.muted, fontFamily = FitnessSans)
-                }
+    val p=LocalProfilePalette.current
+    if(step !in 0..3) {
+        ProfileTitle("SISTEMA ACTIVADO",titleSize,Modifier.fillMaxWidth())
+        return
+    }
+    val short=LocalHunterShortLandscape.current
+    val cut=RoundedCornerShape(15.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min=if(short)94.dp else 114.dp)) {
+        val side=(maxWidth*.35f).coerceIn(92.dp,if(short)153.dp else 181.dp)
+        if(maxWidth>=220.dp) {
+            Box(Modifier.matchParentSize().clip(cut).background(p.card).border(1.dp,p.line,cut)) {
+                ProfileArt("profile-headers/background-${step+1}.webp",Modifier.matchParentSize(),
+                    ContentScale.Crop,Alignment.Center)
+                Box(Modifier.matchParentSize().background(Brush.horizontalGradient(colorStops=arrayOf(
+                    0f to p.card, .30f to p.card.copy(alpha=.96f), .59f to p.card.copy(alpha=.66f),
+                    1f to p.card.copy(alpha=if(p.dark).22f else .36f)))))
             }
+            ProfileArt("profile-headers/character-${step+1}.webp",
+                Modifier.align(Alignment.TopEnd).offset(x=4.dp,y=(-10).dp)
+                    .width(side).height(if(short)104.dp else 125.dp),ContentScale.Fit,Alignment.BottomEnd)
+        } else {
+            Box(Modifier.matchParentSize().clip(cut).background(p.card).border(1.dp,p.line,cut))
+        }
+        Column(Modifier.fillMaxWidth().padding(start=13.dp,top=14.dp,bottom=13.dp,
+            end=if(maxWidth>=220.dp)side*.87f else 13.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically) {
+                HunterApprovedIcon(profileHeaderGlyphs[step],Modifier.size(15.dp),p.highlight)
+                Text("PASO ${step+1} DE 4",color=p.highlight,fontSize=11.sp,fontWeight=FontWeight.Bold)
+            }
+            Text(titles[step],color=p.ink,fontFamily=FitnessSans,fontWeight=FontWeight.Bold,fontSize=titleSize.sp,
+                lineHeight=(titleSize+4).sp)
+            ProfileNote(profileHeaderSubtitles[step])
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical=2.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+        repeat(4) { n ->
+            Box(Modifier.weight(1f).height(3.dp).clip(CircleShape)
+                .background(if(n==step)p.highlight else if(n<step)p.highlight.copy(alpha=.30f) else p.line.copy(alpha=.45f)))
         }
     }
 }
@@ -276,23 +285,44 @@ private fun FrameAction(label: String, modifier: Modifier, primary: Boolean, ena
     Box(modifier.heightIn(min=48.dp).clip(shape).background(fill).border(1.dp,p.line,shape)
         .clickable(enabled=enabled,role=Role.Button,onClick=onClick).padding(7.dp),
         contentAlignment=Alignment.Center) {
-        Text(label,color=if(!enabled)p.muted else if(primary)p.onAccent else p.ink,
-            fontFamily=FitnessSans,fontWeight=FontWeight.SemiBold,textAlign=TextAlign.Center,fontSize=12.sp)
+        Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically) {
+            val tint=if(!enabled)p.muted else if(primary)p.onAccent else p.ink
+            if(!primary) HunterApprovedIcon(HunterApprovedGlyph.BACK,Modifier.size(15.dp),tint)
+            Text(label,color=tint,fontFamily=FitnessSans,fontWeight=FontWeight.SemiBold,textAlign=TextAlign.Center,fontSize=12.sp)
+            if(primary) HunterApprovedIcon(if(label.startsWith("SIGUIENTE")) HunterApprovedGlyph.PLAY else HunterApprovedGlyph.RECORD,Modifier.size(15.dp),tint)
+        }
     }
 }
 
 @Composable
 private fun ProfileModule(title: String, icon: String, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalProfilePalette.current
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(p.card)
-        .border(1.dp, p.line.copy(alpha = .65f), RoundedCornerShape(9.dp)).padding(7.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(p.card)
+        .border(1.dp, p.line.copy(alpha = .82f), RoundedCornerShape(13.dp)).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (title.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ProfileGlyph(icon)
-            ProfileTitle(title.uppercase(), 13)
+            ProfilePanelIcon(icon)
+            Text(title,color=p.ink,fontFamily=FitnessSans,fontWeight=FontWeight.Bold,fontSize=15.sp)
         }
         content()
     }
+}
+
+@Composable
+private fun ProfilePanelIcon(icon:String) {
+    val glyph=when(icon) {
+        "person","camera"->HunterApprovedGlyph.PROFILE
+        "dumbbell","weight","gym"->HunterApprovedGlyph.EXERCISES
+        "calendar"->HunterApprovedGlyph.ROUTINES
+        "flag","check"->HunterApprovedGlyph.MISSIONS
+        "bars"->HunterApprovedGlyph.PROGRESS
+        "heart","pen"->HunterApprovedGlyph.GOALS
+        "frame","shield"->HunterApprovedGlyph.FILTERS
+        "clock"->HunterApprovedGlyph.CLOCK
+        else->null
+    }
+    if(glyph==null)ProfileGlyph(icon)
+    else HunterApprovedIcon(glyph,Modifier.size(18.dp),LocalProfilePalette.current.highlight)
 }
 
 @Composable
@@ -382,10 +412,9 @@ private fun ProfileInput(label: String, placeholder: String, value: String, keyb
 private fun ProfileIdentityField(label: String, placeholder: String, icon: String, value: String,
     keyboard: KeyboardType = KeyboardType.Text, required: Boolean = false, change: (String) -> Unit) {
     val p = LocalProfilePalette.current
-    ProfileModule("", icon) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            ProfileGlyph(icon, 30)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(label, color = p.ink, fontFamily = FitnessSans, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     if (required) Text("*", color = if (p.dark) Color(0xFFFF98A8) else Color(0xFFAC3045), fontSize = 13.sp)
@@ -409,6 +438,7 @@ private fun ProfileIdentityField(label: String, placeholder: String, icon: Strin
 @Composable
 private fun ProfileIdentity(fields: JSONObject, photo: String, set: (String, String) -> Unit, pickPhoto: () -> Unit) {
     HunterWindowSections(minimumWidth=525, spacing=8, first = {
+    ProfileModule("Datos personales","person") {
     ProfileIdentityField("Nombre del cazador", "Escribe tu nombre", "person", fields.s("name"), required = true) {
         set("name", it.take(40))
     }
@@ -421,11 +451,12 @@ private fun ProfileIdentity(fields: JSONObject, photo: String, set: (String, Str
     ProfileIdentityField("Peso (kg) · Opcional", "Ej. 70", "weight", fields.s("weight"), KeyboardType.Decimal) {
         set("weight", it)
     }
+    }
     }, second = {
     ProfileModule("Género", "person") {
         ProfileChoices(gender, fields.s("gender"), listOf("shield", "heart", "person")) { set("gender", it) }
     }
-    ProfileModule("", "camera") {
+    ProfileModule("Fotografía del perfil", "camera") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             val avatar = Modifier.size(56.dp).clip(CircleShape).border(1.dp, LocalProfilePalette.current.line, CircleShape)
             if (photo.isBlank()) ProfileArt(profileArt + "avatar.webp", avatar)
@@ -476,34 +507,48 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
     }
     }, second = {
     ProfileModule("Planificación semanal", "calendar") {
-        val p = LocalProfilePalette.current
-        val dayIcons = listOf("dumbbell", "shield", "move", "cycle", "pulse", "moon")
-        ProfileNote("Toca cada día para cambiar su categoría.")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            week.forEachIndexed { index, group ->
-                val color = categoryColors[group]
-                Column(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(5.dp))
-                    .background(color.copy(alpha = .22f)).border(1.dp, color, RoundedCornerShape(5.dp))
-                    .clickable(role = Role.Button) { cycleDay(index) }
-                    .semantics { contentDescription = "${dayNames[index]}: ${categories[group]}" },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text("LMXJVSD"[index].toString(), color = p.ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    ProfileGlyph(dayIcons[group], 15)
+        val p=LocalProfilePalette.current
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+            week.forEachIndexed { index,group ->
+                val color=categoryColors[group]
+                Box(Modifier.weight(1f).heightIn(min=48.dp).clickable(role=Role.Button){cycleDay(index)}
+                    .semantics { contentDescription="${dayNames[index]}: ${categories[group]}" },
+                    contentAlignment=Alignment.Center) {
+                    BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+                        Box(Modifier.size(maxWidth.coerceAtMost(40.dp)).clip(CircleShape)
+                            .background(color.copy(alpha=.17f)).border(1.dp,color,CircleShape),contentAlignment=Alignment.Center) {
+                            Text("LMXJVSD"[index].toString(),color=p.ink,fontWeight=FontWeight.Bold,fontSize=12.sp)
+                        }
+                    }
                 }
             }
         }
         selectableWeekCategories.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                pair.forEach { index ->
-                    val title = categories[index]
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(Modifier.size(15.dp).background(categoryColors[index], RoundedCornerShape(3.dp)),
-                            contentAlignment = Alignment.Center) { Text(categoryIcons[index], color = Color.White, fontSize = 10.sp) }
-                        ProfileNote(title)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                pair.forEach { n ->
+                    Row(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Box(Modifier.size(7.dp).background(categoryColors[n],CircleShape))
+                        ProfileNote(categories[n])
                     }
                 }
             }
+        }
+    }
+    ProfileModule("Indicaciones y restricciones","shield") {
+        val p=LocalProfilePalette.current
+        val active=fields.s("optionalFiltersEnabled","true")=="true"
+        var expanded by rememberSaveable { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text("Filtros opcionales",Modifier.weight(1f),color=p.ink,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+            Text(if(active)"ACTIVOS" else "PAUSADOS",color=if(active)p.highlight else p.muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
+            Switch(checked=active,onCheckedChange={set("optionalFiltersEnabled",it.toString())},
+                modifier=Modifier.semantics { contentDescription="Filtros opcionales" })
+        }
+        ProfileChoice(if(expanded)"Ocultar" else "Ver o editar",Modifier.fillMaxWidth(),icon="frame"){expanded=!expanded}
+        if(expanded){
+            ProfileCheck("Evitar saltos e impactos",fields.s("optionalNoImpact")=="true",null){set("optionalNoImpact",it.toString())}
+            ProfileCheck("Evitar carga externa",fields.s("optionalNoLoad")=="true",null){set("optionalNoLoad",it.toString())}
+            ProfileChoice("Indicaciones de salud",Modifier.fillMaxWidth(),icon="shield",onClick=health)
         }
     }
     ProfileModule("Equipamiento disponible", "dumbbell") {
@@ -532,7 +577,6 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
     if (showCapabilities) capabilityOptions.forEach { (id, label) ->
         ProfileCheck(label, gear.b("cap_$id"), null) { equipment("cap_$id", it) }
     }
-    ProfileChoice("Indicaciones y restricciones", Modifier.fillMaxWidth(), icon = "shield", onClick = health)
     })
 
 }

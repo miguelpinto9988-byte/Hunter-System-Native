@@ -9,7 +9,9 @@ runner="$pkg.test/androidx.test.runner.AndroidJUnitRunner"
 mkdir -p "$report"
 trap 'adb logcat -d -s HunterStartup HunterProfile AndroidRuntime "*:S" > "$report/startup-logcat.txt" || true' EXIT
 
-bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+if [[ "${HUNTER_PROFILE_ALREADY_BUILT:-0}" != "1" ]]; then
+  bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+fi
 adb install app/build/outputs/apk/debug/app-debug.apk
 adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell settings put secure show_ime_with_hard_keyboard 1
@@ -25,11 +27,12 @@ run_suite() {
 
 result=0
 run_suite ProfileOnDeviceTest 1 || result=1
-for name in 1-claro 1-teclado 1-teclado-letras 1-teclado-decimal 2-claro 3-claro 3-oscuro 4-oscuro; do
+for name in 1-claro 1-teclado 1-teclado-letras 1-teclado-decimal 2-claro 3-claro 4-claro 1-oscuro 2-oscuro 2-restricciones-oscuro 3-oscuro 4-oscuro; do
   capture="profile-$name.png"
   if ! adb exec-out run-as "$pkg" cat "files/$capture" > "$report/$capture"; then
     rm -f "$report/$capture"
   fi
 done
+run_suite ProfileFiltersOnDeviceTest 1 || result=1
 run_suite LoadRecommendationOnDeviceTest 3 || result=1
 exit "$result"

@@ -20,7 +20,11 @@ internal val gymOptions = listOf("cable" to "Poleas", "machine" to "Máquinas gu
  "smith" to "Máquina Smith", "airbike" to "Bicicleta de aire", "skierg" to "Ergómetro de esquí (SkiErg)",
  "cardio" to "Todas las máquinas de cardio del catálogo")
 
+private val profileOptionalDraftKeys=listOf("optionalFiltersEnabled","optionalNoImpact","optionalNoLoad")
 private val profileChoiceIds=mapOf(
+ "optionalFiltersEnabled" to setOf("true","false"),
+ "optionalNoImpact" to setOf("true","false"),
+ "optionalNoLoad" to setOf("true","false"),
  "gender" to setOf("unspecified","male","female"),
  "difficulty" to setOf("basic","intermediate","advanced"),
  "objective" to objectives.keys,
@@ -54,6 +58,9 @@ internal class ProfileRegistration(private val ui:NativeUi) {
  val original=store.profile?.copyJson()
  val originalAppearance=store.state.o("appearance33").copyJson()
  private val draft=mutableMapOf(
+   "optionalFiltersEnabled" to (original?.b("optionalFiltersEnabled",true)?:true).toString(),
+   "optionalNoImpact" to (original?.o("optionalTrainingFilters")?.b("noImpact")==true).toString(),
+   "optionalNoLoad" to (original?.o("optionalTrainingFilters")?.b("noLoad")==true).toString(),
    "name" to original?.s("name").orEmpty(),"age" to original?.i("age")?.toString().orEmpty(),
    "height" to original?.s("height").orEmpty(),"weight" to original?.s("weight").orEmpty(),
    "gender" to (original?.s("gender","unspecified")?:"unspecified"),
@@ -140,7 +147,7 @@ internal class ProfileRegistration(private val ui:NativeUi) {
   val declared=input.o("gear")
   val gear=initialGear.keys.associateWith { declared.b(it,initialGear.getValue(it)) }
   for(key in initial.keys){
-   val value=incoming.optString(key,"")
+   val value=incoming.optString(key,if(key in profileOptionalDraftKeys)initial.getValue(key) else "")
    val allowed=profileChoiceIds[key]
    require(allowed==null||value in allowed||value==initial[key]){"Revisa las opciones de tu perfil."}
    draft[key]=if(key=="lightAccent")HunterAppearanceV43.normalizeLightAccent(value) else value
@@ -155,6 +162,9 @@ internal class ProfileRegistration(private val ui:NativeUi) {
    return
   }
   val p=original?.copyJson()?:JSONObject()
+  p.put("optionalFiltersEnabled",value("optionalFiltersEnabled")=="true")
+  p.put("optionalTrainingFilters",obj("noImpact" to (value("optionalNoImpact")=="true"),
+   "noLoad" to (value("optionalNoLoad")=="true")))
   val health=p.o("health").copyJson()
   val restrictions=p.o("restrictions").copyJson()
   for((key,v) in healthValues)if(key.startsWith("r_"))restrictions.put(key.removePrefix("r_"),v=="true")
