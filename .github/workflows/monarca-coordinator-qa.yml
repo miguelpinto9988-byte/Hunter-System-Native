@@ -1,7 +1,7 @@
 name: Monarca - coordinador autónomo
 on:
   push:
-    branches: [feature/coordinador-autonomo, feature/coordinador-presupuesto-tiempo]
+    branches: [feature/coordinador-autonomo, feature/coordinador-presupuesto-tiempo, feature/coordinador-rangos-y-prioridades]
   workflow_dispatch:
 permissions:
   contents: read

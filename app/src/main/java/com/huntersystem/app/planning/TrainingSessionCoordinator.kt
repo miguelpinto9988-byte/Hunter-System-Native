@@ -65,22 +65,44 @@ object TrainingSessionCoordinator {
         val substantialGap get() = seconds>0 && shortfall>=maxOf(300L,budget/4)
     }
 
-    /** Fit the prescribed work, not an invented dose. Options are ordered
-     * from the lowest allowed dose upwards; one choice per exercise. */
-    internal fun <T> fitGenerated(
-        options:List<List<T>>, budget:Long, seconds:(List<T>)->Long
-    ):List<T>? {
-        if(options.isEmpty()||options.any{it.isEmpty()}||budget<=0)return null
-        val minimum=options.map{it.first()}
-        if(seconds(minimum)>budget)return null
-        var frontier=listOf(minimum)
-        for(index in options.indices){
-            frontier=frontier.flatMap{rows->options[index].map{choice->
-                rows.toMutableList().apply{set(index,choice)}.toList()
-            }}.distinct().map{it to seconds(it)}.filter{it.second<=budget}
-                .sortedByDescending{it.second}.take(8).map{it.first}
+    internal fun durationBand(minutes: Int): LongRange {
+        val minimum = when (minutes) {
+            10 -> 8; 15 -> 13; 20 -> 18; 30 -> 27; 45 -> 43; 60 -> 55
+            else -> minutes
         }
-        return frontier.firstOrNull()
+        return minimum * 60L..minutes * 60L
+    }
+
+    /** One compatible dose per exercise. Keep several durations in play so
+     * an early accessory does not consume the budget for a later priority. */
+    internal fun <T> fitGenerated(
+        options: List<List<T>>, budget: Long, seconds: (List<T>) -> Long,
+        minimumSeconds: Long = 0L, priorityWork: (T) -> Long = { 0L }
+    ): List<T>? {
+        if (options.isEmpty() || options.any { it.isEmpty() } || budget <= 0) return null
+        val floor = options.map { it.first() }
+        fun order() = compareByDescending<Triple<List<T>, Long, Long>> { it.second >= minimumSeconds }
+            .thenByDescending { if (it.second >= minimumSeconds) it.third else 0L }
+            .thenByDescending { it.second }
+        val scores = mutableMapOf<T, Long>()
+        fun affinity(rows: List<T>) = rows.sumOf { scores.getOrPut(it) { priorityWork(it) } }
+        var frontier = listOf(floor)
+        for (index in options.indices) {
+            val choices = frontier.flatMap { rows ->
+                options[index].map { choice -> rows.toMutableList().apply { set(index, choice) }.toList() }
+            }.distinct().mapNotNull { rows ->
+                val time = seconds(rows)
+                if (time > budget) null else Triple(rows, time, affinity(rows))
+            }
+            // A candidate per time bucket plus the strongest goal-aligned candidates.
+            val buckets = choices.groupBy { it.second / 15L }.values.mapNotNull { it.minWithOrNull(order()) }
+                .sortedBy { it.second }
+            val bestAtTime = if (buckets.size <= 16) buckets else
+                (0..15).map { buckets[it * buckets.lastIndex / 15] }
+            frontier = (bestAtTime + choices.sortedWith(order()).take(8)).distinct().map { it.first }
+            if (frontier.isEmpty()) return null
+        }
+        return frontier.map { Triple(it, seconds(it), affinity(it)) }.minWithOrNull(order())?.first
     }
 
     /** Keep the time estimate typed. It describes the plan, never a measured elapsed time. */

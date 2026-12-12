@@ -365,6 +365,8 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                                 val actual=result.first().a("items").length()
                                 info=if(!intervals&&!continuous&&actual<requestedCount)
                                     "Por recuperación se incluyeron $actual de $requestedCount ejercicios principales."
+                                else if(result.all{it.b("coordinatedTimeLimitedByDose")})
+                                    "No se alcanzó el tiempo elegido. Estas son alternativas compatibles más cortas."
                                 else if(intervals||continuous) "${result.size} rutinas generadas."
                                 else "${result.size} rutinas generadas con $actual ejercicios principales."
                             }

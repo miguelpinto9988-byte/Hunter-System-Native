@@ -152,6 +152,32 @@ class MonarchPlanningRulesTest {
         assertNull(TrainingSessionCoordinator.fitGenerated(options,210,::exact))
     }
 
+    @Test fun sharedDurationBandsAndFixedCountsRespectTheRenderedSessionClock() {
+        val windows = mapOf(10 to 8, 15 to 13, 20 to 18, 30 to 27, 45 to 43, 60 to 55)
+        for ((minutes, minimum) in windows) for (count in 1..7) {
+            val band = TrainingSessionCoordinator.durationBand(minutes)
+            assertEquals(minimum * 60L..minutes * 60L, band)
+            val doses = List(count) { (30..3600 step 30).toList() }
+            fun clock(rows: List<Int>) = rows.sumOf { it.toLong() } + (rows.size - 1) * 30L
+            val plan = TrainingSessionCoordinator.fitGenerated(doses, band.last, ::clock, band.first)!!
+            assertEquals(count, plan.size)
+            assertTrue(clock(plan) in band)
+        }
+    }
+
+    @Test fun durationFitCanMoveVolumeFromAnAccessoryToTheGoalMovement() {
+        data class Dose(val time: Long, val primary: Boolean)
+        val options = listOf(
+            listOf(Dose(320, false), Dose(380, false)),
+            listOf(Dose(340, true), Dose(400, true))
+        )
+        val plan = TrainingSessionCoordinator.fitGenerated(options, 820L, { row ->
+            row.sumOf { it.time } + 60L
+        }, 780L) { if (it.primary) it.time else 0L }!!
+        assertEquals(320L, plan.first().time)
+        assertEquals(400L, plan.last().time)
+    }
+
     @Test fun smallLocalModelRequiresDistinctEvidenceAndNeverPlansFasterThanCatalog() {
         fun pace(day:Long, elapsed:Long) = PaceObservation(date.minusDays(day),"carry",20,elapsed)
         val usable=(1L..3L).map{pace(it,32_000)}

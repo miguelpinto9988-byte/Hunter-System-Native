@@ -157,6 +157,8 @@ object PersonalGoalInterpreter {
         "movilidad" to listOf("movilidad", "movilizar"),
         "flexibilidad" to listOf("flexibilidad", "estirar"),
         "postura" to listOf("postura", "postural"),
+        "empuje" to listOf("empuje", "empujes", "pecho", "flexiones"),
+        "traccion" to listOf("traccion", "jalon", "jalones", "espalda"),
         "fuerza_funcional" to listOf("fuerza funcional", "fortalecer", "fuerza"),
         "coordinacion" to listOf("coordinacion", "coordinar"),
         "resistencia" to listOf("resistencia", "aguante")
@@ -319,7 +321,14 @@ object DeterministicSelection {
             "habit" -> if (item.intensity == Intensity.LOW && item.technicalLevel == 1) 26 else 0
             else -> 0
         }
-        return primary + if (item.tags.any { it in writtenTags }) 55 else 0
+        val movementTags = item.tags.mapTo(mutableSetOf()) { planningText(it) }
+        movementTags += planningText(item.typeId.substringAfterLast('/'))
+        val emphasis = ("empuje" in writtenTags && movementTags.any {
+            it.startsWith("push") || it.startsWith("empuje") || it.startsWith("press") || it.startsWith("flexion")
+        }) || ("traccion" in writtenTags && movementTags.any {
+            it.startsWith("pull") || it.startsWith("traccion") || it.startsWith("remo") || it.startsWith("jalon")
+        })
+        return primary + (if (item.tags.any { it in writtenTags }) 55 else 0) + (if (emphasis) 70 else 0)
     }
 
     fun rankScore(item: ActivityMetadata, selected: List<ActivityMetadata>,

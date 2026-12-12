@@ -34,6 +34,7 @@ internal fun guidedCardioRoutines(
     val catalog = planner.catalog
     val rules = planner.rules
     if (mode !in setOf("offline", "gym") || duration !in 10..60 || rules.reduced(profile)) return emptyList()
+    val band = TrainingSessionCoordinator.durationBand(duration)
     val warmup = if (duration >= 15) 300 else 240
     val cooldown = 180
     val candidates = if (continuous) CardioProgression.continuousIds else CardioProgression.intervalIds
@@ -95,6 +96,6 @@ internal fun guidedCardioRoutines(
             routine.takeIf{exact in 1L..(duration*60L)}
                 ?.put("minutes",((exact+59)/60).toInt())
                 ?.put("coordinatedSeconds",exact)
-                ?.put("coordinatedTimeLimitedByDose",TrainingSessionCoordinator.TimeFit(exact,duration*60L).substantialGap)
-        }
+                ?.put("coordinatedTimeLimitedByDose",exact !in band)
+        }.let { options -> options.filterNot { it.b("coordinatedTimeLimitedByDose") }.ifEmpty { options } }
 }
