@@ -205,7 +205,7 @@ fun HomeScreen(ui:NativeUi) {
 /** Fachada histórica para navegación; implementación Fase 05 en MonarchMissionsV42.kt. */
 @Composable fun PlanScreen(ui:NativeUi) { MonarchMissionsScreen(ui) }
 @Composable fun MissionContent(ui:NativeUi,date:String) {
-    MonarchMissionContent(ui,date)
+    MonarchMissionContent(ui,date,notificationStyle=true)
 }
 @Composable fun CalendarPanel(ui:NativeUi) { MonarchMissionsCalendar(ui) }
 /** Fachadas de compatibilidad: navegación existente apuntando a rutinas Monarca V42.5. */

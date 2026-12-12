@@ -166,7 +166,7 @@ private fun MonarchMissionsWeek(ui:NativeUi, selected:String, onSelect:(String)-
 
 /** Utilizado por la pestaña de misiones y por el overlay de fechas históricas. */
 @Composable
-fun MonarchMissionContent(ui:NativeUi,date:String) {
+fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=false) {
     val s=ui.store
     val c=LocalHunter.current
     // Suscripción a NativeStore: log y día son objetos JSON, no snapshot state.
@@ -191,7 +191,8 @@ fun MonarchMissionContent(ui:NativeUi,date:String) {
                 horizontalArrangement=Arrangement.SpaceBetween,
                 verticalAlignment=Alignment.CenterVertically) {
                 Eyebrow("02  ·  MISIÓN SELECCIONADA")
-                HText(missionState(log,date),size=12,bold=true,
+                if(notificationStyle) HunterMissionStatus(missionState(log,date),warning=log?.b("pain")==true)
+                else HText(missionState(log,date),size=12,bold=true,
                     color=if(log?.b("pain")==true)MissionHue.lower else c.accent)
             }
             Heading(day.s("title","Misión del día"),size=27)
@@ -210,7 +211,14 @@ fun MonarchMissionContent(ui:NativeUi,date:String) {
             if(log?.b("pain")==true)HNotice("Sesión detenida por molestias. Consulta tu perfil antes de entrenar.")
             val estimateLearned=day.i("learnedEstimatedSeconds")
             val estimated=maxOf(day.i("coordinatedSeconds"),estimateLearned)
-            if(estimated>0)HText("≈ "+((estimated+59)/60)+" min con descansos"+if(estimateLearned>0)" · según tu ritmo" else "",size=14,color=c.muted)
+            if(estimated>0){
+                val minutes=(estimated+59)/60
+                val duration=if(notificationStyle){
+                    "≈ $minutes "+(if(minutes==1)"minuto" else "minutos")+" con descansos"
+                }else "≈ $minutes min con descansos"
+                HText(duration+if(estimateLearned>0)" · según tu ritmo" else "",
+                    size=14,color=if(notificationStyle)c.text else c.muted,bold=notificationStyle)
+            }
             if(day.b("coordinatedTimeLimitedByDose"))
                 HText("No se usa todo el tiempo disponible con la dosis compatible y los ejercicios de hoy.",
                     size=13,color=c.muted)
@@ -237,7 +245,7 @@ fun MonarchMissionContent(ui:NativeUi,date:String) {
                 val visible=items.withIndex().filter{s.catalog.byId[it.value.s("id")]!=null}
                 HunterWindowCards(visible.size,minimumWidth=650) { row ->
                     val (index,item)=visible[row]
-                    MonarchMissionExercise(ui,date,index,item,readOnly,style.tint)
+                    MonarchMissionExercise(ui,date,index,item,readOnly,style.tint,notificationStyle)
                 }
             }
             if(tasks.isNotEmpty()) {
@@ -288,7 +296,7 @@ fun MonarchMissionContent(ui:NativeUi,date:String) {
 @Composable
 private fun MonarchMissionExercise(
     ui:NativeUi,date:String,index:Int,item:JSONObject,
-    readOnly:Boolean,tint:Color
+    readOnly:Boolean,tint:Color,notificationStyle:Boolean
 ) {
     val s=ui.store
     val colors=LocalHunter.current
@@ -309,7 +317,13 @@ private fun MonarchMissionExercise(
             Box(Modifier.width(4.dp).height(45.dp)
                 .clip(RoundedCornerShape(3.dp)).background(tint))
             Column(Modifier.weight(1f)) {
-                HText(e.name,size=17,bold=true,maxLines=2)
+                if(notificationStyle){
+                    val dose=if(prescribed in 1..60&&!inactive) hunterMissionDoseLabel(
+                        List(prescribed){ s.planner.seriesTarget(item,it) },
+                        timed=item.s("unit",e.unit)=="sec",perSide=e.sides
+                    ) else null
+                    HText(if(dose==null)e.name else "${e.name}: $dose",size=17,bold=true)
+                }else HText(e.name,size=17,bold=true,maxLines=2)
                 if(item.o("coordinatedTrial").b("new"))
                     HText("Ejercicio de prueba · empieza con su propia dosis",size=12,color=colors.muted)
                 val assigned=item.n("coordinatedLoadKg")
@@ -320,7 +334,8 @@ private fun MonarchMissionExercise(
                         " repeticiones en total",size=12,color=colors.muted)
                 }
             }
-            HButton("Ver") { ui.open("exercise",obj("id" to e.id)) }
+            if(notificationStyle) HunterMissionViewButton(e.name) { ui.open("exercise",obj("id" to e.id)) }
+            else HButton("Ver") { ui.open("exercise",obj("id" to e.id)) }
         }
         MonarchMissionCheck(
             label="Marcar ejercicio como realizado",
