@@ -51,6 +51,7 @@ def hunter_card_uses_profile(root: Path) -> bool:
         and 'checkNotNull(upgradedHunterArtwork("hunter",gender,rank))' in art_code
         and 'context.assets.open(path)' in resolver_code
         and 'AssetImage(available,' in resolver_code
+        and not any((assets / "hunter-profile-portraits-v43").glob("*.webp"))
         and expected == {item.name for item in upgraded_assets.glob("*.webp")}
         and retained == {item.name for item in original_assets.glob("*.webp")}
         and all(webp(upgraded_assets / name) for name in expected)
