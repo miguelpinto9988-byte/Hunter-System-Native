@@ -1,7 +1,7 @@
 name: Monarca Eclipse - APK debug QA
 on:
   push:
-    branches: [main, feature/perfil-iconos-paso-dos]
+    branches: [main]
     paths:
       - ".github/workflows/monarca-debug-qa.yml"
       - "app/**"
@@ -36,7 +36,6 @@ jobs:
       - name: Verificar catálogos y alias empaquetados
         run: python3 tools/replace_catalog_v4120.py --apk app/build/outputs/apk/debug/app-debug.apk
       - name: Publicar APK de pruebas
-        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: Hunter-System-Monarca-Eclipse-debug-QA
