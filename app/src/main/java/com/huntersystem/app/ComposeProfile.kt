@@ -27,10 +27,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -245,8 +247,13 @@ private fun ProfileHeader(step: Int, titleSize: Int) {
     }
     val short=LocalHunterShortLandscape.current
     val cut=RoundedCornerShape(15.dp)
-    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min=if(short)94.dp else 114.dp)) {
-        val side=(maxWidth*.35f).coerceIn(92.dp,if(short)153.dp else 181.dp)
+    val headerHeight = if(short) 94.dp else 114.dp
+    val portraitRise = if(short) 9.dp else 12.dp
+    // The approved bitmap has a translucent footer in its last 15%.
+    // Frame the opaque detail a little larger; keep the crown free above the card.
+    val portraitHeight = headerHeight + (if(short) 29.dp else 40.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min=headerHeight)) {
+        val side=(maxWidth*.43f).coerceIn(110.dp,if(short)171.dp else 210.dp)
         if(maxWidth>=220.dp) {
             Box(Modifier.matchParentSize().clip(cut).background(p.card).border(1.dp,p.line,cut)) {
                 ProfileArt("profile-headers/background-${step+1}.webp",Modifier.matchParentSize(),
@@ -255,14 +262,19 @@ private fun ProfileHeader(step: Int, titleSize: Int) {
                     0f to p.card, .30f to p.card.copy(alpha=.96f), .59f to p.card.copy(alpha=.66f),
                     1f to p.card.copy(alpha=if(p.dark).22f else .36f)))))
             }
-            ProfileArt("profile-headers/character-${step+1}.webp",
-                Modifier.align(Alignment.TopEnd).offset(x=4.dp,y=(-10).dp)
-                    .width(side).height(if(short)104.dp else 125.dp),ContentScale.Fit,Alignment.BottomEnd)
+            Box(Modifier.matchParentSize().drawWithContent {
+                clipRect(top = -portraitRise.toPx()) { this@drawWithContent.drawContent() }
+            }) {
+                ProfileArt("profile-headers/character-${step+1}.webp",
+                    Modifier.align(Alignment.TopEnd).offset(y = -portraitRise).width(side)
+                        .wrapContentHeight(Alignment.Top, unbounded = true).height(portraitHeight),
+                    ContentScale.Fit, Alignment.TopEnd)
+            }
         } else {
             Box(Modifier.matchParentSize().clip(cut).background(p.card).border(1.dp,p.line,cut))
         }
         Column(Modifier.fillMaxWidth().padding(start=13.dp,top=14.dp,bottom=13.dp,
-            end=if(maxWidth>=220.dp)side*.87f else 13.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            end=if(maxWidth>=220.dp)side*.88f else 13.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically) {
                 HunterApprovedIcon(profileHeaderGlyphs[step],Modifier.size(15.dp),p.highlight)
                 Text("PASO ${step+1} DE 4",color=p.highlight,fontSize=11.sp,fontWeight=FontWeight.Bold)
