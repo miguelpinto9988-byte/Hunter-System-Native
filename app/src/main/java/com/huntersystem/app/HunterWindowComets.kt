@@ -62,7 +62,7 @@ internal fun Modifier.hunterWindowComets(
         val position = FloatArray(2)
         val line = Stroke(width = stroke, cap = StrokeCap.Butt)
         val main = if (light) lerp(accent, Color(0xFF14233D), .10f) else accent
-        val turn = if (light) accent else lerp(accent, Color(0xFFECF9FF), .52f)
+        val turn = lerp(accent, Color(0xFFF6FBFF), if (light) .43f else .52f)
         val cornerReach = min(46.dp.toPx(), min(inner.width, inner.height) * .31f)
         onDrawWithContent {
             drawContent()
