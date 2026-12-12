@@ -3,6 +3,8 @@ package com.huntersystem.app
 import android.graphics.BitmapFactory
 import android.graphics.Rect
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -283,9 +285,13 @@ private fun FrameAction(label: String, modifier: Modifier, primary: Boolean, ena
     onClick: () -> Unit) {
     val p = LocalProfilePalette.current
     val shape = RoundedCornerShape(11.dp)
-    val fill=if(!enabled)p.bottom else if(primary)p.highlight else p.card
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val fill = hunterPrimaryActionFill(if(!enabled)p.bottom else if(primary)p.highlight else p.card,
+        p.onAccent, primary && enabled && pressed)
     Box(modifier.heightIn(min=48.dp).clip(shape).background(fill).border(1.dp,p.line,shape)
-        .clickable(enabled=enabled,role=Role.Button,onClick=onClick).padding(7.dp),
+        .clickable(enabled=enabled,interactionSource=interaction,indication=LocalIndication.current,
+            role=Role.Button,onClick=onClick).padding(7.dp),
         contentAlignment=Alignment.Center) {
         val tint=if(!enabled)p.muted else if(primary)p.onAccent else p.ink
         if (primary) {

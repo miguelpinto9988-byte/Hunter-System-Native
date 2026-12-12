@@ -114,6 +114,32 @@ fun resolveV39Theme(value:String?,gender:String=""):String=when(value?.lowercase
      content=content)
  }
 }
+/** Shared press fill for the app's accented primary actions. */
+@Composable
+internal fun hunterPrimaryActionFill(rest: Color, ink: Color, primaryPressed: Boolean): Color {
+ val target = remember(rest, ink, primaryPressed) {
+    if (!primaryPressed) rest else {
+        fun contrast(bg: Color): Float {
+            val a = bg.luminance()
+            val b = ink.luminance()
+            return (maxOf(a,b) + .05f) / (minOf(a,b) + .05f)
+        }
+        val floor = minOf(4.5f, contrast(rest))
+        var low = 0f
+        var high = .20f
+        repeat(9) {
+            val mid = (low + high) / 2
+            if (contrast(lerp(rest, Color.White, mid)) >= floor) low = mid else high = mid
+        }
+        lerp(rest, Color.White, low)
+    }
+ }
+ val reduced = LocalMonarchMotion.current.reduced || !android.animation.ValueAnimator.areAnimatorsEnabled()
+ return animateColorAsState(target,
+     animationSpec = if (reduced) snap() else tween(if (primaryPressed) 65 else 135),
+     label = "hunter-primary-press-fill").value
+}
+
 @Composable fun HButton(
  text:String,modifier:Modifier=Modifier,primary:Boolean=false,
  enabled:Boolean=true,onClick:()->Unit
@@ -125,9 +151,9 @@ fun resolveV39Theme(value:String?,gender:String=""):String=when(value?.lowercase
  val pressed by interaction.collectIsPressedAsState()
  val scale by animateFloatAsState(if(enabled&&pressed&&!motion.reduced).964f else 1f,
     animationSpec=motion.spec(115),label="button-press")
- val fill by animateColorAsState(if(primary)c.accent else c.surface,
-     animationSpec=if(motion.reduced)snap() else tween(HunterDesignSystem.Dimensions.animationMs),
-     label="hunter-action")
+ val fill = hunterPrimaryActionFill(
+     if (primary) c.accent else c.surface, c.onAccent, primary && enabled && pressed
+ )
  Box(modifier.defaultMinSize(minHeight=HunterDesignSystem.Dimensions.touchTarget)
     .graphicsLayer{scaleX=scale;scaleY=scale}.clip(shape)
     .background(if(enabled)fill else c.input)

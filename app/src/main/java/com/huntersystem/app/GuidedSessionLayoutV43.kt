@@ -5,6 +5,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -99,13 +102,17 @@ internal fun GuidedSessionButton(
         primary->c.onAccent
         else->c.text
     }
-    val fill=if(!enabled)c.input else if(primary)c.accent else c.panel
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val fill = hunterPrimaryActionFill(if(!enabled)c.input else if(primary)c.accent else c.panel,
+        c.onAccent, primary && enabled && pressed)
     val edge=if(primary)c.sessionGold else ink
     val resolvedModifier=if(iconOnly)modifier.size(48.dp) else modifier.heightIn(min=48.dp)
     Row(resolvedModifier.clip(GuidedSessionFrame)
         .background(fill)
         .border(1.dp,edge.copy(alpha=if(!enabled).24f else if(primary).95f else .58f),GuidedSessionFrame)
-        .clickable(enabled=enabled,role=Role.Button,onClick=onClick)
+        .clickable(enabled=enabled,interactionSource=interaction,indication=LocalIndication.current,
+            role=Role.Button,onClick=onClick)
         .then(if(iconOnly)Modifier.semantics { contentDescription=label } else Modifier)
         .padding(horizontal=if(iconOnly)0.dp else 7.dp,vertical=if(iconOnly)0.dp else 5.dp),
         horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),

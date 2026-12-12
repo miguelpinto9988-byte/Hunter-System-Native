@@ -1,6 +1,5 @@
 package com.huntersystem.app
 
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.derivedStateOf
@@ -12,10 +11,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -135,11 +130,7 @@ internal fun HunterMissionStartButton(onClick: () -> Unit) {
     var activating by remember { mutableStateOf(false) }
     val lit = remember(pressed) { derivedStateOf { pressed.value || activating } }
     val scope = rememberCoroutineScope()
-    val fill by animateColorAsState(
-        if (lit.value) lerp(c.accent, Color.White, if (c.isLight) .14f else .21f) else c.accent,
-        animationSpec = if (reduced) snap() else tween(if (lit.value) 65 else 135),
-        label = "guided-start-accent"
-    )
+    val fill = hunterPrimaryActionFill(c.accent, c.onAccent, lit.value)
     Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = HunterDesignSystem.Dimensions.touchTarget)
         .background(fill, shape)
         .clickable(interactionSource = interactions, indication = null, role = Role.Button) {
