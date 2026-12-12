@@ -335,9 +335,25 @@ class Planner(val catalog:Catalog,val rules:Rules){
   // Use the same count, equipment, health filters and dose ceilings.
   val alternative=if(mayTryAlternatives){
    val tried=mutableSetOf(mission.ids.toSet())
+   // Try already-compatible movements with more work per safe dose only
+   // after objective-first attempts fail. No extra sets or longer rest.
+   val durationPriority by lazy {
+    priority + safeSource.compatible(profile,requested,rankLevel+1).associate { candidate ->
+     val row=dose(candidate.id,allowGrowth=false)
+     val exercise=catalog.byId[candidate.id]
+     val work=if(row!=null&&exercise!=null&&!row.has("progressionFromLevel")&&
+      !row.has("coordinatedTrial")&&!row.has("coordinatedSetTargets")) {
+      (0 until row.i("sets",1)).sumOf { index ->
+       workSeconds(exercise,row.copyJson().put("target",seriesTarget(row,index)))
+      }
+     }else 0
+     candidate.id to ((priority[candidate.id]?:0)+(work/2).coerceIn(0,120))
+    }
+   }
    (1..8).asSequence().mapNotNull { attempt ->
+    val ranking=if(profile.minutes>=45&&attempt>4)durationPriority else priority
     val other=TrainingSessionCoordinator.plan(localDate,profile,safeSource,trainingHistory,
-     null,priority,excluded,"$seed|timed|$attempt").mission
+     null,ranking,excluded,"$seed|timed|$attempt").mission
     if(other.ids.size!=profile.dailyLimit || other.equivalentFrom.isNotEmpty() ||
       !tried.add(other.ids.toSet())) return@mapNotNull null
     val rows=other.ids.mapNotNull{dose(it,allowGrowth=false)}
@@ -636,17 +652,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val tags=PersonalGoalInterpreter.forAssignment(profile.customGoal).tags
   val conservative=adaptation==Adaptation.RECOVER_ONE||adaptation==Adaptation.REDUCE_TWO||
     rules.active(effective)||rules.gate(effective).reduced||feedback(logs,date.toString()).strain
-  return RoutineGenerator.generate(request, profile, source, efforts=efforts,interruptions=interruptions,
-   quality={plan->offers[plan.ids]?.let {
-    val seconds=it.i("learnedEstimatedSeconds",it.i("coordinatedSeconds")).toLong()
-    (if(seconds in band)10_000L else 0L)+seconds+plan.ids.sumOf{id->(learnedPriorities[id]?:0).coerceIn(-12,12)}
-   }?:0L}, preferences=learnedPriorities) { proposal ->
-   val exercises=proposal.ids.map{catalog.byId.getValue(it)}
-   val key=ProfileSignature.stable("$date|$mode|$type|$requestedLevel|$duration|$variation",proposal.ids.joinToString("|"))
-   val result=obj("id" to "monarca-routine-$key", "unifiedPlanning" to true,
-    "autoRoutineExtras" to (kind=="strength"),"optionalBodyOnly" to onlyBody,
-    "optionalImpactLimited" to avoidImpact,"progressCategory" to category.code)
-   val choices=exercises.map{exercise ->
+  val dosesById=mutableMapOf<String,List<JSONObject>>()
+  fun choicesFor(exercise:Exercise):List<JSONObject> = dosesById.getOrPut(exercise.id) {
     val base=libraryDose(exercise,doseProfile,kind)
     val dose=cap(exercise,doseProfile,rules.groupDose(exercise,doseProfile,kind,base,
       logs,date.toString(),rules.gate(effective),conservative),logs,date.toString(),rules.gate(effective))
@@ -663,7 +670,18 @@ class Planner(val catalog:Catalog,val rules:Rules){
      .put("hunterRankPlanningLevel",effectiveLevel)
     adjustableDoses(exercise,dose,doseProfile,simple,raiseWithinCatalog=simple&&last.isEmpty())
      .filter{last.isEmpty()||it.i("sets",1)*it.i("target",1)<=last.sum()}
-   }
+  }
+  fun search(preferences:Map<String,Int>)=RoutineGenerator.generate(request, profile, source, efforts=efforts,interruptions=interruptions,
+   quality={plan->offers[plan.ids]?.let {
+    val seconds=it.i("learnedEstimatedSeconds",it.i("coordinatedSeconds")).toLong()
+    (if(seconds in band)10_000L else 0L)+seconds+plan.ids.sumOf{id->(learnedPriorities[id]?:0).coerceIn(-12,12)}
+   }?:0L}, preferences=preferences) { proposal ->
+   val exercises=proposal.ids.map{catalog.byId.getValue(it)}
+   val key=ProfileSignature.stable("$date|$mode|$type|$requestedLevel|$duration|$variation",proposal.ids.joinToString("|"))
+   val result=obj("id" to "monarca-routine-$key", "unifiedPlanning" to true,
+    "autoRoutineExtras" to (kind=="strength"),"optionalBodyOnly" to onlyBody,
+    "optionalImpactLimited" to avoidImpact,"progressCategory" to category.code)
+   val choices=exercises.map(::choicesFor)
    fun elapsed(rows:List<JSONObject>):Long {
     result.put("items",arr(rows))
     return predictedSeconds(steps(result,p),learnedPace)
@@ -695,9 +713,22 @@ class Planner(val catalog:Catalog,val rules:Rules){
    result.put("family", "dynamic").put("safe381", true).put("description", proposal.explanation)
    offers[proposal.ids] = result
    true
-  }.map { offers.getValue(it.ids) }.let { ranked ->
-   ranked.filterNot { it.b("coordinatedTimeLimitedByDose") }.ifEmpty { ranked }
   }
+  val ordinary=search(learnedPriorities)
+  val ranked=if(ordinary.isEmpty()&&kind=="strength"&&duration>=45&&!conservative){
+   val durationPriority=learnedPriorities + source.compatible(profile,category,routineLevel.maxTechnical)
+    .associate { candidate ->
+     val exercise=catalog.byId.getValue(candidate.id)
+     val work=choicesFor(exercise).maxOfOrNull { row ->
+      (0 until row.i("sets",1)).sumOf { index ->
+       workSeconds(exercise,row.copyJson().put("target",seriesTarget(row,index)))
+      }
+     }?:0
+     candidate.id to ((learnedPriorities[candidate.id]?:0)+(work/2).coerceIn(0,120))
+    }
+   search(durationPriority)
+  }else ordinary
+  return ranked.map { offers.getValue(it.ids) }
  }
  fun generateRoutine(mode:String,type:String,n:Int,variant:Int,range:String,epoch:Int,p:JSONObject,logs:JSONObject=JSONObject(),date:String=today()):JSONObject?{
   val kind=if(type=="cardio")"cardio" else if(type=="mobility")"recovery" else "strength";val low=if(range=="medium")10 else 5;val high=if(range=="short")10 else if(range=="medium")20 else 30;val rankIndex=p.i("hunterXpRankIndex").coerceIn(0,5);val effectiveLevel=RankXp.trainingLevel(n,rankIndex);val adjusted=p.copyJson().put("difficulty",listOf("basic","intermediate","advanced")[effectiveLevel]).put("minutes",high)
