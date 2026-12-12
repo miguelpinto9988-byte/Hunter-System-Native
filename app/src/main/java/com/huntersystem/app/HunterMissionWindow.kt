@@ -33,15 +33,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-private val missionCut = 12.dp
-internal val HunterMissionWindowShape = CutCornerShape(missionCut)
+internal val hunterMissionWindowCut = 12.dp
+internal val HunterMissionWindowShape = CutCornerShape(hunterMissionWindowCut)
 
 /** App-owned window decoration, shared by overlays, setup, notifications and Material dialogs. */
 @Composable
 internal fun Modifier.hunterSystemWindowDecoration(
     accent: Color = LocalHunter.current.accent,
     light: Boolean = LocalHunter.current.isLight
-): Modifier = hunterWindowComets(HunterMissionWindowShape, accent, light)
+): Modifier = hunterWindowComets(accent, light)
     .hunterMissionNotificationRim(accent, light)
 
 @Composable
@@ -55,7 +55,7 @@ internal fun Modifier.hunterMissionNotificationRim(accent: Color, light: Boolean
         val w=size.width
         val h=size.height
         if(w<8*inset||h<8*inset)return@drawWithContent
-        val cut=minOf(missionCut.toPx(),w/5f,h/5f)
+        val cut=minOf(hunterMissionWindowCut.toPx(),w/5f,h/5f)
         val base=Path().apply {
             moveTo(cut+inset,inset)
             lineTo(w-cut-inset,inset)
