@@ -33,6 +33,10 @@ checks={
      (root/"app/src/main/assets/ui33/companion-tusk.webp").is_file(),
  "arte de los cuatro pasos":all((assets/name).is_file()
      for name in ("identity.webp","training.webp","appearance.webp","activation.webp")),
+ "capas nativas del nuevo encabezado":all(
+     (root/"app/src/main/assets/profile-headers"/f"{part}-{step}.webp").is_file()
+     for part in ("background","character") for step in range(1,5))
+     and 'HunterApprovedIcon(profileHeaderGlyphs[step]' in host,
  "vista previa seleccionada":all(x in host for x in ('sceneArt','figureArt','companionCharacter','ProfilePalette')),
  "perfil offline":'context.assets.open(path)' in host and 'WebView' not in host,
  "ilustraciones originales HD sin recorte":all(
