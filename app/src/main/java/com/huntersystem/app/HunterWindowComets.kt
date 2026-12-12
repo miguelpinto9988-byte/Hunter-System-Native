@@ -61,7 +61,7 @@ internal fun Modifier.hunterWindowComets(
         val scratch = segment.asAndroidPath()
         val position = FloatArray(2)
         val main = if (light) lerp(accent, Color(0xFF14233D), .10f) else accent
-        val turn = lerp(accent, Color(0xFFF6FBFF), .95f)
+        val turn = if (light) lerp(accent, Color(0xFFF6FBFF), .95f) else lerp(accent, Color(0xFFECF9FF), .52f)
         val cornerReach = min(46.dp.toPx(), min(inner.width, inner.height) * .31f)
         onDrawWithContent {
             drawContent()
@@ -82,10 +82,10 @@ internal fun Modifier.hunterWindowComets(
                     scratch.rewind()
                     if (measure.getSegment(from, to, scratch, true)) drawPath(segment, color, style = line)
                 }
-                val line = Stroke(width = stroke * (1f + pulse * .32f), cap = StrokeCap.Butt)
+                val line = Stroke(width = stroke * (1f + if (light) pulse * .32f else 0f), cap = StrokeCap.Butt)
                 for (i in 0 until chunks) {
                     val along = (i + .5f) / chunks
-                    val glow = pulse * along.pow(2.7f)
+                    val glow = pulse * if (light) along.pow(2.7f) else (.28f + .72f * along.pow(1.5f))
                     val color = lerp(main, turn, glow).copy(
                         alpha = (along.pow(1.18f) * strength * (.84f + pulse * .24f)).coerceIn(0f, 1f)
                     )
