@@ -12,6 +12,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -120,7 +124,7 @@ internal fun hunterMissionDoseLabel(targets: List<Int>, timed: Boolean, perSide:
 
 
 
-/** Only the two moving tails change color when pressed; the button has no extra border. */
+/** Two thin tails and the button light up together using the same accent, with no fixed border. */
 @Composable
 internal fun HunterMissionStartButton(onClick: () -> Unit) {
     val c = LocalHunter.current
@@ -131,8 +135,13 @@ internal fun HunterMissionStartButton(onClick: () -> Unit) {
     var activating by remember { mutableStateOf(false) }
     val lit = remember(pressed) { derivedStateOf { pressed.value || activating } }
     val scope = rememberCoroutineScope()
+    val fill by animateColorAsState(
+        if (lit.value) lerp(c.accent, Color.White, if (c.isLight) .14f else .21f) else c.accent,
+        animationSpec = if (reduced) snap() else tween(if (lit.value) 65 else 135),
+        label = "guided-start-accent"
+    )
     Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = HunterDesignSystem.Dimensions.touchTarget)
-        .background(c.accent, shape)
+        .background(fill, shape)
         .hunterWindowComets(shape, c.accent, c.isLight, buttonPress = lit)
         .clickable(interactionSource = interactions, indication = null, role = Role.Button) {
             if (!activating) {

@@ -92,8 +92,8 @@ internal fun Modifier.hunterWindowComets(
                     val along = (i + .5f) / chunks
                     val glow = pulse * if (light) along.pow(2.7f) else (.28f + .72f * along.pow(1.5f))
                     val color = if (button) {
-                        val resting = lerp(accent, Color(0xFFDAF1FF), if (light) .66f else .55f)
-                        val lit = if (pressed) lerp(resting, Color.White, along * .88f) else resting
+                        val resting = lerp(accent, Color.White, if (light) .37f else .34f)
+                        val lit = if (pressed) lerp(accent, Color.White, .48f + .22f * along) else resting
                         lit.copy(alpha = (along.pow(1.12f) * strength * if (pressed) 1f else .76f).coerceIn(0f, 1f))
                     } else lerp(main, turn, glow).copy(
                         alpha = (along.pow(1.18f) * strength * (.84f + pulse * .24f)).coerceIn(0f, 1f)
