@@ -186,7 +186,9 @@ class ProfileOnDeviceTest {
             awaitText("ACTIVAR PERFIL").click()
             device.waitForIdle()
             assertTrue("Activation must not proceed without consent", device.hasObject(By.text("PASO 4 DE 4")))
-            awaitText("He revisado mi información y deseo activar mi perfil de cazador.").click()
+            val consent = "He revisado mi información y deseo activar mi perfil de cazador."
+            repeat(8) { if (!device.hasObject(By.text(consent))) scrollForm(true) }
+            awaitText(consent).click()
             awaitText("ACTIVAR PERFIL").click()
             awaitText("SISTEMA ACTIVADO")
             awaitText("ENTRAR AL SISTEMA").click()
