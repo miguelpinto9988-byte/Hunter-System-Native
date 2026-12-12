@@ -1,6 +1,8 @@
 package com.huntersystem.app
 
 import androidx.compose.foundation.Image
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
@@ -173,7 +175,29 @@ fun HunterPngIcon(
     modifier: Modifier = Modifier,
     contentDescription: String? = null
 ) {
-    HunterNativePngImage(hunterIconDrawableId(key), modifier, contentDescription)
+    val approved=when(key){
+        "panel"->HunterApprovedGlyph.PANEL
+        "missions"->HunterApprovedGlyph.MISSIONS
+        "routines","calendar"->HunterApprovedGlyph.ROUTINES
+        "exercises"->HunterApprovedGlyph.EXERCISES
+        "progress","stats","progress_bar"->HunterApprovedGlyph.PROGRESS
+        "goals","focus"->HunterApprovedGlyph.GOALS
+        "reminders","notifications"->HunterApprovedGlyph.REMINDERS
+        "profile"->HunterApprovedGlyph.PROFILE
+        "search"->HunterApprovedGlyph.SEARCH
+        "menu"->HunterApprovedGlyph.FILTERS
+        "timer","history"->HunterApprovedGlyph.CLOCK
+        "start","play"->HunterApprovedGlyph.PLAY
+        "pause"->HunterApprovedGlyph.PAUSE
+        "complete"->HunterApprovedGlyph.RECORD
+        "back","back_arrow"->HunterApprovedGlyph.BACK
+        else->null
+    }
+    if(approved!=null){
+        val spoken=if(contentDescription==null)Modifier
+            else Modifier.semantics{this.contentDescription=contentDescription}
+        HunterApprovedIcon(approved,modifier.then(spoken),LocalHunter.current.text)
+    }else HunterNativePngImage(hunterIconDrawableId(key), modifier, contentDescription)
 }
 
 /** Variantes de selección extraídas de la lámina Pixel Art aprobada.

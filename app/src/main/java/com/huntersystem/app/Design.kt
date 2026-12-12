@@ -135,7 +135,17 @@ fun resolveV39Theme(value:String?,gender:String=""):String=when(value?.lowercase
     .clickable(enabled=enabled,interactionSource=interaction,
       indication=LocalIndication.current,role=Role.Button,onClick=onClick)
     .padding(horizontal=16.dp,vertical=11.dp),contentAlignment=Alignment.Center){
-  HText(text,color=if(!enabled)c.muted else if(primary)c.onAccent else c.text,size=16,bold=true)
+  val ink=if(!enabled)c.muted else if(primary)c.onAccent else c.text
+  val glyph=when(text){
+      "Ver","Ver demostración"->HunterApprovedGlyph.VIEW
+      "Más filtros","Ocultar filtros","Ocultar más filtros"->HunterApprovedGlyph.FILTERS
+      else->null
+  }
+  if(glyph==null) HText(text,color=ink,size=16,bold=true)
+  else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+      HunterApprovedIcon(glyph,Modifier.size(16.dp),ink)
+      HText(text,color=ink,size=16,bold=true)
+  }
  }
 }
 @Composable fun HChip(

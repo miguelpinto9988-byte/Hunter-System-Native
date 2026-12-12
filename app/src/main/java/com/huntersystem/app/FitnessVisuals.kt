@@ -24,6 +24,16 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun FitnessIcon(key:String,modifier:Modifier,tint:Color=LocalHunter.current.accent) {
+    val approved=when(key){
+        "home"->HunterApprovedGlyph.PANEL
+        "plan"->HunterApprovedGlyph.MISSIONS
+        "routines"->HunterApprovedGlyph.ROUTINES
+        "book"->HunterApprovedGlyph.EXERCISES
+        "progress"->HunterApprovedGlyph.PROGRESS
+        "back"->HunterApprovedGlyph.BACK
+        else->null
+    }
+    if(approved!=null){HunterApprovedIcon(approved,modifier,tint);return}
     val path=remember(key) {
         val svg=when(key){
             "home"->"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"

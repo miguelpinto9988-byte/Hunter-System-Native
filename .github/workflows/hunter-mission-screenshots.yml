@@ -1,0 +1,71 @@
+name: Capturas reales de Misión del día
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/hunter-mission-screenshots.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 42
+    strategy:
+      fail-fast: false
+      matrix:
+        theme: [light, dark]
+        orientation: [portrait, landscape]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar Android 36 y emulador 35
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+          for n in 1 2 3; do
+            if "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'system-images;android-35;google_apis;x86_64' &&
+              test -s "$SDK_ROOT/system-images/android-35/google_apis/x86_64/system.img"; then break; fi
+            test "$n" -lt 3 || exit 1
+            sleep "$((15*n))"
+          done
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Capturar la ventana nativa
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            set -eu
+            adb shell wm size 1080x2400
+            adb shell wm density 420
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell cmd connectivity airplane-mode enable
+            mkdir -p "$RUNNER_TEMP/mission-captures"
+            adb shell am instrument -w -e class com.huntersystem.app.MissionWindowPreviewOnDeviceTest -e captureTheme ${{ matrix.theme }} -e captureMode ${{ matrix.orientation }} com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/mission-captures/result.txt"
+            cat "$RUNNER_TEMP/mission-captures/result.txt"
+            adb exec-out run-as com.huntersystem.app cat files/hunter-mission-preview.png > "$RUNNER_TEMP/mission-captures/Mision_del_dia_${{ matrix.theme }}_${{ matrix.orientation }}.png" || true
+            adb exec-out run-as com.huntersystem.app cat files/hunter-mission-dose.png > "$RUNNER_TEMP/mission-captures/Series_${{ matrix.theme }}_${{ matrix.orientation }}.png" || true
+            grep -F 'OK (1 test)' "$RUNNER_TEMP/mission-captures/result.txt"
+            test -s "$RUNNER_TEMP/mission-captures/Mision_del_dia_${{ matrix.theme }}_${{ matrix.orientation }}.png"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mision-real-${{ matrix.theme }}-${{ matrix.orientation }}
+          path: ${{ runner.temp }}/mission-captures/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -70,6 +70,15 @@ internal enum class GuidedSessionGlyph(val path:String) {
 
 @Composable
 private fun SessionGlyph(glyph:GuidedSessionGlyph,color:Color,size:Int=18){
+    val approved=when(glyph){
+        GuidedSessionGlyph.BACK->HunterApprovedGlyph.BACK
+        GuidedSessionGlyph.PLAY->HunterApprovedGlyph.PLAY
+        GuidedSessionGlyph.PAUSE->HunterApprovedGlyph.PAUSE
+        GuidedSessionGlyph.RECORD->HunterApprovedGlyph.RECORD
+        GuidedSessionGlyph.CLOCK->HunterApprovedGlyph.CLOCK
+        else->null
+    }
+    if(approved!=null){HunterApprovedIcon(approved,Modifier.size(size.dp),color);return}
     val path=remember(glyph){PathParser().parsePathString(glyph.path).toPath()}
     Canvas(Modifier.size(size.dp)){
         scale(this.size.width/24f,this.size.height/24f,pivot=Offset.Zero){
