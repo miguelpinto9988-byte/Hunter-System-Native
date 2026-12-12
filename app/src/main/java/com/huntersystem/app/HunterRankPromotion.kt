@@ -54,9 +54,7 @@ internal fun HunterRankPromotionDialog(promotion: HunterRankPromotion, dismiss: 
             val artHeight = if (wide) (maxHeight - (if (veryShort) 66.dp else 74.dp)).coerceIn(120.dp, 458.dp)
             else (maxHeight * .65f).coerceIn(155.dp, 510.dp)
             val shell = Modifier.widthIn(max = if (wide) 780.dp else 470.dp).fillMaxWidth()
-                .heightIn(max = maxHeight).clip(shape).background(c.bg)
-                .hunterMissionNotificationRim(c.accent, c.isLight)
-                .hunterWindowComets(shape, c.accent, c.isLight)
+                .heightIn(max = maxHeight).hunterSystemWindowFrame()
                 .testTag("hunter-rank-promotion")
             if (wide) {
                 Column(shell.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

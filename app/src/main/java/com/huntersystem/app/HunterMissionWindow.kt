@@ -36,6 +36,18 @@ import androidx.compose.ui.unit.dp
 private val missionCut = 12.dp
 internal val HunterMissionWindowShape = CutCornerShape(missionCut)
 
+/** App-owned window decoration, shared by overlays, setup, notifications and Material dialogs. */
+@Composable
+internal fun Modifier.hunterSystemWindowDecoration(
+    accent: Color = LocalHunter.current.accent,
+    light: Boolean = LocalHunter.current.isLight
+): Modifier = hunterWindowComets(HunterMissionWindowShape, accent, light)
+    .hunterMissionNotificationRim(accent, light)
+
+@Composable
+internal fun Modifier.hunterSystemWindowFrame(fill: Color = LocalHunter.current.bg): Modifier =
+    clip(HunterMissionWindowShape).background(fill).hunterSystemWindowDecoration()
+
 internal fun Modifier.hunterMissionNotificationRim(accent: Color, light: Boolean): Modifier =
     drawWithContent {
         drawContent()

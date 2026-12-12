@@ -121,7 +121,7 @@ private fun profileFieldVisibility(): Modifier {
 
 @Composable
 internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistration,
-    overlayOpen: Boolean, onSupplement: (String) -> Unit) {
+    overlayOpen: Boolean, onSupplement: (String,String,String) -> Unit) {
     val initial = remember(registration) { registration.initialData() }
     var draftJson by rememberSaveable {
         mutableStateOf(obj("fields" to initial.o("fields"), "gear" to initial.o("gear"), "week" to initial.a("week")).toString())
@@ -179,10 +179,10 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
                                 { day -> draftJson = JSONObject(draftJson).apply {
                                     val days = getJSONArray("week")
                                     days.put(day, nextSelectableWeekCategory(days.getInt(day)))
-                                }.toString() }, { onSupplement("health") })
+                                }.toString() }, { onSupplement("health",fields.s("theme"),fields.s("lightAccent")) })
                             2 -> ProfileAppearance(fields,
                                 if (editing) rankKey(ui.store.stats().i("level", 1)) else "E", ::field,
-                                if (editing) ({ onSupplement("settings") }) else null)
+                                if (editing) ({ onSupplement("settings",fields.s("theme"),fields.s("lightAccent")) }) else null)
                             3 -> ProfileReview(fields, gear, List(7) { week.getInt(it) }, accessories, confirmed) { confirmed = it }
                             4 -> Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
                                 ProfileTitle(if (editing) "Cambios guardados" else "Registro completado", 18)
@@ -705,10 +705,17 @@ private fun CardAppearancePicker(
     val current = options.firstOrNull { it.first == selected }?.second ?: "Opción guardada"
     ProfileChoice("$title\n$current  ⌄", Modifier.fillMaxWidth(), icon = icon) { open = true }
     if (open) AlertDialog(
-        modifier = Modifier.hunterWindowComets(accent=p.highlight,light=!p.dark),
+        modifier = Modifier.hunterSystemWindowDecoration(accent=p.highlight,light=!p.dark),
+        shape = HunterMissionWindowShape,
         onDismissRequest = { open = false },
         containerColor = p.card,
-        title = { Text(title, color = p.ink, fontSize = 17.sp) },
+        title = {
+            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text(title,Modifier.fillMaxWidth(),color=p.ink,fontSize=17.sp,
+                    fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+            }
+        },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 330.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(5.dp)) {

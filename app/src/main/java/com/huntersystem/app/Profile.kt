@@ -220,8 +220,21 @@ internal class ProfileRegistration(private val ui:NativeUi) {
 fun ProfileScreen(ui:NativeUi) {
  val session=remember(ui) { ProfileRegistration(ui) }
  var supplementary by rememberSaveable { mutableStateOf<String?>(null) }
- ComposeHunterProfile(ui,session,supplementary!=null){ supplementary=it }
- supplementary?.let { mode -> ProfileSupplement(ui,session,mode){supplementary=null} }
+ var supplementaryTheme by rememberSaveable { mutableStateOf("light") }
+ var supplementaryAccent by rememberSaveable { mutableStateOf("") }
+ ComposeHunterProfile(ui,session,supplementary!=null){ mode,theme,accent ->
+  supplementaryTheme=theme
+  supplementaryAccent=accent
+  supplementary=mode
+ }
+ supplementary?.let { mode ->
+  val colors=HunterColors(HunterAppearanceV43.tokens(HunterAppearanceV43.mode(supplementaryTheme),"eclipse",supplementaryAccent))
+  CompositionLocalProvider(LocalHunter provides colors){
+   HunterWindowPaletteTheme(colors){
+    ProfileSupplement(ui,session,mode){supplementary=null}
+   }
+  }
+ }
 }
 
 @Composable
@@ -230,9 +243,9 @@ private fun ProfileSupplement(ui:NativeUi,session:ProfileRegistration,mode:Strin
  val landscape=LocalHunterLandscape.current
  Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=!landscape)) {
   BoxWithConstraints {
-  val frame=if(landscape)Modifier.padding(10.dp).widthIn(max=840.dp).fillMaxWidth() else Modifier
-  val contentMaxHeight=if(landscape)(maxHeight-54.dp).coerceAtLeast(1.dp) else 560.dp
-  HPanel(frame.hunterWindowComets(androidx.compose.foundation.shape.RoundedCornerShape(HunterDesignSystem.Dimensions.cornerCard))) {
+  val frame=Modifier.padding(10.dp).widthIn(max=if(landscape)840.dp else 480.dp).fillMaxWidth()
+  val contentMaxHeight=(maxHeight-54.dp).coerceIn(1.dp,if(landscape)800.dp else 600.dp)
+  Column(frame.hunterSystemWindowFrame().padding(if(landscape && maxHeight<480.dp)12.dp else 18.dp)) {
    Column(Modifier.heightIn(max=contentMaxHeight).verticalScroll(rememberScrollState()),
     verticalArrangement=Arrangement.spacedBy(8.dp)) {
     if(mode=="health") {

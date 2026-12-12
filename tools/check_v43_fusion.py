@@ -102,7 +102,9 @@ checks={
     and '.monarchOutline(shape,focused=focused)' in read(src+"Design.kt")
     and '.monarchOutline(shape,active=selected,pressed=pressed)' in read(src+"Design.kt")
     and '.monarchPressable(' in read(src+"EclipseComponents.kt")
-    and '.monarchOutline(' in read(src+"Overlays.kt")
+    and '.hunterSystemWindowFrame()' in read(src+"Overlays.kt")
+    and 'hunterMissionNotificationRim(accent, light)' in read(src+"HunterMissionWindow.kt")
+    and 'hunterWindowComets(HunterMissionWindowShape, accent, light)' in read(src+"HunterMissionWindow.kt")
     and '.monarchPressable(' in read(src+"MonarchMissionsV42.kt"),
  "selector dual y compatibilidad con colores históricos":all(
      fragment in read(src+"HunterAppearanceV43.kt")

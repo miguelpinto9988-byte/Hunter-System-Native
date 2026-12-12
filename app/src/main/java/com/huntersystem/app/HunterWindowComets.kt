@@ -30,6 +30,14 @@ import kotlin.math.pow
 internal val hunterCometLoopMillis = 9_000L
 internal fun hunterCometWidthDp(smallestWidthDp: Int): Float = if (smallestWidthDp >= 600) 5.4f else 3.2f
 
+internal fun hunterCometCornerPulse(distance: Float, reach: Float): Float {
+    if (reach <= 0f) return 0f
+    val t = ((1f - distance / reach) / .74f).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+internal fun hunterCometTipTint(base: Color, along: Float, pulse: Float): Color =
+    lerp(base, Color.White, (pulse * along.coerceIn(0f, 1f).pow(2.15f) * 1.08f).coerceIn(0f, 1f))
+
 /** The same two single-tail comets follow the actual outline on each app dialog. */
 @Composable
 internal fun Modifier.hunterWindowComets(
@@ -63,8 +71,7 @@ internal fun Modifier.hunterWindowComets(
         val scratch = segment.asAndroidPath()
         val position = FloatArray(2)
         val main = if (light) lerp(accent, Color(0xFF14233D), .10f) else accent
-        val turn = if (light) lerp(accent, Color(0xFFF6FBFF), .95f) else lerp(accent, Color(0xFFECF9FF), .52f)
-        val cornerReach = min(46.dp.toPx(), min(inner.width, inner.height) * .31f)
+            val cornerReach = min(46.dp.toPx(), min(inner.width, inner.height) * .31f)
         onDrawWithContent {
             drawContent()
             val length = measure.length
@@ -75,8 +82,7 @@ internal fun Modifier.hunterWindowComets(
                 measure.getPosTan(head, position, null)
                 val dx = min(position[0], inner.width - position[0]).coerceAtLeast(0f)
                 val dy = min(position[1], inner.height - position[1]).coerceAtLeast(0f)
-                val proximity = (1f - hypot(dx, dy) / cornerReach).coerceIn(0f, 1f)
-                val pulse = proximity * proximity * (3f - 2f * proximity)
+                val pulse = hunterCometCornerPulse(hypot(dx, dy), cornerReach)
                 val chunks = 42
                 val step = tail / chunks
                 fun paint(from: Float, to: Float, color: Color, line: Stroke) {
@@ -84,12 +90,11 @@ internal fun Modifier.hunterWindowComets(
                     scratch.rewind()
                     if (measure.getSegment(from, to, scratch, true)) drawPath(segment, color, style = line)
                 }
-                val line = Stroke(width = stroke * (1f + if (light) pulse * .32f else 0f), cap = StrokeCap.Butt)
+                val line = Stroke(width = stroke * (1f + pulse * if (light) .38f else .29f), cap = StrokeCap.Butt)
                 for (i in 0 until chunks) {
                     val along = (i + .5f) / chunks
-                    val glow = pulse * if (light) along.pow(2.7f) else (.28f + .72f * along.pow(1.5f))
-                    val color = lerp(main, turn, glow).copy(
-                        alpha = (along.pow(1.18f) * strength * (.84f + pulse * .24f)).coerceIn(0f, 1f)
+                    val color = hunterCometTipTint(main, along, pulse).copy(
+                        alpha = (along.pow(1.18f) * strength * (.92f + pulse * .49f)).coerceIn(0f, 1f)
                     )
                     val from = (head - tail + i * step + length) % length
                     val to = from + step + .45f

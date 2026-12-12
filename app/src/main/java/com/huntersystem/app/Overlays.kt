@@ -28,11 +28,6 @@ import kotlin.math.*
 
 @Composable fun OverlayRoot(ui:NativeUi,overlay:Overlay){val c=LocalHunter.current;Dialog(onDismissRequest={ui.back()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
  val missionWindow=overlay.type=="mission"
- val frame=when(overlay.type){
-   "session"->GuidedSessionFrame
-   "mission"->HunterMissionWindowShape
-   else->RoundedCornerShape(HunterDesignSystem.Dimensions.cornerDialog)
- }
  val landscape=LocalHunterLandscape.current
  val guided=overlay.type=="session"
  BoxWithConstraints(contentAlignment=Alignment.Center){
@@ -45,8 +40,7 @@ import kotlin.math.*
      .heightIn(max=(maxHeight-edge*2).coerceAtLeast(1.dp))
      .then(if(guided)Modifier.fillMaxHeight() else Modifier)
  }else Modifier.fillMaxWidth().fillMaxHeight(.96f).padding(horizontal=10.dp,vertical=8.dp)
- val rim=if(missionWindow)Modifier.hunterMissionNotificationRim(c.accent,c.isLight) else Modifier.monarchOutline(frame)
- Box(shell.clip(frame).background(c.bg).then(rim).hunterWindowComets(frame,c.accent,c.isLight)){
+ Box(shell.hunterSystemWindowFrame()){
  if(!missionWindow) HunterFlatBackground(Modifier.matchParentSize())
  val inset=if(short)10.dp else if(landscape)20.dp else 16.dp
  Column((if(!landscape||guided)Modifier.fillMaxSize() else Modifier.fillMaxWidth()).padding(inset)){

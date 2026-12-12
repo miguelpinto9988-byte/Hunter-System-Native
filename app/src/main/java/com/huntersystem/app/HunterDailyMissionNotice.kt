@@ -78,8 +78,7 @@ internal fun HunterDailyMissionDialog(
             val inset = if (short) 12.dp else 18.dp
             Column(
                 Modifier.widthIn(max = if (wide) 700.dp else 472.dp).fillMaxWidth().heightIn(max = maxHeight)
-                    .clip(shape).background(c.bg).hunterMissionNotificationRim(c.accent, c.isLight)
-                    .hunterWindowComets(shape, c.accent, c.isLight).testTag("hunter-daily-missions")
+                    .hunterSystemWindowFrame().testTag("hunter-daily-missions")
                     .padding(inset),
                 verticalArrangement = Arrangement.spacedBy(if (short) 6.dp else 10.dp)
             ) {

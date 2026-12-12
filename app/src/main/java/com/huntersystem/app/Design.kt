@@ -87,8 +87,12 @@ private val HunterBoldTypography = Typography().let { base ->
  val enabled=motion.copy(reduced=motion.reduced||tier==VisualTier.SAVER)
  CompositionLocalProvider(LocalHunter provides colors,LocalVisualTier provides tier,LocalMonarchMotion provides enabled,LocalMotionEnabled provides !enabled.reduced,
   LocalVisualPreferences provides store.state.o("eclipseAppearance")){
-  MaterialTheme(
-   colorScheme=(if(mode=="light")lightColorScheme(
+  HunterWindowPaletteTheme(colors,content)
+ }
+}
+@Composable internal fun HunterWindowPaletteTheme(colors:HunterColors,content:@Composable () -> Unit){
+ MaterialTheme(
+   colorScheme=(if(colors.isLight)lightColorScheme(
      primary=colors.accent,onPrimary=colors.onAccent,surface=colors.panel,
      surfaceVariant=colors.input,onSurfaceVariant=colors.muted,
      primaryContainer=colors.selected,onPrimaryContainer=colors.text,
@@ -101,7 +105,6 @@ private val HunterBoldTypography = Typography().let { base ->
      onSurface=colors.text,background=colors.bg,onBackground=colors.text,outline=colors.line)),
    typography=HunterBoldTypography
   ){content()}
- }
 }
 @Composable fun HText(text:String,modifier:Modifier=Modifier,size:Int=18,color:Color=LocalHunter.current.text,bold:Boolean=false,maxLines:Int=Int.MAX_VALUE,textAlign:androidx.compose.ui.text.style.TextAlign?=null){Text(text,modifier,color=color,fontFamily=FitnessSans,fontSize=size.sp,lineHeight=(size*1.4).sp,fontWeight=if(bold)FontWeight.ExtraBold else FontWeight.Bold,maxLines=maxLines,textAlign=textAlign)}
 @Composable fun Heading(text:String,modifier:Modifier=Modifier,size:Int=36){Text(text,modifier,fontFamily=FitnessSans,fontWeight=FontWeight.ExtraBold,fontSize=size.sp,lineHeight=(size*1.12).sp,color=LocalHunter.current.text)}
