@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -133,15 +134,21 @@ internal fun HunterMissionStartButton(onClick: () -> Unit) {
     val scope = rememberCoroutineScope()
     val lit = pressed || activating
     val fill by animateColorAsState(
-        if (lit) lerp(c.accent, Color.White, if (c.isLight) .11f else .25f) else c.accent,
+        if (lit) lerp(c.accent, Color.White, if (c.isLight) .16f else .25f) else c.accent,
         if (reduced) snap() else tween(if (lit) 60 else 135), label = "guided-start-fill"
     )
     val edge by animateColorAsState(
-        if (lit) lerp(c.accent, Color(0xFFD2EAFF), .71f) else lerp(c.accent, Color.Black, if (c.isLight) .24f else .39f),
+        if (lit) lerp(c.accent, Color.White, if (c.isLight) .94f else .78f) else lerp(c.accent, Color.Black, if (c.isLight) .24f else .39f),
         if (reduced) snap() else tween(if (lit) 60 else 135), label = "guided-start-edge"
     )
+    val sheen by animateColorAsState(
+        Color.White.copy(alpha = if (lit) { if (c.isLight) .24f else .15f } else 0f),
+        if (reduced) snap() else tween(if (lit) 60 else 135), label = "guided-start-white-sheen"
+    )
     Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = HunterDesignSystem.Dimensions.touchTarget)
-        .clip(shape).background(fill).border(2.dp, edge, shape)
+        .clip(shape).background(fill)
+        .background(Brush.verticalGradient(0f to sheen, .7f to Color.Transparent))
+        .border(2.dp, edge, shape)
         .clickable(interactionSource = interactions, indication = LocalIndication.current, role = Role.Button) {
             if (!activating) {
                 activating = true
