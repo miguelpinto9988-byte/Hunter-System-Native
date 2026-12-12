@@ -189,9 +189,9 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
                 HorizontalDivider(color = palette.line)
                 Row(Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (step in 1..3 || step == 0 && editing)
-                        FrameAction("‹ ATRÁS", Modifier.weight(.8f), false, onClick = ::back)
+                        FrameAction("ATRÁS", Modifier.weight(.8f), false, onClick = ::back)
                     val label = when {
-                        step < 3 -> "SIGUIENTE ›"
+                        step < 3 -> "SIGUIENTE"
                         step == 4 -> "ENTRAR AL SISTEMA"
                         editing -> "GUARDAR CAMBIOS"
                         else -> "ACTIVAR PERFIL"
