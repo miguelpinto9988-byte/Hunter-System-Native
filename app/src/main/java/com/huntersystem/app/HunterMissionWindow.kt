@@ -124,7 +124,7 @@ internal fun hunterMissionDoseLabel(targets: List<Int>, timed: Boolean, perSide:
 
 
 
-/** Two thin tails and the button light up together using the same accent, with no fixed border. */
+/** Briefly brighten the button fill on press, without a separate border or moving effects. */
 @Composable
 internal fun HunterMissionStartButton(onClick: () -> Unit) {
     val c = LocalHunter.current
@@ -142,7 +142,6 @@ internal fun HunterMissionStartButton(onClick: () -> Unit) {
     )
     Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = HunterDesignSystem.Dimensions.touchTarget)
         .background(fill, shape)
-        .hunterWindowComets(shape, c.accent, c.isLight, buttonPress = lit)
         .clickable(interactionSource = interactions, indication = null, role = Role.Button) {
             if (!activating) {
                 activating = true
