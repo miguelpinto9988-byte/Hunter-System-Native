@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/hunter-mission-screenshots.yml'
+      - 'app/src/main/java/com/huntersystem/app/Profile.kt'
   workflow_dispatch:
 permissions:
   contents: read
