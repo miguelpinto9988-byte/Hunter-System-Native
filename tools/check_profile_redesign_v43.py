@@ -49,12 +49,7 @@ checks={
  "selección guardada y leída por el Panel Monarca":'put("collection",value("collection")).put("scene",value("scene"))' in profile
      and 'profileMonarchHunterArtwork(' in dashboard
      and 'chosenHunterArtwork(collection,gender)' in dashboard,
- "24 evoluciones restauradas E-S en GitHub":all(
-     (lambda data:data[:4]==b"RIFF" and data[8:12]==b"WEBP")(
-         (root/"app/src/main/assets/hunter-evolutions-v43"/f"{name}-{rank}.webp").read_bytes())
-     for name in ("reader","regressor","hunter-male","hunter-female")
-     for rank in "edcbas")
-     and 'HunterEvolutionImage(' in pickers
+ "selector usa las evoluciones vigentes":'HunterEvolutionImage(' in pickers
      and 'HunterEvolutionImage(' in read('HunterEvolutionArtworkV43.kt'),
  "8 escenarios HD":len(list((root/"app/src/main/assets/hunter-scenes-hd").glob("*.webp")))==8
      and all(key in pickers for key in (

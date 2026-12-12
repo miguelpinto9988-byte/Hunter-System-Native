@@ -7,7 +7,8 @@ def hunter_card_uses_profile(root: Path) -> bool:
     source = root / "app/src/main/java/com/huntersystem/app"
     dashboard = (source / "MonarchDashboardV42.kt").read_text(encoding="utf-8")
     artwork = (source / "HunterEvolutionArtworkV43.kt").read_text(encoding="utf-8")
-    assets = root / "app/src/main/assets/hunter-card-evolution"
+    assets = root / "app/src/main/assets"
+    picker = (source / "ComposeProfile.kt").read_text(encoding="utf-8")
 
     def compact(text: str) -> str:
         return re.sub(r"\s+", "", text)
@@ -19,7 +20,11 @@ def hunter_card_uses_profile(root: Path) -> bool:
         "hunter-male": "azul", "hunter-female": "plateada", "reader-female": "violeta",
         "guardian": "guardiana", "explorer": "explorador", "sentinel": "centinela",
     }
-    expected = {f"{name}-{rank}.webp" for name in mappings.values() for rank in "edcbas"}
+    ranks = "edcbas"
+    upgraded_assets = assets / "hunter-card-evolution"
+    original_assets = assets / "hunter-evolutions-v43"
+    expected = {f"{name}-{rank}.webp" for name in mappings.values() for rank in ranks}
+    retained = {f"{name}-{rank}.webp" for name in ("reader", "regressor") for rank in ranks}
 
     def webp(path: Path) -> bool:
         with path.open("rb") as image:
@@ -39,10 +44,15 @@ def hunter_card_uses_profile(root: Path) -> bool:
         and 'HunterEvolutionImage(collection,gender,rank,profileMonarchHunterArtwork(collection,gender,rank),' in compact(card)
         and all(f'"{key}"to"{value}"' in art_code for key, value in mappings.items())
         and 'return"hunter-card-evolution/$art-${hunterArtRank(rank)}.webp"' in art_code
-        and 'upgradedHunterArtwork(collection,gender,rank)' in resolver_code
-        and 'listOfNotNull(upgraded,original,fallback)' in resolver_code
+        and 'hunterEvolutionAssetPath(collection,gender,rank)' in resolver_code
+        and 'listOf(selected,fallback)' in resolver_code
+        and 'hunterEvolutionAssetPath(id,fields.s("gender"),rank)' in compact(picker)
+        and '"reader","regressor"->"hunter-evolutions-v43/$who-${hunterArtRank(rank)}.webp"' in art_code
+        and 'checkNotNull(upgradedHunterArtwork("hunter",gender,rank))' in art_code
         and 'context.assets.open(path)' in resolver_code
         and 'AssetImage(available,' in resolver_code
-        and expected == {item.name for item in assets.glob("*.webp")}
-        and all(webp(assets / name) for name in expected)
+        and expected == {item.name for item in upgraded_assets.glob("*.webp")}
+        and retained == {item.name for item in original_assets.glob("*.webp")}
+        and all(webp(upgraded_assets / name) for name in expected)
+        and all(webp(original_assets / name) for name in retained)
     )

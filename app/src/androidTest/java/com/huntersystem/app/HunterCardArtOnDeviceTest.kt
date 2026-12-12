@@ -22,10 +22,13 @@ class HunterCardArtOnDeviceTest {
     @Test fun allSixRankSeriesDecodeWithAlphaAndLegacyPathsStayValid() {
         val assets = test.targetContext.assets
         val ranked = profileHunterFigures
-            .filter { upgradedHunterArtwork(it.first, "", "E") != null }
-            .flatMap { (id, _) -> "EDCBAS".map { rank -> checkNotNull(upgradedHunterArtwork(id, "", rank.toString())) } }
-        assertEquals(36, ranked.toSet().size)
+            .flatMap { (id, _) -> "EDCBAS".map { rank -> hunterEvolutionAssetPath(id, "", rank.toString()) } }
+        assertEquals(48, ranked.toSet().size)
         assertEquals(36, assets.list("hunter-card-evolution")?.count { it.endsWith(".webp") })
+        assertEquals(
+            listOf("reader", "regressor").flatMap { id -> "edcbas".map { rank -> "$id-$rank.webp" } }.toSet(),
+            assets.list("hunter-evolutions-v43")?.filter { it.endsWith(".webp") }?.toSet()
+        )
         ranked.forEach { path ->
             val bmp = checkNotNull(assets.open(path).use { BitmapFactory.decodeStream(it) }) { path }
             try {
@@ -34,14 +37,20 @@ class HunterCardArtOnDeviceTest {
                 assertTrue(path, android.graphics.Color.alpha(bmp.getPixel(0, 0)) < 100)
             } finally { bmp.recycle() }
         }
-        for (id in listOf("reader", "regressor", "alternate")) {
-            assertNull(upgradedHunterArtwork(id, "", "S"))
-            assets.open(hunterEvolutionAssetPath(id, "", "S")).use { assertTrue(it.read() >= 0) }
+        for (rank in "EDCBAS") {
+            for (gender in listOf("female", "male", "")) {
+                val rankName = rank.toString()
+                val expected = hunterEvolutionAssetPath(if (gender == "female") "hunter-female" else "hunter-male", gender, rankName)
+                for (id in listOf("hunter", "", "unknown-legacy")) {
+                    assertEquals(expected, hunterEvolutionAssetPath(id, gender, rankName))
+                }
+                val alternate = hunterEvolutionAssetPath("alternate", gender, rankName)
+                assertTrue(alternate, alternate in ranked)
+                assets.open(alternate).use { assertTrue(it.read() >= 0) }
+            }
         }
-        assertEquals(upgradedHunterArtwork("hunter-female", "", "A"), upgradedHunterArtwork("hunter", "female", "A"))
-        assertEquals(upgradedHunterArtwork("guardian", "", "E"), upgradedHunterArtwork("guardian", "", "?"))
+        assertEquals(hunterEvolutionAssetPath("guardian", "", "E"), hunterEvolutionAssetPath("guardian", "", "?"))
     }
-
     @Test fun choosePortraitAndSceneInProfileAndKeepOnDashboard() {
         fun tap(text: String, substring: Boolean = false, scroll: Boolean = false) {
             val node = compose.onNodeWithText(text, substring = substring)

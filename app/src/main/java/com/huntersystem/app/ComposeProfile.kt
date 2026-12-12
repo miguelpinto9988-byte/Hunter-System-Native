@@ -725,8 +725,7 @@ private fun ProfileAppearance(fields: JSONObject, rank: String,
     set: (String, String) -> Unit, settings: (() -> Unit)?) {
     val p = LocalProfilePalette.current
     val figureArt: (String) -> String = { id ->
-        upgradedHunterArtwork(id, fields.s("gender"), rank)
-            ?: hunterEvolutionAssetPath(id, fields.s("gender"), rank)
+        hunterEvolutionAssetPath(id, fields.s("gender"), rank)
     }
     val sceneArt: (String) -> String = ::chosenSceneArtwork
     HunterWindowSections(minimumWidth=570, spacing=8, first = {

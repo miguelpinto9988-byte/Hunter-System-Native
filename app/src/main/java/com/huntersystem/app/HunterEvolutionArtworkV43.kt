@@ -67,18 +67,20 @@ internal fun BoxScope.HunterCardArtwork(
  * Las nuevas ilustraciones tienen transparencia y se muestran completas (Fit).
  * Nunca dejar el hero vacío si una imagen no está instalada en los assets.
  */
-internal fun hunterEvolutionAssetPath(collection:String,gender:String,rank:String):String {
- val who=when(collection){
-  "reader","regressor","hunter-male","hunter-female"->collection
-  "alternate"->when(chosenHunterArtwork("alternate",gender)){
-   "ui34/reader-d.webp"->"reader"
-   "ui34/regressor-e.webp"->"regressor"
-   else->if(gender=="female")"hunter-female" else "hunter-male"
-  }
-  else->if(gender=="female")"hunter-female" else "hunter-male"
- }
- val safe=rank.lowercase().takeIf{it in setOf("e","d","c","b","a","s")} ?: "e"
- return "hunter-evolutions-v43/$who-$safe.webp"
+internal fun hunterEvolutionAssetPath(collection: String, gender: String, rank: String): String {
+    val who = when (collection) {
+        "alternate" -> when (chosenHunterArtwork("alternate", gender)) {
+            "ui34/reader-d.webp" -> "reader"
+            "ui34/regressor-e.webp" -> "regressor"
+            else -> "hunter"
+        }
+        else -> collection
+    }
+    return when (who) {
+        "reader", "regressor" -> "hunter-evolutions-v43/$who-${hunterArtRank(rank)}.webp"
+        else -> upgradedHunterArtwork(who, gender, rank)
+            ?: checkNotNull(upgradedHunterArtwork("hunter", gender, rank))
+    }
 }
 
 @Composable
@@ -88,10 +90,9 @@ internal fun HunterEvolutionImage(
  description:String?=null,alignment:Alignment=Alignment.Center
 ){
  val context=LocalContext.current
- val upgraded = upgradedHunterArtwork(collection, gender, rank)
- val original = hunterEvolutionAssetPath(collection,gender,rank)
- val available = remember(context, upgraded, original, fallback) {
-  listOfNotNull(upgraded, original, fallback).firstOrNull { path ->
+ val selected = hunterEvolutionAssetPath(collection, gender, rank)
+ val available = remember(context, selected, fallback) {
+  listOf(selected, fallback).firstOrNull { path ->
    runCatching { context.assets.open(path).use { true } }.getOrDefault(false)
   } ?: fallback
  }
