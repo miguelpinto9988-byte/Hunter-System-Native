@@ -1,7 +1,11 @@
 name: Capturas reales del perfil Hunter
 on:
   push:
-    branches: [feature/perfil-monarca-aprobado]
+    branches: [main, feature/perfil-monarca-aprobado]
+    paths:
+      - 'app/**'
+      - 'tools/test_profile_android.sh'
+      - '.github/workflows/hunter-approved-profile-preview.yml'
   workflow_dispatch:
 permissions:
   contents: read

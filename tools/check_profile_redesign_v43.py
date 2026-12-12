@@ -25,7 +25,8 @@ checks={
      "selectableWeekCategories = listOf(0, 1, 2, 5)",
      "days.put(day, nextSelectableWeekCategory(days.getInt(day)))",
      "selectableWeekCategories[(selectableWeekCategories.indexOf(current) + 1) % selectableWeekCategories.size]",
-     "selectableWeekCategories.chunked(2)"))
+     "selectableWeekCategories.chunked(columns)",
+     "val columns = if (maxWidth >= (250 * scale).dp) 4 else 2"))
      and '"weeklyCategories",arr(week)' in profile,
  "controles por modalidad":all(x in host for x in ('"dailyMissions"','"minutes"','"blockMode22"','"restSeconds"')),
  "carrusel horizontal con Tusk":'MonarchCompanions.profileChoices' in profile and
@@ -69,7 +70,7 @@ checks={
        'injuries','restrictions','companionCharacter')),
  "sin menú lateral":not (source/"HunterSideMenu.kt").exists()
      and 'ModalNavigationDrawer' not in main and 'MonarchNavigationRail' not in main,
- "solo temas, sin selector de borde":'ProfilePicker("Tema del sistema"' in host and 'ProfilePicker("Color del borde"' not in host,
+ "solo temas, sin selector de borde":'ProfileChoices(listOf("light" to "Claro", "dark" to "Oscuro")' in host and '"Color del borde"' not in host,
  "sin ajustes redundantes":'Ajustes del entorno' not in profile
      and 'HSelect("Iluminación"' not in profile,
 }

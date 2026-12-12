@@ -1,5 +1,16 @@
 package com.huntersystem.app
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -104,4 +115,35 @@ internal fun hunterMissionDoseLabel(targets: List<Int>, timed: Boolean, perSide:
         else grouped+=target to 1
     }
     return grouped.joinToString(" + "){(target,count)->"$count × $target"}+unit+side
+}
+
+
+
+/** Briefly brighten the button fill on press, without a separate border or moving effects. */
+@Composable
+internal fun HunterMissionStartButton(onClick: () -> Unit) {
+    val c = LocalHunter.current
+    val reduced = LocalMonarchMotion.current.reduced || !android.animation.ValueAnimator.areAnimatorsEnabled()
+    val shape = RoundedCornerShape(HunterDesignSystem.Dimensions.cornerButton)
+    val interactions = remember { MutableInteractionSource() }
+    val pressed = interactions.collectIsPressedAsState()
+    var activating by remember { mutableStateOf(false) }
+    val lit = remember(pressed) { derivedStateOf { pressed.value || activating } }
+    val scope = rememberCoroutineScope()
+    val fill = hunterPrimaryActionFill(c.accent, c.onAccent, lit.value)
+    Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = HunterDesignSystem.Dimensions.touchTarget)
+        .background(fill, shape)
+        .clickable(interactionSource = interactions, indication = null, role = Role.Button) {
+            if (!activating) {
+                activating = true
+                if (reduced) onClick() else scope.launch {
+                    delay(105)
+                    onClick()
+                }
+            }
+        }
+        .padding(horizontal = 16.dp, vertical = 11.dp), contentAlignment = Alignment.Center
+    ) {
+        HText("▶  INICIAR SESIÓN GUIADA", size = 16, bold = true, color = c.onAccent)
+    }
 }

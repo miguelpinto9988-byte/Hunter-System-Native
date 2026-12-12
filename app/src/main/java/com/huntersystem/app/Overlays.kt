@@ -46,7 +46,7 @@ import kotlin.math.*
      .then(if(guided)Modifier.fillMaxHeight() else Modifier)
  }else Modifier.fillMaxWidth().fillMaxHeight(.96f).padding(horizontal=10.dp,vertical=8.dp)
  val rim=if(missionWindow)Modifier.hunterMissionNotificationRim(c.accent,c.isLight) else Modifier.monarchOutline(frame)
- Box(shell.clip(frame).background(c.bg).then(rim)){
+ Box(shell.clip(frame).background(c.bg).then(rim).hunterWindowComets(frame,c.accent,c.isLight)){
  if(!missionWindow) HunterFlatBackground(Modifier.matchParentSize())
  val inset=if(short)10.dp else if(landscape)20.dp else 16.dp
  Column((if(!landscape||guided)Modifier.fillMaxSize() else Modifier.fillMaxWidth()).padding(inset)){
