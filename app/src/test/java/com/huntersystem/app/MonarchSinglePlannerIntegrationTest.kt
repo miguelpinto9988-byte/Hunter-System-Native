@@ -214,22 +214,26 @@ class MonarchSinglePlannerIntegrationTest {
                 avoidImpact=avoidImpact,onlyBody=onlyBody,requestedCount=count)
         val home=p.copyJson().put("equipment","body").put("difficulty","basic")
             .put("profileObjective","strength").put("custom_goal","Fuerza funcional y empuje")
-        val homeExample=listOf(15 to 2,10 to 3,20 to 4,10 to 5,10 to 6,15 to 7).firstNotNullOf { (minutes,count) ->
+        val homeExample=listOf(15 to 2,10 to 2,10 to 4,15 to 4,20 to 4,10 to 5,15 to 5,20 to 5,10 to 6,15 to 6,10 to 7,15 to 7,10 to 1).firstNotNullOfOrNull { (minutes,count) ->
             request("offline",home,"upper",0,minutes,count,true,true).firstOrNull()?.let {
                 example("Biblioteca Hunter",home,it,minutes,count,"Básico","Fuerza funcional",
                     "Tren superior","Sin equipo · Sin saltos")
             }
-        }
+        } ?: error("No feasible timed strength example for the basic home profile")
         val machines=store.catalog.automaticExercises.filter{it.gym}
         val allEquipment=machines.flatMap{it.gymRequirements+it.equipmentKeys}.distinct()
         val gym=p.copyJson().put("equipment","gym").put("difficulty","intermediate").put("profileObjective","muscle")
             .put("gymEquipment23",arr(allEquipment)).put("materials46",arr(allEquipment))
-        val gymExample=listOf(30 to 5,20 to 4,45 to 6,20 to 6,15 to 4,15 to 5).firstNotNullOfOrNull { (minutes,count) ->
+        val gymExample=listOf(30 to 5,20 to 4,45 to 6,20 to 6,15 to 4,15 to 5,10 to 2,10 to 4,10 to 5,15 to 6,20 to 7).filter {
+            it.first!=homeExample.i("requestedMinutes") && it.second!=homeExample.i("requestedCount")
+        }.firstNotNullOfOrNull { (minutes,count) ->
             request("gym",gym,"lower",1,minutes,count).firstOrNull()?.let {
                 example("Modo gimnasio",gym,it,minutes,count,"Intermedio","Ganar masa muscular",
                     "Tren inferior","Equipamiento de gimnasio")
             }
-        } ?: listOf(30 to 5,20 to 4,45 to 6,20 to 6,15 to 4,15 to 5).firstNotNullOf { (minutes,count) ->
+        } ?: listOf(30 to 5,20 to 4,45 to 6,20 to 6,15 to 4,15 to 5,10 to 2,10 to 4,10 to 5,15 to 6,20 to 7).filter {
+            it.first!=homeExample.i("requestedMinutes") && it.second!=homeExample.i("requestedCount")
+        }.firstNotNullOf { (minutes,count) ->
             val dumbbells=gym.copyJson().put("equipment","db").put("dumbbellsAvailable",true)
             request("offline",dumbbells,"lower",1,minutes,count,true).firstOrNull()?.let {
                 example("Biblioteca Hunter",dumbbells,it,minutes,count,"Intermedio","Ganar masa muscular",

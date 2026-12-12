@@ -47,7 +47,7 @@ internal fun guidedCardioRoutines(
         }.sortedByDescending { CardioProgression.tier(it) ?: 0 }.mapNotNull { exercise ->
             val rope = "jumprope" in exercise.equipmentKeys
             val availableWork = duration * 60 - warmup - cooldown
-            val work = when {
+            val maxWork = when {
                 continuous -> minOf(availableWork, if (level == 2) 25 * 60 else 15 * 60)
                 exercise.id == "new46-shuttle" -> 10
                 exercise.id == "jumpjack_short" -> 15
@@ -59,9 +59,21 @@ internal fun guidedCardioRoutines(
                 level == 2 -> 75
                 else -> 60
             }
-            val rounds = if (continuous) 1 else minOf((availableWork + recovery) / (work + recovery),
-                if (exercise.id in setOf("new46-shuttle","jumpjack_short")) 4 else listOf(6, 8, 10)[level])
-            if (work <= 0 || !continuous && rounds < 2) return@mapNotNull null
+            val maxRounds = if (exercise.id in setOf("new46-shuttle","jumpjack_short")) 4 else listOf(6, 8, 10)[level]
+            val dosage = if (continuous) {
+                if (maxWork <= 0 || (warmup + maxWork + cooldown).toLong() !in band) return@mapNotNull null
+                1 to maxWork
+            } else {
+                // Try several safe interval lengths without padding recovery or
+                // exceeding the original caps for duration and repetition.
+                (2..maxRounds).flatMap { rounds ->
+                    (10..maxWork step 5).filter { work ->
+                        (warmup + cooldown + rounds * work + (rounds - 1) * recovery).toLong() in band
+                    }.map { work -> rounds to work }
+                }.maxWithOrNull(compareBy<Pair<Int, Int>> { (rounds, work) -> rounds * work }
+                    .thenBy { (_, work) -> work }) ?: return@mapNotNull null
+            }
+            val (rounds, work) = dosage
             val id = exercise.id
             val starter = CardioProgression.warmup(catalog, rules, profile) {
                 it.gym == exercise.gym && (!avoidImpact || !it.impact) &&

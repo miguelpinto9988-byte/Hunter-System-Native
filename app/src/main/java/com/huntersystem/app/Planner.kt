@@ -631,7 +631,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
     val evidenceCeiling=if(kind=="strength"&&repetitions)
      OfflineStrengthDosePolicy.maximumSets(minOf(requestedLevel,profile.experience.ordinal),dose.i("sets",1),
       last,conservative,exercise.impact||exercise.power||exercise.raw.b("highSkill46"),effective.i("age")>=18)
-     else 1
+     else dose.i("sets",1).coerceAtLeast(1)
+    // Strength starting limits do not change timed cardio catalog doses.
     dose.put("sets",minOf(dose.i("sets",1).coerceAtLeast(1),evidenceCeiling))
      .put("unifiedPlanning",true).put("noAutoLoad",true).put("coordinatedPlan",true)
      .put("hunterRankPlanningLevel",effectiveLevel)
