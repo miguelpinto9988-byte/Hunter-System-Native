@@ -81,7 +81,8 @@ class ProfileOnDeviceTest {
                 val bounds = labelNode.visibleBounds
                 return editableFields().firstOrNull {
                     val edit = it.visibleBounds
-                    edit.top >= bounds.bottom - 2 && edit.width() > 40 && edit.height() > 26
+                    edit.top >= bounds.bottom - 2 && edit.left <= bounds.centerX() && edit.right >= bounds.centerX() &&
+                        edit.width() > 40 && edit.height() > 26
                 }
             }
             fun checkKeyboard(fieldLabel: String, captureName: String, verifyEntry: Boolean = false,
@@ -146,6 +147,9 @@ class ProfileOnDeviceTest {
             requiredInputs[1].text = "14"
             awaitText("SIGUIENTE").click()
             awaitText("PASO 2 DE 4")
+            awaitText("Rutinas").click()
+            awaitText("Tiempo disponible")
+            awaitText("Cantidad de ejercicios")
             capture("2-claro")
             awaitText("SIGUIENTE").click()
             awaitText("PASO 3 DE 4")
@@ -156,9 +160,7 @@ class ProfileOnDeviceTest {
             awaitText("ATRÁS").click()
             awaitText("PASO 3 DE 4")
             assertTrue("The border color selector must not appear", !device.hasObject(By.textContains("Color del borde")))
-            val theme = checkNotNull(device.wait(Until.findObject(By.textContains("Tema del sistema")), 10_000))
-            theme.click()
-            awaitText("Negro").click()
+            awaitText("Oscuro").click()
             capture("3-oscuro")
             awaitText("ATRÁS").click()
             awaitText("PASO 2 DE 4")
