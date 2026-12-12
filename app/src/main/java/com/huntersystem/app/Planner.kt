@@ -173,6 +173,12 @@ class Planner(val catalog:Catalog,val rules:Rules){
    if(!rules.compatible(e,p,maxPlanningLevel=if(progression)min(2,baseLevel) else rankLevel))
     return null
    val first=libraryDose(e,doseProfile,kind)
+   if(trainingProfile!=null&&kind=="strength"&&first.s("unit",e.unit)=="reps"){
+    val completed=if(!e.impact&&!e.power&&!e.raw.b("highSkill46")) priorConfirmedRepetitions(logs,date,e)
+     else emptyList()
+    first.put("sets",OfflineStrengthDosePolicy.maximumSets(baseline,first.i("sets",1),completed,
+     stop||groupFeedback.strain||rules.active(p),e.impact||e.power||e.raw.b("highSkill46"),p.i("age")>=18))
+   }
    if(stop)first.put("sets",1)
    else if(limited)first.put("sets",min(2,first.i("sets",1)))
    if(stop)first.put("noAutoLoad",true)
@@ -609,12 +615,10 @@ class Planner(val catalog:Catalog,val rules:Rules){
     val repetitions=dose.s("unit",exercise.unit)=="reps"
     val simple=kind=="strength"&&repetitions&&!conservative&&!exercise.impact&&!exercise.power&&!exercise.raw.b("highSkill46")
     val last=if(simple) priorConfirmedRepetitions(logs,date.toString(),exercise) else emptyList()
-    val evidenceCeiling=when {
-     !simple -> 1
-     last.isNotEmpty() -> last.size.coerceIn(1,5)
-     profile.experience==Experience.BEGINNER -> 2
-     else -> minOf(5,dose.i("sets",1))
-    }
+    val evidenceCeiling=if(kind=="strength"&&repetitions)
+     OfflineStrengthDosePolicy.maximumSets(minOf(requestedLevel,profile.experience.ordinal),dose.i("sets",1),
+      last,conservative,exercise.impact||exercise.power||exercise.raw.b("highSkill46"),effective.i("age")>=18)
+     else 1
     dose.put("sets",minOf(dose.i("sets",1).coerceAtLeast(1),evidenceCeiling))
      .put("unifiedPlanning",true).put("noAutoLoad",true).put("coordinatedPlan",true)
      .put("hunterRankPlanningLevel",effectiveLevel)
