@@ -26,6 +26,48 @@ class NativeStoreTest {
  fun profile():JSONObject {val tests=JSONArray(javaClass.classLoader!!.getResource("groups-golden.json")!!.readText()).objects();return tests[7].o("p").copyJson().put("name","Cazador").put("animate",false).put("goalGroup","build").put("finalGoal","Aumentar mi fuerza").put("finalTarget","strength").put("weekPlan",arr(List(7){"train"})).put("weekFocus",arr(List(7){"upper"}))}
  fun store()=NativeStore(context).also{it.saveProfile(profile())}
  @Test(timeout=30000) fun checkboxesDoNotInventQuantitiesAndPersist(){val s=store();val d=s.day(today());assertTrue(d.a("items").length()>0);s.toggleMission(today(),0);assertEquals(0,s.stats().i("series"));assertEquals(0,s.stats().i("reps"));assertTrue(s.logs.o(today()).a("items").getJSONObject(0).b("missionState"));val reopened=NativeStore(context);assertTrue(reopened.logs.o(today()).a("items").getJSONObject(0).b("missionState"));assertEquals(0,reopened.stats().i("series"));val l=reopened.log();for(i in 1 until l.a("items").length())reopened.toggleMission(today(),i);for(i in 0 until l.a("missionTasks").length())reopened.toggleTask(today(),i);reopened.feedback(today(),6,"Sesión hecha");reopened.finish(today());assertEquals(1,reopened.stats().i("days"));assertEquals(0,reopened.stats().i("series"));assertEquals(0,reopened.stats().i("reps"));assertTrue(reopened.stats().i("xp")>0)}
+ @Test fun rankPromotionOnlyAfterCommittedAwardAndNeverOnReload(){
+  val s=store()
+  s.state.o("hunterXpV1").put("baseline",950)
+  s.state.put("appearance33",obj("collection" to "reader","scene" to "biblioteca-lunar"))
+  s.save()
+  val before=s.state.o("hunterXpV1").copyJson()
+  assertTrue(s.awardHunterXp("fixture:rollback",0,3)>0)
+  assertNull(s.rankPromotion)
+  s.restoreHunterXp(before)
+  s.save()
+  assertNull(s.rankPromotion)
+  assertTrue(s.awardHunterXp("fixture:ascenso",0,3)>0)
+  assertNull(s.rankPromotion)
+  s.save()
+  val event=checkNotNull(s.rankPromotion)
+  assertEquals("E",event.from)
+  assertEquals("D",event.to)
+  assertEquals("reader",event.collection)
+  assertEquals("biblioteca-lunar",event.scene)
+  assertEquals(0,s.awardHunterXp("fixture:ascenso",0,3))
+  s.dismissRankPromotion(event)
+  assertTrue(s.awardHunterXp("fixture:still-d",0,3)>0)
+  s.save()
+  assertNull(s.rankPromotion)
+  assertNull(NativeStore(context).rankPromotion)
+ }
+ @Test fun allEightCardCollectionsResolveToSeparateFullBodyArtForSixRanks(){
+  val paths=profileHunterFigures.flatMap{(collection,_)->
+   listOf("E","D","C","B","A","S").map{rank->
+    val cropped=hunterEvolutionAssetPath(collection,"",rank)
+    val body=hunterPromotionAssetPath(collection,"",rank)
+    assertNotEquals(cropped,body)
+    val options=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true}
+    context.assets.open(body).use{android.graphics.BitmapFactory.decodeStream(it,null,options)}
+    assertTrue(body,options.outHeight>options.outWidth&&options.outWidth>0)
+    body
+   }
+  }
+  assertEquals(48,paths.toSet().size)
+  assertEquals("hunter-rank-up/lector-s.webp",hunterPromotionAssetPath("reader","","S"))
+  assertEquals("hunter-rank-up/plateada-e.webp",hunterPromotionAssetPath("hunter","female","E"))
+ }
  @Test fun retiredExerciseBackupRemainsReadableWithoutBeingSelectable(){
   val s=store()
   val id="hx_core_0002"

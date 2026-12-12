@@ -158,6 +158,9 @@ fun HunterRoot(ui:NativeUi){
             }
             // Native dialogs inherit the actual viewport, including split-screen windows.
             if(ui.stack.isNotEmpty())OverlayRoot(ui,ui.stack.last())
+            store.rankPromotion?.let { promotion ->
+                HunterRankPromotionDialog(promotion) { store.dismissRankPromotion(promotion) }
+            }
         }
     }
 }

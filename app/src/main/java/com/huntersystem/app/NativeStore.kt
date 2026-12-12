@@ -3,6 +3,7 @@ package com.huntersystem.app
 import android.content.Context
 import android.util.AtomicFile
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import org.json.JSONObject
 import org.json.JSONArray
 import java.io.File
@@ -17,6 +18,12 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
  private val file=AtomicFile(File(context.filesDir,"hunter-system-native.json"))
  var state:JSONObject=catalog.defaultState.copyJson();private set
  val revision=mutableIntStateOf(0)
+ private val pendingRankPromotions=mutableListOf<HunterRankPromotion>()
+ private val committedRankPromotions=mutableStateListOf<HunterRankPromotion>()
+ internal val rankPromotion:HunterRankPromotion? get()=committedRankPromotions.firstOrNull()
+ @Synchronized internal fun dismissRankPromotion(promotion:HunterRankPromotion){
+  if(rankPromotion==promotion)committedRankPromotions.removeAt(0)
+ }
  var readError:String?=null;private set
  private val previews=mutableMapOf<String,JSONObject>()
  init{if(file.baseFile.exists())try{state=validateBackup(JSONObject(file.openRead().bufferedReader().use{it.readText()}))}catch(e:Exception){readError="No se pudo leer el guardado. Puedes restaurar una copia sin sobrescribir el archivo existente."};if(readError==null)ensureHunterXpLedger()}
@@ -84,13 +91,23 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   val awards=ledger.o("awards")
   if(awards.has(key))return 0
   val credit=ledger.o("legacyOpenCredits").i(key)
-  val amount=(RankXp.reward(hunterXp(),difficulty,primary)-credit).coerceAtLeast(0)
+  val beforeXp=hunterXp()
+  val amount=(RankXp.reward(beforeXp,difficulty,primary)-credit).coerceAtLeast(0)
   val updated=ledger.copyJson().put("awards",awards.copyJson().put(key,
    obj("xp" to amount,"difficulty" to difficulty,"principal" to primary)))
   state.put("hunterXpV1",updated)
+  val from=RankXp.rank(beforeXp)
+  val to=RankXp.rank(hunterXp())
+  if(from!=to){
+   val appearance=state.o("appearance33")
+   pendingRankPromotions+=HunterRankPromotion(key,from,to,appearance.s("collection","hunter"),
+    profile?.s("gender").orEmpty(),appearance.s("scene","auto"))
+  }
   return amount
  }
  internal fun restoreHunterXp(snapshot:JSONObject?){
+  val retained=snapshot?.optJSONObject("awards")
+  pendingRankPromotions.removeAll{retained?.has(it.award)!=true}
   if(snapshot==null)state.remove("hunterXpV1") else state.put("hunterXpV1",snapshot)
  }
  private fun awardDailyXp(date:String,l:JSONObject):Int{
@@ -99,7 +116,12 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   val difficulty=if(recordedDifficulty.isEmpty())level(profile?:JSONObject()) else recordedDifficulty.average().roundToInt()
   return awardHunterXp("daily:$date",difficulty,primary.size)
  }
- @Synchronized fun save(){check(readError==null){readError?:"Error de lectura"};val stream=file.startWrite();try{stream.write(state.toString().toByteArray());file.finishWrite(stream)}catch(e:Exception){file.failWrite(stream);throw e};previews.clear();revision.intValue++}
+ @Synchronized fun save(){check(readError==null){readError?:"Error de lectura"};val stream=file.startWrite();try{stream.write(state.toString().toByteArray());file.finishWrite(stream)}catch(e:Exception){file.failWrite(stream);throw e};previews.clear();revision.intValue++
+  if(pendingRankPromotions.isNotEmpty()){
+   committedRankPromotions.addAll(pendingRankPromotions)
+   pendingRankPromotions.clear()
+  }
+ }
  fun export()=state.toString(2)
  fun validateBackup(data:JSONObject):JSONObject{
   require(data.has("version")||data.has("profile")){"No es una copia de Hunter System"};require(data.optJSONObject("logs")!=null&&data.optJSONArray("cycles")!=null){"La copia no contiene registros y ciclos válidos"};require(data.toString().length<=40*1024*1024){"Copia demasiado grande"}
@@ -107,7 +129,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   for((date,v)in data.o("logs").entries()){LocalDate.parse(date);val l=v as? JSONObject?:error("Registro inválido");for(x in l.a("items").objects()){require(catalog.byId.containsKey(x.s("id"))){"Ejercicio desconocido en la copia"};require(x.i("sets") in 1..30&&x.n("target")>0&&x.n("target")<=3600){"Dosis inválida"};for(a in x.a("actual").objects())require(a.n("value") in 0.0..3600.0&&a.n("kg") in 0.0..1000.0){"Serie inválida"}}}
   val out=catalog.defaultState.copyJson();for((k,v)in data.copyJson().entries())out.put(k,v);ExerciseUnitRevision.migrate(out,catalog,today(),::activeLog);return out
  }
- fun restore(data:JSONObject){val checked=validateBackup(data);state=checked;readError=null;ensureHunterXpLedger();save();refreshWeek()}
+ fun restore(data:JSONObject){val checked=validateBackup(data);pendingRankPromotions.clear();committedRankPromotions.clear();state=checked;readError=null;ensureHunterXpLedger();save();refreshWeek()}
  fun updateAppearanceOnly(theme:String,appearance:JSONObject,avatar:String?=null,outlineColor:String="eclipse",companion:String?=null,lightAccent:String?=null){
   val existing=profile?:error("Perfil no disponible")
   // Visual-only changes cannot silently re-interpret goals or rewrite training settings.
