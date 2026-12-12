@@ -102,7 +102,8 @@ private fun HunterAccentWheelDialog(mode:String,initial:String,onDismiss:()->Uni
  }
  val landscape=LocalHunterLandscape.current
  AlertDialog(onDismissRequest=onDismiss,
-  modifier=if(landscape)Modifier.padding(12.dp).widthIn(max=680.dp).fillMaxWidth() else Modifier,
+  modifier=(if(landscape)Modifier.padding(12.dp).widthIn(max=680.dp).fillMaxWidth() else Modifier)
+   .hunterWindowComets(accent=colors.accent,light=colors.isLight),
   properties=DialogProperties(usePlatformDefaultWidth=!landscape),
   title={HText("Rueda de color",size=24,bold=true)},
   text={

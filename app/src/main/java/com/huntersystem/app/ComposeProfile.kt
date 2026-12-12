@@ -663,6 +663,7 @@ private fun CardAppearancePicker(
     val current = options.firstOrNull { it.first == selected }?.second ?: "Opción guardada"
     ProfileChoice("$title\n$current  ⌄", Modifier.fillMaxWidth(), icon = icon) { open = true }
     if (open) AlertDialog(
+        modifier = Modifier.hunterWindowComets(accent=p.highlight,light=!p.dark),
         onDismissRequest = { open = false },
         containerColor = p.card,
         title = { Text(title, color = p.ink, fontSize = 17.sp) },
