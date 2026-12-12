@@ -157,8 +157,6 @@ object PersonalGoalInterpreter {
         "movilidad" to listOf("movilidad", "movilizar"),
         "flexibilidad" to listOf("flexibilidad", "estirar"),
         "postura" to listOf("postura", "postural"),
-        "empuje" to listOf("empuje", "empujes", "pecho", "flexiones"),
-        "traccion" to listOf("traccion", "jalon", "jalones", "espalda"),
         "fuerza_funcional" to listOf("fuerza funcional", "fortalecer", "fuerza"),
         "coordinacion" to listOf("coordinacion", "coordinar"),
         "resistencia" to listOf("resistencia", "aguante")
@@ -172,11 +170,18 @@ object PersonalGoalInterpreter {
         val normalized = planningText(value).replace('_', ' ').replace('-', ' ')
         return patterns.filterValues { it.containsMatchIn(normalized) }.keys
     }
+    private fun positiveParts(text: String) = planningText(text).split(boundary).joinToString(" ") { part ->
+        denied.find(part)?.let { part.substring(0, it.range.first) } ?: part
+    }
     fun interpret(text: String): GoalInterpretation {
-        val positive = planningText(text).split(boundary).joinToString(" ") { part ->
-            denied.find(part)?.let { part.substring(0, it.range.first) } ?: part
-        }
-        val tags = affinity(positive)
+        val tags = affinity(positiveParts(text))
+        return GoalInterpretation(text, tags, tags.isNotEmpty())
+    }
+    internal fun forAssignment(text: String): GoalInterpretation {
+        val positive = positiveParts(text)
+        val tags = affinity(positive).toMutableSet()
+        if (Regex("\\b(empuje|empujes|pecho|flexiones)\\b").containsMatchIn(positive)) tags += "empuje"
+        if (Regex("\\b(traccion|jalon|jalones|espalda)\\b").containsMatchIn(positive)) tags += "traccion"
         return GoalInterpretation(text, tags, tags.isNotEmpty())
     }
 }
@@ -321,6 +326,8 @@ object DeterministicSelection {
             "habit" -> if (item.intensity == Intensity.LOW && item.technicalLevel == 1) 26 else 0
             else -> 0
         }
+        if (writtenTags.none { it == "empuje" || it == "traccion" })
+            return primary + if (item.tags.any { it in writtenTags }) 55 else 0
         val movementTags = item.tags.mapTo(mutableSetOf()) { planningText(it) }
         movementTags += planningText(item.typeId.substringAfterLast('/'))
         val emphasis = ("empuje" in writtenTags && movementTags.any {
@@ -410,7 +417,7 @@ object DailyMissionPlanner {
         val candidates = rows.filter { it.category == category &&
             EligibilityPolicy.compatible(it, profile, maxLevel) &&
             (adaptation != Adaptation.RECOVER_ONE || it.intensity == Intensity.LOW) }
-        val goal = PersonalGoalInterpreter.interpret(profile.customGoal)
+        val goal = PersonalGoalInterpreter.forAssignment(profile.customGoal)
         val weekly = WeeklyCategoryChallengePolicy.review(efforts, date, category, interruptions)
         val phase = phases[category]?.phase ?: 0
         val priority = candidates.associate {
@@ -521,7 +528,7 @@ object RoutineGenerator {
         val pool = repository.compatible(profile, request.category, technicalLimit).filter {
             adaptation != Adaptation.RECOVER_ONE || it.intensity == Intensity.LOW
         }
-        val goal = PersonalGoalInterpreter.interpret(profile.customGoal).tags
+        val goal = PersonalGoalInterpreter.forAssignment(profile.customGoal).tags
         // A time adjustment does not randomize a fixed-count workout.
         val timeKey=if(quality!=null&&request.requestedCount!=null)"fixed" else request.duration.toString()
         val seed = "${request.date}|${request.category.code}|$timeKey|${request.level}|" +

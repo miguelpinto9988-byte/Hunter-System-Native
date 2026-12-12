@@ -235,11 +235,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
      val ceiling=e.raw.o("doseCap46").i("initial",
       e.raw.a("repRange19").optInt(1,24)).coerceIn(1,24)
      if(!stop && !limited && !groupFeedback.strain || effort>=8) {
-      val baseCap=e.raw.o("doseCap46").i("sets",maxOf(item.i("sets",1),2))
-      val capSets=if(stop||limited) item.i("sets",1) else if(challenges)
-       OfflineStrengthDosePolicy.maximumSets(rankLevel,baseCap,old,groupFeedback.strain,
-        false,p.i("age")>=18,sessionCount=profile.dailyLimit)
-       else baseCap
+      val capSets=if(stop||limited) item.i("sets",1) else
+       e.raw.o("doseCap46").i("sets",maxOf(item.i("sets",1),2))
       val held=if(stop||limited)old.take(capSets.coerceAtLeast(1)).map{min(it,item.i("target",1))} else old
       val dosage=TrainingSessionCoordinator.repetitions(effort,held,ceiling,capSets.coerceIn(1,5),
        !allowGrowth||suppressedIncrease(p,groupFeedback.strain||categoryEffort?.interrupted==true))
@@ -281,7 +278,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
   fun elapsed(rows:List<JSONObject>):Long=predictedSeconds(sessionSteps(rows),learnedPace)
   fun fits(rows:List<JSONObject>):Boolean=challenges || elapsed(rows)<=budget
-  val tags=PersonalGoalInterpreter.interpret(profile.customGoal).tags
+  val tags=PersonalGoalInterpreter.forAssignment(profile.customGoal).tags
   fun goalAffinity(row:JSONObject):Int=source.byId(row.s("id"))?.let {
     DeterministicSelection.goalScore(it,profile.primaryGoal,tags)
    }?:0
@@ -611,7 +608,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val request = RoutineRequest(category, duration, routineLevel, date, "$mode|$variation", count)
   val band=TrainingSessionCoordinator.durationBand(duration)
   val budgetSeconds=band.last
-  val tags=PersonalGoalInterpreter.interpret(profile.customGoal).tags
+  val tags=PersonalGoalInterpreter.forAssignment(profile.customGoal).tags
   val conservative=adaptation==Adaptation.RECOVER_ONE||adaptation==Adaptation.REDUCE_TWO||
     rules.active(effective)||rules.gate(effective).reduced||feedback(logs,date.toString()).strain
   return RoutineGenerator.generate(request, profile, source, efforts=efforts,interruptions=interruptions,
