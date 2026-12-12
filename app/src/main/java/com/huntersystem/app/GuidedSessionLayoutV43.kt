@@ -118,7 +118,7 @@ internal fun GuidedSessionButton(
         horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),
         verticalAlignment=Alignment.CenterVertically){
         SessionGlyph(glyph,if(primary)c.onAccent else ink.copy(alpha=if(enabled)1f else .6f))
-        if(!iconOnly)Text(label,color=textColor,fontFamily=FitnessSans,fontWeight=FontWeight.SemiBold,
+        if(!iconOnly)Text(label,color=textColor,fontFamily=FitnessSans,fontWeight=FontWeight.Bold,
             fontSize=15.sp,lineHeight=17.sp,textAlign=TextAlign.Center)
     }
 }

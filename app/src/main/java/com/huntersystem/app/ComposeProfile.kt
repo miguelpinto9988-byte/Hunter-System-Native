@@ -302,7 +302,7 @@ private fun FrameAction(label: String, modifier: Modifier, primary: Boolean, ena
         } else {
             Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically) {
                 HunterApprovedIcon(HunterApprovedGlyph.BACK,Modifier.size(15.dp),tint)
-                Text(label,color=tint,fontFamily=FitnessSans,fontWeight=FontWeight.SemiBold,fontSize=12.sp)
+                Text(label,color=tint,fontFamily=FitnessSans,fontWeight=FontWeight.Bold,fontSize=12.sp)
             }
         }
     }
@@ -460,7 +460,7 @@ private fun ProfileIdentityField(label: String, placeholder: String, icon: Strin
                 }
                 val shape = RoundedCornerShape(6.dp)
                 BasicTextField(value, change, Modifier.fillMaxWidth().then(profileFieldVisibility()).semantics { contentDescription = label },
-                    singleLine = true, textStyle = TextStyle(color = p.ink, fontSize = 13.sp),
+                    singleLine = true, textStyle = TextStyle(color = p.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold),
                     keyboardOptions = KeyboardOptions(keyboardType = keyboard), cursorBrush = SolidColor(p.highlight),
                     decorationBox = { editor ->
                         Box(Modifier.fillMaxWidth().heightIn(min = 36.dp).clip(shape).background(p.top)
@@ -631,7 +631,7 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
         val active=fields.s("optionalFiltersEnabled","true")=="true"
         var expanded by rememberSaveable { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
-            Text("Filtros opcionales",Modifier.weight(1f),color=p.ink,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+            Text("Filtros opcionales",Modifier.weight(1f),color=p.ink,fontSize=13.sp,fontWeight=FontWeight.Bold)
             Text(if(active)"ACTIVOS" else "PAUSADOS",color=if(active)p.highlight else p.muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
             Switch(checked=active,onCheckedChange={set("optionalFiltersEnabled",it.toString())},
                 modifier=Modifier.semantics { contentDescription="Filtros opcionales" })
@@ -718,7 +718,7 @@ private fun ProfileAppearance(fields: JSONObject, rank: String,
                     .semantics { contentDescription = "Acompañante ${index + 1}" }.padding(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     ProfileArt(image, Modifier.size(52.dp))
-                    Text(companionDisplayNames.getValue(id),color=p.ink,fontSize=11.sp,fontWeight=FontWeight.SemiBold)
+                    Text(companionDisplayNames.getValue(id),color=p.ink,fontSize=11.sp,fontWeight=FontWeight.Bold)
                 }
             }
         }
@@ -821,7 +821,7 @@ private fun ProfileSummary(title: String, icon: String, lines: List<String>, sum
         }
         Column(Modifier.padding(start=32.dp,end=10.dp,bottom=10.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
             summary.filter { it.isNotBlank() }.forEachIndexed { index, line ->
-                if (index == 0) Text(line,color=p.ink,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+                if (index == 0) Text(line,color=p.ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
                 else ProfileNote(line)
             }
         }

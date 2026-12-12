@@ -56,6 +56,26 @@ fun resolveV39Theme(value:String?,gender:String=""):String=when(value?.lowercase
  "violet","emerald","teal"->"ceniza"
  else->"eclipse"
 }
+/** Bold baseline for ordinary text and all Material typography variants. */
+private val HunterBoldTypography = Typography().let { base ->
+ base.copy(
+  displayLarge = base.displayLarge.copy(fontWeight=FontWeight.Bold),
+  displayMedium = base.displayMedium.copy(fontWeight=FontWeight.Bold),
+  displaySmall = base.displaySmall.copy(fontWeight=FontWeight.Bold),
+  headlineLarge = base.headlineLarge.copy(fontWeight=FontWeight.Bold),
+  headlineMedium = base.headlineMedium.copy(fontWeight=FontWeight.Bold),
+  headlineSmall = base.headlineSmall.copy(fontWeight=FontWeight.Bold),
+  titleLarge = base.titleLarge.copy(fontWeight=FontWeight.Bold),
+  titleMedium = base.titleMedium.copy(fontWeight=FontWeight.Bold),
+  titleSmall = base.titleSmall.copy(fontWeight=FontWeight.Bold),
+  bodyLarge = base.bodyLarge.copy(fontWeight=FontWeight.Bold,fontFamily=FitnessSans,fontSize=18.sp),
+  bodyMedium = base.bodyMedium.copy(fontWeight=FontWeight.Bold),
+  bodySmall = base.bodySmall.copy(fontWeight=FontWeight.Bold),
+  labelLarge = base.labelLarge.copy(fontWeight=FontWeight.Bold,fontFamily=FitnessSans,fontSize=17.sp),
+  labelMedium = base.labelMedium.copy(fontWeight=FontWeight.Bold),
+  labelSmall = base.labelSmall.copy(fontWeight=FontWeight.Bold),
+ )
+}
 @Composable fun HunterTheme(store:NativeStore,content: @Composable () -> Unit){
  store.revision.intValue
  val p=store.profile
@@ -79,14 +99,13 @@ fun resolveV39Theme(value:String?,gender:String=""):String=when(value?.lowercase
      primaryContainer=colors.selected,onPrimaryContainer=colors.text,
      secondary=colors.accent,onSecondary=colors.onAccent,
      onSurface=colors.text,background=colors.bg,onBackground=colors.text,outline=colors.line)),
-   typography=Typography(bodyLarge=TextStyle(fontFamily=FitnessSans,fontSize=18.sp),
-    labelLarge=TextStyle(fontFamily=FitnessSans,fontSize=17.sp))
+   typography=HunterBoldTypography
   ){content()}
  }
 }
-@Composable fun HText(text:String,modifier:Modifier=Modifier,size:Int=18,color:Color=LocalHunter.current.text,bold:Boolean=false,maxLines:Int=Int.MAX_VALUE){Text(text,modifier,color=color,fontFamily=FitnessSans,fontSize=size.sp,lineHeight=(size*1.4).sp,fontWeight=if(bold)FontWeight.SemiBold else FontWeight.Normal,maxLines=maxLines)}
-@Composable fun Heading(text:String,modifier:Modifier=Modifier,size:Int=36){Text(text,modifier,fontFamily=FitnessSans,fontWeight=FontWeight.Bold,fontSize=size.sp,lineHeight=(size*1.12).sp,color=LocalHunter.current.text)}
-@Composable fun Eyebrow(text:String,modifier:Modifier=Modifier){Text(text,modifier,fontFamily=FitnessSans,fontSize=12.sp,lineHeight=16.sp,letterSpacing=.55.sp,fontWeight=FontWeight.SemiBold,color=LocalHunter.current.accent)}
+@Composable fun HText(text:String,modifier:Modifier=Modifier,size:Int=18,color:Color=LocalHunter.current.text,bold:Boolean=false,maxLines:Int=Int.MAX_VALUE){Text(text,modifier,color=color,fontFamily=FitnessSans,fontSize=size.sp,lineHeight=(size*1.4).sp,fontWeight=if(bold)FontWeight.ExtraBold else FontWeight.Bold,maxLines=maxLines)}
+@Composable fun Heading(text:String,modifier:Modifier=Modifier,size:Int=36){Text(text,modifier,fontFamily=FitnessSans,fontWeight=FontWeight.ExtraBold,fontSize=size.sp,lineHeight=(size*1.12).sp,color=LocalHunter.current.text)}
+@Composable fun Eyebrow(text:String,modifier:Modifier=Modifier){Text(text,modifier,fontFamily=FitnessSans,fontSize=12.sp,lineHeight=16.sp,letterSpacing=.55.sp,fontWeight=FontWeight.Bold,color=LocalHunter.current.accent)}
 /** Tarjetas y acciones con microinteracciones sobre graphicsLayer: no provocan nuevo layout. */
 @Composable fun HPanel(
  modifier:Modifier=Modifier,onClick:(()->Unit)?=null,decor:Boolean=true,
@@ -215,7 +234,7 @@ fun HInput(
     .defaultMinSize(minHeight=HunterDesignSystem.Dimensions.touchTarget)
     .clip(shape).background(c.input).monarchOutline(shape,focused=focused)
     .padding(12.dp),
-   textStyle=TextStyle(fontFamily=FitnessSans,fontSize=18.sp,color=c.text,lineHeight=25.sp),
+   textStyle=TextStyle(fontFamily=FitnessSans,fontSize=18.sp,color=c.text,lineHeight=25.sp,fontWeight=FontWeight.Bold),
    singleLine=!multiline,
    keyboardOptions=KeyboardOptions(
     keyboardType=if(number)KeyboardType.Decimal else KeyboardType.Text),

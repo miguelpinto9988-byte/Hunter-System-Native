@@ -144,7 +144,7 @@ private val SolarHeaderTypeface = FontFamily(Font(R.font.solar_leveling_v10))
   Text(
     text = buildAnnotatedString {
       withStyle(SpanStyle(
-        fontFamily = FitnessSans, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+        fontFamily = FitnessSans, fontSize = 12.sp, fontWeight = FontWeight.Bold,
         color = colors.muted, letterSpacing = 0.25.sp,
       )) { append("Rango ") }
       withStyle(SpanStyle(

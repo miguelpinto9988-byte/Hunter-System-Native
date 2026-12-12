@@ -85,7 +85,7 @@ fun V39WeekPicker(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                    Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                         color = Color.White, maxLines = 1)
                     HunterPngIcon(active.iconKey, Modifier.size(29.dp), null)
                 }

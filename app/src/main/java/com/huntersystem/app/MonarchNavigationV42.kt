@@ -70,11 +70,11 @@ fun MonarchBootScreen(error:String?,animate:Boolean=true,retry:()->Unit){
                 verticalArrangement=Arrangement.spacedBy(12.dp)
             ){
                 Text("NO SE PUDO INICIAR",color=Color(0xFFF3B0B8),
-                    fontFamily=Barlow,fontWeight=FontWeight.SemiBold,fontSize=17.sp)
+                    fontFamily=Barlow,fontWeight=FontWeight.Bold,fontSize=17.sp)
                 Text(error,color=Color(0xFFE8F1FF),fontFamily=Barlow,fontSize=15.sp)
                 Button(onClick=retry,colors=ButtonDefaults.buttonColors(
                     containerColor=Color(0xFF25C8FF),contentColor=Color(0xFF080D19))){
-                    Text("Reintentar",fontFamily=Barlow,fontWeight=FontWeight.SemiBold)
+                    Text("Reintentar",fontFamily=Barlow,fontWeight=FontWeight.Bold)
                 }
             }
         }
