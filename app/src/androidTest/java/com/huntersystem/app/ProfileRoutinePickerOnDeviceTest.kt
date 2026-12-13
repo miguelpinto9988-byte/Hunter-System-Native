@@ -17,7 +17,7 @@ import kotlin.math.abs
 class ProfileRoutinePickerOnDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
-    @Test fun durationPickerChangesTimeWithoutFixedExerciseCount() {
+    @Test fun durationPickerAndEquipmentWorkWithoutFixedExerciseCount() {
         val workspace = java.util.concurrent.atomic.AtomicReference<File>()
         try {
             compose.activityRule.scenario.onActivity { activity ->
@@ -64,6 +64,16 @@ class ProfileRoutinePickerOnDeviceTest {
             }
             select(15)
             select(10)
+            val showEquipment = compose.onNodeWithText("Ver equipo")
+            val hideEquipment = compose.onNodeWithText("Cerrar equipo")
+            val bodyWeight = compose.onNodeWithText("Peso corporal / sin equipo")
+            compose.onNodeWithText("Equipamiento disponible").assertDoesNotExist()
+            bodyWeight.assertDoesNotExist()
+            showEquipment.performScrollTo().performClick()
+            bodyWeight.performScrollTo().assertIsDisplayed()
+            hideEquipment.performScrollTo().performClick()
+            bodyWeight.assertDoesNotExist()
+            showEquipment.assertExists()
         } finally { workspace.get()?.deleteRecursively() }
     }
 }

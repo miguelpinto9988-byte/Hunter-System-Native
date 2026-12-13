@@ -152,19 +152,6 @@ class ProfileOnDeviceTest {
             assertTrue("Routine quantity must no longer be a profile control",
                 !device.hasObject(By.text("Cantidad de ejercicios")))
             capture("2-claro")
-            fun checkTrainingEquipment(theme: String) {
-                repeat(8) { if (!device.hasObject(By.text("Ver equipo"))) scrollForm(true) }
-                assertTrue("Equipment must start collapsed", !device.hasObject(By.text("Equipamiento disponible")))
-                awaitText("Ver equipo").click()
-                repeat(8) { if (!device.hasObject(By.text("Peso corporal / sin equipo"))) scrollForm(true) }
-                awaitText("Peso corporal / sin equipo")
-                capture("2-equipo-$theme")
-                repeat(8) { if (!device.hasObject(By.text("Cerrar equipo"))) scrollForm(false) }
-                awaitText("Cerrar equipo").click()
-                assertTrue("Equipment options must close",
-                    device.wait(Until.gone(By.text("Peso corporal / sin equipo")), 4_000))
-            }
-            checkTrainingEquipment("claro")
             awaitText("SIGUIENTE").click()
             awaitText("PASO 3 DE 4")
             capture("3-claro")
@@ -218,8 +205,16 @@ class ProfileOnDeviceTest {
                 assertTrue("Daily mission notice did not close",
                     device.wait(Until.gone(By.text("Ahora no")), 4_000))
             }
-            awaitText("Ejercicios")
-            assertTrue("Recreation returned to onboarding", !device.hasObject(By.text("PASO 1 DE 4")))
+            try {
+                awaitText("Ejercicios")
+                assertTrue("Recreation returned to onboarding", !device.hasObject(By.text("PASO 1 DE 4")))
+            } catch (error: Throwable) {
+                runCatching { capture("reapertura-error") }
+                runCatching {
+                    device.dumpWindowHierarchy(java.io.File(instrumentation.targetContext.filesDir, "profile-reapertura.xml"))
+                }
+                throw error
+            }
         }
     }
 }
