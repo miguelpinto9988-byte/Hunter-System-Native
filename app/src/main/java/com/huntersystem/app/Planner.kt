@@ -409,7 +409,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
      .roundToInt().coerceIn(0,profile.dailyLimit)
     val eligible=safeSource.compatible(profile,requested,if(experience==Experience.BEGINNER)2 else 3)
      .filter{it.id !in excluded}
-    timedFamilyFit(eligible,profile.dailyLimit,durationBand,p,learnedPace,seed,third,{ e ->
+    timedFamilyFit(eligible,profile.dailyLimit,durationBand,p,profile.minutes,learnedPace,seed,third,{ e ->
      val row=dose(e.id,allowGrowth=false)
      if(row==null||row.has("progressionFromLevel")||row.has("coordinatedTrial")||
       row.has("coordinatedSetTargets"))emptyList() else {
@@ -760,13 +760,17 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }.filter{it.isNotEmpty()}
  }
  private fun timedBlockProof(families:List<List<TimedFamilyChoice<JSONObject>>>,
-  count:Int,band:LongRange,rounds:Boolean):String? {
+  count:Int,band:LongRange,p:JSONObject,minutes:Int):String? {
   if(families.size<count)return "FAMILIAS=${families.size}/$count"
-  if(rounds)return null
+  if(p.s("blockMode22")=="rounds")return null
   val low=families.map{family->family.minOf{it.total}}.sorted().take(count).sum()-90
-  val high=families.map{family->family.maxOf{it.total}}.sortedDescending().take(count).sum()+
-   210+30+15*((count-1)/2)
-  // Lower bound ignores setup and mobility; upper bound permits every extra.
+  // Every option already includes its last rest, which the actual guide never plays.
+  val shortestFinalRest=families.minOf { family -> family.minOf { it.rest } }
+  val unrestrictedWarmup=if(p.s("intensityPreference","baja") in setOf("baja","low"))210 else 180
+  val maxWarmup=maxOf(phaseSeconds(p),minOf(minutes*5,unrestrictedWarmup)-(if(count>=6)15 else 0))
+  val high=families.map{family->family.maxOf{it.total}}.sortedDescending().take(count).sum()-
+   shortestFinalRest+maxWarmup+30+15*((count-1)/2)
+  // Ignore setup for the lower bound; permit all approved extras for the upper bound.
   return when {
    low>band.last -> "MINIMO_AL_MENOS:$low"
    high<band.first -> "MAXIMO_A_LO_SUMO:$high"
@@ -776,12 +780,11 @@ class Planner(val catalog:Catalog,val rules:Rules){
  private fun provenTimedOptions(families:List<List<TimedFamilyChoice<JSONObject>>>,p:JSONObject) =
   timedStrengthDurations.flatMap { minutes ->
    val window=TrainingSessionCoordinator.durationBand(minutes)
-   timedStrengthCounts(minutes).filter{timedBlockProof(families,it,window,
-    p.s("blockMode22")=="rounds")!=null}.map { TimedStrengthOption(minutes,it) }
+   timedStrengthCounts(minutes).filter{timedBlockProof(families,it,window,p,minutes)!=null}.map { TimedStrengthOption(minutes,it) }
   }.toSet()
 
  private fun timedFamilyFit(
-  pool:List<ActivityMetadata>, count:Int, band:LongRange, p:JSONObject,
+  pool:List<ActivityMetadata>, count:Int, band:LongRange, p:JSONObject, minutes:Int,
   pace:Map<String,Double>, seed:String, maxTechnicalThree:Int,
   choices:(Exercise)->List<JSONObject>, elapsed:(List<JSONObject>)->Long,
   opening:(List<JSONObject>)->Int, trace:((String)->Unit)?,
@@ -789,11 +792,15 @@ class Planner(val catalog:Catalog,val rules:Rules){
  ):List<JSONObject>? {
   if(p.s("blockMode22")=="rounds")return null
   val families=timedFamilyDoses(pool,p,pace,seed,affinity,choices)
-  timedBlockProof(families,count,band,false)?.let{trace?.invoke(it);return null}
-  return TrainingSessionCoordinator.fitFamilies(families,count,band,maxTechnicalThree) { rows ->
+  timedBlockProof(families,count,band,p,minutes)?.let{trace?.invoke(it);return null}
+  fun fits(rows:List<JSONObject>):Boolean {
    val time=elapsed(rows)
-   time in band || time<band.first&&opening(rows)>0
-  }.also { if(it==null)trace?.invoke("BUSQUEDA_SIN_AJUSTE") }
+   return time in band || time<band.first&&opening(rows)>0
+  }
+  // A second deterministic order keeps different ties in the five-second bins.
+  return (TrainingSessionCoordinator.fitFamilies(families,count,band,maxTechnicalThree,::fits)
+   ?: TrainingSessionCoordinator.fitFamilies(families.asReversed(),count,band,maxTechnicalThree,::fits))
+   .also { if(it==null)trace?.invoke("BUSQUEDA_SIN_AJUSTE") }
  }
  private fun goalWork(row:JSONObject,e:Exercise,meta:ActivityMetadata,goal:String,tags:Set<String>):Long {
   val weight=DeterministicSelection.goalScore(meta,goal,tags)
@@ -1001,7 +1008,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val shape=obj("id" to "monarca-routine-fit", "unifiedPlanning" to true,"autoRoutineExtras" to true,"variedTimedComplements" to true,
    "optionalBodyOnly" to onlyBody,"optionalImpactLimited" to avoidImpact,"progressCategory" to category.code)
   fun guide(rows:List<JSONObject>):List<JSONObject> = steps(shape.put("items",arr(rows)),p)
-  val extra=timedFamilyFit(pool,count,band,effective,learnedPace,"$date|$variation",count,{choicesFor(it,expanded=true)},
+  val extra=timedFamilyFit(pool,count,band,effective,duration,learnedPace,"$date|$variation",count,{choicesFor(it,expanded=true)},
    { predictedSeconds(guide(it),learnedPace) },{ rows ->
     val steps=guide(rows)
     timedWarmupSeconds(steps,effective,duration,rows.size,band.first-predictedSeconds(steps,learnedPace))

@@ -82,15 +82,20 @@ check('s.planner.generateRoutineOptions(mode,category,requestedLevel' in routine
       "La generación debe reutilizar Planner con la categoría y el nivel solicitados.")
 check('val requestedLevel=level.toInt()' in routines and 'val category=selected' in routines,
       "Falta respetar las selecciones del usuario.")
-check('ui.generated[mode]=result' in routines and
-      'ui.generated.remove(mode)' in routines,
+check('val ranked=if(category in strengthGroups)result.sortedBy' in routines and
+      'ui.generated[mode]=ranked' in routines and 'ui.generated.remove(mode)' in routines,
       "Los resultados deben ser reversibles y de sesión, no persistidos.")
 check('s.revision.intValue!=requestedRevision' in routines,
       "No se debe incorporar una rutina generada con perfil desactualizado.")
-check('avoidImpact=avoidImpact' in routines and '(!avoidImpact || !exercise.impact && !exercise.power)' in planner,
-      "No se aplica el filtro sin saltos ni potencia tras generar.")
-check('rules.compatible(exercise, effective)' in planner,
-      "Es obligatorio revalidar los ejercicios generados.")
+eligibility = re.search(r"private fun routineEligibleMetadata\(.*?(?=\n internal fun)", planner, re.S)
+selection = eligibility.group(0) if eligibility else ""
+uses_eligibility = ('val metadata=routineEligibleMetadata(mode,effective,avoidImpact,onlyBody)' in planner
+                   and 'override fun verified() = metadata' in planner)
+check('avoidImpact=avoidImpact' in routines and uses_eligibility and
+      '(!avoidImpact||!exercise.impact&&!exercise.power)' in re.sub(r"\s+", "", selection),
+      "La fuente de propuestas debe excluir saltos y potencia si se activa ese filtro.")
+check(uses_eligibility and 'rules.compatible(exercise,effective)' in re.sub(r"\s+", "", selection),
+      "La fuente de propuestas debe revalidar los ejercicios con el perfil efectivo.")
 check('rules.compatibleWithMission(e,p,item)' in store,
       "Se perdió la validación al asignar rutinas.")
 check('fun generateRoutine(' in planner and 'fun pool(' in rules,

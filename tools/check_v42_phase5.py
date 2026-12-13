@@ -57,8 +57,12 @@ check('canCustomize=date>=today()&&!s.activeLog(log)' in m,
 check('val readOnly=date!=today()' in m, "Faltan salvaguardas de fechas")
 check('date==today()&&!readOnly&&hasWorkout' in m,
       "La sesión guiada no debe iniciarse en descanso, pasada ni cerrada")
-check('val focus = store.profile?.a("weekFocus")' in m,
-      "Tren superior e inferior deben obtenerse del perfil")
+# The current profile coordinator stores the day's group on the plan.
+# Retain the legacy profile field only as a fallback for existing plans.
+check('CategoryMapper.normalize(day.s("progressCategory"))' in m and
+      'store.profile?.a("weekFocus")?.optString(weekday(date)' in m and
+      'val focus = assignedGroup ?: ' in m,
+      "El grupo debe salir del plan asignado o, para perfiles antiguos, de la semana guardada")
 check('MissionHue.upper' in m and 'MissionHue.lower' in m and
       'MissionHue.cardio' in m and 'MissionHue.mobility' in m,
       "No están identificadas todas las categorías")
