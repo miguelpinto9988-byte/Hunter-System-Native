@@ -137,8 +137,13 @@ internal class ProfileRegistration(private val ui:NativeUi) {
  )
 
  private fun value(key:String)=draft.getValue(key)
- fun submit(input:JSONObject){
-  require(input.b("confirmed")){"Confirma que revisaste tu información."}
+ fun submit(input:JSONObject){ buildProfile(input,preview=false) }
+
+ fun timedDraft(input:JSONObject):JSONObject? =
+  runCatching { buildProfile(input,preview=true) }.getOrNull()
+
+ private fun buildProfile(input:JSONObject,preview:Boolean):JSONObject? {
+  if(!preview)require(input.b("confirmed")){"Confirma que revisaste tu información."}
   val incoming=input.o("fields")
   val week=input.a("week").let { values ->
    require(values.length()==7){"Revisa la planificación semanal."}
@@ -146,6 +151,8 @@ internal class ProfileRegistration(private val ui:NativeUi) {
   }
   val declared=input.o("gear")
   val gear=initialGear.keys.associateWith { declared.b(it,initialGear.getValue(it)) }
+  val draft=initial.toMutableMap()
+  fun value(key:String)=draft.getValue(key)
   for(key in initial.keys){
    val value=incoming.optString(key,if(key in profileOptionalDraftKeys)initial.getValue(key) else "")
    val allowed=profileChoiceIds[key]
@@ -157,9 +164,9 @@ internal class ProfileRegistration(private val ui:NativeUi) {
   val artworkKeys=setOf("theme","lightAccent","outlineColor","collection","scene","companionCharacter")
   val appearanceOnly=original!=null&&initialWeek==week&&initialGear==gear&&initialHealth==healthValues&&
    arr(injuries).toString()==original.a("injuries").toString()&&draft.all { (key,v)->key in artworkKeys||initial[key]==v }
-  if(appearanceOnly){
+  if(appearanceOnly&&!preview){
    store.updateAppearanceOnly(value("theme"),appearance,ui.pendingAvatar,value("outlineColor"),value("companionCharacter"),value("lightAccent"))
-   return
+   return null
   }
   val p=original?.copyJson()?:JSONObject()
   p.put("optionalFiltersEnabled",value("optionalFiltersEnabled")=="true")
@@ -191,7 +198,10 @@ internal class ProfileRegistration(private val ui:NativeUi) {
   }
   p.put("profileObjective",objective).put("manualGoalGroupNative",true)
   for(key in listOf("minutes","restSeconds","dailyMissions","routineExerciseCount"))p.put(key,value(key).toInt())
-  if(p.s("trainingMode")=="routines")p.put("routineExerciseCount",profileTrainingItemLimit(p))
+  if(!preview&&p.s("trainingMode")=="routines")
+   require(p.i("routineExerciseCount") in timedStrengthCounts(p.i("minutes"))) {
+    "Elige una cantidad de ejercicios disponible para el tiempo seleccionado."
+   }
   p.put("intensityPreference",if(gear["moderatePlan"]==true)"moderada" else "baja")
   p.put("frequency",week.count { it!=5 }).put("weeklyCategories",arr(week))
   val legacyWeek=(0..6).map { index -> week[(index+6)%7] }
@@ -211,9 +221,18 @@ internal class ProfileRegistration(private val ui:NativeUi) {
   p.put("step",gear["step"]==true)
   p.put("equipment",equipment).put("bodyAvailable",gear["body"]==true).put("dumbbellsAvailable",gear["db"]==true)
   p.put("dumbbellWeightsKg",arr(selectedWeights)).put("load",selectedWeights.firstOrNull()?:0)
+  val forPlanning=p.copyJson().put("hunterXpRankIndex",RankXp.rankIndex(store.hunterXp()))
+  if(preview)return forPlanning
+  if(p.s("trainingMode")=="routines") {
+   val cap=store.planner.profileTimedFamilyLimit(forPlanning)
+   require(cap==null||p.i("routineExerciseCount")<=cap) {
+    "Algún grupo de tu semana no tiene tantos ejercicios compatibles. Cambia la cantidad, el equipo o la planificación."
+   }
+  }
   store.saveProfile(p,appearance,ui.pendingAvatar)
   ui.pendingAvatar=null
   HunterAlarms.sync(store)
+  return null
  }
 }
 

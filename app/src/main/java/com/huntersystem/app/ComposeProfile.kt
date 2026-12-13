@@ -47,6 +47,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 private const val profileArt = "profile-monarca/"
@@ -153,6 +155,17 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
     }
     BackHandler(enabled = !overlayOpen) { back() }
 
+    val unavailable by produceState<Set<TimedStrengthOption>>(emptySet(),draftJson,step,overlayOpen) {
+        value=emptySet()
+        if(step==1&&fields.s("trainingMode")=="routines"&&!overlayOpen) {
+            delay(160)
+            val profile=registration.timedDraft(draft)
+            val logs=ui.store.logs.copyJson()
+            if(profile!=null)value=withContext(Dispatchers.Default) {
+                ui.store.planner.profileProvenUnavailable(profile,logs)
+            }
+        }
+    }
     val palette = ProfilePalette(fields.s("theme") == "dark",fields.s("lightAccent"))
     CompositionLocalProvider(LocalProfilePalette provides palette) {
         Box(Modifier.fillMaxSize().background(palette.bottom),contentAlignment=Alignment.TopCenter) {
@@ -176,7 +189,7 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
                         ProfileHeader(step, titleSize)
                         when (step) {
                             0 -> ProfileIdentity(fields, ui.pendingAvatar ?: ui.store.state.s("avatar"), ::field, ui.chooseAvatar)
-                            1 -> ProfileTraining(fields, gear, List(7) { week.getInt(it) }, accessories, registration.capabilityOptions, ::field, ::equipment,
+                            1 -> ProfileTraining(fields, gear, List(7) { week.getInt(it) }, accessories, registration.capabilityOptions, unavailable, ::field, ::equipment,
                                 { day -> draftJson = JSONObject(draftJson).apply {
                                     val days = getJSONArray("week")
                                     days.put(day, nextSelectableWeekCategory(days.getInt(day)))
@@ -209,7 +222,15 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
                                 issue = profileIdentityIssue(fields).orEmpty()
                                 if (issue.isBlank()) navigate(1)
                             }
-                            1, 2 -> navigate(step + 1)
+                            1 -> {
+                                val count=fields.s("routineExerciseCount").toIntOrNull()?:3
+                                val minutes=fields.s("minutes").toIntOrNull()?:30
+                                val unusable=fields.s("trainingMode")=="routines"&&
+                                    (count !in timedStrengthCounts(minutes)||TimedStrengthOption(minutes,count) in unavailable)
+                                if(unusable)issue="Elige una combinación disponible de tiempo y ejercicios."
+                                else navigate(2)
+                            }
+                            2 -> navigate(3)
                             3 -> runCatching {
                                 registration.submit(JSONObject(draftJson).put("confirmed", confirmed))
                             }.onSuccess { navigate(4) }
@@ -353,13 +374,13 @@ private fun ProfileColumns(minCell: Int = 120, cells: List<@Composable () -> Uni
 
 @Composable
 private fun ProfileCompactPicker(title: String, options: List<Pair<String, String>>, value: String,
-    icon: String, optionFamily: String? = null, select: (String) -> Unit) {
+    icon: String, optionFamily: String? = null, disabled:Set<String> = emptySet(), select: (String) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         ProfileNote(title)
         val optionIcons = optionFamily?.let { family ->
             options.map { (id,_) -> profileStepTwoIcon(family,id) }
         }.orEmpty()
-        ProfilePicker(title,options,value,icon,Modifier.fillMaxWidth(),optionIcons=optionIcons,compact=true,select=select)
+        ProfilePicker(title,options,value,icon,Modifier.fillMaxWidth(),optionIcons=optionIcons,compact=true,disabled=disabled,select=select)
     }
 }
 
@@ -408,7 +429,7 @@ private fun ProfileChoices(options: List<Pair<String, String>>, value: String, i
 private fun ProfilePicker(title: String, options: List<Pair<String, String>>, value: String, icon: String,
     modifier: Modifier = Modifier, artwork: ((String) -> String)? = null, hideNames: Boolean = false,
     optionIcons: List<String> = emptyList(), swatches: List<Color> = emptyList(), compact: Boolean = false,
-    select: (String) -> Unit) {
+    disabled:Set<String> = emptySet(), select: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val p = LocalProfilePalette.current
     val differentiated = compact && optionIcons.any { it.startsWith("step2:") }
@@ -442,7 +463,8 @@ private fun ProfilePicker(title: String, options: List<Pair<String, String>>, va
             options.forEachIndexed { index, (id, label) ->
                 DropdownMenuItem(
                     text = {
-                        if (!hideNames) Text(label, color = p.ink)
+                        if (!hideNames) Text(if(id in disabled) "$label · No disponible" else label,
+                            color = if(id in disabled) p.muted else p.ink)
                         else if (id == value) Text("✓", color = p.highlight)
                     },
                     leadingIcon = {
@@ -458,6 +480,7 @@ private fun ProfilePicker(title: String, options: List<Pair<String, String>>, va
                         differentiated -> Modifier.testTag("profile-option:$title:$id")
                         else -> Modifier
                     },
+                    enabled = id !in disabled,
                     onClick = { select(id); open = false }
                 )
             }
@@ -568,7 +591,7 @@ private fun ProfileGoalField(value: String, change: (String) -> Unit) {
 
 @Composable
 private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int>,
-    accessories: List<Pair<String, String>>, capabilityOptions: List<Pair<String, String>>,
+    accessories: List<Pair<String, String>>, capabilityOptions: List<Pair<String, String>>, unavailable:Set<TimedStrengthOption>,
     set: (String, String) -> Unit,
     equipment: (String, Boolean) -> Unit, cycleDay: (Int) -> Unit, health: () -> Unit) {
     HunterWindowSections(minimumWidth=610, spacing=8, first = {
@@ -585,15 +608,29 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
             val minutes = fields.s("minutes").toIntOrNull() ?: 30
             val savedCount = fields.s("routineExerciseCount").toIntOrNull() ?: 3
             val counts = timedStrengthCounts(minutes)
+            val request=TimedStrengthOption(minutes,savedCount)
+            fun blocked(option:TimedStrengthOption):Boolean =
+                option.count !in timedStrengthCounts(option.minutes) || option in unavailable
             ProfileColumns(cells = listOf({
-                ProfileCompactPicker("Tiempo disponible", times, fields.s("minutes"), "clock", optionFamily="minutes") {
-                    set("minutes", it)
-                    set("routineExerciseCount", timedStrengthCount(it.toInt(), savedCount).toString())
-                }
+                ProfileCompactPicker("Tiempo disponible", times, fields.s("minutes"), "clock", optionFamily="minutes",
+                    disabled=timedStrengthDurations.filter{ time ->
+                        timedStrengthCounts(time).all{blocked(TimedStrengthOption(time,it))}
+                    }.map{it.toString()}.toSet()) { set("minutes",it) }
             }, {
-                ProfileCompactPicker("Cantidad de ejercicios", routineCounts.filter { it.first.toInt() in counts },
-                    timedStrengthCount(minutes, savedCount).toString(), "flag", optionFamily="exercises") { set("routineExerciseCount", it) }
+                ProfileCompactPicker("Cantidad de ejercicios",
+                    routineCounts.filter { it.first.toInt() in counts || it.first.toInt()==savedCount },
+                    savedCount.toString(), "flag", optionFamily="exercises",
+                    disabled=routineCounts.filter{blocked(TimedStrengthOption(minutes,it.first.toInt()))}
+                        .map{it.first}.toSet()) { set("routineExerciseCount", it) }
             }))
+            if(blocked(request)){
+                ProfileNote("Esta combinación no está disponible para todos los grupos de tu semana.")
+                val alternative=nearestTimedStrengthOptions(request,::blocked).firstOrNull()
+                if(alternative!=null)ProfileChoice("Probar ${alternative.text()}") {
+                    set("minutes",alternative.minutes.toString())
+                    set("routineExerciseCount",alternative.count.toString())
+                } else ProfileNote("Revisa el nivel, el equipo o los grupos de la semana.")
+            }
             ProfileColumns(cells = listOf({
                 ProfileCompactPicker("Descanso", rests, fields.s("restSeconds"), "clock", optionFamily="rest") { set("restSeconds", it) }
             }, {

@@ -88,6 +88,8 @@ jobs:
           extra=()
           if [[ "$QA_CASE" == "selector" ]]; then
             extra+=(--tests "com.huntersystem.app.planning.MonarchPlanningRulesTest.timedFamilySearchHonorsDistinctFamiliesAndRealFinalRest")
+            extra+=(--tests "com.huntersystem.app.TimedAssignmentMatrixTest.provenUnavailableFiltersOnlyImpossibleOptions")
+            extra+=(--tests "com.huntersystem.app.planning.MonarchPlanningRulesTest.timedSetsAllowUnevenRepetitionsWithoutChangingTheLimits")
           fi
           bash gradlew --no-daemon --max-workers=2 -I "$RUNNER_TEMP/coordinator-robolectric.init.gradle" :app:testDebugUnitTest --tests "com.huntersystem.app.TimedAssignmentMatrixTest.$method" "${extra[@]}"
       - name: Registrar las combinaciones de este tiempo

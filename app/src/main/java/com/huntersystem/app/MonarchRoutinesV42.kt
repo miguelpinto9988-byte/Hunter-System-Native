@@ -276,13 +276,41 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
     var separateOptions by rememberSaveable(mode){mutableStateOf(false)}
     val strengthGroup=selected in strengthGroups
     val allowedCounts=if(strengthGroup)timedStrengthCounts(duration.toInt()) else 1..7
-    val displayedCount=exerciseCount.toInt().coerceIn(allowedCounts)
+    val displayedCount=exerciseCount.toInt()
     var noImpact by rememberSaveable(mode){mutableStateOf(false)}
     var noGear by rememberSaveable(mode){mutableStateOf(false)}
     var cardioFormat by rememberSaveable(mode){mutableStateOf("")}
     var extras by rememberSaveable(mode){mutableStateOf(false)}
     var busy by busyState
     var info by infoState
+    val revision=s.revision.intValue
+    var confirmedBlocked by remember(revision,mode,selected,level,noImpact,noGear) {
+        mutableStateOf(setOf<TimedStrengthOption>())
+    }
+    val provenUnavailable by produceState<Set<TimedStrengthOption>>(emptySet(),revision,mode,selected,level,noImpact,noGear) {
+        value=emptySet()
+        if(strengthGroup) {
+            val profile=s.adjusted().copyJson()
+            val logs=s.logs.copyJson()
+            val date=java.time.LocalDate.now()
+            val pace=s.coordinatorLearning().paceFactors(date)
+            val progress=MonarchProgressRepository(s)
+            val history=TrainingHistory(efforts=progress.efforts(),interruptions=progress.interruptions())
+            value=withContext(Dispatchers.Default) {
+                s.planner.generatorProvenUnavailable(mode,selected,level.toInt(),profile,logs,noImpact,noGear,history,date,pace)
+            }
+        }
+    }
+    fun blocked(request:TimedStrengthOption):Boolean = request.count !in timedStrengthCounts(request.minutes) ||
+        request in provenUnavailable || request in confirmedBlocked
+    val request=TimedStrengthOption(duration.toInt(),displayedCount)
+    val unavailable=strengthGroup&&blocked(request)
+    val nearby=if(unavailable)nearestTimedStrengthOptions(request,::blocked).firstOrNull() else null
+    fun applyAlternative(option:TimedStrengthOption) {
+        duration=option.minutes.toString()
+        exerciseCount=option.count.toString()
+        info=""
+    }
     HPanel(padding=17){
         Eyebrow("GENERADOR MONARCA  /  100 % LOCAL")
         Heading("Genera una rutina",size=29)
@@ -293,8 +321,6 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
         val options=groupLabels.toList().filter { (it.first in strengthGroups)!=separateOptions }
         HSelect(label,selected,listOf("" to if(separateOptions)"Elige una actividad" else "Elige un grupo")+options){
             selected=it
-            if(it in strengthGroups)
-                exerciseCount=timedStrengthCount(duration.toInt(),exerciseCount.toInt()).toString()
         }
         HButton(if(separateOptions) "VOLVER A LOS TRES GRUPOS" else "CARDIO O MOVILIDAD POR SEPARADO",
             Modifier.fillMaxWidth(),enabled=!busy) {
@@ -302,9 +328,12 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
             selected=""
             info=""
         }
-        HSelect("Tiempo disponible",duration,listOf(10,15,20,30,45,60).map{it.toString() to "$it min"}){
+        HSelect("Tiempo disponible",duration,timedStrengthDurations.map{it.toString() to "$it min"},
+            disabled=if(strengthGroup)timedStrengthDurations.filter{ minutes ->
+                timedStrengthCounts(minutes).all{ blocked(TimedStrengthOption(minutes,it)) }
+            }.map{it.toString()}.toSet() else emptySet()){
             duration=it
-            if(strengthGroup)exerciseCount=timedStrengthCount(it.toInt(),exerciseCount.toInt()).toString()
+            info=""
         }
 
  }, second = {
@@ -312,14 +341,21 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
         HButton(if(extras)"Ocultar ajustes extra" else "Ajustes extra",Modifier.fillMaxWidth()){
             extras=!extras
         }
-        if(extras){
+        if(extras||strengthGroup){
             if(selected!="cardio" || cardioFormat.isBlank()){
                 HSelect("Cantidad de ejercicios",displayedCount.toString(),
-                    allowedCounts.map{it.toString() to if(it==1)"1 ejercicio" else "$it ejercicios"}){
+                    (allowedCounts.toList()+displayedCount).distinct().sorted()
+                        .map{it.toString() to if(it==1)"1 ejercicio" else "$it ejercicios"},
+                    disabled=if(strengthGroup)(allowedCounts.toList()+displayedCount)
+                        .filter{blocked(TimedStrengthOption(request.minutes,it))}.map{it.toString()}.toSet()
+                    else emptySet()){
                     exerciseCount=it
+                    info=""
                 }
-                HText("Solo ejercicios principales; no incluye los complementos.",size=14,color=c.muted)
+                HText("Solo ejercicios principales; los complementos cuentan para el tiempo.",size=14,color=c.muted)
             }
+        }
+        if(extras){
             if(selected=="cardio"){
                 val formats=listOf("" to "General","intervals" to "Por intervalos")
                 HSelect("Formato de cardio",cardioFormat,
@@ -340,8 +376,14 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
         }
 
  })
+        if(unavailable){
+            HNotice("La combinación de ${request.text()} no está disponible con estos ajustes.")
+            if(nearby!=null)HButton("PROBAR ${nearby.text()}",
+                Modifier.fillMaxWidth(),enabled=!busy){applyAlternative(nearby)}
+            else HText("Prueba otro grupo, nivel o equipamiento.",size=14,color=c.muted)
+        }
  HButton(if(busy)"GENERANDO…" else "✦  GENERAR RUTINAS COMPATIBLES",
-            Modifier.fillMaxWidth(),primary=true,enabled=!busy) {
+            Modifier.fillMaxWidth(),primary=true,enabled=!busy&&!unavailable) {
             val gate=s.rules.gate(s.adjusted())
             when {
                 selected.isEmpty()->info="Selecciona una categoría."
@@ -375,15 +417,23 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                     info="Construyendo sesiones compatibles con tu perfil…"
                     scope.launch {
                         try {
+                            var timingProved=false
                             val result=withContext(Dispatchers.Default){
                                 s.planner.generateRoutineOptions(mode,category,requestedLevel,
                                     requestedMinutes,variation,p,logs,avoidImpact=avoidImpact,onlyBody=onlyBody,
                                     cardioIntervals=intervals,cardioContinuous=continuous,history=history,
-                                    requestedCount=requestedCount,learnedPace=learnedPace,learnedPriorities=learnedPriorities)
+                                    requestedCount=requestedCount,learnedPace=learnedPace,learnedPriorities=learnedPriorities,
+                                    timedSearchTrace={ reason ->
+                                        timingProved=reason.startsWith("MINIMO_")||reason.startsWith("MAXIMO_")||
+                                            reason.startsWith("FAMILIAS=")
+                                    })
                             }
                             if(s.revision.intValue!=requestedRevision){
                                 info="El perfil cambió mientras se generaban las rutinas. Vuelve a generar para usar la configuración actual."
                             }else if(result.isEmpty()){
+                                if(timingProved&&category==selected&&strengthGroup&&requestedLevel==level.toInt()&&
+                                    avoidImpact==noImpact&&onlyBody==noGear)
+                                    confirmedBlocked=confirmedBlocked+TimedStrengthOption(requestedMinutes,requestedCount)
                                 ui.generated[mode]=emptyList()
                                 info=if(intervals||continuous)
                                     "No hay combinaciones compatibles para este formato, material y duración."

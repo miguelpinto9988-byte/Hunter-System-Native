@@ -174,6 +174,27 @@ class TimedAssignmentMatrixTest {
         assertNotEquals(generatedFamilySignature(first, planner.catalog), generatedFamilySignature(next, planner.catalog))
     }
 
+    @Test fun provenUnavailableFiltersOnlyImpossibleOptions() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val planner = NativeStore(context).planner
+        val p = settings(fixtures[0], false, emptyList(), 45, 5, Category.CENTRAL)
+        val unavailable = planner.generatorProvenUnavailable("offline", "core", 0,
+            p, JSONObject(), false, false, TrainingHistory(), day)
+        val request = TimedStrengthOption(45,5)
+        assertTrue(request in unavailable)
+        assertTrue((planner.profileTimedFamilyLimit(p,day) ?: 7) < request.count)
+        assertTrue(nearestTimedStrengthOptions(request) { it in unavailable }
+            .none { it in unavailable })
+        assertEquals(45,p.i("minutes"))
+        assertEquals(5,p.i("routineExerciseCount"))
+        val usable = settings(fixtures[2], false, emptyList(), 20, 5, Category.UPPER)
+        val good = TimedStrengthOption(20,5)
+        assertFalse(good in planner.generatorProvenUnavailable("offline", "upper", 2,
+            usable, JSONObject(), false, false, TrainingHistory(), day))
+        assertTrue(planner.generateRoutineOptions("offline","upper",2,20,"default",
+            usable,JSONObject(),day,requestedCount=5).isNotEmpty())
+    }
+
     @Test fun variants10Minutes() = matrix(10)
     @Test fun variants15Minutes() = matrix(15)
     @Test fun variants20Minutes() = matrix(20)

@@ -227,7 +227,11 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
                 HText("No se usa todo el tiempo disponible con la dosis compatible y los ejercicios de hoy.",
                     size=13,color=c.muted)
             day.s("mainCountNote").takeIf{it.isNotBlank()}?.let{HNotice(it)}
-            day.s("blocked381").takeIf{it.isNotBlank()}?.let{HNotice(it)}
+            day.s("blocked381").takeIf{it.isNotBlank()}?.let{
+                HNotice(it)
+                if(s.profile?.s("trainingMode")=="routines"&&day.i("coordinatedAvailableMinutes")>0&&items.isEmpty())
+                    HButton("REVISAR TIEMPO Y EJERCICIOS EN PERFIL",Modifier.fillMaxWidth()){ui.openProfile()}
+            }
             val tests=items.mapNotNull{item->item.optJSONObject("coordinatedTrial")?.let{ trial ->
                 (s.catalog.byId[item.s("id")]?.name?:item.s("id")) to trial.i("milestone")
             }}

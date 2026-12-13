@@ -92,6 +92,21 @@ class MonarchActivitySource(
     override fun signature(): String = cachedHash
 }
 
+internal val timedStrengthDurations = listOf(10,15,20,30,45,60)
+internal data class TimedStrengthOption(val minutes:Int,val count:Int) {
+    fun text() = "$minutes min · $count " + if(count==1)"ejercicio" else "ejercicios"
+}
+internal fun nearestTimedStrengthOptions(
+    request:TimedStrengthOption, blocked:(TimedStrengthOption)->Boolean
+):List<TimedStrengthOption> =
+    timedStrengthDurations.flatMap { minutes ->
+        timedStrengthCounts(minutes).map { TimedStrengthOption(minutes,it) }
+    }.filter { it!=request && !blocked(it) }.sortedWith(
+        compareBy<TimedStrengthOption> { kotlin.math.abs(it.minutes-request.minutes) }
+            .thenBy { kotlin.math.abs(it.count-request.count) }
+            .thenBy { it.minutes }.thenByDescending { it.count }
+    )
+
 internal fun timedStrengthCounts(minutes: Int): IntRange =
     when (minutes) { 45 -> 5..7; 60 -> 6..7; else -> 1..7 }
 

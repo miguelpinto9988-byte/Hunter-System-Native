@@ -151,6 +151,15 @@ object TrainingSessionCoordinator {
         return null
     }
 
+    /** All totals between the already approved per-set limits. The split
+     * never adds a set or exceeds the upper repetition limit for that set. */
+    internal fun timedSetTargets(sets:Int,minimum:Int,maximum:Int):Sequence<List<Int>> {
+        require(sets in 1..30 && minimum in 1..maximum)
+        return (sets*minimum..sets*maximum).asSequence().map { total ->
+            List(sets) { i -> total/sets + if(i<total%sets)1 else 0 }
+        }
+    }
+
     /** Keep the time estimate typed. It describes the plan, never a measured elapsed time. */
     internal data class SessionClock(val work:Long,val rest:Long,val preparation:Long,val transition:Long) {
         val total get()=work+rest+preparation+transition

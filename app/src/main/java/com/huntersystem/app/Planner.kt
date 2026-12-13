@@ -53,7 +53,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
             participation:List<Participation> = emptyList(),
             interruptions:List<SessionInterruption> = MonarchLegacyHistory.interruptions(logs,catalog),
             learnedPace:Map<String,Double> = emptyMap(), learnedPriorities:Map<String,Int> = emptyMap(),
-            timedSearchTrace:((String)->Unit)?=null):JSONObject{
+            timedSearchTrace:((String)->Unit)?=null,
+            timingAvailability:((Set<Pair<Int,Int>>)->Unit)?=null):JSONObject{
   val gate=rules.gate(p)
   if(!gate.ok)return obj("items" to JSONArray(),"blocked" to gate.reason,"requested" to kind)
   if(kind=="rest")return obj("items" to JSONArray(),"effective" to "rest","requested" to "rest",
@@ -263,6 +264,22 @@ class Planner(val catalog:Catalog,val rules:Rules){
    }
    return item
   }
+  if(timingAvailability!=null){
+   if(!challenges&&kind=="strength"&&!stop&&!limited&&!groupFeedback.strain&&logs.length()==0&&
+    eligibleTrials.isEmpty()&&mission.equivalentFrom.isEmpty()){
+    val eligible=safeSource.compatible(profile,requested,if(profile.experience==Experience.BEGINNER)2 else 3)
+    val families=timedFamilyDoses(eligible,p,learnedPace,"profile-preview") { e ->
+     val row=dose(e.id,allowGrowth=false)
+     if(row==null)emptyList() else {
+      val adjustable=row.s("unit",e.unit)=="reps"&&!e.power&&!e.impact&&!e.raw.b("highSkill46")&&
+       !row.has("progressionFromLevel")&&!row.has("coordinatedTrial")
+      adjustableDoses(e,row,doseProfile,adjustable,raiseWithinCatalog=adjustable)
+     }
+    }
+    timingAvailability(provenTimedOptions(families,p).map{it.minutes to it.count}.toSet())
+   }
+   return JSONObject()
+  }
   val baselineOptions=mission.ids.mapNotNull{dose(it)}
   val doseOptions=mission.ids.mapNotNull{ original ->
    bySlot[original]?.let{dose(it.id,it)} ?: dose(original)
@@ -397,9 +414,12 @@ class Planner(val catalog:Catalog,val rules:Rules){
      if(row==null||row.has("progressionFromLevel")||row.has("coordinatedTrial")||
       row.has("coordinatedSetTargets"))emptyList() else {
       val adjustable=row.s("unit",e.unit)=="reps"&&!e.power&&!e.impact&&!e.raw.b("highSkill46")
-      adjustableDoses(e,row,doseProfile,adjustable,adjustable&&priorConfirmedRepetitions(logs,date,e).isEmpty())
+      val fresh=adjustable&&priorConfirmedRepetitions(logs,date,e).isEmpty()
+      adjustableDoses(e,row,doseProfile,adjustable,raiseWithinCatalog=fresh,expanded=fresh)
      }
-    },::elapsed,::optionalOpening,timedSearchTrace)
+    },::elapsed,::optionalOpening,timedSearchTrace) { meta,row ->
+     (goalWork(row,catalog.byId.getValue(meta.id),meta,profile.primaryGoal,tags)/100L+100L).toInt()
+    }
    }
   }else null
   items.addAll(alternative?:firstFit)
@@ -425,7 +445,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    return obj("items" to JSONArray(),"effective" to kind,"requested" to kind,
     "progressCategory" to requested.code,"coordinatedAvailableMinutes" to profile.minutes,
     "progressSettingsHash" to mission.profileHash,"progressCatalogHash" to mission.catalogHash,
-    "blocked" to "No hay una rutina compatible que cumpla el tiempo elegido. Ajusta la duración o la cantidad de ejercicios.")
+    "blocked" to "No hay una rutina compatible con ${profile.dailyLimit} ejercicios principales en ${profile.minutes} min. Ajusta la duración o la cantidad en Perfil.")
   }
   for(item in items){val e=catalog.byId[item.s("id")]?:continue
    planned+=PlanRow(date,e.oldFamily,e.group,e.pattern,item.i("sets").coerceAtMost(6))}
@@ -629,7 +649,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
 
  // A change in dosage never carries forward an automatic increase in weight.
  private fun adjustableDoses(e:Exercise, top:JSONObject, p:JSONObject, adjustable:Boolean,
-  raiseWithinCatalog:Boolean=false):List<JSONObject> {
+  raiseWithinCatalog:Boolean=false,expanded:Boolean=false):List<JSONObject> {
   val sets=top.i("sets",1).coerceAtLeast(1)
   val target=top.i("target",1).coerceAtLeast(1)
   val recorded=top.has("coordinatedSetTargets")
@@ -639,7 +659,15 @@ class Planner(val catalog:Catalog,val rules:Rules){
    maxOf(target,minOf(catalogRange.last(), target+2)) else target
   val minimum=if(adjustable)maxOf(1,(target+1)/2) else target
   return (1..sets).flatMap { count ->
-   listOf(minimum,(minimum+ceiling)/2,target,ceiling).distinct().sorted().map { reps ->
+   if(expanded&&adjustable&&!recorded&&!top.b("coordinatedLoadIncrease")) {
+    TrainingSessionCoordinator.timedSetTargets(count,minimum,ceiling).map { targets ->
+     if(count==sets&&targets.all{it==target})top else top.copyJson()
+      .put("sets",count).put("target",targets.first()).apply{
+       remove("coordinatedDoseReason")
+       if(targets.distinct().size>1)put("coordinatedSetTargets",arr(targets))
+      }
+    }.toList()
+   } else listOf(minimum,(minimum+ceiling)/2,target,ceiling).distinct().sorted().map { reps ->
     if(count==sets&&reps==target)top else top.copyJson().put("sets",count).put("target",reps).also { row ->
      row.remove("coordinatedDoseReason")
      if(recorded)row.put("coordinatedSetTargets",arr((0 until count).map { seriesTarget(top,it).coerceAtMost(reps) }))
@@ -669,16 +697,14 @@ class Planner(val catalog:Catalog,val rules:Rules){
  }
  // Joint search across families and allowed doses, last resort after the normal
  // objective-first generator. Only the rendered guide can accept a candidate.
- private fun timedFamilyFit(
-  pool:List<ActivityMetadata>, count:Int, band:LongRange, p:JSONObject,
-  pace:Map<String,Double>, seed:String, maxTechnicalThree:Int,
-  choices:(Exercise)->List<JSONObject>, elapsed:(List<JSONObject>)->Long,
-  opening:(List<JSONObject>)->Int, trace:((String)->Unit)?
- ):List<JSONObject>? {
-  if(p.s("blockMode22")=="rounds")return null
-  val families=pool.groupBy{it.familyId}.values.map { family ->
+ private fun timedFamilyDoses(pool:List<ActivityMetadata>,p:JSONObject,
+  pace:Map<String,Double>,seed:String,
+  affinity:(ActivityMetadata,JSONObject)->Int={_,_->0},choices:(Exercise)->List<JSONObject>
+ ):List<List<TimedFamilyChoice<JSONObject>>> {
+  return pool.groupBy{it.familyId}.values.map { family ->
    family.flatMap { meta ->
     val e=catalog.byId.getValue(meta.id)
+    val variety=(ProfileSignature.stable(seed,e.id).hashCode() and 31)
     choices(e).map { row ->
      val r=if(row.b("coordinatedPlan"))maxOf(rest(p),row.i("rest",rest(p)).coerceIn(30,90)) else rest(p)
      val work=(0 until row.i("sets",1)).sumOf { set ->
@@ -686,28 +712,48 @@ class Planner(val catalog:Catalog,val rules:Rules){
       val factor=if(row.s("unit",e.unit)=="reps")pace[e.id] else null
       CoordinatorLocalLearning.predictedStep(seconds,factor?:1.0).toInt()
      }
-     val preference=(ProfileSignature.stable(seed,e.id).hashCode() and 1023)
+     val preference=affinity(meta,row).coerceIn(0,10000)*32+variety
      TimedFamilyChoice(row,work+row.i("sets",1)*r,r,
       if(meta.technicalLevel==3)1 else 0, preference)
     }
-   }.distinctBy{Triple(it.total,it.rest,it.technical)}
+   }.sortedByDescending{it.preference}.distinctBy{Triple(it.total,it.rest,it.technical)}
   }.filter{it.isNotEmpty()}
-  if(families.size<count){
-   trace?.invoke("FAMILIAS=${families.size}/$count")
-   return null
-  }
+ }
+ private fun timedBlockProof(families:List<List<TimedFamilyChoice<JSONObject>>>,
+  count:Int,band:LongRange,rounds:Boolean):String? {
+  if(families.size<count)return "FAMILIAS=${families.size}/$count"
+  if(rounds)return null
   val low=families.map{family->family.minOf{it.total}}.sorted().take(count).sum()-90
   val high=families.map{family->family.maxOf{it.total}}.sortedDescending().take(count).sum()+
    210+30+15*((count-1)/2)
-  // Optimistic bounds: ignore required extras below and allow all extras above.
-  if(low>band.last||high<band.first){
-   trace?.invoke(if(low>band.last)"MINIMO_AL_MENOS:$low" else "MAXIMO_A_LO_SUMO:$high")
-   return null
+  // Lower bound ignores setup and mobility; upper bound permits every extra.
+  return when {
+   low>band.last -> "MINIMO_AL_MENOS:$low"
+   high<band.first -> "MAXIMO_A_LO_SUMO:$high"
+   else -> null
   }
+ }
+ private fun provenTimedOptions(families:List<List<TimedFamilyChoice<JSONObject>>>,p:JSONObject) =
+  timedStrengthDurations.flatMap { minutes ->
+   val window=TrainingSessionCoordinator.durationBand(minutes)
+   timedStrengthCounts(minutes).filter{timedBlockProof(families,it,window,
+    p.s("blockMode22")=="rounds")!=null}.map { TimedStrengthOption(minutes,it) }
+  }.toSet()
+
+ private fun timedFamilyFit(
+  pool:List<ActivityMetadata>, count:Int, band:LongRange, p:JSONObject,
+  pace:Map<String,Double>, seed:String, maxTechnicalThree:Int,
+  choices:(Exercise)->List<JSONObject>, elapsed:(List<JSONObject>)->Long,
+  opening:(List<JSONObject>)->Int, trace:((String)->Unit)?,
+  affinity:(ActivityMetadata,JSONObject)->Int
+ ):List<JSONObject>? {
+  if(p.s("blockMode22")=="rounds")return null
+  val families=timedFamilyDoses(pool,p,pace,seed,affinity,choices)
+  timedBlockProof(families,count,band,false)?.let{trace?.invoke(it);return null}
   return TrainingSessionCoordinator.fitFamilies(families,count,band,maxTechnicalThree) { rows ->
    val time=elapsed(rows)
    time in band || time<band.first&&opening(rows)>0
-  }.also { if(it==null)trace?.invoke("BUSQUEDA_SIN_AJUSTE:$low..$high") }
+  }.also { if(it==null)trace?.invoke("BUSQUEDA_SIN_AJUSTE") }
  }
  private fun goalWork(row:JSONObject,e:Exercise,meta:ActivityMetadata,goal:String,tags:Set<String>):Long {
   val weight=DeterministicSelection.goalScore(meta,goal,tags)
@@ -716,13 +762,59 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
  }
 
- fun generateRoutineOptions(mode: String, type: String, requestedLevel: Int,
+ // Conservative previews only remove combinations when too few distinct
+ // compatible families exist. No claim is made that selectable counts fit time.
+ internal fun profileTimedFamilyLimit(p:JSONObject,date:LocalDate=LocalDate.now()):Int? {
+  val selected=MonarchProfileAdapter.from(p,date)?:return null
+  if(selected.mode!="rutinas"||!rules.gate(p).ok)return null
+  val level=if(rules.gate(p).reduced||rules.active(p)) selected.experience.ordinal
+   else RankXp.trainingLevel(selected.experience.ordinal,p.i("hunterXpRankIndex"))
+  val profile=selected.copy(experience=Experience.values()[level])
+  val source=planningSource(p)
+  return profile.weekly.distinct().filter{it in 0..2}.map { group ->
+   source.compatible(profile,Category.values()[group],if(profile.experience==Experience.BEGINNER)2 else 3)
+    .map{it.familyId}.distinct().size
+  }.minOrNull()
+ }
+ internal fun profileProvenUnavailable(p:JSONObject,logs:JSONObject,date:LocalDate=LocalDate.now()):Set<TimedStrengthOption> {
+  val cap=profileTimedFamilyLimit(p,date)?:return emptySet()
+  val blocked=timedStrengthDurations.flatMap { minutes ->
+   timedStrengthCounts(minutes).filter{it>cap}.map{TimedStrengthOption(minutes,it)}
+  }.toMutableSet()
+  // Once sessions exist, keep the conservative family proof only. A saved
+  // profile's dated plan uses its own live pace/history, progression and pin.
+  if(logs.length()!=0)return blocked
+  val profile=MonarchProfileAdapter.from(p,date)?:return blocked
+  for(group in profile.weekly.distinct().filter{it in 0..2}){
+   choose(p,"strength","profile-preview",logs=logs,date=date.toString(),
+    trainingProfile=profile.copy(weekly=List(7){group}),timingAvailability={ pairs ->
+     blocked.addAll(pairs.map{TimedStrengthOption(it.first,it.second)})
+    })
+  }
+  return blocked
+ }
+ private fun routineEligibleMetadata(mode:String,effective:JSONObject,avoidImpact:Boolean,onlyBody:Boolean) =
+  planningSource(effective).verified().filter { row ->
+   val exercise=catalog.byId[row.id]?:return@filter false
+   (if(mode=="gym")exercise.gym else !exercise.gym) &&
+    (!avoidImpact||!exercise.impact&&!exercise.power) &&
+    (!onlyBody||row.equipment.isEmpty())&&rules.compatible(exercise,effective)
+  }
+ internal fun generatorProvenUnavailable(mode:String,type:String,requestedLevel:Int,p:JSONObject,
+   logs:JSONObject,avoidImpact:Boolean,onlyBody:Boolean,history:TrainingHistory,
+   date:LocalDate=LocalDate.now(),learnedPace:Map<String,Double> = emptyMap()):Set<TimedStrengthOption> {
+  var unavailable=emptySet<TimedStrengthOption>()
+  generateRoutineOptions(mode,type,requestedLevel,10,"availability",p,logs,date,avoidImpact,onlyBody,
+   history=history,learnedPace=learnedPace,availability={unavailable=it})
+  return unavailable
+ }
+ internal fun generateRoutineOptions(mode: String, type: String, requestedLevel: Int,
   duration: Int, variation: String, p: JSONObject, logs: JSONObject,
   date: LocalDate = LocalDate.now(), avoidImpact: Boolean = false,
   onlyBody: Boolean = false, cardioIntervals: Boolean = false, cardioContinuous: Boolean = false,
   history: TrainingHistory? = null, requestedCount: Int? = null,
   learnedPace:Map<String,Double> = emptyMap(),learnedPriorities:Map<String,Int> = emptyMap(),
-  timedSearchTrace:((String)->Unit)?=null): List<JSONObject> {
+  timedSearchTrace:((String)->Unit)?=null,availability:((Set<TimedStrengthOption>)->Unit)?=null): List<JSONObject> {
   if (duration !in setOf(10,15,20,30,45,60) || (mode == "gym" && onlyBody)) return emptyList()
   val category = CategoryMapper.normalize(type) ?: return emptyList()
   val specializedCardio = (cardioIntervals || cardioContinuous) && category == Category.CARDIO
@@ -741,12 +833,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   if (specializedCardio)
    return guidedCardioRoutines(this, mode, effectiveLevel, duration, doseProfile, date,
     avoidImpact, onlyBody, cardioContinuous, adaptation)
-  val metadata = planningSource(effective).verified().filter { row ->
-   val exercise = catalog.byId[row.id] ?: return@filter false
-   (if (mode == "gym") exercise.gym else !exercise.gym) &&
-    (!avoidImpact || !exercise.impact && !exercise.power) &&
-    (!onlyBody || row.equipment.isEmpty()) && rules.compatible(exercise, effective)
-  }
+  val metadata=routineEligibleMetadata(mode,effective,avoidImpact,onlyBody)
   val source = object : ActivityRepositoryInterface {
    override val revision = "routine"
    override fun all() = metadata
@@ -767,8 +854,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val tags=PersonalGoalInterpreter.forAssignment(profile.customGoal).tags
   val conservative=adaptation==Adaptation.RECOVER_ONE||adaptation==Adaptation.REDUCE_TWO||
     rules.active(effective)||rules.gate(effective).reduced||feedback(logs,date.toString()).strain
-  val dosesById=mutableMapOf<String,List<JSONObject>>()
-  fun choicesFor(exercise:Exercise):List<JSONObject> = dosesById.getOrPut(exercise.id) {
+  val dosesById=mutableMapOf<Pair<String,Boolean>,List<JSONObject>>()
+  fun choicesFor(exercise:Exercise,expanded:Boolean=false):List<JSONObject> = dosesById.getOrPut(exercise.id to expanded) {
     val base=libraryDose(exercise,doseProfile,kind)
     val dose=cap(exercise,doseProfile,rules.groupDose(exercise,doseProfile,kind,base,
       logs,date.toString(),rules.gate(effective),conservative),logs,date.toString(),rules.gate(effective))
@@ -783,8 +870,17 @@ class Planner(val catalog:Catalog,val rules:Rules){
     dose.put("sets",minOf(dose.i("sets",1).coerceAtLeast(1),evidenceCeiling))
      .put("unifiedPlanning",true).put("noAutoLoad",true).put("coordinatedPlan",true)
      .put("hunterRankPlanningLevel",effectiveLevel)
-    adjustableDoses(exercise,dose,doseProfile,simple,raiseWithinCatalog=simple&&last.isEmpty())
+    adjustableDoses(exercise,dose,doseProfile,simple,raiseWithinCatalog=simple&&last.isEmpty(),
+     expanded=expanded&&last.isEmpty())
      .filter{last.isEmpty()||it.i("sets",1)*it.i("target",1)<=last.sum()}
+  }
+  if(availability!=null) {
+   if(kind=="strength"&&!conservative){
+    val pool=source.compatible(profile,category,routineLevel.maxTechnical)
+    val families=timedFamilyDoses(pool,effective,learnedPace,"availability"){choicesFor(it)}
+    availability(provenTimedOptions(families,effective))
+   } else availability(emptySet())
+   return emptyList()
   }
   fun accept(proposal:RoutineProposal, prepared:List<JSONObject>?=null):Boolean {
    val exercises=proposal.ids.map{catalog.byId.getValue(it)}
@@ -792,7 +888,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    val result=obj("id" to "monarca-routine-$key", "unifiedPlanning" to true,
     "autoRoutineExtras" to (kind=="strength"),"optionalBodyOnly" to onlyBody,
     "optionalImpactLimited" to avoidImpact,"progressCategory" to category.code)
-   val choices=exercises.map(::choicesFor)
+   val choices=exercises.map{choicesFor(it)}
    fun elapsed(rows:List<JSONObject>):Long {
     result.put("items",arr(rows))
     return predictedSeconds(steps(result,p),learnedPace)
@@ -865,11 +961,13 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val shape=obj("id" to "monarca-routine-fit", "unifiedPlanning" to true,"autoRoutineExtras" to true,
    "optionalBodyOnly" to onlyBody,"optionalImpactLimited" to avoidImpact,"progressCategory" to category.code)
   fun guide(rows:List<JSONObject>):List<JSONObject> = steps(shape.put("items",arr(rows)),p)
-  val extra=timedFamilyFit(pool,count,band,effective,learnedPace,"$date|$variation",count,::choicesFor,
+  val extra=timedFamilyFit(pool,count,band,effective,learnedPace,"$date|$variation",count,{choicesFor(it,expanded=true)},
    { predictedSeconds(guide(it),learnedPace) },{ rows ->
     val steps=guide(rows)
     timedWarmupSeconds(steps,effective,duration,rows.size,band.first-predictedSeconds(steps,learnedPace))
-   },timedSearchTrace) ?: return emptyList()
+   },timedSearchTrace) { meta,row ->
+    (goalWork(row,catalog.byId.getValue(meta.id),meta,profile.primaryGoal,tags)/100L+100L).toInt()
+   } ?: return emptyList()
   val ids=extra.map{it.s("id")}
   val proposal=RoutineProposal(ids,duration,"Propuesta compatible con el tiempo, nivel y materiales elegidos.")
   return if(accept(proposal,extra)) listOf(offers.getValue(ids)) else emptyList()
