@@ -358,7 +358,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
     }
    }
    (1..8).asSequence().mapNotNull { attempt ->
-    val ranking=if(profile.minutes>=45&&attempt>4)durationPriority else priority
+    val needsDurationSearch=profile.minutes>=45 || requested==Category.CENTRAL&&profile.minutes>=20
+    val ranking=if(needsDurationSearch&&attempt>4)durationPriority else priority
     val other=TrainingSessionCoordinator.plan(localDate,profile,safeSource,trainingHistory,
      null,ranking,excluded,"$seed|timed|$attempt").mission
     if(other.ids.size!=profile.dailyLimit || other.equivalentFrom.isNotEmpty() ||
@@ -746,7 +747,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
    true
   }
   val ordinary=search(learnedPriorities)
-  val ranked=if(ordinary.isEmpty()&&kind=="strength"&&duration>=45&&!conservative){
+  val needsDurationSearch=duration>=45 || category==Category.CENTRAL&&duration>=20
+  val ranked=if(ordinary.isEmpty()&&kind=="strength"&&needsDurationSearch&&!conservative){
    val durationPriority=learnedPriorities + source.compatible(profile,category,routineLevel.maxTechnical)
     .associate { candidate ->
      val exercise=catalog.byId.getValue(candidate.id)
