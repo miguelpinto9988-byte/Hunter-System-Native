@@ -1,0 +1,66 @@
+name: Android - cometas sobre el marco
+on:
+  push:
+    branches: [fix/destello-centrado-marco]
+permissions:
+  contents: read
+jobs:
+  record:
+    timeout-minutes: 35
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        theme: [light, dark]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar Android y compilar
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          sudo chmod a+rw /dev/kvm
+          mkdir -p "$RUNNER_TEMP/hunter-comets"
+          bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --tests '*HunterSystemWindowCometsTest'
+      - name: Grabar Misión del día en Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -eu
+            out="$RUNNER_TEMP/hunter-comets"
+            adb shell wm size 720x1600
+            adb shell wm density 280
+            adb shell settings put global animator_duration_scale 1
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w -e class com.huntersystem.app.MissionWindowPreviewOnDeviceTest -e captureTheme ${{ matrix.theme }} -e captureComets true com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner > "$out/result.txt" 2>&1 &
+            test_pid=$!
+            for i in $(seq 1 75); do
+              if adb shell run-as com.huntersystem.app test -s files/hunter-mission-record-ready; then break; fi
+              kill -0 "$test_pid" || { cat "$out/result.txt"; exit 1; }
+              sleep 1
+            done
+            adb shell run-as com.huntersystem.app test -s files/hunter-mission-record-ready
+            adb exec-out run-as com.huntersystem.app cat files/hunter-mission-preview.png > "$out/Mision_del_dia.png"
+            adb shell screenrecord --size 720x1600 --bit-rate 5000000 --time-limit 11 /sdcard/hunter-comets.mp4
+            adb pull /sdcard/hunter-comets.mp4 "$out/Mision_del_dia.mp4"
+            wait "$test_pid"
+            cat "$out/result.txt"
+            grep -F 'OK (1 test)' "$out/result.txt"
+            test -s "$out/Mision_del_dia.mp4"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hunter-cometas-${{ matrix.theme }}
+          path: ${{ runner.temp }}/hunter-comets/
+          if-no-files-found: ignore

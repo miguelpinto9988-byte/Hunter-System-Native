@@ -36,6 +36,42 @@ import androidx.compose.ui.unit.dp
 internal val hunterMissionWindowCut = 12.dp
 internal val HunterMissionWindowShape = CutCornerShape(hunterMissionWindowCut)
 
+/** Single centerline for the stationary rim and the moving comets. */
+internal data class HunterWindowRimGeometry(
+    val width: Float, val height: Float, val inset: Float, val cut: Float,
+) {
+    val horizontalSpan = width - 2f * (cut + inset)
+    val verticalSpan = height - 2f * (cut + inset)
+    val vertices: List<Offset> get() = listOf(
+        Offset(cut + inset, inset), Offset(width - cut - inset, inset),
+        Offset(width - inset, cut + inset), Offset(width - inset, height - cut - inset),
+        Offset(width - cut - inset, height - inset), Offset(cut + inset, height - inset),
+        Offset(inset, height - cut - inset), Offset(inset, cut + inset),
+    )
+
+    fun path(): Path = Path().apply {
+        val points = vertices
+        moveTo(points.first().x, points.first().y)
+        for (p in points.drop(1)) lineTo(p.x, p.y)
+        close()
+    }
+
+    fun cornerMidpointDistances(): FloatArray {
+        val x = horizontalSpan
+        val y = verticalSpan
+        val bevel = kotlin.math.sqrt(2f) * cut
+        return floatArrayOf(x + .5f * bevel, x + y + 1.5f * bevel,
+            2f * x + y + 2.5f * bevel, 2f * (x + y) + 3.5f * bevel)
+    }
+}
+
+internal fun hunterWindowRimGeometry(
+    width: Float, height: Float, inset: Float, preferredCut: Float,
+): HunterWindowRimGeometry? {
+    if (width < 8f * inset || height < 8f * inset) return null
+    return HunterWindowRimGeometry(width, height, inset, minOf(preferredCut, width / 5f, height / 5f))
+}
+
 /** App-owned window decoration, shared by overlays, setup, notifications and Material dialogs. */
 @Composable
 internal fun Modifier.hunterSystemWindowDecoration(
@@ -46,7 +82,8 @@ internal fun Modifier.hunterSystemWindowDecoration(
 
 @Composable
 internal fun Modifier.hunterSystemWindowFrame(fill: Color = LocalHunter.current.bg): Modifier =
-    clip(HunterMissionWindowShape).background(fill).hunterSystemWindowDecoration()
+    // Clip the window content, not the half of the glow that extends outside the rim.
+    hunterSystemWindowDecoration().clip(HunterMissionWindowShape).background(fill)
 
 internal fun Modifier.hunterMissionNotificationRim(accent: Color, light: Boolean): Modifier =
     drawWithContent {
@@ -54,20 +91,10 @@ internal fun Modifier.hunterMissionNotificationRim(accent: Color, light: Boolean
         val inset=1.dp.toPx()
         val w=size.width
         val h=size.height
-        if(w<8*inset||h<8*inset)return@drawWithContent
-        val cut=minOf(hunterMissionWindowCut.toPx(),w/5f,h/5f)
-        val base=Path().apply {
-            moveTo(cut+inset,inset)
-            lineTo(w-cut-inset,inset)
-            lineTo(w-inset,cut+inset)
-            lineTo(w-inset,h-cut-inset)
-            lineTo(w-cut-inset,h-inset)
-            lineTo(cut+inset,h-inset)
-            lineTo(inset,h-cut-inset)
-            lineTo(inset,cut+inset)
-            close()
-        }
-        drawPath(base,accent.copy(alpha=if(light).78f else .85f),style=Stroke(1.dp.toPx()))
+        val rim = hunterWindowRimGeometry(w, h, inset, hunterMissionWindowCut.toPx())
+            ?: return@drawWithContent
+        val cut = rim.cut
+        drawPath(rim.path(), accent.copy(alpha=if(light).78f else .85f), style=Stroke(1.dp.toPx()))
         val arm=minOf(33.dp.toPx(),w/3f,h/3f)
         fun corner(x:Float,y:Float,sx:Float,sy:Float){
             fun p(dx:Float,dy:Float)=Offset(x+sx*dx,y+sy*dy)

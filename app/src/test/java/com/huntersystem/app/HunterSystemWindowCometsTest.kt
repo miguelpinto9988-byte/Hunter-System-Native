@@ -1,10 +1,32 @@
 package com.huntersystem.app
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.*
 import org.junit.Test
 
 class HunterSystemWindowCometsTest {
+    @Test fun cometCornerPeaksFollowTheRimCenterlineInPhoneAndTabletLayouts() {
+        for ((w, h) in listOf(360f to 600f, 872f to 440f, 48f to 30f)) {
+            val rim = checkNotNull(hunterWindowRimGeometry(w, h, inset = 1f, preferredCut = 12f))
+            val cut = minOf(12f, w / 5f, h / 5f)
+            val points = rim.vertices
+            assertEquals(Offset(cut + 1f, 1f), points.first())
+            assertEquals(Offset(w - 1f, cut + 1f), points[2])
+            var distance = 0f
+            val corners = ArrayList<Float>()
+            for (i in points.indices) {
+                val start = points[i]
+                val end = points[(i + 1) % points.size]
+                val segment = (end - start).getDistance()
+                if (i % 2 == 1) corners += distance + .5f * segment
+                distance += segment
+            }
+            assertArrayEquals(corners.toFloatArray(), rim.cornerMidpointDistances(), .001f)
+        }
+        assertNull(hunterWindowRimGeometry(7f, 30f, inset = 1f, preferredCut = 12f))
+    }
+
     @Test fun cornerPeakIsWhiteInBothPalettesWithoutChangingTheTail() {
         val accents = listOf(Color(0xff2963ca),Color(0xff9db6ff))
         val atCorner = hunterCometCornerPulse(0f)

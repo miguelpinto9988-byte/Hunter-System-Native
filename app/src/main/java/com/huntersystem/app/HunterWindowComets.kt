@@ -7,26 +7,20 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.exp
-import kotlin.math.sqrt
 import kotlin.math.min
 import kotlin.math.pow
 
@@ -66,29 +60,16 @@ internal fun Modifier.hunterWindowComets(
     )
     return drawWithCache {
         val stroke = widthDp.dp.toPx()
-        val inset = hunterCometStroke(stroke,1f) / 2f + .5.dp.toPx()
-        val w = (size.width - 2f * inset).coerceAtLeast(0f)
-        val h = (size.height - 2f * inset).coerceAtLeast(0f)
-        val cut = min(hunterMissionWindowCut.toPx(),min(w,h)/5f)
-        val outline = Path().apply {
-            if (w>0f && h>0f) {
-                moveTo(cut,0f); lineTo(w-cut,0f); lineTo(w,cut); lineTo(w,h-cut)
-                lineTo(w-cut,h); lineTo(cut,h); lineTo(0f,h-cut); lineTo(0f,cut); close()
-            }
-        }
-        val measure = PathMeasure(outline.asAndroidPath(),true)
-        val diagonal = sqrt(2f)*cut
-        val x = w-2f*cut
-        val y = h-2f*cut
-        // The brightest point is the middle of the bevel, not the corner of its bounding box.
-        val corners = floatArrayOf(x+diagonal*.5f,x+y+diagonal*1.5f,
-            x*2f+y+diagonal*2.5f,(x+y)*2f+diagonal*3.5f)
+        val rim = hunterWindowRimGeometry(size.width, size.height, 1.dp.toPx(), hunterMissionWindowCut.toPx())
+        val measure = rim?.let { PathMeasure(it.path().asAndroidPath(), true) }
+        val corners = rim?.cornerMidpointDistances()
         val segment=Path()
         val scratch=segment.asAndroidPath()
         onDrawWithContent {
             drawContent()
-            val length=measure.length
-            if(length<=0f || cut<=0f) return@onDrawWithContent
+            if (measure == null || corners == null) return@onDrawWithContent
+            val length = measure.length
+            if (length <= 0f) return@onDrawWithContent
             fun drawComet(offset: Float, share: Float, strength: Float) {
                 val head = ((phase.value + offset + 103f / approvedReferencePerimeter) % 1f) * length
                 val tail = length * share
@@ -117,10 +98,8 @@ internal fun Modifier.hunterWindowComets(
                     if (to > length) paint(0f, to - length, color, line)
                 }
             }
-            translate(inset, inset) {
-                drawComet(0f, hunterCometTailShares[0], 1f)
-                drawComet(.49f, hunterCometTailShares[1], .90f)
-            }
+            drawComet(0f, hunterCometTailShares[0], 1f)
+            drawComet(.49f, hunterCometTailShares[1], .90f)
         }
     }
 }

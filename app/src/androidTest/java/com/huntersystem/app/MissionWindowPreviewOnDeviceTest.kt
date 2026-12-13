@@ -22,6 +22,7 @@ class MissionWindowPreviewOnDeviceTest {
         val args:Bundle=InstrumentationRegistry.getArguments()
         val dark=args.getString("captureTheme")=="dark"
         val landscape=args.getString("captureMode")=="landscape"
+        val record=args.getString("captureComets")=="true"
         val device=UiDevice.getInstance(inst)
         val files=File(inst.targetContext.cacheDir,"mission-preview-"+UUID.randomUUID()).apply { mkdirs() }
         try {
@@ -63,6 +64,14 @@ class MissionWindowPreviewOnDeviceTest {
                 val screenshot=File(inst.targetContext.filesDir,"hunter-mission-preview.png")
                 assertTrue("La captura real del emulador falló",device.takeScreenshot(screenshot))
                 assertTrue(screenshot.length()>0)
+                if (record) {
+                    assertTrue("Las animaciones de Android deben estar habilitadas",
+                        android.animation.ValueAnimator.areAnimatorsEnabled())
+                    File(inst.targetContext.filesDir, "hunter-mission-record-ready").writeText("ready")
+                    // Let the screen recorder capture a whole nine-second circuit.
+                    Thread.sleep(16_000)
+                    return@use
+                }
                 var visible=device.hasObject(By.text(expected))
                 repeat(4) {
                     if(!visible){
