@@ -23,6 +23,10 @@ internal data class RecordedTrial(val id: String, val slot: String, val day: Loc
 internal data class TechnicalTrial(val id: String, val slot: String, val milestone: Int,
                                    val isNew: Boolean)
 
+internal data class TimedFamilyChoice<T>(
+    val row:T, val total:Int, val rest:Int, val technical:Int, val preference:Int
+)
+
 object TrainingSessionCoordinator {
     /** Preference is a ranking signal, never permission to increase load or bypass eligibility.
      * Omitted days with no record are neutral. Older omissions expire instead of blacklisting a movement. */
@@ -103,6 +107,48 @@ object TrainingSessionCoordinator {
             if (frontier.isEmpty()) return null
         }
         return frontier.map { Triple(it, seconds(it), affinity(it)) }.minWithOrNull(order())?.first
+    }
+
+    /** Bounded multiple-choice knapsack: every transition consumes one family.
+     * Totals include each set's existing rest; the final set loses its following rest.
+     * Five-second bins keep UI latency bounded. The guide decides exact feasibility. */
+    internal fun <T> fitFamilies(
+        families:List<List<TimedFamilyChoice<T>>>, count:Int, band:LongRange, maxTechnical:Int,
+        accept:(List<T>)->Boolean
+    ):List<T>? {
+        data class Node<T>(val total:Int,val score:Int,val choice:TimedFamilyChoice<T>?,val prev:Node<T>?)
+        val maxTime=(band.last+90).toInt()
+        val bins=maxTime/5+1
+        val levels=maxTechnical+1
+        val states=Array(count+1){ arrayOfNulls<Node<T>>(bins*levels) }
+        states[0][0]=Node(0,0,null,null)
+        for((index,family) in families.withIndex()) {
+            for(size in minOf(count-1,index) downTo 0) {
+                for(key in states[size].indices) {
+                    val node=states[size][key]?:continue
+                    val technical=key/bins
+                    for(next in family) {
+                        val level=technical+next.technical
+                        val time=node.total+next.total
+                        if(level>maxTechnical||time>maxTime)continue
+                        val slot=level*bins+time/5
+                        val score=node.score+next.preference
+                        if((states[size+1][slot]?.score?:-1)<score)
+                            states[size+1][slot]=Node(time,score,next,node)
+                    }
+                }
+            }
+        }
+        val target=(band.first+band.last)/2
+        for(node in states[count].filterNotNull().sortedBy{ kotlin.math.abs(it.total-60+45-target) }) {
+            val chosen=generateSequence(node){it.prev}.mapNotNull{it.choice}.toList()
+            // Rest after the last movement isn't included; try each distinct ending.
+            for(last in chosen.distinctBy{it.rest}) {
+                val rows=chosen.filterNot{it===last}.map{it.row}+last.row
+                if(accept(rows))return rows
+            }
+        }
+        return null
     }
 
     /** Keep the time estimate typed. It describes the plan, never a measured elapsed time. */

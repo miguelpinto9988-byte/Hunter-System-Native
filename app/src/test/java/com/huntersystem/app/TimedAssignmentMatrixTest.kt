@@ -63,6 +63,7 @@ class TimedAssignmentMatrixTest {
             .flatMap { it.gymRequirements + it.equipmentKeys }.distinct()
         val window = windows.getValue(minutes)
         val summary = mutableListOf<String>()
+        val traces = mutableListOf<String>()
         var checks = 0
         val positiveCells = mutableMapOf<String, Int>()
         var profile45WithFive = 0
@@ -80,6 +81,8 @@ class TimedAssignmentMatrixTest {
                     val p = settings(f, gym, gymMaterials, minutes, count, group)
                     val before = p.toString()
                     val logs = JSONObject()
+                    val label = "$flow/$groupKey:${f.level}/$count/$variation"
+                    val trace: (String)->Unit = { traces += "$label=$it" }
                     val cases = if (flow == "perfil") {
                         val profile = checkNotNull(MonarchProfileAdapter.from(p, day.minusDays(1)))
                         assertEquals(count, profile.dailyLimit)
@@ -91,9 +94,8 @@ class TimedAssignmentMatrixTest {
                         } else listOf(planned)
                     } else {
                         planner.generateRoutineOptions(flow, groupKey,
-                            f.level, minutes, variation, p, logs, day, requestedCount=count)
+                            f.level, minutes, variation, p, logs, day, requestedCount=count, timedSearchTrace=trace)
                     }
-                    val label = "$flow/$groupKey:${f.level}/$count/$variation"
                     val rendered = cases.mapNotNull { plan ->
                         try {
                             validate(planner, p, plan, window, count, group, "$minutes min $label")
@@ -120,6 +122,7 @@ class TimedAssignmentMatrixTest {
             }
         }
         println("HUNTER_DURATION_MATRIX=$minutes|${summary.joinToString("|")}")
+        println("HUNTER_DURATION_TRACE=$minutes|${traces.joinToString("|")}")
         assertEquals(3 * groups.size * counts.getValue(minutes).count() * fixtures.size, checks)
         for (flow in listOf("perfil", "offline", "gym")) for (groupKey in groups.keys) {
             val bucket = "$flow/$groupKey"
@@ -162,7 +165,7 @@ class TimedAssignmentMatrixTest {
         }
         val p = settings(fixtures[2], false, emptyList(), 20, 5, Category.UPPER)
         val profile = checkNotNull(MonarchProfileAdapter.from(p, day.minusDays(1)))
-        val first = planner.choose(p, "strength", "a", date = day.toString(), trainingProfile = profile)
+        val first = planner.choose(p, "strength", "a", date = day.toString(), trainingProfile = profile, timedSearchTrace = trace)
         val firstFamilies = first.a("items").objects().map { planner.catalog.byId.getValue(it.s("id")).family }.toSet()
         assertEquals(5, firstFamilies.size)
         val next = planner.choose(p, "strength", "b", date = day.plusDays(1).toString(),

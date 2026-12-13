@@ -85,7 +85,11 @@ jobs:
           else
             method="variants${QA_CASE}Minutes"
           fi
-          bash gradlew --no-daemon --max-workers=2 -I "$RUNNER_TEMP/coordinator-robolectric.init.gradle" :app:testDebugUnitTest --tests "com.huntersystem.app.TimedAssignmentMatrixTest.$method"
+          extra=()
+          if [[ "$QA_CASE" == "selector" ]]; then
+            extra+=(--tests "com.huntersystem.app.planning.MonarchPlanningRulesTest.timedFamilySearchHonorsDistinctFamiliesAndRealFinalRest")
+          fi
+          bash gradlew --no-daemon --max-workers=2 -I "$RUNNER_TEMP/coordinator-robolectric.init.gradle" :app:testDebugUnitTest --tests "com.huntersystem.app.TimedAssignmentMatrixTest.$method" "${extra[@]}"
       - name: Registrar las combinaciones de este tiempo
         if: always()
         shell: bash
@@ -96,7 +100,7 @@ jobs:
           report = Path("app/build/test-results/testDebugUnitTest/TEST-com.huntersystem.app.TimedAssignmentMatrixTest.xml")
           if report.is_file():
               for line in ElementTree.parse(report).getroot().findtext("system-out", "").splitlines():
-                  if line.startswith("HUNTER_DURATION_MATRIX="):
+                  if line.startswith(("HUNTER_DURATION_MATRIX=", "HUNTER_DURATION_TRACE=")):
                       print(line)
           PY
 

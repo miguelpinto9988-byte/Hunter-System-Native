@@ -7,6 +7,22 @@ import java.time.LocalDate
 /** Datos sintéticos solo para pruebas: no forman parte del catálogo de producción. */
 class MonarchPlanningRulesTest {
     private val date = LocalDate.of(2026, 11, 16)
+    @Test fun timedFamilySearchHonorsDistinctFamiliesAndRealFinalRest() {
+        val families = listOf(
+            listOf(TimedFamilyChoice("a-short", 90, 60, 0, 3),
+                   TimedFamilyChoice("a-long", 180, 60, 0, 4)),
+            listOf(TimedFamilyChoice("b", 170, 90, 0, 4)),
+            listOf(TimedFamilyChoice("c", 200, 30, 1, 9))
+        )
+        val actual = mapOf("a-short" to (90 to 60), "a-long" to (180 to 60),
+            "b" to (170 to 90), "c" to (200 to 30))
+        val result = TrainingSessionCoordinator.fitFamilies(families, 2, 260L..260L, 0) { rows ->
+            rows.sumOf { actual.getValue(it).first } - actual.getValue(rows.last()).second == 260
+        }
+        assertEquals(listOf("a-long", "b"), result)
+        assertNull(TrainingSessionCoordinator.fitFamilies(families.take(1), 2, 1L..300L, 0) { true })
+    }
+
     @Test fun firstSurveyChangesOnlyTheNextPrescriptionAndRedistributesTheSameTotal() {
         fun plan(score:Int, size:List<Int> = listOf(19)) =
             TrainingSessionCoordinator.repetitions(score,size,12,3)!!

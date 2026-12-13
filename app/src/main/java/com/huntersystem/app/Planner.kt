@@ -52,7 +52,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
             pinned:DailyMission?=null,
             participation:List<Participation> = emptyList(),
             interruptions:List<SessionInterruption> = MonarchLegacyHistory.interruptions(logs,catalog),
-            learnedPace:Map<String,Double> = emptyMap(), learnedPriorities:Map<String,Int> = emptyMap()):JSONObject{
+            learnedPace:Map<String,Double> = emptyMap(), learnedPriorities:Map<String,Int> = emptyMap(),
+            timedSearchTrace:((String)->Unit)?=null):JSONObject{
   val gate=rules.gate(p)
   if(!gate.ok)return obj("items" to JSONArray(),"blocked" to gate.reason,"requested" to kind)
   if(kind=="rest")return obj("items" to JSONArray(),"effective" to "rest","requested" to "rest",
@@ -384,7 +385,22 @@ class Planner(val catalog:Catalog,val rules:Rules){
     if(rows.size!=profile.dailyLimit || rows.any{it.has("progressionFromLevel") ||
       it.has("coordinatedTrial") || it.has("coordinatedSetTargets")}) return@mapNotNull null
     fitTimed(rows,rows)?.takeIf{elapsed(it) in durationBand||optionalOpening(it)>0}
-   }.firstOrNull()
+   }.firstOrNull() ?: run {
+    val experience=profile.experience
+    val phase=phases[requested]?.phase?:0
+    val third=(profile.dailyLimit*MissionDifficultyMixPolicy.levelThreeTarget(experience,phase)/100.0)
+     .roundToInt().coerceIn(0,profile.dailyLimit)
+    val eligible=safeSource.compatible(profile,requested,if(experience==Experience.BEGINNER)2 else 3)
+     .filter{it.id !in excluded}
+    timedFamilyFit(eligible,profile.dailyLimit,durationBand,p,learnedPace,seed,third,{ e ->
+     val row=dose(e.id,allowGrowth=false)
+     if(row==null||row.has("progressionFromLevel")||row.has("coordinatedTrial")||
+      row.has("coordinatedSetTargets"))emptyList() else {
+      val adjustable=row.s("unit",e.unit)=="reps"&&!e.power&&!e.impact&&!e.raw.b("highSkill46")
+      adjustableDoses(e,row,doseProfile,adjustable,adjustable&&priorConfirmedRepetitions(logs,date,e).isEmpty())
+     }
+    },::elapsed,::optionalOpening,timedSearchTrace)
+   }
   }else null
   items.addAll(alternative?:firstFit)
   }
@@ -651,6 +667,48 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val distance=doses.minOfOrNull { kotlin.math.abs(timedDoseContribution(e,it,p)-share) }?:return -180
   return (160L-distance*2L).coerceIn(-180L,160L).toInt()
  }
+ // Joint search across families and allowed doses, last resort after the normal
+ // objective-first generator. Only the rendered guide can accept a candidate.
+ private fun timedFamilyFit(
+  pool:List<ActivityMetadata>, count:Int, band:LongRange, p:JSONObject,
+  pace:Map<String,Double>, seed:String, maxTechnicalThree:Int,
+  choices:(Exercise)->List<JSONObject>, elapsed:(List<JSONObject>)->Long,
+  opening:(List<JSONObject>)->Int, trace:((String)->Unit)?
+ ):List<JSONObject>? {
+  if(p.s("blockMode22")=="rounds")return null
+  val families=pool.groupBy{it.familyId}.values.map { family ->
+   family.flatMap { meta ->
+    val e=catalog.byId.getValue(meta.id)
+    choices(e).map { row ->
+     val r=if(row.b("coordinatedPlan"))maxOf(rest(p),row.i("rest",rest(p)).coerceIn(30,90)) else rest(p)
+     val work=(0 until row.i("sets",1)).sumOf { set ->
+      val seconds=workSeconds(e,row.copyJson().put("target",seriesTarget(row,set)))
+      val factor=if(row.s("unit",e.unit)=="reps")pace[e.id] else null
+      CoordinatorLocalLearning.predictedStep(seconds,factor?:1.0).toInt()
+     }
+     val preference=(ProfileSignature.stable(seed,e.id).hashCode() and 1023)
+     TimedFamilyChoice(row,work+row.i("sets",1)*r,r,
+      if(meta.technicalLevel==3)1 else 0, preference)
+    }
+   }.distinctBy{Triple(it.total,it.rest,it.technical)}
+  }.filter{it.isNotEmpty()}
+  if(families.size<count){
+   trace?.invoke("FAMILIAS=${families.size}/$count")
+   return null
+  }
+  val low=families.map{family->family.minOf{it.total}}.sorted().take(count).sum()-90
+  val high=families.map{family->family.maxOf{it.total}}.sortedDescending().take(count).sum()+
+   210+30+15*((count-1)/2)
+  // Optimistic bounds: ignore required extras below and allow all extras above.
+  if(low>band.last||high<band.first){
+   trace?.invoke(if(low>band.last)"MINIMO_AL_MENOS:$low" else "MAXIMO_A_LO_SUMO:$high")
+   return null
+  }
+  return TrainingSessionCoordinator.fitFamilies(families,count,band,maxTechnicalThree) { rows ->
+   val time=elapsed(rows)
+   time in band || time<band.first&&opening(rows)>0
+  }.also { if(it==null)trace?.invoke("BUSQUEDA_SIN_AJUSTE:$low..$high") }
+ }
  private fun goalWork(row:JSONObject,e:Exercise,meta:ActivityMetadata,goal:String,tags:Set<String>):Long {
   val weight=DeterministicSelection.goalScore(meta,goal,tags)
   return weight.toLong() * (0 until row.i("sets",1)).sumOf { index ->
@@ -663,7 +721,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
   date: LocalDate = LocalDate.now(), avoidImpact: Boolean = false,
   onlyBody: Boolean = false, cardioIntervals: Boolean = false, cardioContinuous: Boolean = false,
   history: TrainingHistory? = null, requestedCount: Int? = null,
-  learnedPace:Map<String,Double> = emptyMap(),learnedPriorities:Map<String,Int> = emptyMap()): List<JSONObject> {
+  learnedPace:Map<String,Double> = emptyMap(),learnedPriorities:Map<String,Int> = emptyMap(),
+  timedSearchTrace:((String)->Unit)?=null): List<JSONObject> {
   if (duration !in setOf(10,15,20,30,45,60) || (mode == "gym" && onlyBody)) return emptyList()
   val category = CategoryMapper.normalize(type) ?: return emptyList()
   val specializedCardio = (cardioIntervals || cardioContinuous) && category == Category.CARDIO
@@ -727,11 +786,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     adjustableDoses(exercise,dose,doseProfile,simple,raiseWithinCatalog=simple&&last.isEmpty())
      .filter{last.isEmpty()||it.i("sets",1)*it.i("target",1)<=last.sum()}
   }
-  fun search(preferences:Map<String,Int>)=RoutineGenerator.generate(request, profile, source, efforts=efforts,interruptions=interruptions,
-   quality={plan->offers[plan.ids]?.let {
-    val seconds=it.i("learnedEstimatedSeconds",it.i("coordinatedSeconds")).toLong()
-    (if(seconds in band)10_000L else 0L)+seconds+plan.ids.sumOf{id->(learnedPriorities[id]?:0).coerceIn(-12,12)}
-   }?:0L}, preferences=preferences) { proposal ->
+  fun accept(proposal:RoutineProposal, prepared:List<JSONObject>?=null):Boolean {
    val exercises=proposal.ids.map{catalog.byId.getValue(it)}
    val key=ProfileSignature.stable("$date|$mode|$type|$requestedLevel|$duration|$variation",proposal.ids.joinToString("|"))
    val result=obj("id" to "monarca-routine-$key", "unifiedPlanning" to true,
@@ -742,10 +797,10 @@ class Planner(val catalog:Catalog,val rules:Rules){
     result.put("items",arr(rows))
     return predictedSeconds(steps(result,p),learnedPace)
    }
-   val items=TrainingSessionCoordinator.fitGenerated(choices,budgetSeconds,::elapsed,band.first) { row ->
+   val items=prepared?:TrainingSessionCoordinator.fitGenerated(choices,budgetSeconds,::elapsed,band.first) { row ->
     val ex=catalog.byId.getValue(row.s("id"))
     source.byId(ex.id)?.let{goalWork(row,ex,it,profile.primaryGoal,tags)}?:0L
-   }?:return@generate false
+   }?:return false
    var exact=elapsed(items)
    if(exact<band.first&&kind=="strength"&&!conservative){
     val openingSeconds=timedWarmupSeconds(steps(result,p),effective,duration,items.size,band.first-exact)
@@ -754,7 +809,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
      exact=elapsed(items)
     }
    }
-   if(exact !in band)return@generate false
+   if(exact !in band)return false
    val estimated=((exact+59)/60).toInt()
    val nominal=steps(result,p).sumOf{it.i("seconds").toLong()}
    result.put("coordinatedSeconds",nominal)
@@ -775,8 +830,13 @@ class Planner(val catalog:Catalog,val rules:Rules){
    result.put("impact", if (exercises.any { it.impact }) "Con saltos" else "Sin saltos")
    result.put("family", "dynamic").put("safe381", true).put("description", proposal.explanation)
    offers[proposal.ids] = result
-   true
+   return true
   }
+  fun search(preferences:Map<String,Int>)=RoutineGenerator.generate(request, profile, source, efforts=efforts,interruptions=interruptions,
+   quality={plan->offers[plan.ids]?.let {
+    val seconds=it.i("learnedEstimatedSeconds",it.i("coordinatedSeconds")).toLong()
+    (if(seconds in band)10_000L else 0L)+seconds+plan.ids.sumOf{id->(learnedPriorities[id]?:0).coerceIn(-12,12)}
+   }?:0L}, preferences=preferences, accept={ accept(it) })
   val ordinary=search(learnedPriorities)
   val needsDurationSearch=duration>=45 || category==Category.CENTRAL&&duration>=20
   val ranked=if(ordinary.isEmpty()&&kind=="strength"&&needsDurationSearch&&!conservative){
@@ -800,7 +860,19 @@ class Planner(val catalog:Catalog,val rules:Rules){
     }
    search(fitPriority)
   }else ranked
-  return fitted.map { offers.getValue(it.ids) }
+  if(fitted.isNotEmpty()||kind!="strength"||conservative||count==null)return fitted.map { offers.getValue(it.ids) }
+  val pool=source.compatible(profile,category,routineLevel.maxTechnical)
+  val shape=obj("id" to "monarca-routine-fit", "unifiedPlanning" to true,"autoRoutineExtras" to true,
+   "optionalBodyOnly" to onlyBody,"optionalImpactLimited" to avoidImpact,"progressCategory" to category.code)
+  fun guide(rows:List<JSONObject>):List<JSONObject> = steps(shape.put("items",arr(rows)),p)
+  val extra=timedFamilyFit(pool,count,band,effective,learnedPace,"$date|$variation",count,::choicesFor,
+   { predictedSeconds(guide(it),learnedPace) },{ rows ->
+    val steps=guide(rows)
+    timedWarmupSeconds(steps,effective,duration,rows.size,band.first-predictedSeconds(steps,learnedPace))
+   },timedSearchTrace) ?: return emptyList()
+  val ids=extra.map{it.s("id")}
+  val proposal=RoutineProposal(ids,duration,"Propuesta compatible con el tiempo, nivel y materiales elegidos.")
+  return if(accept(proposal,extra)) listOf(offers.getValue(ids)) else emptyList()
  }
  fun generateRoutine(mode:String,type:String,n:Int,variant:Int,range:String,epoch:Int,p:JSONObject,logs:JSONObject=JSONObject(),date:String=today()):JSONObject?{
   val kind=if(type=="cardio")"cardio" else if(type=="mobility")"recovery" else "strength";val low=if(range=="medium")10 else 5;val high=if(range=="short")10 else if(range=="medium")20 else 30;val rankIndex=p.i("hunterXpRankIndex").coerceIn(0,5);val effectiveLevel=RankXp.trainingLevel(n,rankIndex);val adjusted=p.copyJson().put("difficulty",listOf("basic","intermediate","advanced")[effectiveLevel]).put("minutes",high)
