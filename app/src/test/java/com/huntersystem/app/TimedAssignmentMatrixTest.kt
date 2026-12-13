@@ -87,7 +87,7 @@ class TimedAssignmentMatrixTest {
                         val profile = checkNotNull(MonarchProfileAdapter.from(p, day.minusDays(1)))
                         assertEquals(count, profile.dailyLimit)
                         val planned = planner.choose(p, "strength", variation, logs=logs,
-                            date=day.toString(), trainingProfile=profile)
+                            date=day.toString(), trainingProfile=profile, timedSearchTrace=trace)
                         if (planned.a("items").length() == 0) {
                             assertTrue("Ausencia de explicación en perfil $minutes/$count", planned.s("blocked").isNotBlank())
                             emptyList()
@@ -165,7 +165,7 @@ class TimedAssignmentMatrixTest {
         }
         val p = settings(fixtures[2], false, emptyList(), 20, 5, Category.UPPER)
         val profile = checkNotNull(MonarchProfileAdapter.from(p, day.minusDays(1)))
-        val first = planner.choose(p, "strength", "a", date = day.toString(), trainingProfile = profile, timedSearchTrace = trace)
+        val first = planner.choose(p, "strength", "a", date = day.toString(), trainingProfile = profile)
         val firstFamilies = first.a("items").objects().map { planner.catalog.byId.getValue(it.s("id")).family }.toSet()
         assertEquals(5, firstFamilies.size)
         val next = planner.choose(p, "strength", "b", date = day.plusDays(1).toString(),
