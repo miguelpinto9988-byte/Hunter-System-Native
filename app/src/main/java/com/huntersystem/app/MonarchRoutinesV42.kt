@@ -257,7 +257,9 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
 internal fun generatedFamilySignature(plan:JSONObject,catalog:Catalog):String =
     plan.a("items").objects().filterNot{it.b("cardioExtra")}.map{
         val id=it.s("id")
-        catalog.byId[id]?.family ?: id
+        val family=catalog.byId[id]?.family?:id
+        val category=catalog.classification(id)?.category
+        if(category==null)family else com.huntersystem.app.planning.timedStrengthIdentity(category,id,family)
     }.sorted().joinToString("|")
 
 @Composable

@@ -58,6 +58,10 @@ data class ActivityMetadata(
         require(equipment.none { it.isBlank() })
     }
 }
+/** Only timed central-strength sessions may use distinct variants of one family. */
+internal fun timedStrengthIdentity(category:Category,variantId:String,familyId:String):String =
+    if(category==Category.CENTRAL) variantId else familyId
+
 interface ActivityRepositoryInterface {
     /** La revisión cambia cuando cambia cualquier metadato de elegibilidad o relación. */
     val revision: String
@@ -357,13 +361,14 @@ object DeterministicSelection {
                historicalPriority: Map<String, Int> = emptyMap(),
                baseLevel: Int = experience.ordinal + 1,
                stretchSlots: Int = if (phase > 0) 1 else 0,
-               primaryGoal: String = ""): List<ActivityMetadata> {
+               primaryGoal: String = "",
+               selectionKey:(ActivityMetadata)->String = { it.familyId }): List<ActivityMetadata> {
         val selected = mutableListOf<ActivityMetadata>()
         val usedFamilies = mutableSetOf<String>()
         var stretches = 0
         while (selected.size < count) {
             val next = rows.asSequence().filter {
-                it.familyId !in usedFamilies &&
+                selectionKey(it) !in usedFamilies &&
                     (it.technicalLevel <= baseLevel ||
                         it.technicalLevel == baseLevel + 1 && selected.isNotEmpty() && stretches < stretchSlots)
             }.maxWithOrNull(compareBy<ActivityMetadata> {
@@ -372,7 +377,7 @@ object DeterministicSelection {
                 rankScore(it, selected, seed, baseLevel, priority.toDouble(), primaryGoal, goalTags)
             }.thenBy { it.id }) ?: break
             selected += next
-            usedFamilies += next.familyId
+            usedFamilies += selectionKey(next)
             if (next.technicalLevel > baseLevel) stretches++
         }
         return selected
@@ -429,7 +434,8 @@ object DailyMissionPlanner {
         val selected = selectMissionMix(candidates, limit, levelThreeSlots, maxLevel, seed, goal.tags, profile.primaryGoal, priority,
             preferSimple = adaptation == Adaptation.REDUCE_TWO,
             preferSecondLevel = profile.experience == Experience.ADVANCED &&
-                (adaptation == Adaptation.MAINTAIN || adaptation == Adaptation.EQUIVALENT_VARIATION))
+                (adaptation == Adaptation.MAINTAIN || adaptation == Adaptation.EQUIVALENT_VARIATION),
+            selectionKey={if(profile.mode=="rutinas")timedStrengthIdentity(category,it.id,it.familyId) else it.familyId})
         val final = if (adaptation == Adaptation.EQUIVALENT_VARIATION &&
             weekly == WeeklyDecision.EQUIVALENT_VARIATION)
             rotateEquivalent(selected, candidates, participation, efforts, date, category, seed)
@@ -452,14 +458,14 @@ object DailyMissionPlanner {
     private fun selectMissionMix(
         rows: List<ActivityMetadata>, limit: Int, levelThreeSlots: Int, maxLevel: Int,
         seed: String, tags: Set<String>, primaryGoal: String, priority: Map<String, Int>, preferSimple: Boolean,
-        preferSecondLevel: Boolean
+        preferSecondLevel: Boolean, selectionKey:(ActivityMetadata)->String
     ): List<ActivityMetadata> {
         val selected = mutableListOf<ActivityMetadata>()
         var technical = 0
         repeat(limit) {
             val preferThree = levelThreeSlots - technical >= limit - selected.size
             val next = rows.asSequence().filter { row ->
-                selected.none { it.familyId == row.familyId } &&
+                selected.none { selectionKey(it)==selectionKey(row) } &&
                     (row.technicalLevel < 3 || technical < levelThreeSlots)
             }.maxWithOrNull(compareBy<ActivityMetadata> { item ->
                 val desired = if ((item.technicalLevel == 3) == preferThree) 180 else 0
@@ -487,8 +493,9 @@ object DailyMissionPlanner {
         val index = selected.indexOfFirst { it.id in completed }
         if (index < 0) return selected
         val original = selected[index]
+        val selectedIds=selected.mapTo(mutableSetOf()){ it.id }
         val alternate = rows.asSequence().filter {
-            it.id != original.id && it.id !in completed && it.typeId == original.typeId &&
+            it.id !in selectedIds && it.id !in completed && it.typeId == original.typeId &&
                 it.technicalLevel == original.technicalLevel && it.workUnit == original.workUnit &&
                 it.intensity.ordinal <= original.intensity.ordinal
         }.minByOrNull { ProfileSignature.stable(seed, it.id) } ?: return selected
@@ -508,6 +515,7 @@ object RoutineGenerator {
                  interruptions: List<SessionInterruption> = emptyList(),
                  quality: ((RoutineProposal)->Long)? = null,
                  preferences: Map<String,Int> = emptyMap(),
+                 timedCentralVariants:Boolean = false,
                  accept: (RoutineProposal) -> Boolean = { true }): List<RoutineProposal> {
         require(maxProposals in 0..6)
         val adaptation = CategoryEffortPolicy.decide(efforts, request.date, request.category, interruptions)
@@ -536,7 +544,10 @@ object RoutineGenerator {
         val distinct = linkedMapOf<List<String>, RoutineProposal>()
         // If no full-length option fits, try smaller lists instead of returning no compatible routine.
         // Prefer the largest feasible list and bound the deterministic search at each size.
-        val compatibleCount = pool.map { it.familyId }.distinct().size
+        val selectionKey:(ActivityMetadata)->String = {
+            if(timedCentralVariants)timedStrengthIdentity(request.category,it.id,it.familyId) else it.familyId
+        }
+        val compatibleCount = pool.map(selectionKey).distinct().size
         val minimumCount = if (request.requestedCount == null) 1 else count
         for (size in min(count, compatibleCount) downTo minimumCount) {
             val tested = mutableSetOf<List<String>>()
@@ -544,7 +555,8 @@ object RoutineGenerator {
                 if (distinct.size >= if(quality==null) maxProposals else min(maxProposals*2,12)) break
                 val picked = DeterministicSelection.select(pool, size,
                     "$seed|$index",
-                    goal, profile.experience, 0, preferences, baseLevel = technicalLimit, primaryGoal = profile.primaryGoal)
+                    goal, profile.experience, 0, preferences, baseLevel = technicalLimit,
+                    primaryGoal = profile.primaryGoal,selectionKey=selectionKey)
                 if (picked.size != size) break
                 val ids = picked.map { it.id }
                 val combination = ids.sorted()

@@ -103,7 +103,7 @@ class GeneratedRoutineCaptureOnDeviceTest {
     @Test fun captureDUnusableSelectionRemainsVisible() {
         val f=File(inst.targetContext.cacheDir,"qa-routines-"+UUID.randomUUID()).apply{mkdirs()}
         try {
-            val store=initStore(f,false,45,"core",level="basic",count=5)
+            val store=initStore(f,false,30,"upper",level="basic",count=1)
             compose.activityRule.scenario.onActivity { activity ->
                 val ui=NativeUi(store)
                 ui.go("routines")
@@ -114,15 +114,15 @@ class GeneratedRoutineCaptureOnDeviceTest {
             val scroll=compose.onNodeWithTag("routineLibrary")
             scroll.performScrollToNode(hasText("Elige un grupo",substring=true))
             compose.onNodeWithText("Elige un grupo",substring=true).performClick()
-            compose.onNodeWithText(groupLabels.getValue("core")).performClick()
+            compose.onNodeWithText(groupLabels.getValue("upper")).performClick()
             val generate=hasText("GENERAR RUTINAS COMPATIBLES",substring=true)
             scroll.performScrollToNode(generate)
             compose.waitUntil(15000) {
                 compose.onAllNodes(generate and isNotEnabled()).fetchSemanticsNodes().isNotEmpty()
             }
-            compose.onNodeWithText("La combinación de 45 min · 5 ejercicios",substring=true).assertExists()
-            assertEquals(45,store.profile?.i("minutes"))
-            assertEquals(5,store.profile?.i("routineExerciseCount"))
+            compose.onNodeWithText("La combinación de 30 min · 1 ejercicio",substring=true).assertExists()
+            assertEquals(30,store.profile?.i("minutes"))
+            assertEquals(1,store.profile?.i("routineExerciseCount"))
             assertEquals(null,store.logs.optJSONObject(today()))
             saveScreenshot("seleccion-no-disponible")
         } finally { f.deleteRecursively() }

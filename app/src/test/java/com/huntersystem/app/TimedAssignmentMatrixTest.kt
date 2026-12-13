@@ -43,7 +43,10 @@ class TimedAssignmentMatrixTest {
                          seconds: IntRange, count: Int, group: Category, context: String): Int {
         val rows = plan.a("items").objects().filterNot { it.b("cardioExtra") }
         assertEquals(context, count, rows.size)
-        assertEquals(context, count, rows.map { planner.catalog.byId.getValue(it.s("id")).family }.toSet().size)
+        assertEquals(context,count,rows.map { row ->
+            val id=row.s("id")
+            timedStrengthIdentity(group,id,planner.catalog.byId.getValue(id).family)
+        }.toSet().size)
         assertTrue(context, rows.all { planner.catalog.classification(it.s("id"))?.category == group })
         val guide = planner.steps(plan, p)
         val measuredPlan = guide.sumOf { it.i("seconds") }
@@ -177,16 +180,16 @@ class TimedAssignmentMatrixTest {
     @Test fun provenUnavailableFiltersOnlyImpossibleOptions() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val planner = NativeStore(context).planner
-        val p = settings(fixtures[0], false, emptyList(), 45, 5, Category.CENTRAL)
-        val unavailable = planner.generatorProvenUnavailable("offline", "core", 0,
+        val p = settings(fixtures[0], false, emptyList(), 30, 1, Category.UPPER)
+        val unavailable = planner.generatorProvenUnavailable("offline", "upper", 0,
             p, JSONObject(), false, false, TrainingHistory(), day)
-        val request = TimedStrengthOption(45,5)
+        val request = TimedStrengthOption(30,1)
         assertTrue(request in unavailable)
-        assertTrue((planner.profileTimedFamilyLimit(p,day) ?: 7) < request.count)
+        assertTrue(request in planner.profileProvenUnavailable(p,JSONObject(),day))
         assertTrue(nearestTimedStrengthOptions(request) { it in unavailable }
             .none { it in unavailable })
-        assertEquals(45,p.i("minutes"))
-        assertEquals(5,p.i("routineExerciseCount"))
+        assertEquals(30,p.i("minutes"))
+        assertEquals(1,p.i("routineExerciseCount"))
         val usable = settings(fixtures[2], false, emptyList(), 20, 5, Category.UPPER)
         val good = TimedStrengthOption(20,5)
         assertFalse(good in planner.generatorProvenUnavailable("offline", "upper", 2,

@@ -701,7 +701,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   pace:Map<String,Double>,seed:String,
   affinity:(ActivityMetadata,JSONObject)->Int={_,_->0},choices:(Exercise)->List<JSONObject>
  ):List<List<TimedFamilyChoice<JSONObject>>> {
-  return pool.groupBy{it.familyId}.values.map { family ->
+  return pool.groupBy{timedStrengthIdentity(it.category,it.id,it.familyId)}.values.map { family ->
    family.flatMap { meta ->
     val e=catalog.byId.getValue(meta.id)
     val variety=(ProfileSignature.stable(seed,e.id).hashCode() and 31)
@@ -773,7 +773,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val source=planningSource(p)
   return profile.weekly.distinct().filter{it in 0..2}.map { group ->
    source.compatible(profile,Category.values()[group],if(profile.experience==Experience.BEGINNER)2 else 3)
-    .map{it.familyId}.distinct().size
+    .map{timedStrengthIdentity(it.category,it.id,it.familyId)}.distinct().size
   }.minOrNull()
  }
  internal fun profileProvenUnavailable(p:JSONObject,logs:JSONObject,date:LocalDate=LocalDate.now()):Set<TimedStrengthOption> {
@@ -932,7 +932,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    quality={plan->offers[plan.ids]?.let {
     val seconds=it.i("learnedEstimatedSeconds",it.i("coordinatedSeconds")).toLong()
     (if(seconds in band)10_000L else 0L)+seconds+plan.ids.sumOf{id->(learnedPriorities[id]?:0).coerceIn(-12,12)}
-   }?:0L}, preferences=preferences, accept={ accept(it) })
+   }?:0L}, preferences=preferences,timedCentralVariants=kind=="strength", accept={ accept(it) })
   val ordinary=search(learnedPriorities)
   val needsDurationSearch=duration>=45 || category==Category.CENTRAL&&duration>=20
   val ranked=if(ordinary.isEmpty()&&kind=="strength"&&needsDurationSearch&&!conservative){
