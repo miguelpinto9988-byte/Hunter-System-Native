@@ -39,7 +39,7 @@ class GeneratedRoutineCaptureOnDeviceTest {
             "difficulty" to level, "intensityPreference" to "moderada", "goal" to "strength",
             "goalGroup" to "build", "profileObjective" to "strength", "finalTarget" to "strength",
             "minutes" to minutes, "restSeconds" to 90, "trainingScale" to 1,
-            "blockMode22" to "exercise", "routineExerciseCount" to count, "dailyMissions" to 3,
+            "blockMode22" to "exercise", "automaticRoutineCount" to wantsProfileDay, "routineExerciseCount" to count, "dailyMissions" to 3,
             "weeklyCategories" to arr(List(7) { if (wantsProfileDay && it == todayIndex) groupIndex else 5 })))
         return s
     }
@@ -76,9 +76,12 @@ class GeneratedRoutineCaptureOnDeviceTest {
             val count = 2
             val store = initStore(f, gym, minutes, group, level = "basic", count = count)
             val result = store.planner.generateRoutineOptions(key, group, 0, minutes, "capture-baseline",
-                store.adjusted(), org.json.JSONObject(), java.time.LocalDate.of(2026,12,7), requestedCount = count)
+                store.adjusted(), org.json.JSONObject(), java.time.LocalDate.of(2026,12,7), automaticStrengthCount=true)
             val plan = result.first()
-            verify(store, plan, minutes, tag, count)
+            val actual=plan.a("items").length()
+            assertTrue(actual in 1..10)
+            assertTrue(plan.a("evidenceRefs").length()>0)
+            verify(store, plan, minutes, tag, actual)
             compose.activityRule.scenario.onActivity { activity ->
                 ui = NativeUi(store)
                 ui.generated[key] = result
@@ -100,7 +103,7 @@ class GeneratedRoutineCaptureOnDeviceTest {
     @Test fun captureBLibrary() = captureLibrary(false)
     @Test fun captureCGym() = captureLibrary(true)
 
-    @Test fun captureDUnusableSelectionRemainsVisible() {
+    @Test fun captureDAutomaticSelectionReplacesFixedCount() {
         val f=File(inst.targetContext.cacheDir,"qa-routines-"+UUID.randomUUID()).apply{mkdirs()}
         try {
             val store=initStore(f,false,30,"upper",level="basic",count=1)
@@ -117,14 +120,14 @@ class GeneratedRoutineCaptureOnDeviceTest {
             compose.onNodeWithText(groupLabels.getValue("upper")).performClick()
             val generate=hasText("GENERAR RUTINAS COMPATIBLES",substring=true)
             scroll.performScrollToNode(generate)
-            compose.waitUntil(15000) {
-                compose.onAllNodes(generate and isNotEnabled()).fetchSemanticsNodes().isNotEmpty()
-            }
-            compose.onNodeWithText("La combinación de 30 min · 1 ejercicio",substring=true).assertExists()
+            compose.onNode(generate).assertIsEnabled()
+            compose.onNodeWithText("Tiempo disponible").assertExists()
+            compose.onNodeWithText("Cantidad de ejercicios").assertDoesNotExist()
+            compose.onNodeWithText("El coordinador ajusta la cantidad",substring=true).assertExists()
             assertEquals(30,store.profile?.i("minutes"))
             assertEquals(1,store.profile?.i("routineExerciseCount"))
             assertEquals(null,store.logs.optJSONObject(today()))
-            saveScreenshot("seleccion-no-disponible")
+            saveScreenshot("tiempo-cantidad-automatica")
         } finally { f.deleteRecursively() }
     }
 
@@ -140,7 +143,10 @@ class GeneratedRoutineCaptureOnDeviceTest {
                 s.saveProfile(checkNotNull(s.profile).copyJson().put("minutes", minutes))
                 plan=s.day(today())
             }
-            verify(s, plan, minutes, "perfil")
+            val actual=plan.a("items").length()
+            assertTrue(actual in 1..10)
+            assertTrue(plan.a("evidenceRefs").length()>0)
+            verify(s, plan, minutes, "perfil",actual)
             val expectedTitle=plan.s("title")
             compose.activityRule.scenario.onActivity { activity ->
                 val ui=NativeUi(s)

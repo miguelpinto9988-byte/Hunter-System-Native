@@ -119,7 +119,7 @@ data class TrainingProfile(
 ) {
     init {
         require(weekly.size == 7 && weekly.all { it in 0..5 })
-        require(dailyLimit in 1..7)
+        require(dailyLimit in 1..(if(mode=="rutinas")AutomaticTimedCount.MAX else 7))
         require(minutes > 0)
         require(equipment.none { it.isBlank() })
     }
@@ -501,7 +501,7 @@ object DailyMissionPlanner {
 }
 data class RoutineRequest(val category: Category, val duration: Int, val level: RoutineLevel,
                           val date: LocalDate, val variation: String, val requestedCount: Int? = null) {
-    init { require(duration in setOf(10, 15, 20, 30, 45, 60)); require(requestedCount == null || requestedCount in 1..7) }
+    init { require(duration in setOf(10, 15, 20, 30, 45, 60)); require(requestedCount == null || requestedCount in 1..(if(category in setOf(Category.UPPER,Category.CENTRAL,Category.LOWER))AutomaticTimedCount.MAX else 7)) }
 }
 data class RoutineProposal(val ids: List<String>, val duration: Int, val explanation: String)
 object RoutineGenerator {

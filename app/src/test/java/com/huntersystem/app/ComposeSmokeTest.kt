@@ -122,7 +122,7 @@ class ComposeSmokeTest {
   choose("Cantidad de misiones","7","7 misiones")
   compose.onNodeWithText("Rutinas").performScrollTo().performClick()
   choose("Tiempo disponible","60","60 minutos")
-  choose("Cantidad de ejercicios","7","7 ejercicios")
+  compose.onNodeWithText("Cantidad de ejercicios").assertDoesNotExist()
   choose("Descanso","90","90 segundos")
   choose("Organización","rounds","Por rondas")
   compose.onNodeWithText("Ver equipo").performScrollTo().performClick()
@@ -210,9 +210,9 @@ class ComposeSmokeTest {
    }
   }
  }
- @Test(timeout=120000) fun generatedRoutineShowsAllSevenRowsAndEmitsExactSelection() {
+ @Test(timeout=120000) fun generatedRoutineShowsAllAutomaticallyChosenRowsAndMeasuredTime() {
   compose.runOnIdle {
-   store.saveProfile(store.profile!!.copyJson().put("minutes",30).put("routineExerciseCount",5))
+   store.saveProfile(store.profile!!.copyJson().put("minutes",10).put("routineExerciseCount",1))
    ui.go("routines")
    ui.library="offline"
   }
@@ -224,25 +224,21 @@ class ComposeSmokeTest {
   }
   click("Elige un grupo",substring=true)
   compose.onNodeWithText("Tren superior").performClick()
-  click("Ajustes extra")
-  var prior=5
-  for(count in 5..7){
-   if(count!=prior){
-    click("$prior ejercicios  ▾")
-    compose.onNodeWithText("$count ejercicios").performClick()
-   }
-   click("✦  GENERAR RUTINAS COMPATIBLES")
-   compose.waitUntil(15000) {
-    compose.onAllNodesWithText("con $count ejercicios principales.",substring=true).fetchSemanticsNodes().isNotEmpty()
-   }
-   val routine=compose.runOnIdle{ui.generated.getValue("offline").first()}
-   val end=routine.a("items").objects().last()
-   val name=store.catalog.byId.getValue(end.s("id")).name
-   val position=routine.a("items").length()
-   scroll.performScrollToNode(hasText("$position. $name"))
-   compose.onAllNodesWithText("$position. $name").onFirst().assertExists()
-   prior=count
+  compose.onNodeWithText("Cantidad de ejercicios").assertDoesNotExist()
+  click("✦  GENERAR RUTINAS COMPATIBLES")
+  compose.waitUntil(35000) {
+   compose.onAllNodesWithText("ejercicios principales.",substring=true).fetchSemanticsNodes().isNotEmpty() &&
+     ui.generated["offline"]?.isNotEmpty()==true
   }
+  val routine=compose.runOnIdle{ui.generated.getValue("offline").first()}
+  val position=routine.a("items").length()
+  assertTrue(position in 1..10)
+  assertTrue(store.planner.steps(routine,store.adjusted()).sumOf{it.i("seconds")} in 480..600)
+  assertTrue(routine.a("evidenceRefs").length()>0)
+  val end=routine.a("items").objects().last()
+  val name=store.catalog.byId.getValue(end.s("id")).name
+  scroll.performScrollToNode(hasText("$position. $name"))
+  compose.onAllNodesWithText("$position. $name").onFirst().assertExists()
  }
  @Test(timeout=90000) fun searchingAndGeneratingKeepIndependentFiltersAndResults(){
   compose.runOnIdle{ui.go("routines");ui.library="offline"}

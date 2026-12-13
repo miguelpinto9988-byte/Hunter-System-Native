@@ -1,0 +1,519 @@
+{
+  "version": 1,
+  "documents": [
+    {
+      "id": "BOOK_MHCC2019",
+      "title": "Health and Fitness for Life",
+      "authors": [
+        "Dawn Markell",
+        "Diane Peterson"
+      ],
+      "source": "https://mhcc.pressbooks.pub/hpe295/",
+      "topic": "programacion",
+      "terms": [
+        "exercise order",
+        "muscle groups",
+        "fitness plan",
+        "compound",
+        "sets",
+        "repetitions",
+        "rest"
+      ],
+      "actions": [
+        "prefer_main_patterns"
+      ],
+      "pages": 219,
+      "kind": "book",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "9b264300ea331443bf1f2d003b087de71bcb7497933ec857add9a486e91342ec",
+      "format": "epub",
+      "scope": "general",
+      "sourcePdfSha256": "c6e3e66ccfb61155e56b8d895fff7bcb12abced9309e6681570eb1e7c5b5d3ce"
+    },
+    {
+      "id": "THESIS_UNLP2016",
+      "title": "Efecto de diferentes programas de entrenamiento en sujetos con sobrepeso sedentarios",
+      "authors": [
+        "Gonzalo Güimil"
+      ],
+      "source": "https://sedici.unlp.edu.ar/handle/10915/54369",
+      "topic": "ejemplos",
+      "terms": [
+        "ejercicios",
+        "entrenamiento",
+        "sesión",
+        "series",
+        "minutos",
+        "planificación"
+      ],
+      "actions": [],
+      "pages": 75,
+      "kind": "thesis",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sha256": "b5affaeffed74cd738c2d4040076238865b27a24eb0bdbe684097127fdb47b85",
+      "format": "epub",
+      "scope": "general",
+      "sourcePdfSha256": "ac2fa789187b6a1aba52421138479f623122470adad9e2196aa3ae53c167453f"
+    },
+    {
+      "id": "THESIS_UNLP136535",
+      "title": "Análisis de los efectos del ejercicio programado sobre los componentes de la aptitud física de adultos desentrenados: estudio de caso",
+      "authors": [
+        "Noel Andrés Gil"
+      ],
+      "source": "https://sedici.unlp.edu.ar/handle/10915/136535",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "actions": [],
+      "kind": "thesis",
+      "format": "epub",
+      "scope": "general",
+      "topic": "progresion",
+      "pages": 28,
+      "sourcePdfSha256": "0a4c661360715fa1b5c666458416695b68632da867bf0aeaf1bb2802a244897f",
+      "sha256": "bc873b57a9eb84408db9253bd6d4f7e785558b989ad83830b5f3401000844fad",
+      "terms": [
+        "carga",
+        "ejercicio programado",
+        "volumen",
+        "sesión"
+      ]
+    },
+    {
+      "id": "THESIS_UNLP50195",
+      "title": "Alteraciones posturales en población adulta desentrenada, el rol del ejercicio físico en el tratamiento de las mismas: revisión bibliográfica y pautas metodológicas básicas",
+      "authors": [
+        "Pagola, María Laura"
+      ],
+      "source": "https://sedici.unlp.edu.ar/handle/10915/50195",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "actions": [],
+      "kind": "thesis",
+      "format": "epub",
+      "scope": "reference",
+      "topic": "movilidad",
+      "pages": 32,
+      "sourcePdfSha256": "306c8ffa6490961db3efb5b69bc534b86bbbdce9d482abc2760d49a5b818f339",
+      "sha256": "796cf6563f93c5247f951c6802c51c26354a46933e29a9b3f16c9a334e2ebc27",
+      "terms": [
+        "desentrenada",
+        "movilidad",
+        "fuerza",
+        "ejercicio"
+      ]
+    },
+    {
+      "id": "THESIS_UNLP121025",
+      "title": "Entrenamiento de la aptitud muscular en niños y adolescentes para el desarrollo de una condición física saludable",
+      "authors": [
+        "Ricart, Gastón Norberto"
+      ],
+      "source": "https://sedici.unlp.edu.ar/handle/10915/121025",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "actions": [],
+      "kind": "thesis",
+      "format": "epub",
+      "scope": "youth",
+      "topic": "progresion",
+      "pages": 159,
+      "sourcePdfSha256": "b08db2d7d447b59a47d4c46201eedde7f77b51bf8d46c937bea8bd8c90be050d",
+      "sha256": "ccae52397cc7a7f186a3491c53f7f878cb8563c3ded5cf53112a329ad77dce97",
+      "terms": [
+        "aptitud muscular",
+        "niños",
+        "adolescentes",
+        "progresión"
+      ]
+    },
+    {
+      "id": "THESIS_UNLP53631",
+      "title": "Ejercicio físico enfocado en trabajos de fuerza resistencia para mujeres mayores de 45 años en pro del mantenimiento de la aptitud física",
+      "authors": [
+        "Cotacio Ávila, Luisa Fernanda"
+      ],
+      "source": "https://sedici.unlp.edu.ar/handle/10915/53631",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "actions": [],
+      "kind": "thesis",
+      "format": "epub",
+      "scope": "reference",
+      "topic": "ejemplos",
+      "pages": 26,
+      "sourcePdfSha256": "86f7922c0238f53e2e142fade8a5f63a74202da576fe35ef213467c43b0fb7e7",
+      "sha256": "ca6e094a3627ada4a15a93b8fc95a84d9e36cc04ae773087bb20a47601217552",
+      "terms": [
+        "fuerza resistencia",
+        "mujeres",
+        "organización",
+        "series"
+      ]
+    },
+    {
+      "id": "THESIS_UNLP64234",
+      "title": "El proceso de entrenamiento de la Gimnasia Artística Femenina",
+      "authors": [
+        "Pochini, Horacio Mariano"
+      ],
+      "source": "https://sedici.unlp.edu.ar/handle/10915/64234",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "actions": [],
+      "kind": "thesis",
+      "format": "epub",
+      "scope": "sport",
+      "topic": "variantes",
+      "pages": 196,
+      "sourcePdfSha256": "40dc44f09f25cd3360f15d66d8767dade9081e152ddc4e8f8531a619e3dba515",
+      "sha256": "1407dd86db7ca8f6807260fc644a439ae80430ea5c5e2f6fceb3d325d067b480",
+      "terms": [
+        "planificación",
+        "fuerza",
+        "preparación física",
+        "gimnasia"
+      ]
+    },
+    {
+      "id": "BOOK_URJC2026",
+      "title": "Planificación del Entrenamiento Deportivo: material docente en abierto",
+      "authors": [
+        "Marcos Antonio Soriano Rodríguez"
+      ],
+      "source": "https://hdl.handle.net/10115/492217",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "actions": [],
+      "kind": "book",
+      "format": "epub",
+      "scope": "general",
+      "topic": "programacion",
+      "pages": 998,
+      "sourcePdfSha256": "7b9c158098cdc2a4dcd408c49b1976145cdda1c582fb79ee11eb3c10ee00a9c2",
+      "sha256": "477c45e729ecfc23ae2ffd23a51b4ebe1c0c208089d5693e592f44c88f0955a6",
+      "terms": [
+        "planificación",
+        "dosificación",
+        "microciclo",
+        "fuerza",
+        "sesión"
+      ]
+    },
+    {
+      "id": "THESIS_UNLP86564",
+      "title": "Velocidad media propulsiva en zona de máxima eficiencia mecánica en jugadores juveniles de básquet a partir de un test progresivo incremental en el ejercicio de media sentadilla al cajón valorado con Encoder Winlaborat",
+      "authors": [
+        "Bernal, Federico Ignacio"
+      ],
+      "source": "https://sedici.unlp.edu.ar/handle/10915/86564",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "actions": [],
+      "kind": "thesis",
+      "format": "epub",
+      "scope": "youth",
+      "topic": "autorregulacion",
+      "pages": 30,
+      "sourcePdfSha256": "e07ce0fb6711b64109fe7cbc50190a840c7a63d05d24817936d8aaa38ab62b4a",
+      "sha256": "9cbc711bfd4fb9bdb49838d487ef4c7ae5287bc0253e2a23ebae0a87c920d748",
+      "terms": [
+        "velocidad",
+        "sentadilla",
+        "carga",
+        "básquet"
+      ]
+    },
+    {
+      "id": "THESIS_UNLP87013",
+      "title": "La gimnasia multicomponente en adultos mayores frágiles: Una experiencia en la ciudad de Quilmes",
+      "authors": [
+        "Facciolo, Ignacio Gabriel"
+      ],
+      "source": "https://sedici.unlp.edu.ar/handle/10915/87013",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "actions": [],
+      "kind": "thesis",
+      "format": "epub",
+      "scope": "reference",
+      "topic": "organizacion",
+      "pages": 30,
+      "sourcePdfSha256": "56a7ac38169ef6bab5b5b136776ff773fb2122ff8985feaab9fefed83feb931b",
+      "sha256": "098ee1fc62bcc10e8d257b4780b3ad4f7a302c15581579558d74019fe51ea3c6",
+      "terms": [
+        "mayores",
+        "fragilidad",
+        "multicomponente",
+        "ejercicios"
+      ]
+    },
+    {
+      "id": "PMC11349676",
+      "title": "Give it a rest: a systematic review with Bayesian meta-analysis on the effect of inter-set rest interval duration on muscle hypertrophy",
+      "authors": [
+        "Alec Singer",
+        "Milo Wolf",
+        "Leonardo Generoso",
+        "Elizabeth Arias",
+        "Kenneth Delcastillo",
+        "Edwin Echevarria",
+        "Amaris Martinez",
+        "Patroklos Androulakis Korakakis",
+        "Martin C. Refalo",
+        "Paul A. Swinton",
+        "Brad J. Schoenfeld"
+      ],
+      "doi": "10.3389/fspor.2024.1429789",
+      "topic": "descanso",
+      "terms": [
+        "rest interval",
+        "inter-set",
+        "hypertrophy"
+      ],
+      "actions": [],
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11349676/",
+      "sha256": "1b4c6d7942f30011394ced93b229342e5abaa7b108a9d4deab22fd5bb2eb6a46"
+    },
+    {
+      "id": "PMC6934277",
+      "title": "The effects of exercise variation in muscle thickness, maximal strength and motivation in resistance trained men",
+      "authors": [
+        "Eneko Baz-Valle",
+        "Brad J. Schoenfeld",
+        "Jon Torres-Unda",
+        "Jordan Santos-Concejero",
+        "Carlos Balsalobre-Fernández",
+        "Daniel Boullosa"
+      ],
+      "doi": "10.1371/journal.pone.0226989",
+      "topic": "variantes",
+      "terms": [
+        "exercise variation",
+        "motivation",
+        "exercise selection"
+      ],
+      "actions": [
+        "prefer_equivalent_variants"
+      ],
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6934277/",
+      "sha256": "adb796ef43e4f3b60a9b6d2d912c37f27eb1e7aa7e6030b7336b9dd4ad3f2f4b"
+    },
+    {
+      "id": "PMC6950543",
+      "title": "Maximizing Muscle Hypertrophy: A Systematic Review of Advanced Resistance Training Techniques and Methods",
+      "authors": [
+        "Michal Krzysztofik",
+        "Michal Wilk",
+        "Grzegorz Wojdała",
+        "Artur Gołaś"
+      ],
+      "doi": "10.3390/ijerph16244897",
+      "topic": "metodos_avanzados",
+      "terms": [
+        "advanced",
+        "training technique",
+        "hypertrophy"
+      ],
+      "actions": [],
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6950543/",
+      "sha256": "cdf5bd5e07f68a54ba160acd57baa7e6516003c1cc7625a426c6fa73e111d87e"
+    },
+    {
+      "id": "PMC8067745",
+      "title": "Strength Training versus Stretching for Improving Range of Motion: A Systematic Review and Meta-Analysis",
+      "authors": [
+        "José Afonso",
+        "Rodrigo Ramirez-Campillo",
+        "João Moscão",
+        "Tiago Rocha",
+        "Rodrigo Zacca",
+        "Alexandre Martins",
+        "André A. Milheiro",
+        "João Ferreira",
+        "Hugo Sarmento",
+        "Filipe Manuel Clemente",
+        "Nandu Goswami"
+      ],
+      "doi": "10.3390/healthcare9040427",
+      "topic": "movilidad",
+      "terms": [
+        "range of motion",
+        "stretching",
+        "flexibility"
+      ],
+      "actions": [],
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8067745/",
+      "sha256": "169e65c3f6b1236a5514fe465ddd019927957a34abf6ae5cde72a85b7b8ef833"
+    },
+    {
+      "id": "PMC6081873",
+      "title": "Weekly Training Frequency Effects on Strength Gain: A Meta-Analysis",
+      "authors": [
+        "Grant W. Ralston",
+        "Lon Kilgore",
+        "Frank B. Wyatt",
+        "Duncan Buchan",
+        "Julien S. Baker"
+      ],
+      "doi": "10.1186/s40798-018-0149-9",
+      "topic": "frecuencia",
+      "terms": [
+        "frequency",
+        "weekly volume",
+        "strength gain"
+      ],
+      "actions": [],
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6081873/",
+      "sha256": "d525b158f0e68129d8fc9e947d91caefb49c37d792ffa5933319134d6c0bc2c3"
+    },
+    {
+      "id": "PMC8372753",
+      "title": "Split or full-body workout routine: which is best to increase muscle strength and hypertrophy?",
+      "authors": [
+        "Alexandre Lopes Evangelista",
+        "Tiago Volpi Braz",
+        "Cauê Vazquez La Scala Teixeira",
+        "Roberta Luksevicius Rica",
+        "Angélica Castilho Alonso",
+        "Welmo Alcântara Barbosa",
+        "Victor Machado Reis",
+        "Julien Steven Baker",
+        "Brad Jon Schoenfeld",
+        "Danilo Sales Bocalini",
+        "Julia Maria D’Andréa Greve"
+      ],
+      "doi": "10.31744/einstein_journal/2021AO5781",
+      "topic": "organizacion",
+      "terms": [
+        "split",
+        "full-body",
+        "frequency"
+      ],
+      "actions": [],
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8372753/",
+      "sha256": "e6df44ec4459b30283939272fdd4f5d4676f61cc13f36ddfd9b0791138e4876d"
+    },
+    {
+      "id": "PMC8449772",
+      "title": "No Time to Lift? Designing Time-Efficient Training Programs for Strength and Hypertrophy: A Narrative Review",
+      "authors": [
+        "Vegard M. Iversen",
+        "Martin Norum",
+        "Brad J. Schoenfeld",
+        "Marius S. Fimland"
+      ],
+      "doi": "10.1007/s40279-021-01490-1",
+      "topic": "tiempo",
+      "terms": [
+        "time-efficient",
+        "superset",
+        "rest",
+        "exercise selection"
+      ],
+      "actions": [],
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8449772/",
+      "sha256": "3159e0463f3184dd3e800eb88ea2a0253a3192ca4b48669999cc7f56c0b99da3"
+    },
+    {
+      "id": "PMC9302196",
+      "title": "Resistance Training Variables for Optimization of Muscle Hypertrophy: An Umbrella Review",
+      "authors": [
+        "Roberto Bernárdez-Vázquez",
+        "Javier Raya-González",
+        "Daniel Castillo",
+        "Marco Beato"
+      ],
+      "doi": "10.3389/fspor.2022.949021",
+      "topic": "volumen",
+      "terms": [
+        "volume",
+        "training variables",
+        "hypertrophy",
+        "exercise order"
+      ],
+      "actions": [],
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9302196/",
+      "sha256": "52c27b4d055de37b073961a066d3dc108406ad5b969f4b9557a5585e554a48c3"
+    },
+    {
+      "id": "PMC9935748",
+      "title": "Influence of Resistance Training Proximity-to-Failure on Skeletal Muscle Hypertrophy: A Systematic Review with Meta-analysis",
+      "authors": [
+        "Martin C. Refalo",
+        "Eric R. Helms",
+        "Eric. T. Trexler",
+        "D. Lee Hamilton",
+        "Jackson J. Fyfe"
+      ],
+      "doi": "10.1007/s40279-022-01784-y",
+      "topic": "esfuerzo",
+      "terms": [
+        "proximity-to-failure",
+        "failure",
+        "effort"
+      ],
+      "actions": [],
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9935748/",
+      "sha256": "91527a1a480f0bbbd95ccfdcfcb020ec76b0793a607528e5827a1f045f85dfe6"
+    },
+    {
+      "id": "PMC10182225",
+      "title": "Physiological Responses and Adaptations to Lower Load Resistance Training: Implications for Health and Performance",
+      "authors": [
+        "Jonathon Weakley",
+        "Brad J. Schoenfeld",
+        "Johanna Ljungberg",
+        "Shona L. Halson",
+        "Stuart M. Phillips"
+      ],
+      "doi": "10.1186/s40798-023-00578-4",
+      "topic": "carga",
+      "terms": [
+        "lower load",
+        "training load",
+        "strength"
+      ],
+      "actions": [],
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10182225/",
+      "sha256": "41efdc482442d07f6a44a74f2f428996d9929bd1ad75483c933c0a89ff389cff"
+    }
+  ],
+  "references": [
+    {
+      "id": "ACSM2026",
+      "doi": "10.1249/MSS.0000000000003897",
+      "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/",
+      "license": "CC BY-NC-ND 4.0",
+      "packaged": false
+    },
+    {
+      "id": "Kassiano2022",
+      "doi": "10.1519/JSC.0000000000004258",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/35438660/",
+      "packaged": false
+    }
+  ]
+}

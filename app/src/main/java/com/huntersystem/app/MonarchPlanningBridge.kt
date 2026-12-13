@@ -113,6 +113,11 @@ internal fun timedStrengthCounts(minutes: Int): IntRange =
 internal fun timedStrengthCount(minutes: Int, requested: Int): Int =
     requested.coerceIn(timedStrengthCounts(minutes))
 
+/** Newly saved profiles opt in explicitly; previous native editor profiles migrate
+ * without changing the saved preference or a guide that is already underway. */
+internal fun usesAutomaticRoutineCount(profile:JSONObject):Boolean =
+    profile.b("automaticRoutineCount",profile.b("manualGoalGroupNative"))
+
 /** Traduce los perfiles anteriores sin alterar la cantidad de misiones. */
 internal fun profileTrainingItemLimit(profile: JSONObject): Int {
     val missions = profile.i("dailyMissions", 3).coerceIn(1, 7)

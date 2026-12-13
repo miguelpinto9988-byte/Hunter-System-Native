@@ -158,6 +158,64 @@ class TimedAssignmentMatrixTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+    @Test fun autoCountKeepsRealTimingAndUsesTheOfflineBankInAllThreeGenerators() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = NativeStore(context)
+        val planner = store.planner
+        val f = fixtures[1]
+        val group = Category.UPPER
+        val inventory = planner.catalog.automaticExercises.filter { it.gym }
+            .flatMap { it.gymRequirements + it.equipmentKeys }.distinct()
+        for (flow in listOf("offline","gym")) {
+            val p = settings(f,flow=="gym",inventory,10,1,group)
+            val offers = planner.generateRoutineOptions(flow,"upper",1,10,"test-auto-count",p,JSONObject(),day,
+                automaticStrengthCount=true)
+            assertTrue(flow,offers.isNotEmpty())
+            for (plan in offers) {
+                val count=plan.a("items").length()
+                assertTrue(count in 1..10)
+                validate(planner,p,plan,480..600,count,group,flow)
+                assertTrue(flow,plan.a("evidenceRefs").length()>0)
+            }
+        }
+        val today = LocalDate.now().toString()
+        val p = settings(f,false,inventory,10,1,group).put("automaticRoutineCount",true)
+        store.saveProfile(p)
+        val plan = store.day(today)
+        val count = plan.a("items").length()
+        assertTrue(plan.s("blocked381"),count in 1..10)
+        validate(planner,store.adjusted(),plan,480..600,count,group,"Perfil")
+        assertTrue(plan.a("evidenceRefs").length()>0)
+    }
+
+    @Test fun automaticRoutinesAcrossDurationsUseCatalogAndTheRenderedGuideInBothFormats() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val planner = NativeStore(context).planner
+        val inventory = planner.catalog.automaticExercises.filter { it.gym }
+            .flatMap { it.gymRequirements + it.equipmentKeys }.distinct()
+        val groupList = groups.entries.toList()
+        var offersFound=0
+        for ((i, minutes) in windows.keys.withIndex()) for (flow in listOf("offline","gym")) {
+            val (key,group)=groupList[i%groupList.size]
+            val f=fixtures[(i+1)%fixtures.size]
+            for (rounds in listOf(false,true)) {
+                val p=settings(f,flow=="gym",inventory,minutes,1,group)
+                    .put("blockMode22",if(rounds)"rounds" else "exercise")
+                val cases=planner.generateRoutineOptions(flow,key,f.level,minutes,"auto-format",p,JSONObject(),day,
+                    automaticStrengthCount=true)
+                for(plan in cases){
+                    val count=plan.a("items").length()
+                    assertTrue("$flow/$key/$minutes", count in 1..10)
+                    validate(planner,p,plan,windows.getValue(minutes),count,group,"$flow/$key/$minutes/$rounds")
+                    assertTrue(plan.a("evidenceRefs").strings().contains("BOOK_MHCC2019"))
+                    offersFound++
+                }
+                println("HUNTER_AUTO_FORMAT=$flow|$key|${f.level}|$minutes|$rounds|${cases.map{it.a("items").length()}.distinct()}")
+            }
+        }
+        assertTrue("Deben existir propuestas reales, no solo negativas",offersFound>0)
+    }
+
     @Test fun strengthCountSelectorBoundsDoNotChangeDailyMissions() {
         for ((minutes, allowed) in counts) {
             assertEquals(allowed, timedStrengthCounts(minutes))

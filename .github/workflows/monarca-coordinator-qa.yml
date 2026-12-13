@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        qa_case: ['10', '15', '20', '30', '45', '60', selector, variety]
+        qa_case: ['10', '15', '20', '30', '45', '60', selector, variety, automatic]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -82,6 +82,8 @@ jobs:
             method=strengthCountSelectorBoundsDoNotChangeDailyMissions
           elif [[ "$QA_CASE" == "variety" ]]; then
             method=freshCompatibleTrainingDoesNotRepeatTheWholeCombination
+          elif [[ "$QA_CASE" == "automatic" ]]; then
+            method=automaticRoutinesAcrossDurationsUseCatalogAndTheRenderedGuideInBothFormats
           else
             method="variants${QA_CASE}Minutes"
           fi
@@ -89,6 +91,8 @@ jobs:
           if [[ "$QA_CASE" == "selector" ]]; then
             extra+=(--tests "com.huntersystem.app.planning.MonarchPlanningRulesTest.timedFamilySearchHonorsDistinctFamiliesAndRealFinalRest")
             extra+=(--tests "com.huntersystem.app.TimedAssignmentMatrixTest.provenUnavailableFiltersOnlyImpossibleOptions")
+            extra+=(--tests "com.huntersystem.app.RoutineEvidenceBankTest")
+            extra+=(--tests "com.huntersystem.app.TimedAssignmentMatrixTest.autoCountKeepsRealTimingAndUsesTheOfflineBankInAllThreeGenerators")
             extra+=(--tests "com.huntersystem.app.TimedAssignmentMatrixTest.timedComplementsUseExistingVariantsWithoutChangingCatalogTaxonomy")
             extra+=(--tests "com.huntersystem.app.planning.MonarchPlanningRulesTest.timedSetsAllowUnevenRepetitionsWithoutChangingTheLimits")
             extra+=(--tests "com.huntersystem.app.planning.MonarchPlanningRulesTest.onlyTimedGeneratorsCanUseDifferentVariantsFromTheSameFamily")
@@ -108,7 +112,7 @@ jobs:
           report = Path("app/build/test-results/testDebugUnitTest/TEST-com.huntersystem.app.TimedAssignmentMatrixTest.xml")
           if report.is_file():
               for line in ElementTree.parse(report).getroot().findtext("system-out", "").splitlines():
-                  if line.startswith(("HUNTER_DURATION_MATRIX=", "HUNTER_DURATION_TRACE=")):
+                  if line.startswith(("HUNTER_DURATION_MATRIX=", "HUNTER_DURATION_TRACE=", "HUNTER_AUTO_FORMAT=")):
                       print(line)
           PY
 
@@ -149,7 +153,7 @@ jobs:
             adb shell am instrument -w -e class 'com.huntersystem.app.GeneratedRoutineCaptureOnDeviceTest' com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/generated-routines/android.txt"
             cat "$RUNNER_TEMP/generated-routines/android.txt"
             grep -F 'OK (4 tests)' "$RUNNER_TEMP/generated-routines/android.txt"
-            for image in hunter-generated-biblioteca-10.png hunter-generated-gimnasio-10.png hunter-generated-seleccion-no-disponible.png; do adb exec-out run-as com.huntersystem.app cat "files/$image" > "$RUNNER_TEMP/generated-routines/$image" && test -s "$RUNNER_TEMP/generated-routines/$image" || exit 1; done
+            for image in hunter-generated-biblioteca-10.png hunter-generated-gimnasio-10.png hunter-generated-tiempo-cantidad-automatica.png; do adb exec-out run-as com.huntersystem.app cat "files/$image" > "$RUNNER_TEMP/generated-routines/$image" && test -s "$RUNNER_TEMP/generated-routines/$image" || exit 1; done
             adb shell run-as com.huntersystem.app ls files | tr -d '\r' | grep -E '^hunter-generated-perfil-(45|20)\.png$' > "$RUNNER_TEMP/perfil-capture-name.txt"
             image="$(head -n 1 "$RUNNER_TEMP/perfil-capture-name.txt")"; adb exec-out run-as com.huntersystem.app cat "files/$image" > "$RUNNER_TEMP/generated-routines/$image"; test -s "$RUNNER_TEMP/generated-routines/$image"
       - uses: actions/upload-artifact@v4

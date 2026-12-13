@@ -281,12 +281,39 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   }?:progress.pinned(localDate)
   val q=adjusted()
   val learning=coordinatorLearning()
-  val result=planner.choose(q,kind,"$date|unificado",
-   logs,date,used,planned,trainingProfile=adapted,
-   observations=progress.efforts(),phases=progress.phases(),pinned=pinned,
-   participation=progress.participation(),interruptions=progress.interruptions(),
-   learnedPace=learning.paceFactors(localDate),
-   learnedPriorities=category?.let{learning.priorities(localDate,it,adapted.minutes)}.orEmpty())
+  val efforts=progress.efforts()
+  val interrupts=progress.interruptions()
+  val phases=progress.phases()
+  val participation=progress.participation()
+  val pace=learning.paceFactors(localDate)
+  val priorities=category?.let{learning.priorities(localDate,it,adapted.minutes)}.orEmpty()
+  fun generate(profile:com.huntersystem.app.planning.TrainingProfile, rows:MutableList<PlanRow>) =
+   planner.choose(q,kind,"$date|unificado",logs,date,used,rows,trainingProfile=profile,
+    observations=efforts,phases=phases,pinned=pinned,participation=participation,interruptions=interrupts,
+    learnedPace=pace,learnedPriorities=priorities)
+  val auto = kind=="strength" && adapted.mode=="rutinas" && usesAutomaticRoutineCount(p)
+  val result=if(!auto || category==null)generate(adapted,planned) else {
+   val policy=com.huntersystem.app.planning.CategoryEffortPolicy.decide(efforts,localDate,category,interrupts)
+   val band=com.huntersystem.app.planning.TrainingSessionCoordinator.durationBand(adapted.minutes)
+   var accepted:JSONObject?=null
+   val reviewed=com.huntersystem.app.planning.CategoryEffortPolicy.latest(efforts,localDate,category)
+   val reviewedDay=reviewed?.let { e -> allDays().firstOrNull { it.s("date")==e.date.toString() } }
+   val previousCount=reviewedDay?.a("items")?.objects()?.count{!it.b("cardioExtra")}?.takeIf{it>0}
+   val preferred=if(reviewed?.rpe==7 && previousCount!=null)(previousCount-1).coerceAtLeast(1) else previousCount
+   val previous=pinned?.ids?.size?.takeIf{it>0} ?: preferred
+   for(size in com.huntersystem.app.planning.AutomaticTimedCount.order(adapted.minutes,policy,previous)) {
+    val rows=mutableListOf<PlanRow>()
+    val candidate=generate(adapted.copy(dailyLimit=size),rows)
+    if(candidate.a("items").length()>0 && candidate.i("coordinatedSeconds").toLong() in band) {
+     planned.addAll(rows)
+     accepted=candidate
+     break
+    }
+   }
+   accepted?:obj("items" to JSONArray(),"effective" to kind,"requested" to kind,
+    "progressCategory" to category.code,"coordinatedAvailableMinutes" to adapted.minutes,
+    "blocked" to "No se encontró una rutina compatible en el rango de ${adapted.minutes} min. Revisa el tiempo, el equipo o el grupo.")
+  }
   if(reuseTodayPin && old!=null && date==today() && old.s("kind")==kind && old.s("progressCategory")==category?.code &&
    old.s("progressSettingsHash").isNotBlank() &&
    old.s("progressSettingsHash")==result.s("progressSettingsHash") &&
@@ -300,6 +327,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
     .put("coordinatedWarmupSeconds",result.i("coordinatedWarmupSeconds"))
     .put("coordinatedAvailableMinutes",result.i("coordinatedAvailableMinutes"))
     .put("coordinatedTimeLimitedByDose",result.b("coordinatedTimeLimitedByDose"))
+    .put("evidenceRefs",result.a("evidenceRefs"))
   val blocked=result.s("blocked")
   val title=when(category){
    null->"Descanso elegido"
@@ -317,7 +345,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
    "progressSettingsHash" to result.s("progressSettingsHash"),
    "progressCatalogHash" to result.s("progressCatalogHash"),
    "progressEquivalentFrom" to result.o("progressEquivalentFrom"),
-   "planningNote" to result.s("planningNote","Plan local conservador."),
+   "planningNote" to result.s("planningNote","Plan local conservador."),"evidenceRefs" to result.a("evidenceRefs"),
    "mainCountNote" to result.s("mainCountNote"),"coordinatorVersion" to 1,
    "coordinatedSeconds" to result.i("coordinatedSeconds"),
    "coordinatedWarmupSeconds" to result.i("coordinatedWarmupSeconds"),
@@ -332,7 +360,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   if(available.size==items.size)return day
   return day.copyJson().put("items",arr(available)).apply{remove("sourceSequence")}
  }
- fun refreshWeek(replanToday:Boolean=false){if(profile==null||readError!=null)return;val monday=LocalDate.now().minusDays((LocalDate.now().dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var c=cycles.objects().firstOrNull{it.s("start")==monday};if(c==null){c=obj("index" to cycles.length()+1,"start" to monday,"days" to JSONArray(),"reviews" to JSONArray());cycles.put(c);state.put("cycles",cycles)};val q=adjusted();val key="monarca-planner-v2|hunter-performance-intervals|main-count-v1|coordinator-time-v2-local-v1|"+(if(q.s("trainingMode")=="routines")"timed-complements-v4|" else "")+ExerciseUnitRevision.REVISION+"|"+planner.profileKey(q)+"|goals="+hash(coordinatorGoalText(today()).joinToString())+"|rank="+q.i("hunterXpRankIndex")+"|"+today()+"|"+hash(logs.toString()).toString(36)+"|"+MonarchProgressRepository(this).planningRevisionKey();if(c.s("nativeKey")==key&&!replanToday)return
+ fun refreshWeek(replanToday:Boolean=false){if(profile==null||readError!=null)return;val monday=LocalDate.now().minusDays((LocalDate.now().dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var c=cycles.objects().firstOrNull{it.s("start")==monday};if(c==null){c=obj("index" to cycles.length()+1,"start" to monday,"days" to JSONArray(),"reviews" to JSONArray());cycles.put(c);state.put("cycles",cycles)};val q=adjusted();val key="monarca-planner-v2|hunter-performance-intervals|main-count-v1|coordinator-time-v2-local-v1|"+(if(q.s("trainingMode")=="routines")"timed-complements-v5-auto|" else "")+ExerciseUnitRevision.REVISION+"|"+planner.profileKey(q)+"|goals="+hash(coordinatorGoalText(today()).joinToString())+"|rank="+q.i("hunterXpRankIndex")+"|"+today()+"|"+hash(logs.toString()).toString(36)+"|"+MonarchProgressRepository(this).planningRevisionKey();if(c.s("nativeKey")==key&&!replanToday)return
   if(c.a("reviews").objects().lastOrNull()?.s("action")=="pausar")return
   val days=c.a("days").objects().associateBy{it.s("date")};val planned=allDays().filter{it.s("date")>=today()&&locked(it)&&!(replanToday&&it.s("date")==today())}.flatMap{d->d.a("items").objects().mapNotNull{x->catalog.byId[x.s("id")]?.let{PlanRow(d.s("date"),it.oldFamily,it.group,it.pattern,x.i("sets").coerceAtMost(6))}}}.toMutableList();val used=mutableSetOf<String>();val newDays=(0L..6L).map{offset->val date=plus(monday,offset);val old=days[date];val d=when{
    old==null->makeDay(date,planned,used)

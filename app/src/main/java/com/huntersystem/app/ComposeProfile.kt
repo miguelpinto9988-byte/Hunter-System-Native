@@ -47,8 +47,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 private const val profileArt = "profile-monarca/"
@@ -78,7 +76,6 @@ private val formats = listOf("rounds" to "Por rondas", "exercise" to "Por ejerci
 private val themes = listOf("light" to "Blanco", "dark" to "Negro")
 private val rests = listOf(30, 60, 90).map { "$it" to "$it segundos" }
 private val times = listOf(10, 15, 20, 30, 45, 60).map { "$it" to "$it minutos" }
-private val routineCounts = (1..7).map { "$it" to if (it == 1) "1 ejercicio" else "$it ejercicios" }
 private val missions = (1..7).map { "$it" to if (it == 1) "1 misión" else "$it misiones" }
 
 private class ProfilePalette(val dark:Boolean, accent:String?=null) {
@@ -155,17 +152,6 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
     }
     BackHandler(enabled = !overlayOpen) { back() }
 
-    val unavailable by produceState<Set<TimedStrengthOption>>(emptySet(),draftJson,step,overlayOpen) {
-        value=emptySet()
-        if(step==1&&fields.s("trainingMode")=="routines"&&!overlayOpen) {
-            delay(160)
-            val profile=registration.timedDraft(draft)
-            val logs=ui.store.logs.copyJson()
-            if(profile!=null)value=withContext(Dispatchers.Default) {
-                ui.store.planner.profileProvenUnavailable(profile,logs)
-            }
-        }
-    }
     val palette = ProfilePalette(fields.s("theme") == "dark",fields.s("lightAccent"))
     CompositionLocalProvider(LocalProfilePalette provides palette) {
         Box(Modifier.fillMaxSize().background(palette.bottom),contentAlignment=Alignment.TopCenter) {
@@ -189,7 +175,7 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
                         ProfileHeader(step, titleSize)
                         when (step) {
                             0 -> ProfileIdentity(fields, ui.pendingAvatar ?: ui.store.state.s("avatar"), ::field, ui.chooseAvatar)
-                            1 -> ProfileTraining(fields, gear, List(7) { week.getInt(it) }, accessories, registration.capabilityOptions, unavailable, ::field, ::equipment,
+                            1 -> ProfileTraining(fields, gear, List(7) { week.getInt(it) }, accessories, registration.capabilityOptions, ::field, ::equipment,
                                 { day -> draftJson = JSONObject(draftJson).apply {
                                     val days = getJSONArray("week")
                                     days.put(day, nextSelectableWeekCategory(days.getInt(day)))
@@ -222,14 +208,7 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
                                 issue = profileIdentityIssue(fields).orEmpty()
                                 if (issue.isBlank()) navigate(1)
                             }
-                            1 -> {
-                                val count=fields.s("routineExerciseCount").toIntOrNull()?:3
-                                val minutes=fields.s("minutes").toIntOrNull()?:30
-                                val unusable=fields.s("trainingMode")=="routines"&&
-                                    (count !in timedStrengthCounts(minutes)||TimedStrengthOption(minutes,count) in unavailable)
-                                if(unusable)issue="Elige una combinación disponible de tiempo y ejercicios."
-                                else navigate(2)
-                            }
+                            1 -> navigate(2)
                             2 -> navigate(3)
                             3 -> runCatching {
                                 registration.submit(JSONObject(draftJson).put("confirmed", confirmed))
@@ -591,7 +570,7 @@ private fun ProfileGoalField(value: String, change: (String) -> Unit) {
 
 @Composable
 private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int>,
-    accessories: List<Pair<String, String>>, capabilityOptions: List<Pair<String, String>>, unavailable:Set<TimedStrengthOption>,
+    accessories: List<Pair<String, String>>, capabilityOptions: List<Pair<String, String>>,
     set: (String, String) -> Unit,
     equipment: (String, Boolean) -> Unit, cycleDay: (Int) -> Unit, health: () -> Unit) {
     HunterWindowSections(minimumWidth=610, spacing=8, first = {
@@ -605,39 +584,14 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
         ProfileChoices(modes, fields.s("trainingMode"),
             listOf("step2:checklist","step2:habit")) { set("trainingMode", it) }
         if (fields.s("trainingMode") == "routines") {
-            val minutes = fields.s("minutes").toIntOrNull() ?: 30
-            val savedCount = fields.s("routineExerciseCount").toIntOrNull() ?: 3
-            val counts = timedStrengthCounts(minutes)
-            val request=TimedStrengthOption(minutes,savedCount)
-            fun blocked(option:TimedStrengthOption):Boolean =
-                option.count !in timedStrengthCounts(option.minutes) || option in unavailable
-            ProfileColumns(cells = listOf({
-                ProfileCompactPicker("Tiempo disponible", times, fields.s("minutes"), "clock", optionFamily="minutes",
-                    disabled=timedStrengthDurations.filter{ time ->
-                        timedStrengthCounts(time).all{blocked(TimedStrengthOption(time,it))}
-                    }.map{it.toString()}.toSet()) { set("minutes",it) }
-            }, {
-                ProfileCompactPicker("Cantidad de ejercicios",
-                    routineCounts.filter { it.first.toInt() in counts || it.first.toInt()==savedCount },
-                    savedCount.toString(), "flag", optionFamily="exercises",
-                    disabled=routineCounts.filter{blocked(TimedStrengthOption(minutes,it.first.toInt()))}
-                        .map{it.first}.toSet()) { set("routineExerciseCount", it) }
-            }))
-            if(blocked(request)){
-                ProfileNote("Esta combinación no está disponible para todos los grupos de tu semana.")
-                val alternative=nearestTimedStrengthOptions(request,::blocked).firstOrNull()
-                if(alternative!=null)ProfileChoice("Probar ${alternative.text()}") {
-                    set("minutes",alternative.minutes.toString())
-                    set("routineExerciseCount",alternative.count.toString())
-                } else ProfileNote("Revisa el nivel, el equipo o los grupos de la semana.")
-            }
+            ProfileCompactPicker("Tiempo disponible", times, fields.s("minutes"), "clock",
+                optionFamily="minutes") { set("minutes",it) }
             ProfileColumns(cells = listOf({
                 ProfileCompactPicker("Descanso", rests, fields.s("restSeconds"), "clock", optionFamily="rest") { set("restSeconds", it) }
             }, {
                 ProfileCompactPicker("Organización", formats, fields.s("blockMode22"), "cycle", optionFamily="organization") { set("blockMode22", it) }
             }))
-            ProfileNote(if (counts.first > 1) "Para $minutes min: de ${counts.first} a 7 ejercicios principales. Los complementos solo cuentan en el tiempo."
-                else "El cardio y la movilidad automáticos cuentan en el tiempo, no en los ejercicios principales.")
+            ProfileNote("La cantidad de ejercicios se ajusta al tiempo. El cardio y la movilidad cuentan solo para la duración.")
         } else {
             ProfileCompactPicker("Cantidad de misiones", missions, fields.s("dailyMissions"), "flag", optionFamily="missions") { set("dailyMissions", it) }
             ProfileNote("Las misiones pueden incluir actividades ligeras, aprendizaje y descansos.")
@@ -885,14 +839,13 @@ private fun ProfileReview(fields: JSONObject, gear: JSONObject, week: List<Int>,
         if (routine) {
             add(label("blockMode22", formats))
             add(label("minutes", times))
-            add("Cantidad de ejercicios · ${label("routineExerciseCount", routineCounts)}")
         } else add(label("dailyMissions", missions))
         add("Descanso configurado · ${label("restSeconds", rests)}")
         week.forEachIndexed { index, group -> add("${dayNames[index]} · ${categories[group]}") }
         add(equipment.joinToString().ifBlank { "Sin equipo declarado" })
     }, summary = listOf(
         "${label("objective", objectives.toList())} · ${label("difficulty", levels)}",
-        if (routine) "${label("trainingMode", modes)} · ${label("minutes", times)} · ${label("routineExerciseCount", routineCounts)}"
+        if (routine) "${label("trainingMode", modes)} · ${label("minutes", times)}"
         else "${label("trainingMode", modes)} · ${label("dailyMissions", missions)}",
         "Plan semanal · ${week.count { it != 5 }} días de entrenamiento"))
     ProfileSummary("Personalización", "frame", listOf(label("theme", themes),

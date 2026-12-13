@@ -36,7 +36,9 @@ class Exercise(val raw:JSONObject){
   else->null
  }
 }
-class Catalog(val context:Context?=null,val loader:((String)->String)?=null){
+class Catalog(val context:Context?=null,val loader:((String)->String)?=null,
+ val binaryLoader:((String)->java.io.InputStream?)?=null){
+ internal fun openBinary(path:String)=binaryLoader?.invoke(path)?:context?.assets?.open(path)
  fun text(path:String)=loader?.invoke(path)?:context!!.assets.open(path).bufferedReader().use{it.readText()}
  private val requiredEquipment=JSONObject(text("catalog-required-equipment.json"))
  val originalExercises=JSONArray(text("catalog.json")).objects().map { row ->
