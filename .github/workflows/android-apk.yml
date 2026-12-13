@@ -86,8 +86,56 @@ jobs:
           path: app/build/qa/monarca3d-*
           if-no-files-found: ignore
           retention-days: 5
+  unit:
+    name: Pruebas Kotlin y Compose (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [timed, compose, general-0, general-1, general-2, general-3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar SDK Android 36
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Recuperar SDK de pruebas de Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/monarca-robolectric-m2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
+          key: ${{ runner.os }}-monarca-robolectric-android-35-i7
+      - name: Ejecutar todas las pruebas del grupo
+        env:
+          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
+          UNIT_GROUP: ${{ matrix.group }}
+        run: |
+          bash gradlew --no-daemon --max-workers=2 "-PmonarcaReleaseUnitGroup=$UNIT_GROUP" :app:testDebugUnitTest
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          root = Path("app/build/test-results/testDebugUnitTest")
+          executed = sum(int(ET.parse(p).getroot().get("tests", "0")) for p in root.glob("TEST-*.xml"))
+          assert executed > 0, "El grupo no ejecutó ninguna prueba"
+          print(f"Pruebas ejecutadas en el grupo: {executed}")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monarca-pruebas-unitarias-${{ matrix.group }}
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 7
   build:
-    needs: demo3d
+    needs: [demo3d, unit]
     name: APK release firmada
     runs-on: ubuntu-latest
     timeout-minutes: 100
@@ -254,18 +302,6 @@ jobs:
           python3 tools/replace_catalog_v4120.py --apk "$APK"
           python3 tools/monarca3d/check_apk.py "$APK" --minimum 1214 --retired-minimum 168
           python3 tools/monarca3d/check_no_up_next_art.py "$APK"
-
-      # Robolectric resolves the emulated Android SDK at test runtime, outside the Gradle cache.
-      - name: Recuperar SDK de pruebas de Robolectric
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/monarca-robolectric-m2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
-          key: ${{ runner.os }}-monarca-robolectric-android-35-i7
-
-      - name: Pruebas Kotlin y Compose
-        env:
-          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
-        run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest
 
       - name: Publicar APK instalable
         uses: actions/upload-artifact@v4

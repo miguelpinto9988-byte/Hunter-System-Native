@@ -25,9 +25,31 @@ android {
    t.systemProperty("maven.repo.local", providers.environmentVariable("MONARCA_ROBOLECTRIC_MAVEN_REPO").orNull
       ?: rootProject.file("../dev-tools/maven-cache").absolutePath)
    t.maxHeapSize="1536m"
+   providers.gradleProperty("monarcaReleaseUnitGroup").orNull?.let { group ->
+     val index = group.removePrefix("general-").toIntOrNull()
+     require(group == "timed" || group == "compose" || (group.startsWith("general-") && index != null && index in 0..3))
+     t.include(org.gradle.api.specs.Spec<org.gradle.api.file.FileTreeElement> { element ->
+       if (element.isDirectory) true
+       else {
+         // Keep nested classes with their enclosing JUnit class.
+         val owner = element.path.substringBefore('$').removeSuffix(".class")
+         when (owner.substringAfterLast('/')) {
+           "TimedAssignmentMatrixTest" -> group == "timed"
+           "ComposeSmokeTest" -> group == "compose"
+           else -> index != null && Math.floorMod(owner.hashCode(), 4) == index
+         }
+       }
+     })
+   }
    t.testLogging {
      exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
      events(org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED)
+     if (providers.gradleProperty("monarcaReleaseUnitGroup").isPresent) {
+       events(org.gradle.api.tasks.testing.logging.TestLogEvent.STARTED,
+         org.gradle.api.tasks.testing.logging.TestLogEvent.PASSED,
+         org.gradle.api.tasks.testing.logging.TestLogEvent.SKIPPED,
+         org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED)
+     }
    }
  } }
 }
