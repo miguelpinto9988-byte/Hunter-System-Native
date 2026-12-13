@@ -33,6 +33,7 @@ for name in 1-claro 1-teclado 1-teclado-letras 1-teclado-decimal 2-claro 3-claro
     rm -f "$report/$capture"
   fi
 done
+run_suite ProfileRoutinePickerOnDeviceTest 1 || result=1
 run_suite ProfileFiltersOnDeviceTest 1 || result=1
 run_suite LoadRecommendationOnDeviceTest 3 || result=1
 exit "$result"

@@ -151,42 +151,8 @@ class ProfileOnDeviceTest {
             awaitText("Tiempo disponible")
             assertTrue("Routine quantity must no longer be a profile control",
                 !device.hasObject(By.text("Cantidad de ejercicios")))
-            fun profilePicker(title: String): androidx.test.uiautomator.UiObject2 {
-                val selector = By.desc(java.util.regex.Pattern.compile(java.util.regex.Pattern.quote("$title: ") + ".+"))
-                repeat(6) {
-                    val candidate = device.findObject(selector)
-                    val bounds = candidate?.visibleBounds
-                    if (candidate != null && bounds != null && bounds.height() >= 36 &&
-                        bounds.bottom <= device.displayHeight * 9 / 10) return candidate
-                    scrollForm(bounds == null || bounds.top >= device.displayHeight / 2)
-                }
-                return checkNotNull(device.wait(Until.findObject(selector), 4_000)) {
-                    "Missing accessible profile picker: $title"
-                }
-            }
-            fun selectDuration(label: String) {
-                val picker = profilePicker("Tiempo disponible")
-                assertTrue("The accessible duration control must be clickable", picker.isClickable)
-                picker.click()
-                awaitText(label).click()
-                checkNotNull(device.wait(Until.findObject(By.desc("Tiempo disponible: $label")), 5_000)) {
-                    "Profile did not select duration: $label"
-                }
-            }
-            if (profilePicker("Tiempo disponible").contentDescription == "Tiempo disponible: 10 minutos")
-                selectDuration("15 minutos")
-            selectDuration("10 minutos")
             capture("2-claro")
             fun checkTrainingEquipment(theme: String) {
-                val time = profilePicker("Tiempo disponible").visibleBounds
-                val rest = profilePicker("Descanso").visibleBounds
-                val organization = profilePicker("Organización").visibleBounds
-                val sameRow = kotlin.math.abs(rest.top - organization.top) <= 8
-                assertTrue("Available time must fill the card in either layout: $time vs $rest and $organization",
-                    kotlin.math.abs(time.left - rest.left) <= 8 &&
-                    kotlin.math.abs(time.right - organization.right) <= 8 &&
-                    (if (sameRow) time.width() > rest.width()
-                     else kotlin.math.abs(time.width() - rest.width()) <= 8))
                 repeat(8) { if (!device.hasObject(By.text("Ver equipo"))) scrollForm(true) }
                 assertTrue("Equipment must start collapsed", !device.hasObject(By.text("Equipamiento disponible")))
                 awaitText("Ver equipo").click()
