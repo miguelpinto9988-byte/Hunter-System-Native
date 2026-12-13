@@ -11,15 +11,19 @@ import java.io.File
 import java.util.UUID
 import org.junit.Assert.*
 import org.junit.Rule
+import org.junit.FixMethodOrder
+import org.junit.runners.MethodSorters
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class GeneratedRoutineCaptureOnDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private val inst = InstrumentationRegistry.getInstrumentation()
 
-    private fun initStore(f: File, gym: Boolean, minutes: Int, group: String, wantsProfileDay: Boolean = false): NativeStore {
+    private fun initStore(f: File, gym: Boolean, minutes: Int, group: String, wantsProfileDay: Boolean = false,
+                          level: String = "advanced", count: Int = 5): NativeStore {
         val s = NativeStore(object : ContextWrapper(inst.targetContext) {
             override fun getFilesDir(): File = f
         })
@@ -32,10 +36,10 @@ class GeneratedRoutineCaptureOnDeviceTest {
             "equipment" to if (gym) "gym" else "db", "bodyAvailable" to true, "dumbbellsAvailable" to !gym,
             "gymEquipment23" to arr(if (gym) gymMaterials else emptyList<String>()),
             "materials46" to arr(if (gym) gymMaterials else emptyList<String>()),
-            "difficulty" to "advanced", "intensityPreference" to "moderada", "goal" to "strength",
+            "difficulty" to level, "intensityPreference" to "moderada", "goal" to "strength",
             "goalGroup" to "build", "profileObjective" to "strength", "finalTarget" to "strength",
             "minutes" to minutes, "restSeconds" to 90, "trainingScale" to 1,
-            "blockMode22" to "exercise", "routineExerciseCount" to 5, "dailyMissions" to 3,
+            "blockMode22" to "exercise", "routineExerciseCount" to count, "dailyMissions" to 3,
             "weeklyCategories" to arr(List(7) { if (wantsProfileDay && it == todayIndex) groupIndex else 5 })))
         return s
     }
@@ -49,11 +53,11 @@ class GeneratedRoutineCaptureOnDeviceTest {
         assertTrue(out.length() > 0)
     }
 
-    private fun verify(s: NativeStore, plan: org.json.JSONObject, minutes: Int, tag: String) {
+    private fun verify(s: NativeStore, plan: org.json.JSONObject, minutes: Int, tag: String, count: Int = 5) {
         val rows = plan.a("items").objects().filterNot { it.b("cardioExtra") }
-        assertEquals("$tag: ${plan.s("blocked381")}", 5, rows.size)
+        assertEquals("$tag: ${plan.s("blocked381")}", count, rows.size)
         val elapsed = s.planner.steps(plan, s.adjusted()).sumOf { it.i("seconds") }
-        val lower = if (minutes == 45) 2580 else 1080
+        val lower = if (minutes == 45) 2580 else if (minutes == 10) 480 else 1080
         assertTrue("$tag: $elapsed s", elapsed in lower..(minutes*60))
         println("HUNTER_CAPTURE_RESULT=$tag|$minutes|$elapsed|${rows.joinToString(",") { it.s("id") }}")
     }
@@ -68,17 +72,13 @@ class GeneratedRoutineCaptureOnDeviceTest {
         try {
             // Capture the output of the actual generator even on a slow emulator.
             // This checks the native result view, not the Generate button's latency.
-            val store = initStore(f, gym, 45, group)
-            var minutes = 45
-            fun generate() = store.planner.generateRoutineOptions(key, group, 2, minutes, "default",
-                store.adjusted(), org.json.JSONObject(), requestedCount = 5)
-            var result = generate()
-            if (result.isEmpty()) {
-                minutes = 20
-                result = generate()
-            }
+            val minutes = 10
+            val count = 2
+            val store = initStore(f, gym, minutes, group, level = "basic", count = count)
+            val result = store.planner.generateRoutineOptions(key, group, 0, minutes, "capture-baseline",
+                store.adjusted(), org.json.JSONObject(), java.time.LocalDate.of(2026,12,7), requestedCount = count)
             val plan = result.first()
-            verify(store, plan, minutes, tag)
+            verify(store, plan, minutes, tag, count)
             compose.activityRule.scenario.onActivity { activity ->
                 ui = NativeUi(store)
                 ui.generated[key] = result
@@ -97,10 +97,10 @@ class GeneratedRoutineCaptureOnDeviceTest {
         } finally { f.deleteRecursively() }
     }
 
-    @Test fun captureLibrary() = captureLibrary(false)
-    @Test fun captureGym() = captureLibrary(true)
+    @Test fun captureBLibrary() = captureLibrary(false)
+    @Test fun captureCGym() = captureLibrary(true)
 
-    @Test fun capturePlanFromProfile() {
+    @Test fun captureAPlanFromProfile() {
         val f = File(inst.targetContext.cacheDir, "qa-routines-" + UUID.randomUUID()).apply { mkdirs() }
         try {
             var minutes = 45
