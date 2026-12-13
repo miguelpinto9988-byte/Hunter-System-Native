@@ -254,12 +254,20 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
         }
     }
 }
+internal fun generatedFamilySignature(plan:JSONObject,catalog:Catalog):String =
+    plan.a("items").objects().filterNot{it.b("cardioExtra")}.map{
+        val id=it.s("id")
+        catalog.byId[id]?.family ?: id
+    }.sorted().joinToString("|")
+
 @Composable
 internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScope,
     busyState:MutableState<Boolean>,infoState:MutableState<String>){
     val s=ui.store
     val c=LocalHunter.current
     var selected by rememberSaveable(mode){mutableStateOf("")}
+    var generationAttempt by rememberSaveable(mode){mutableStateOf(0)}
+    var lastLeadSignature by rememberSaveable(mode){mutableStateOf("")}
     var duration by rememberSaveable(mode){mutableStateOf((s.profile?.i("minutes",30)?.takeIf { it in listOf(10,15,20,30,45,60) }?:30).toString())}
     var level by rememberSaveable(mode){mutableStateOf(level(s.profile?:JSONObject()).toString())}
     val defaultCount=s.profile?.let{it.i("routineExerciseCount",it.i("dailyMissions",3))}?.coerceIn(1,7)?:3
@@ -346,6 +354,10 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                     val requestedLevel=level.toInt()
                     val requestedMinutes=duration.toInt()
                     val requestedCount=displayedCount
+                    val variation=if(generationAttempt==0)"default" else "generation-$generationAttempt"
+                    generationAttempt++
+                    val earlierLead=lastLeadSignature
+                    val alreadyShown=ui.generated[mode].orEmpty().map{generatedFamilySignature(it,s.catalog)}.toSet()
                     val requestedRevision=s.revision.intValue
                     val logs=s.logs.copyJson()
                     val now=java.time.LocalDate.now()
@@ -365,7 +377,7 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                         try {
                             val result=withContext(Dispatchers.Default){
                                 s.planner.generateRoutineOptions(mode,category,requestedLevel,
-                                    requestedMinutes,"default",p,logs,avoidImpact=avoidImpact,onlyBody=onlyBody,
+                                    requestedMinutes,variation,p,logs,avoidImpact=avoidImpact,onlyBody=onlyBody,
                                     cardioIntervals=intervals,cardioContinuous=continuous,history=history,
                                     requestedCount=requestedCount,learnedPace=learnedPace,learnedPriorities=learnedPriorities)
                             }
@@ -377,8 +389,16 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                                     "No hay combinaciones compatibles para este formato, material y duración."
                                 else "No hay una combinación compatible con $requestedCount ejercicios principales en $requestedMinutes min. Ajusta el tiempo o revisa los filtros."
                             }else{
-                                ui.generated[mode]=result
-                                val actual=result.first().a("items").length()
+                                val ranked=if(category in strengthGroups)result.sortedBy{plan->
+                                    when(val signature=generatedFamilySignature(plan,s.catalog)){
+                                        earlierLead->2
+                                        in alreadyShown->1
+                                        else->0
+                                    }
+                                }else result
+                                ui.generated[mode]=ranked
+                                lastLeadSignature=generatedFamilySignature(ranked.first(),s.catalog)
+                                val actual=ranked.first().a("items").length()
                                 info=if(!intervals&&!continuous&&actual<requestedCount)
                                     "Por recuperación se incluyeron $actual de $requestedCount ejercicios principales."
                                 else if(result.all{it.b("coordinatedTimeLimitedByDose")})
