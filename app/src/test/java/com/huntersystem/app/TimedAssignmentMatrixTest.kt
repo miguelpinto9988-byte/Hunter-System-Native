@@ -70,9 +70,12 @@ class TimedAssignmentMatrixTest {
         for (flow in listOf("perfil", "offline", "gym")) {
             for ((groupKey, group) in groups) for (count in counts.getValue(minutes)) {
                 val gym = flow == "gym"
-                for ((variantIndex, variation) in listOf("a", "b").withIndex()) {
-                    val fixtureIndex = if (minutes >= 45) variantIndex + 1
-                        else (count - 1 + group.ordinal + variantIndex) % fixtures.size
+                val firstTwo = if (minutes >= 45) listOf(1, 2)
+                    else listOf((count - 1 + group.ordinal) % fixtures.size, (count + group.ordinal) % fixtures.size)
+                val byLevel = firstTwo + fixtures.indices.single { it !in firstTwo }
+                for ((variantIndex, fixtureIndex) in byLevel.withIndex()) {
+                    // Keep the previous seeds for comparison; the added seed covers the missing level.
+                    val variation = listOf("a", "b", "c")[variantIndex]
                     val f = fixtures[fixtureIndex]
                     val p = settings(f, gym, gymMaterials, minutes, count, group)
                     val before = p.toString()
@@ -117,7 +120,7 @@ class TimedAssignmentMatrixTest {
             }
         }
         println("HUNTER_DURATION_MATRIX=$minutes|${summary.joinToString("|")}")
-        assertEquals(3 * groups.size * counts.getValue(minutes).count() * 2, checks)
+        assertEquals(3 * groups.size * counts.getValue(minutes).count() * fixtures.size, checks)
         for (flow in listOf("perfil", "offline", "gym")) for (groupKey in groups.keys) {
             val bucket = "$flow/$groupKey"
             if ((positiveCells[bucket] ?: 0) == 0) failures += "$minutes min: $bucket no obtuvo ninguna propuesta compatible"
