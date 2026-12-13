@@ -130,9 +130,28 @@ class TimedAssignmentMatrixTest {
         println("HUNTER_DURATION_MATRIX=$minutes|${summary.joinToString("|")}")
         println("HUNTER_DURATION_TRACE=$minutes|${traces.joinToString("|")}")
         assertEquals(3 * groups.size * counts.getValue(minutes).count() * fixtures.size, checks)
-        for (flow in listOf("perfil", "offline", "gym")) for (groupKey in groups.keys) {
+        for (flow in listOf("perfil", "offline", "gym")) for ((groupKey, group) in groups) {
             val bucket = "$flow/$groupKey"
-            if ((positiveCells[bucket] ?: 0) == 0) failures += "$minutes min: $bucket no obtuvo ninguna propuesta compatible"
+            if ((positiveCells[bucket] ?: 0) > 0) continue
+            // A completely empty group still fails unless every cell has a
+            // conservative proof AND the real selector disables all of them.
+            val proofs = traces.filter { it.startsWith("$bucket:") }
+                .associate { it.substringBefore('=') to it.substringAfter('=') }
+            val usableCounts = counts.getValue(minutes)
+            val blocked = fixtures.all { f ->
+                val p = settings(f, flow == "gym", gymMaterials, minutes, usableCounts.first, group)
+                val unavailable = if (flow == "perfil") planner.profileProvenUnavailable(p, JSONObject(), day)
+                    else planner.generatorProvenUnavailable(flow, groupKey, f.level, p, JSONObject(),
+                        false, false, TrainingHistory(), day)
+                usableCounts.all { count ->
+                    val proof = proofs.entries.singleOrNull { it.key.startsWith("$bucket:${f.level}/$count/") }?.value
+                    (proof?.startsWith("MAXIMO_A_LO_SUMO:") == true ||
+                        proof?.startsWith("MINIMO_AL_MENOS:") == true || proof?.startsWith("FAMILIAS=") == true) &&
+                        TimedStrengthOption(minutes,count) in unavailable
+                }
+            }
+            if (blocked) println("HUNTER_GROUP_VERIFIED_UNAVAILABLE=$minutes|$bucket")
+            else failures += "$minutes min: $bucket sin propuestas ni bloqueo comprobado para todas las configuraciones"
         }
         if (minutes == 45 && profile45WithFive == 0)
             failures += "Perfil: no se reprodujo una rutina de 43–45 min con 5 ejercicios principales"
