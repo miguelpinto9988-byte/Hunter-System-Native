@@ -23,7 +23,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Preparar Android y compilar
         run: |
-          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
           sudo chmod a+rw /dev/kvm
           mkdir -p "$RUNNER_TEMP/hunter-comets"
           bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --tests '*HunterSystemWindowCometsTest'
