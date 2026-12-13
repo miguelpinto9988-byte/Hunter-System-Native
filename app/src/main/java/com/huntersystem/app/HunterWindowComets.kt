@@ -23,6 +23,7 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.sqrt
 
 internal const val hunterCometLoopMillis = 9_000L
 internal fun hunterCometWidthDp(smallestWidthDp: Int): Float = if (smallestWidthDp >= 600) 8.4f else 5f
@@ -39,10 +40,20 @@ internal fun hunterCometTipTint(base: Color, along: Float, pulse: Float): Color 
     lerp(base, hunterCometApprovedWhite, (pulse * along.coerceIn(0f, 1f).pow(2.7f)).coerceIn(0f, 1f))
 internal fun hunterCometStroke(base: Float, pulse: Float): Float = base * (1f + .42f * pulse)
 
-// A slim blue casing keeps the light-theme highlight legible against both the
-// white panel and the dimmed exterior. Both strokes are centered on the rim.
-internal fun hunterLightCometCasing(base: Float, pulse: Float): Float = base * (.52f + .16f * pulse)
-internal fun hunterLightCometCore(base: Float, pulse: Float): Float = base * (.21f + .12f * pulse)
+// On white windows part of the glow crosses into the dim backdrop. Move only
+// its track inward by about one pixel at the reference phone density, leaving
+// width, tail, pulse, palette, and speed identical to the approved effect.
+private val hunterCometLightOpticalInset = .6.dp
+
+internal fun hunterCometOpticalTrack(
+    rim: HunterWindowRimGeometry, light: Boolean, adjustment: Float,
+): HunterWindowRimGeometry {
+    if (!light) return rim
+    val shift = adjustment.coerceIn(0f, min(rim.horizontalSpan, rim.verticalSpan) / 4f)
+    // Offset the straight and chamfered edges by the same perpendicular amount.
+    return rim.copy(inset = rim.inset + shift, cut = rim.cut + (sqrt(2f) - 2f) * shift)
+}
+
 
 /** The same two single-tail comets follow the actual outline on each app dialog. */
 @Composable
@@ -66,8 +77,9 @@ internal fun Modifier.hunterWindowComets(
     return drawWithCache {
         val stroke = widthDp.dp.toPx()
         val rim = hunterWindowRimGeometry(size.width, size.height, 1.dp.toPx(), hunterMissionWindowCut.toPx())
-        val measure = rim?.let { PathMeasure(it.path().asAndroidPath(), true) }
-        val corners = rim?.cornerMidpointDistances()
+        val track = rim?.let { hunterCometOpticalTrack(it, light, hunterCometLightOpticalInset.toPx()) }
+        val measure = track?.let { PathMeasure(it.path().asAndroidPath(), true) }
+        val corners = track?.cornerMidpointDistances()
         val segment=Path()
         val scratch=segment.asAndroidPath()
         onDrawWithContent {
@@ -91,11 +103,7 @@ internal fun Modifier.hunterWindowComets(
                     scratch.rewind()
                     if (measure.getSegment(from, to, scratch, true)) drawPath(segment, color, style = line)
                 }
-                val line = Stroke(
-                    width = if (light) hunterLightCometCasing(stroke, pulse) else hunterCometStroke(stroke, pulse),
-                    cap = StrokeCap.Butt,
-                )
-                val core = if (light) Stroke(width = hunterLightCometCore(stroke, pulse), cap = StrokeCap.Butt) else null
+                val line = Stroke(width = hunterCometStroke(stroke,pulse), cap = StrokeCap.Butt)
                 for (i in 0 until chunks) {
                     val along = (i + 1f) / chunks
                     val color = hunterCometTipTint(main, along, pulse).copy(
@@ -103,18 +111,8 @@ internal fun Modifier.hunterWindowComets(
                     )
                     val from = (head - tail + i * step + length) % length
                     val to = from + step + .45f
-                    fun paintWrapped(tint: Color, brush: Stroke) {
-                        paint(from, min(to, length), tint, brush)
-                        if (to > length) paint(0f, to - length, tint, brush)
-                    }
-                    if (core != null) {
-                        // Keep the casing blue even at the peak; the white peak is the
-                        // thin center, not the side on the higher-contrast background.
-                        paintWrapped(main.copy(alpha = color.alpha), line)
-                        paintWrapped(color, core)
-                    } else {
-                        paintWrapped(color, line)
-                    }
+                    paint(from, min(to, length), color, line)
+                    if (to > length) paint(0f, to - length, color, line)
                 }
             }
             drawComet(0f, hunterCometTailShares[0], 1f)

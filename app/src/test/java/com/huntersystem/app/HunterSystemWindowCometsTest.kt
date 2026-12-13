@@ -27,15 +27,18 @@ class HunterSystemWindowCometsTest {
         assertNull(hunterWindowRimGeometry(7f, 30f, inset = 1f, preferredCut = 12f))
     }
 
-    @Test fun lightThemeKeepsAVisibleSlenderCenterInsideItsBlueCasing() {
-        for (base in listOf(5f, 8.4f)) {
-            for (pulse in listOf(0f, .5f, 1f)) {
-                val core = hunterLightCometCore(base, pulse)
-                val casing = hunterLightCometCasing(base, pulse)
-                assertTrue(core > 0f && core < casing)
-                assertTrue(casing < hunterCometStroke(base, pulse))
-            }
-        }
+    @Test fun lightThemeMovesOnlyTheTrackAndLeavesDarkGeometryUntouched() {
+        val rim = checkNotNull(hunterWindowRimGeometry(360f, 640f, 1f, 12f))
+        val shift = .6f
+        assertSame(rim, hunterCometOpticalTrack(rim, light = false, adjustment = shift))
+        val track = hunterCometOpticalTrack(rim, light = true, adjustment = shift)
+        assertEquals(rim.inset + shift, track.vertices[0].y, .001f)
+        assertEquals(rim.width - rim.inset - shift, track.vertices[2].x, .001f)
+        val originalChamfer = rim.vertices[0].let { it.x + it.y }
+        val movedChamfer = track.vertices[0].let { it.x + it.y }
+        assertEquals(shift * kotlin.math.sqrt(2f), movedChamfer - originalChamfer, .001f)
+        assertEquals(5f, hunterCometStroke(5f, 0f), .001f)
+        assertEquals(7.1f, hunterCometStroke(5f, 1f), .001f)
     }
 
     @Test fun cornerPeakIsWhiteInBothPalettesWithoutChangingTheTail() {
