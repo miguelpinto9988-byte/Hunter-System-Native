@@ -127,6 +127,20 @@ class TimedAssignmentMatrixTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+    @Test fun strengthCountSelectorBoundsDoNotChangeDailyMissions() {
+        for ((minutes, allowed) in counts) {
+            assertEquals(allowed, timedStrengthCounts(minutes))
+            for (requested in 1..7)
+                assertEquals(requested.coerceIn(allowed), timedStrengthCount(minutes, requested))
+        }
+        assertEquals(6, timedStrengthCount(60, 5))
+        assertEquals(7, timedStrengthCount(45, 7))
+        val mission = obj("trainingMode" to "challenges", "minutes" to 60,
+            "routineExerciseCount" to 7, "dailyMissions" to 3)
+        assertEquals(3, profileTrainingItemLimit(mission))
+        assertEquals(7, profileTrainingItemLimit(mission.copyJson().put("trainingMode", "routines")))
+    }
+
     @Test fun variants10Minutes() = matrix(10)
     @Test fun variants15Minutes() = matrix(15)
     @Test fun variants20Minutes() = matrix(20)

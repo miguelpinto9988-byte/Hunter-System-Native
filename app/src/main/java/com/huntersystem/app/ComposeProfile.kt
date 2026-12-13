@@ -582,17 +582,25 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
         ProfileChoices(modes, fields.s("trainingMode"),
             listOf("step2:checklist","step2:habit")) { set("trainingMode", it) }
         if (fields.s("trainingMode") == "routines") {
+            val minutes = fields.s("minutes").toIntOrNull() ?: 30
+            val savedCount = fields.s("routineExerciseCount").toIntOrNull() ?: 3
+            val counts = timedStrengthCounts(minutes)
             ProfileColumns(cells = listOf({
-                ProfileCompactPicker("Tiempo disponible", times, fields.s("minutes"), "clock", optionFamily="minutes") { set("minutes", it) }
+                ProfileCompactPicker("Tiempo disponible", times, fields.s("minutes"), "clock", optionFamily="minutes") {
+                    set("minutes", it)
+                    set("routineExerciseCount", timedStrengthCount(it.toInt(), savedCount).toString())
+                }
             }, {
-                ProfileCompactPicker("Cantidad de ejercicios", routineCounts, fields.s("routineExerciseCount"), "flag", optionFamily="exercises") { set("routineExerciseCount", it) }
+                ProfileCompactPicker("Cantidad de ejercicios", routineCounts.filter { it.first.toInt() in counts },
+                    timedStrengthCount(minutes, savedCount).toString(), "flag", optionFamily="exercises") { set("routineExerciseCount", it) }
             }))
             ProfileColumns(cells = listOf({
                 ProfileCompactPicker("Descanso", rests, fields.s("restSeconds"), "clock", optionFamily="rest") { set("restSeconds", it) }
             }, {
                 ProfileCompactPicker("Organización", formats, fields.s("blockMode22"), "cycle", optionFamily="organization") { set("blockMode22", it) }
             }))
-            ProfileNote("No cuenta el cardio ni la movilidad automáticos. El tiempo y las restricciones pueden reducir la cantidad.")
+            ProfileNote(if (counts.first > 1) "Para $minutes min: de ${counts.first} a 7 ejercicios principales. Los complementos solo cuentan en el tiempo."
+                else "El cardio y la movilidad automáticos cuentan en el tiempo, no en los ejercicios principales.")
         } else {
             ProfileCompactPicker("Cantidad de misiones", missions, fields.s("dailyMissions"), "flag", optionFamily="missions") { set("dailyMissions", it) }
             ProfileNote("Las misiones pueden incluir actividades ligeras, aprendizaje y descansos.")

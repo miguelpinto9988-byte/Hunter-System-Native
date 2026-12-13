@@ -191,6 +191,7 @@ internal class ProfileRegistration(private val ui:NativeUi) {
   }
   p.put("profileObjective",objective).put("manualGoalGroupNative",true)
   for(key in listOf("minutes","restSeconds","dailyMissions","routineExerciseCount"))p.put(key,value(key).toInt())
+  if(p.s("trainingMode")=="routines")p.put("routineExerciseCount",profileTrainingItemLimit(p))
   p.put("intensityPreference",if(gear["moderatePlan"]==true)"moderada" else "baja")
   p.put("frequency",week.count { it!=5 }).put("weeklyCategories",arr(week))
   val legacyWeek=(0..6).map { index -> week[(index+6)%7] }

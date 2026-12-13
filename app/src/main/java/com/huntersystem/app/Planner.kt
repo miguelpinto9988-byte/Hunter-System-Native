@@ -645,7 +645,9 @@ class Planner(val catalog:Catalog,val rules:Rules){
    else -> "strength"
   }
   val offers = linkedMapOf<List<String>, JSONObject>()
-  val count=requestedCount?.coerceIn(1,7)
+  val count=if(kind=="strength") {
+   requestedCount?.let{timedStrengthCount(duration,it)} ?: timedStrengthCounts(duration).first.takeIf{it>1}
+  } else requestedCount?.coerceIn(1,7)
   val request = RoutineRequest(category, duration, routineLevel, date, "$mode|$variation", count)
   val band=TrainingSessionCoordinator.durationBand(duration)
   val budgetSeconds=band.last

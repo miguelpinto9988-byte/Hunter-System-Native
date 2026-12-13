@@ -92,11 +92,17 @@ class MonarchActivitySource(
     override fun signature(): String = cachedHash
 }
 
-/** Traduce los índices históricos domingo=0 a lunes=0, sin reescribir perfiles guardados. */
+internal fun timedStrengthCounts(minutes: Int): IntRange =
+    when (minutes) { 45 -> 5..7; 60 -> 6..7; else -> 1..7 }
+
+internal fun timedStrengthCount(minutes: Int, requested: Int): Int =
+    requested.coerceIn(timedStrengthCounts(minutes))
+
+/** Traduce los perfiles anteriores sin alterar la cantidad de misiones. */
 internal fun profileTrainingItemLimit(profile: JSONObject): Int {
-    val missions = profile.i("dailyMissions", 3)
-    return (if (profile.s("trainingMode") in listOf("routines", "rutinas"))
-        profile.i("routineExerciseCount", missions) else missions).coerceIn(1, 7)
+    val missions = profile.i("dailyMissions", 3).coerceIn(1, 7)
+    if (profile.s("trainingMode") !in listOf("routines", "rutinas")) return missions
+    return timedStrengthCount(profile.i("minutes", 20), profile.i("routineExerciseCount", missions))
 }
 
 object MonarchProfileAdapter {

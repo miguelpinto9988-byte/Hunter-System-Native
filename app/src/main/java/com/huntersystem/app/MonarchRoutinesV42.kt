@@ -264,6 +264,9 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
     var level by rememberSaveable(mode){mutableStateOf(level(s.profile?:JSONObject()).toString())}
     val defaultCount=s.profile?.let{it.i("routineExerciseCount",it.i("dailyMissions",3))}?.coerceIn(1,7)?:3
     var exerciseCount by rememberSaveable(mode,defaultCount){mutableStateOf(defaultCount.toString())}
+    val strengthGroup=selected in setOf("upper","lower","core")
+    val allowedCounts=if(strengthGroup)timedStrengthCounts(duration.toInt()) else 1..7
+    val displayedCount=exerciseCount.toInt().coerceIn(allowedCounts)
     var noImpact by rememberSaveable(mode){mutableStateOf(false)}
     var noGear by rememberSaveable(mode){mutableStateOf(false)}
     var cardioFormat by rememberSaveable(mode){mutableStateOf("")}
@@ -278,9 +281,12 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
         HunterWindowSections(minimumWidth=512, spacing=10, first = {
  HSelect("Grupo de trabajo",selected,listOf("" to "Elige un grupo")+groupLabels.toList()){
             selected=it
+            if(it in setOf("upper","lower","core"))
+                exerciseCount=timedStrengthCount(duration.toInt(),exerciseCount.toInt()).toString()
         }
         HSelect("Tiempo disponible",duration,listOf(10,15,20,30,45,60).map{it.toString() to "$it min"}){
             duration=it
+            if(strengthGroup)exerciseCount=timedStrengthCount(it.toInt(),exerciseCount.toInt()).toString()
         }
 
  }, second = {
@@ -290,8 +296,8 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
         }
         if(extras){
             if(selected!="cardio" || cardioFormat.isBlank()){
-                HSelect("Cantidad de ejercicios",exerciseCount,
-                    (1..7).map{it.toString() to if(it==1)"1 ejercicio" else "$it ejercicios"}){
+                HSelect("Cantidad de ejercicios",displayedCount.toString(),
+                    allowedCounts.map{it.toString() to if(it==1)"1 ejercicio" else "$it ejercicios"}){
                     exerciseCount=it
                 }
                 HText("Solo ejercicios principales; no incluye los complementos.",size=14,color=c.muted)
@@ -329,7 +335,7 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                     val category=selected
                     val requestedLevel=level.toInt()
                     val requestedMinutes=duration.toInt()
-                    val requestedCount=exerciseCount.toInt()
+                    val requestedCount=displayedCount
                     val requestedRevision=s.revision.intValue
                     val logs=s.logs.copyJson()
                     val now=java.time.LocalDate.now()
