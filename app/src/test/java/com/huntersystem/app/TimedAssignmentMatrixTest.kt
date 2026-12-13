@@ -1,6 +1,9 @@
 package com.huntersystem.app
 
 import android.content.Context
+import android.content.ContextWrapper
+import java.io.File
+import java.util.UUID
 import androidx.test.core.app.ApplicationProvider
 import com.huntersystem.app.planning.*
 import java.time.LocalDate
@@ -175,7 +178,7 @@ class TimedAssignmentMatrixTest {
                 val count=plan.a("items").length()
                 assertTrue(count in 1..10)
                 validate(planner,p,plan,480..600,count,group,flow)
-                assertTrue(flow,plan.a("evidenceRefs").length()>0)
+                assertFalse(flow,plan.has("evidenceRefs"))
             }
         }
         val today = LocalDate.now().toString()
@@ -185,7 +188,52 @@ class TimedAssignmentMatrixTest {
         val count = plan.a("items").length()
         assertTrue(plan.s("blocked381"),count in 1..10)
         validate(planner,store.adjusted(),plan,480..600,count,group,"Perfil")
-        assertTrue(plan.a("evidenceRefs").length()>0)
+        assertFalse(plan.has("evidenceRefs"))
+    }
+
+    @Test fun withAndWithoutEpubsChangesActualPlanningInEachGeneratorWithoutExposingSources() {
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val f=fixtures[1]
+        val group=Category.UPPER
+        val mark="BOOK_MHCC2019"
+        val date=LocalDate.now()
+        fun run(flow:String,withEpubs:Boolean):List<Planner.EvidenceUse> {
+            val opened = mutableListOf<String>()
+            val observations = mutableListOf<Planner.EvidenceUse>()
+            val testFolder=File(context.cacheDir,"routine-evidence-"+UUID.randomUUID()).apply{mkdirs()}
+            try {
+                val local=object:ContextWrapper(context){override fun getFilesDir():File=testFolder}
+                val catalog=Catalog(loader={context.assets.open(it).bufferedReader().use { src->src.readText() }},
+                    binaryLoader={ path -> if(withEpubs)context.assets.open(path).also{opened+=path} else null })
+                val store=NativeStore(local,catalog)
+                val planner=store.planner
+                planner.observeEvidence={ observations+=it }
+                val inventory=catalog.automaticExercises.filter{it.gym}.flatMap{it.gymRequirements+it.equipmentKeys}.distinct()
+                val p=settings(f,flow=="gym",inventory,10,1,group).put("automaticRoutineCount",true)
+                val result=if(flow=="perfil"){
+                    store.saveProfile(p)
+                    val plan=store.day(date.toString())
+                    validate(planner,store.adjusted(),plan,480..600,plan.a("items").length(),group,flow)
+                    listOf(plan)
+                }else planner.generateRoutineOptions(flow,"upper",1,10,"real-evidence",p,JSONObject(),date,
+                    automaticStrengthCount=true).also{ plans ->
+                    for(plan in plans)validate(planner,p,plan,480..600,plan.a("items").length(),group,flow)
+                }
+                assertTrue(flow,result.isNotEmpty())
+                assertTrue(flow,result.all{ val n=it.a("items").length(); n in 1..10 &&
+                    !it.has("evidenceRefs")&&!it.has("evidencePriority")&&!it.toString().contains(mark) })
+                if(withEpubs)assertTrue(flow,opened.any{it.endsWith("$mark.epub")})
+                else assertTrue(flow,opened.isEmpty())
+                return observations.toList()
+            } finally { testFolder.deleteRecursively() }
+        }
+        for(flow in listOf("perfil","offline","gym")){
+            val without=run(flow,false)
+            val with=run(flow,true)
+            assertTrue(flow,without.isNotEmpty()&&without.none{mark in it.sources}&&
+                without.none{it.scoreChanges.isNotEmpty()||it.orderChanged})
+            assertTrue(flow,with.any{mark in it.sources&&(it.scoreChanges.isNotEmpty()||it.orderChanged)})
+        }
     }
 
     @Test fun automaticRoutinesAcrossDurationsUseCatalogAndTheRenderedGuideInBothFormats() {
@@ -207,7 +255,7 @@ class TimedAssignmentMatrixTest {
                     val count=plan.a("items").length()
                     assertTrue("$flow/$key/$minutes", count in 1..10)
                     validate(planner,p,plan,windows.getValue(minutes),count,group,"$flow/$key/$minutes/$rounds")
-                    assertTrue(plan.a("evidenceRefs").strings().contains("BOOK_MHCC2019"))
+                    assertFalse(plan.has("evidenceRefs"))
                     offersFound++
                 }
                 println("HUNTER_AUTO_FORMAT=$flow|$key|${f.level}|$minutes|$rounds|${cases.map{it.a("items").length()}.distinct()}")

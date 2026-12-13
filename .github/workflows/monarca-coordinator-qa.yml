@@ -93,6 +93,7 @@ jobs:
             extra+=(--tests "com.huntersystem.app.TimedAssignmentMatrixTest.provenUnavailableFiltersOnlyImpossibleOptions")
             extra+=(--tests "com.huntersystem.app.RoutineEvidenceBankTest")
             extra+=(--tests "com.huntersystem.app.TimedAssignmentMatrixTest.autoCountKeepsRealTimingAndUsesTheOfflineBankInAllThreeGenerators")
+            extra+=(--tests "com.huntersystem.app.TimedAssignmentMatrixTest.withAndWithoutEpubsChangesActualPlanningInEachGeneratorWithoutExposingSources")
             extra+=(--tests "com.huntersystem.app.TimedAssignmentMatrixTest.timedComplementsUseExistingVariantsWithoutChangingCatalogTaxonomy")
             extra+=(--tests "com.huntersystem.app.planning.MonarchPlanningRulesTest.timedSetsAllowUnevenRepetitionsWithoutChangingTheLimits")
             extra+=(--tests "com.huntersystem.app.planning.MonarchPlanningRulesTest.onlyTimedGeneratorsCanUseDifferentVariantsFromTheSameFamily")

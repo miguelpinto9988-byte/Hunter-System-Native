@@ -80,7 +80,7 @@ class GeneratedRoutineCaptureOnDeviceTest {
             val plan = result.first()
             val actual=plan.a("items").length()
             assertTrue(actual in 1..10)
-            assertTrue(plan.a("evidenceRefs").length()>0)
+            assertFalse(plan.has("evidenceRefs"))
             verify(store, plan, minutes, tag, actual)
             compose.activityRule.scenario.onActivity { activity ->
                 ui = NativeUi(store)
@@ -145,7 +145,7 @@ class GeneratedRoutineCaptureOnDeviceTest {
             }
             val actual=plan.a("items").length()
             assertTrue(actual in 1..10)
-            assertTrue(plan.a("evidenceRefs").length()>0)
+            assertFalse(plan.has("evidenceRefs"))
             verify(s, plan, minutes, "perfil",actual)
             val expectedTitle=plan.s("title")
             compose.activityRule.scenario.onActivity { activity ->

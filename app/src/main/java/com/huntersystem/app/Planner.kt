@@ -9,6 +9,15 @@ import kotlin.math.*
 data class Feedback(val strain:Boolean,val avg:Double,val adherence:Double,val completed:Int,val canProgress:Boolean)
 class Planner(val catalog:Catalog,val rules:Rules){
  private val routineEvidence by lazy { RoutineEvidenceBank(catalog::text,catalog::openBinary) }
+ // Instrumentation can verify usage; this is never serialized or shown in the UI.
+ internal data class EvidenceUse(val sources:Set<String>,val scoreChanges:Map<String,Int>,val orderChanged:Boolean)
+ internal var observeEvidence:((EvidenceUse)->Unit)?=null
+ private fun observeEvidence(hits:List<RoutineEvidenceBank.Hit>,scores:Map<String,Int>,changed:Boolean) {
+  observeEvidence?.invoke(EvidenceUse(hits.map{it.id}.toSet(),scores.toMap(),changed))
+ }
+ private fun primaryBeforeAccessory(rows:List<JSONObject>,active:Boolean):List<JSONObject> =
+  if(!active)rows else rows.sortedBy { if(catalog.byId[it.s("id")]?.role=="primary")0 else 1 }
+
  // Un solo adaptador del catálogo por configuración; evita reanalizar los
  // ejercicios elegibles al dibujar siete días del mismo calendario.
  private var cachedPlanningKey:String?=null
@@ -112,6 +121,14 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val evidence=if(kind=="strength" && !challenges && trainingProfile!=null && usesAutomaticRoutineCount(p))
    routineEvidence.forRoutine(p.i("age"),profile.primaryGoal,profile.rounds) else emptyList()
   val evidenceActions=evidence.flatMap{it.actions}.toSet()
+  val evidencePriority=if(evidenceActions.isEmpty())emptyMap() else source.all().asSequence()
+   .filter{it.category==requested}.mapNotNull{item->
+    val e=catalog.byId[item.id]?:return@mapNotNull null
+    val primary=if("prefer_main_patterns" in evidenceActions&&e.role=="primary")3 else 0
+    val variation=if("prefer_equivalent_variants" in evidenceActions&&item.id !in anchorIds&&
+     item.technicalLevel<=1&&lastUse[e.family]!=null)2 else 0
+    (primary+variation).takeIf{it>0}?.let{item.id to it}
+   }.toMap()
   val priority=source.all().associate{item->
    val e=catalog.byId[item.id]
    item.id to if(e==null)0 else (
@@ -122,11 +139,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
     -min(20,planned.filter{distance(it.date,date)<=6&&it.group==e.group}.sumOf{it.sets}*2)
     +((if(challenges)null else learnedPriorities[e.id])?:preferences[e.id]?:0)
     +supportScore(e,p)
-    +(if("prefer_main_patterns" in evidenceActions && e.role=="primary")3 else 0)
-    +(if("prefer_equivalent_variants" in evidenceActions && item.id !in anchorIds &&
-      item.technicalLevel<=1 && lastUse[e.family]!=null)2 else 0)
     +(rules.score(e,p,kind,emptyList())/5.0).coerceIn(-25.0,25.0).roundToInt()
-   ).coerceIn(-90,65) + if(item.id in anchorIds) 155 else 0
+   ).coerceIn(-90,65) + (evidencePriority[item.id]?:0) + if(item.id in anchorIds) 155 else 0
   }
   val candidateFresh=source.all().asSequence().filter{item->
    item.category==requested &&
@@ -442,6 +456,13 @@ class Planner(val catalog:Catalog,val rules:Rules){
    val proposals=challengeCardio(items,p,profile,source,date)
    cardioExtras.addAll(proposals)
   }
+  val mayReorder="prefer_main_patterns" in evidenceActions && !challenges && mission.equivalentFrom.isEmpty() &&
+   pinned==null && !stop && !limited && !groupFeedback.strain && items.none{it.has("coordinatedTrial")}
+  val reordered=primaryBeforeAccessory(items,mayReorder)
+  val candidateOpening=optionalOpening(reordered)
+  val orderChanged=reordered!=items && predictedSeconds(sessionSteps(reordered,candidateOpening),learnedPace) in durationBand &&
+   sessionSteps(reordered,candidateOpening).sumOf{it.i("seconds")}.toLong() in durationBand
+  if(orderChanged){items.clear();items.addAll(reordered)}
   val openingSeconds=optionalOpening(items)
   val finalSteps=sessionSteps(items+cardioExtras,openingSeconds)
   val clock=TrainingSessionCoordinator.sessionClock(finalSteps.map{it.s("kind") to it.i("seconds").toLong()})
@@ -456,6 +477,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
   for(item in items){val e=catalog.byId[item.s("id")]?:continue
    planned+=PlanRow(date,e.oldFamily,e.group,e.pattern,item.i("sets").coerceAtMost(6))}
+  if(observeEvidence!=null)observeEvidence(evidence,evidencePriority.filterKeys{id->items.any{it.s("id")==id}},orderChanged)
   return obj("items" to arr(items+cardioExtras),"effective" to kind,"requested" to kind,
    "unifiedPlanning" to true,"date" to date,
    "autoRoutineExtras" to autoRoutineExtras,"variedTimedComplements" to autoRoutineExtras,"coordinatedWarmupSeconds" to openingSeconds,
@@ -467,7 +489,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    "progressSettingsHash" to mission.profileHash,
    "progressCatalogHash" to mission.catalogHash,
    "progressEquivalentFrom" to JSONObject(mission.equivalentFrom),
-   "planningNote" to mission.explanation,"evidenceRefs" to arr(evidence.map{it.id}),
+   "planningNote" to mission.explanation,
    "blocked" to if(!challenges&&items.isEmpty()&&doseOptions.isNotEmpty())
     "Ninguna actividad compatible cabe en el tiempo disponible."
    else if(items.isEmpty())mission.explanation else "")
@@ -926,13 +948,14 @@ class Planner(val catalog:Catalog,val rules:Rules){
    }.toSet()
    metadata.filter{it.category==category&&it.id in pastIds}
   } else emptyList()
-  val evidencePriorities=if(evidenceActions.isEmpty())learnedPriorities else learnedPriorities +
-   metadata.filter{it.category==category}.associate{candidate->
-    val anchor=if("prefer_main_patterns" in evidenceActions && catalog.byId[candidate.id]?.role=="primary")3 else 0
+  val evidencePriority=if(evidenceActions.isEmpty())emptyMap() else metadata.asSequence()
+   .filter{it.category==category}.mapNotNull{candidate->
+    val anchor=if("prefer_main_patterns" in evidenceActions&&catalog.byId[candidate.id]?.role=="primary")3 else 0
     val variationBonus=if(priorTraining.none{it.id==candidate.id} &&
-     priorTraining.any{it.familyId==candidate.familyId && it.technicalLevel>=candidate.technicalLevel})2 else 0
-    candidate.id to ((learnedPriorities[candidate.id]?:0)+anchor+variationBonus)
-   }
+     priorTraining.any{it.familyId==candidate.familyId&&it.technicalLevel>=candidate.technicalLevel})2 else 0
+    (anchor+variationBonus).takeIf{it>0}?.let{candidate.id to it}
+   }.toMap()
+  val evidencePriorities=learnedPriorities + evidencePriority.mapValues{(id,bonus)->(learnedPriorities[id]?:0)+bonus}
   val offers = linkedMapOf<List<String>, JSONObject>()
   val count=if(kind=="strength") {
    requestedCount?.let{if(automaticStrengthCount)it.coerceIn(1,AutomaticTimedCount.MAX) else timedStrengthCount(duration,it)} ?: timedStrengthCounts(duration).first.takeIf{it>1}
@@ -986,7 +1009,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
     val ex=catalog.byId.getValue(row.s("id"))
     source.byId(ex.id)?.let{goalWork(row,ex,it,profile.primaryGoal,tags)}?:0L
    }?:return false
-   var exact=elapsed(items)
+   var chosenItems=items
+   var exact=elapsed(chosenItems)
    if(exact<band.first&&kind=="strength"&&!conservative){
     val openingSeconds=timedWarmupSeconds(steps(result,p),effective,duration,items.size,band.first-exact)
     if(openingSeconds>0){
@@ -995,10 +1019,17 @@ class Planner(val catalog:Catalog,val rules:Rules){
     }
    }
    if(exact !in band)return false
+   val reordered=primaryBeforeAccessory(chosenItems,"prefer_main_patterns" in evidenceActions&&!conservative)
+   val orderChanged=if(reordered!=chosenItems) {
+    val candidate=elapsed(reordered)
+    val nominal=steps(result,p).sumOf{it.i("seconds")}.toLong()
+    if(candidate in band && nominal in band){exact=candidate;chosenItems=reordered;true}
+    else{elapsed(chosenItems);false}
+   } else false
    val estimated=((exact+59)/60).toInt()
    val nominal=steps(result,p).sumOf{it.i("seconds").toLong()}
    result.put("coordinatedSeconds",nominal)
-   if(evidence.isNotEmpty())result.put("evidenceRefs",arr(evidence.map{it.id}))
+   if(observeEvidence!=null)observeEvidence(evidence,evidencePriority.filterKeys{it in proposal.ids},orderChanged)
    if(exact>nominal)result.put("learnedEstimatedSeconds",exact)
    result.put("coordinatedTimeLimitedByDose",exact !in band)
    val group = when(category) {
@@ -1026,23 +1057,23 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val ordinary=search(evidencePriorities)
   val needsDurationSearch=duration>=45 || category==Category.CENTRAL&&duration>=20
   val ranked=if(ordinary.isEmpty()&&kind=="strength"&&needsDurationSearch&&!conservative){
-   val durationPriority=learnedPriorities + source.compatible(profile,category,routineLevel.maxTechnical)
+   val durationPriority=evidencePriorities + source.compatible(profile,category,routineLevel.maxTechnical)
     .associate { candidate ->
      val exercise=catalog.byId.getValue(candidate.id)
      val work=choicesFor(exercise).maxOfOrNull { row ->
       timedDoseContribution(exercise,row,effective)
      }?:0
-     candidate.id to ((learnedPriorities[candidate.id]?:0)+(work/3).coerceIn(0,240))
+     candidate.id to ((evidencePriorities[candidate.id]?:0)+(work/3).coerceIn(0,240))
     }
    search(durationPriority)
   }else ordinary
   val fitted=if(ranked.isEmpty()&&kind=="strength"&&!conservative) {
    val slots=count?:when { duration<=15->3; duration<=20->4; duration<=30->5; else->6 }
    val perMovement=(budgetSeconds+rest(effective))/slots.coerceAtLeast(1)
-   val fitPriority=learnedPriorities + source.compatible(profile,category,routineLevel.maxTechnical)
+   val fitPriority=evidencePriorities + source.compatible(profile,category,routineLevel.maxTechnical)
     .associate { candidate ->
      val e=catalog.byId.getValue(candidate.id)
-     candidate.id to ((learnedPriorities[candidate.id]?:0)+timedDoseFitPriority(e,choicesFor(e),effective,perMovement))
+     candidate.id to ((evidencePriorities[candidate.id]?:0)+timedDoseFitPriority(e,choicesFor(e),effective,perMovement))
     }
    search(fitPriority)
   }else ranked
@@ -1056,7 +1087,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
     val steps=guide(rows)
     timedWarmupSeconds(steps,effective,duration,rows.size,band.first-predictedSeconds(steps,learnedPace))
    },timedSearchTrace) { meta,row ->
-    (goalWork(row,catalog.byId.getValue(meta.id),meta,profile.primaryGoal,tags)/100L+100L).toInt()
+    (goalWork(row,catalog.byId.getValue(meta.id),meta,profile.primaryGoal,tags)/100L+100L).toInt()+
+     (evidencePriority[meta.id]?:0)
    } ?: return emptyList()
   val ids=extra.map{it.s("id")}
   val proposal=RoutineProposal(ids,duration,"Propuesta compatible con el tiempo, nivel y materiales elegidos.")

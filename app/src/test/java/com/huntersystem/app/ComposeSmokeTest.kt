@@ -7,6 +7,8 @@ import androidx.test.core.app.ApplicationProvider
 import org.json.JSONObject
 import org.json.JSONArray
 import org.junit.*
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.*
@@ -234,7 +236,7 @@ class ComposeSmokeTest {
   val position=routine.a("items").length()
   assertTrue(position in 1..10)
   assertTrue(store.planner.steps(routine,store.adjusted()).sumOf{it.i("seconds")} in 480..600)
-  assertTrue(routine.a("evidenceRefs").length()>0)
+  assertFalse(routine.has("evidenceRefs"))
   val end=routine.a("items").objects().last()
   val name=store.catalog.byId.getValue(end.s("id")).name
   scroll.performScrollToNode(hasText("$position. $name"))

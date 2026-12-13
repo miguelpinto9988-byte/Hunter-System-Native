@@ -327,7 +327,6 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
     .put("coordinatedWarmupSeconds",result.i("coordinatedWarmupSeconds"))
     .put("coordinatedAvailableMinutes",result.i("coordinatedAvailableMinutes"))
     .put("coordinatedTimeLimitedByDose",result.b("coordinatedTimeLimitedByDose"))
-    .put("evidenceRefs",result.a("evidenceRefs"))
   val blocked=result.s("blocked")
   val title=when(category){
    null->"Descanso elegido"
@@ -345,7 +344,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
    "progressSettingsHash" to result.s("progressSettingsHash"),
    "progressCatalogHash" to result.s("progressCatalogHash"),
    "progressEquivalentFrom" to result.o("progressEquivalentFrom"),
-   "planningNote" to result.s("planningNote","Plan local conservador."),"evidenceRefs" to result.a("evidenceRefs"),
+   "planningNote" to result.s("planningNote","Plan local conservador."),
    "mainCountNote" to result.s("mainCountNote"),"coordinatorVersion" to 1,
    "coordinatedSeconds" to result.i("coordinatedSeconds"),
    "coordinatedWarmupSeconds" to result.i("coordinatedWarmupSeconds"),
