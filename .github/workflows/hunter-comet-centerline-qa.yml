@@ -1,4 +1,4 @@
-name: Android - cometas sobre el marco
+name: Android - capturas fijas del destello
 on:
   push:
     branches: [fix/destello-centrado-marco]
@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   record:
-    timeout-minutes: 35
+    timeout-minutes: 17
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -29,13 +29,14 @@ jobs:
           sudo chmod a+rw /dev/kvm
           mkdir -p "$RUNNER_TEMP/hunter-comets"
           bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --tests '*HunterSystemWindowCometsTest'
-      - name: Grabar Misión del día en Android
+      - name: Capturar Misión del día en Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
           target: google_apis
           disable-animations: false
+          emulator-boot-timeout: 300
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash tools/record_hunter_comets_qa.sh ${{ matrix.theme }}
       - uses: actions/upload-artifact@v4

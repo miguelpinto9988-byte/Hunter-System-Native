@@ -67,9 +67,11 @@ class MissionWindowPreviewOnDeviceTest {
                 if (record) {
                     assertTrue("Las animaciones de Android deben estar habilitadas",
                         android.animation.ValueAnimator.areAnimatorsEnabled())
-                    File(inst.targetContext.filesDir, "hunter-mission-record-ready").writeText("ready")
-                    // Let the screen recorder capture a whole nine-second circuit.
-                    Thread.sleep(16_000)
+                    // Capture several real frames without the encoder or a parallel adb process.
+                    repeat(5) { frame ->
+                        assertTrue(device.takeScreenshot(File(inst.targetContext.filesDir, "hunter-comet-frame-$frame.png")))
+                        Thread.sleep(650)
+                    }
                     return@use
                 }
                 var visible=device.hasObject(By.text(expected))
