@@ -190,8 +190,9 @@ internal fun Modifier.hunterWindowComets(
                     val fade = (1f - age / p.lifetime).pow(1.24f)
                     val s = head - age * length / cometCycleSeconds - tail * p.tailFraction
                     val v = direction(s)
-                    val dot = trackPoint(s) + normal(v) * ((p.outward * age + if (p.outward > 0) 4f else -4f) * particleUnit)
-                        + v * (p.drift * particleUnit * age)
+                    val drift = v * (p.drift * particleUnit * age)
+                    val lateral = normal(v) * ((p.outward * age + if (p.outward > 0) 4f else -4f) * particleUnit)
+                    val dot = trackPoint(s) + lateral + drift
                     val radius = p.radius * particleUnit * (.58f + .42f * fade)
                     drawCircle(paletteBlue.copy(alpha = .24f * fade * strength), radius * 1.67f, dot)
                     drawCircle(lerp(paletteBlue, pale, p.tone).copy(alpha = .87f * fade * strength), radius, dot)
