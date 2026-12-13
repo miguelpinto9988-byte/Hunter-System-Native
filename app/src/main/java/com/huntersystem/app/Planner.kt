@@ -350,11 +350,9 @@ class Planner(val catalog:Catalog,val rules:Rules){
      val exercise=catalog.byId[candidate.id]
      val work=if(row!=null&&exercise!=null&&!row.has("progressionFromLevel")&&
       !row.has("coordinatedTrial")&&!row.has("coordinatedSetTargets")) {
-      (0 until row.i("sets",1)).sumOf { index ->
-       workSeconds(exercise,row.copyJson().put("target",seriesTarget(row,index)))
-      }
+      timedDoseContribution(exercise,row,p)
      }else 0
-     candidate.id to ((priority[candidate.id]?:0)+(work/2).coerceIn(0,120))
+     candidate.id to ((priority[candidate.id]?:0)+(work/3).coerceIn(0,240))
     }
    }
    (1..8).asSequence().mapNotNull { attempt ->
@@ -620,6 +618,16 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
  }
 
+ // A tie-break for the fallback search only. It estimates contribution
+ // using the existing dose and rest; the final rendered guide still sets time.
+ private fun timedDoseContribution(e:Exercise,row:JSONObject,p:JSONObject):Int {
+  val sets=row.i("sets",1)
+  val work=(0 until sets).sumOf { index ->
+   workSeconds(e,row.copyJson().put("target",seriesTarget(row,index)))
+  }
+  if(p.s("blockMode22")=="rounds")return work
+  return work + sets*maxOf(rest(p),row.i("rest",rest(p)).coerceIn(30,90))
+ }
  private fun goalWork(row:JSONObject,e:Exercise,meta:ActivityMetadata,goal:String,tags:Set<String>):Long {
   val weight=DeterministicSelection.goalScore(meta,goal,tags)
   return weight.toLong() * (0 until row.i("sets",1)).sumOf { index ->
@@ -753,11 +761,9 @@ class Planner(val catalog:Catalog,val rules:Rules){
     .associate { candidate ->
      val exercise=catalog.byId.getValue(candidate.id)
      val work=choicesFor(exercise).maxOfOrNull { row ->
-      (0 until row.i("sets",1)).sumOf { index ->
-       workSeconds(exercise,row.copyJson().put("target",seriesTarget(row,index)))
-      }
+      timedDoseContribution(exercise,row,effective)
      }?:0
-     candidate.id to ((learnedPriorities[candidate.id]?:0)+(work/2).coerceIn(0,120))
+     candidate.id to ((learnedPriorities[candidate.id]?:0)+(work/3).coerceIn(0,240))
     }
    search(durationPriority)
   }else ordinary
