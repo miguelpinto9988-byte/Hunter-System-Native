@@ -151,13 +151,28 @@ class ProfileOnDeviceTest {
             awaitText("Tiempo disponible")
             assertTrue("Routine quantity must no longer be a profile control",
                 !device.hasObject(By.text("Cantidad de ejercicios")))
-            awaitText("30 minutos").click()
+            // The initial time can come from the saved/default profile, not the picker.
+            val durationLabel = By.text(java.util.regex.Pattern.compile("(10|15|20|30|45|60) minutos"))
+            repeat(5) { if (!device.hasObject(durationLabel)) scrollForm(true) }
+            val timePicker = checkNotNull(device.wait(Until.findObject(durationLabel), 4_000)) {
+                "Available-time picker is not visible"
+            }
+            timePicker.click()
+            // Select an intermediate value first so this tests a change even when the
+            // current profile already has ten minutes selected.
+            awaitText("15 minutos").click()
+            val fifteen = awaitText("15 minutos")
+            fifteen.click()
             awaitText("10 minutos").click()
             awaitText("10 minutos")
             capture("2-claro")
             fun checkTrainingEquipment(theme: String) {
-                fun controlBounds(label:String):Rect {
-                    var node=awaitText(label)
+                fun controlBounds(label: java.util.regex.Pattern): Rect {
+                    val selector = By.text(label)
+                    repeat(5) { if (!device.hasObject(selector)) scrollForm(true) }
+                    var node = checkNotNull(device.wait(Until.findObject(selector), 4_000)) {
+                        "Missing picker value: $label"
+                    }
                     repeat(4) {
                         if(node.isClickable)return node.visibleBounds
                         val parent=node.parent?:return node.visibleBounds
@@ -165,9 +180,9 @@ class ProfileOnDeviceTest {
                     }
                     return node.visibleBounds
                 }
-                val time=controlBounds("10 minutos")
-                val rest=controlBounds("60 segundos")
-                val organization=controlBounds("Por rondas")
+                val time = controlBounds(java.util.regex.Pattern.compile("10 minutos"))
+                val rest = controlBounds(java.util.regex.Pattern.compile("(30|60|90) segundos"))
+                val organization = controlBounds(java.util.regex.Pattern.compile("Por (rondas|ejercicios)"))
                 assertTrue("Available time must fill the two columns of the card",
                     kotlin.math.abs(time.left-rest.left)<=8&&
                     kotlin.math.abs(time.right-organization.right)<=8&&time.width()>rest.width())
