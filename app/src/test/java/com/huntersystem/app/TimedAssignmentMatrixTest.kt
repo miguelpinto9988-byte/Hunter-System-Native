@@ -18,16 +18,15 @@ class TimedAssignmentMatrixTest {
     // Independent acceptance windows, in seconds; don't derive them from production code.
     private val windows = mapOf(10 to 480..600, 15 to 780..900, 20 to 1080..1200,
         30 to 1620..1800, 45 to 2580..2700, 60 to 3300..3600)
-    private val counts = mapOf(10 to listOf(2, 4, 7), 15 to listOf(2, 4, 6),
-        20 to listOf(3, 5, 7), 30 to listOf(3, 5, 7),
-        45 to listOf(3, 5, 7), 60 to listOf(3, 5, 7))
+    private val counts = mapOf(10 to 1..7, 15 to 1..7, 20 to 1..7, 30 to 1..7, 45 to 5..7, 60 to 6..7)
+    private val groups = mapOf("upper" to Category.UPPER, "lower" to Category.LOWER, "core" to Category.CENTRAL)
     private data class Fixture(val level: Int, val rest: Int, val goal: String)
     private val fixtures = listOf(Fixture(0, 60, "strength"),
         Fixture(1, 60, "muscle"), Fixture(2, 90, "strength"))
     private val experience = listOf("beginner", "intermediate", "advanced")
     private val difficulty = listOf("basic", "intermediate", "advanced")
 
-    private fun settings(f: Fixture, gym: Boolean, equipment: List<String>, minutes: Int, count: Int) =
+    private fun settings(f: Fixture, gym: Boolean, equipment: List<String>, minutes: Int, count: Int, group: Category) =
         obj("name" to "Perfil de prueba", "age" to 30, "bodyAvailable" to true,
             "dumbbellsAvailable" to !gym, "equipment" to if (gym) "gym" else "db",
             "gymEquipment23" to arr(if (gym) equipment else emptyList<String>()),
@@ -38,13 +37,14 @@ class TimedAssignmentMatrixTest {
             "goalGroup" to "build", "goal" to f.goal, "finalTarget" to f.goal,
             "profileObjective" to f.goal, "trainingMode" to "routines",
             "minutes" to minutes, "routineExerciseCount" to count,
-            "weeklyCategories" to arr(List(7) { if (gym) 2 else 0 }))
+            "weeklyCategories" to arr(List(7) { group.ordinal }))
 
     private fun validate(planner: Planner, p: JSONObject, plan: JSONObject,
-                         seconds: IntRange, count: Int, context: String): Int {
+                         seconds: IntRange, count: Int, group: Category, context: String): Int {
         val rows = plan.a("items").objects().filterNot { it.b("cardioExtra") }
         assertEquals(context, count, rows.size)
         assertEquals(context, count, rows.map { planner.catalog.byId.getValue(it.s("id")).family }.toSet().size)
+        assertTrue(context, rows.all { planner.catalog.classification(it.s("id"))?.category == group })
         val guide = planner.steps(plan, p)
         val measuredPlan = guide.sumOf { it.i("seconds") }
         assertTrue("$context: guía=$measuredPlan, permitido=$seconds", measuredPlan in seconds)
@@ -68,11 +68,13 @@ class TimedAssignmentMatrixTest {
         var profile45WithFive = 0
         val failures = mutableListOf<String>()
         for (flow in listOf("perfil", "offline", "gym")) {
-            for ((index, count) in counts.getValue(minutes).withIndex()) {
+            for ((groupKey, group) in groups) for (count in counts.getValue(minutes)) {
                 val gym = flow == "gym"
-                val options = if (index == 1) fixtures else listOf(fixtures[index])
-                for (f in options) for (variation in listOf("a", "b")) {
-                    val p = settings(f, gym, gymMaterials, minutes, count)
+                for ((variantIndex, variation) in listOf("a", "b").withIndex()) {
+                    val fixtureIndex = if (minutes >= 45) variantIndex + 1
+                        else (count - 1 + group.ordinal + variantIndex) % fixtures.size
+                    val f = fixtures[fixtureIndex]
+                    val p = settings(f, gym, gymMaterials, minutes, count, group)
                     val before = p.toString()
                     val logs = JSONObject()
                     val cases = if (flow == "perfil") {
@@ -85,13 +87,13 @@ class TimedAssignmentMatrixTest {
                             emptyList()
                         } else listOf(planned)
                     } else {
-                        planner.generateRoutineOptions(flow, if (gym) "lower" else "upper",
+                        planner.generateRoutineOptions(flow, groupKey,
                             f.level, minutes, variation, p, logs, day, requestedCount=count)
                     }
-                    val label = "$flow:${f.level}/$count/$variation"
+                    val label = "$flow/$groupKey:${f.level}/$count/$variation"
                     val rendered = cases.mapNotNull { plan ->
                         try {
-                            validate(planner, p, plan, window, count, "$minutes min $label")
+                            validate(planner, p, plan, window, count, group, "$minutes min $label")
                         } catch (failure: AssertionError) {
                             failures += "$label: ${failure.message}"
                             null
@@ -105,7 +107,8 @@ class TimedAssignmentMatrixTest {
                     summary += "$label=$cellResult"
                     checks++
                     if (cellResult != "INVALIDA" && rendered.isNotEmpty()) {
-                        positiveCells[flow] = (positiveCells[flow] ?: 0) + 1
+                        val bucket = "$flow/$groupKey"
+                        positiveCells[bucket] = (positiveCells[bucket] ?: 0) + 1
                         if (minutes == 45 && flow == "perfil" && count == 5) profile45WithFive++
                     }
                     assertEquals("La consulta no modifica el perfil", before, p.toString())
@@ -114,9 +117,10 @@ class TimedAssignmentMatrixTest {
             }
         }
         println("HUNTER_DURATION_MATRIX=$minutes|${summary.joinToString("|")}")
-        assertEquals(30, checks)
-        for (flow in listOf("perfil", "offline", "gym")) {
-            if ((positiveCells[flow] ?: 0) == 0) failures += "$minutes min: $flow no obtuvo ninguna propuesta compatible"
+        assertEquals(3 * groups.size * counts.getValue(minutes).count() * 2, checks)
+        for (flow in listOf("perfil", "offline", "gym")) for (groupKey in groups.keys) {
+            val bucket = "$flow/$groupKey"
+            if ((positiveCells[bucket] ?: 0) == 0) failures += "$minutes min: $bucket no obtuvo ninguna propuesta compatible"
         }
         if (minutes == 45 && profile45WithFive == 0)
             failures += "Perfil: no se reprodujo una rutina de 43–45 min con 5 ejercicios principales"
