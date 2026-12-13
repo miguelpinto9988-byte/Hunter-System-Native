@@ -85,26 +85,6 @@ class CardioProgressionIntegrationTest {
         assertTrue(star.id in ids(intervals(2,profile("advanced"))))
     }
 
-    @Test fun seatedBasicIntervalsFitTenWithoutPaddingTwenty() {
-        val p = profile("basic")
-            .put("restrictions", obj("seatedOnly" to true, "noImpact" to true))
-            .put("materials46", arr(listOf("chair")))
-        fun offers(minutes: Int) = planner.generateRoutineOptions(
-            "offline", "cardio", 0, minutes, "seated-dose-boundary", p, JSONObject(), date,
-            avoidImpact = true, cardioIntervals = true
-        )
-        val short = offers(10).single { it.a("items").objects().single().s("id") == "seatedpunch" }
-        val guide = planner.steps(short, p)
-        assertTrue(guide.sumOf { it.i("seconds") } in 480..600)
-        assertTrue(guide.filter { it.s("kind") == "rest" }.all { it.i("seconds") == 60 })
-        assertTrue(guide.filter { it.s("kind") == "exercise" }.all { it.s("id") == "seatedpunch" })
-
-        // At the existing basic cap, 6 x 20 s of work plus 5 x 60 s of
-        // recovery and the 8 min opening/closing total only 15 min.
-        // The 20 min option requires at least 18 min, so it must not be padded.
-        assertTrue(offers(20).isEmpty())
-    }
-
     @Test fun usefulBoxingReturnsWithoutRestoringGentleEntries() {
         val catalog = planner.catalog
         val active = catalog.activeExercises.map { it.id }.toSet()

@@ -1,7 +1,7 @@
-name: Monarca - coordinador autónomo
+name: Monarca - pruebas de rutinas en main
 on:
   push:
-    branches: [feature/coordinador-autonomo, feature/coordinador-presupuesto-tiempo, feature/coordinador-rangos-y-prioridades]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
