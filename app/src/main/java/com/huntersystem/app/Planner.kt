@@ -450,6 +450,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   for(item in items){val e=catalog.byId[item.s("id")]?:continue
    planned+=PlanRow(date,e.oldFamily,e.group,e.pattern,item.i("sets").coerceAtMost(6))}
   return obj("items" to arr(items+cardioExtras),"effective" to kind,"requested" to kind,
+   "unifiedPlanning" to true,"date" to date,
    "autoRoutineExtras" to autoRoutineExtras,"variedTimedComplements" to autoRoutineExtras,"coordinatedWarmupSeconds" to openingSeconds,
    "count" to items.size,"mainCountNote" to mainCountNote,"coordinatedSeconds" to clock.total,"coordinatedAvailableMinutes" to (if(challenges)0 else profile.minutes),
    "coordinatedTimeLimitedByDose" to missesBand,

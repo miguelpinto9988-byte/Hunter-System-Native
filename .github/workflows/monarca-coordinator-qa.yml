@@ -143,9 +143,11 @@ jobs:
             adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell cmd connectivity airplane-mode enable
             adb shell am instrument -w -e class 'com.huntersystem.app.GeneratedRoutineCaptureOnDeviceTest' com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/generated-routines/android.txt"
-            adb shell run-as com.huntersystem.app ls files | tr -d '\r' | grep '^hunter-generated-.*\.png$' | while IFS= read -r image; do adb exec-out run-as com.huntersystem.app cat "files/$image" > "$RUNNER_TEMP/generated-routines/$image"; done
             cat "$RUNNER_TEMP/generated-routines/android.txt"
-            grep -F 'OK (3 tests)' "$RUNNER_TEMP/generated-routines/android.txt"
+            grep -F 'OK (4 tests)' "$RUNNER_TEMP/generated-routines/android.txt"
+            for image in hunter-generated-biblioteca-10.png hunter-generated-gimnasio-10.png hunter-generated-seleccion-no-disponible.png; do adb exec-out run-as com.huntersystem.app cat "files/$image" > "$RUNNER_TEMP/generated-routines/$image" && test -s "$RUNNER_TEMP/generated-routines/$image" || exit 1; done
+            adb shell run-as com.huntersystem.app ls files | tr -d '\r' | grep -E '^hunter-generated-perfil-(45|20)\.png$' > "$RUNNER_TEMP/perfil-capture-name.txt"
+            image="$(head -n 1 "$RUNNER_TEMP/perfil-capture-name.txt")"; adb exec-out run-as com.huntersystem.app cat "files/$image" > "$RUNNER_TEMP/generated-routines/$image"; test -s "$RUNNER_TEMP/generated-routines/$image"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
