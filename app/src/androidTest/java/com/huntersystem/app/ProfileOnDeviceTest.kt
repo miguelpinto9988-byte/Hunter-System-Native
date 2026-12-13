@@ -208,7 +208,18 @@ class ProfileOnDeviceTest {
             awaitText("ENTRAR AL SISTEMA").click()
             awaitText("Ejercicios")
             scenario.recreate()
+            // An eligible daily-mission dialog intentionally covers navigation on
+            // the first launch after creating a profile. Verify and dismiss it,
+            // then prove recreation restored the dashboard rather than onboarding.
+            val noticeDismiss = device.wait(Until.findObject(By.text("Ahora no")), 8_000)
+            if (noticeDismiss != null) {
+                android.util.Log.i("HunterProfile", "Daily mission notice on first launch with saved profile")
+                noticeDismiss.click()
+                assertTrue("Daily mission notice did not close",
+                    device.wait(Until.gone(By.text("Ahora no")), 4_000))
+            }
             awaitText("Ejercicios")
+            assertTrue("Recreation returned to onboarding", !device.hasObject(By.text("PASO 1 DE 4")))
         }
     }
 }
