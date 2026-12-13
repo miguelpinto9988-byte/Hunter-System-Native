@@ -264,7 +264,9 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
     var level by rememberSaveable(mode){mutableStateOf(level(s.profile?:JSONObject()).toString())}
     val defaultCount=s.profile?.let{it.i("routineExerciseCount",it.i("dailyMissions",3))}?.coerceIn(1,7)?:3
     var exerciseCount by rememberSaveable(mode,defaultCount){mutableStateOf(defaultCount.toString())}
-    val strengthGroup=selected in setOf("upper","lower","core")
+    val strengthGroups=setOf("upper","lower","core")
+    var separateOptions by rememberSaveable(mode){mutableStateOf(false)}
+    val strengthGroup=selected in strengthGroups
     val allowedCounts=if(strengthGroup)timedStrengthCounts(duration.toInt()) else 1..7
     val displayedCount=exerciseCount.toInt().coerceIn(allowedCounts)
     var noImpact by rememberSaveable(mode){mutableStateOf(false)}
@@ -279,10 +281,18 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
         HText("Elige una categoría, el tiempo disponible y el nivel técnico.",
             size=15,color=c.muted)
         HunterWindowSections(minimumWidth=512, spacing=10, first = {
- HSelect("Grupo de trabajo",selected,listOf("" to "Elige un grupo")+groupLabels.toList()){
+        val label=if(separateOptions) "Actividad independiente" else "Grupo de trabajo"
+        val options=groupLabels.toList().filter { (it.first in strengthGroups)!=separateOptions }
+        HSelect(label,selected,listOf("" to if(separateOptions)"Elige una actividad" else "Elige un grupo")+options){
             selected=it
-            if(it in setOf("upper","lower","core"))
+            if(it in strengthGroups)
                 exerciseCount=timedStrengthCount(duration.toInt(),exerciseCount.toInt()).toString()
+        }
+        HButton(if(separateOptions) "VOLVER A LOS TRES GRUPOS" else "CARDIO O MOVILIDAD POR SEPARADO",
+            Modifier.fillMaxWidth(),enabled=!busy) {
+            separateOptions=!separateOptions
+            selected=""
+            info=""
         }
         HSelect("Tiempo disponible",duration,listOf(10,15,20,30,45,60).map{it.toString() to "$it min"}){
             duration=it

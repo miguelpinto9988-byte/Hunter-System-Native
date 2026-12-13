@@ -271,13 +271,20 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val budget=profile.minutes.toLong()*60
   val autoRoutineExtras = kind=="strength" && !challenges
   val dateCategory = requested.code
-  fun sessionSteps(rows:List<JSONObject>):List<JSONObject> {
+  fun sessionSteps(rows:List<JSONObject>,openingSeconds:Int=0):List<JSONObject> {
    val tentative=obj("items" to arr(rows),"unifiedPlanning" to true,"autoRoutineExtras" to autoRoutineExtras,
-    "progressCategory" to dateCategory,"date" to date)
+    "progressCategory" to dateCategory,"date" to date,"coordinatedWarmupSeconds" to openingSeconds)
    return steps(tentative,p)
   }
   fun elapsed(rows:List<JSONObject>):Long=predictedSeconds(sessionSteps(rows),learnedPace)
   fun fits(rows:List<JSONObject>):Boolean=challenges || elapsed(rows)<=budget
+  val durationBand=TrainingSessionCoordinator.durationBand(profile.minutes)
+  fun optionalOpening(rows:List<JSONObject>):Int {
+   if(trainingProfile==null||!autoRoutineExtras||stop||limited||groupFeedback.strain||
+    rows.size!=profile.dailyLimit)return 0
+   val steps=sessionSteps(rows)
+   return timedWarmupSeconds(steps,p,profile.minutes,rows.size,durationBand.first-predictedSeconds(steps,learnedPace))
+  }
   val tags=PersonalGoalInterpreter.forAssignment(profile.customGoal).tags
   fun goalAffinity(row:JSONObject):Int=source.byId(row.s("id"))?.let {
     DeterministicSelection.goalScore(it,profile.primaryGoal,tags)
@@ -302,7 +309,6 @@ class Planner(val catalog:Catalog,val rules:Rules){
    if(row.has("coordinatedSetTargets"))row.put("coordinatedSetTargets",arr(listOf(seriesTarget(row,0))))
    row.remove("coordinatedDoseReason")
   }}
-  val durationBand=TrainingSessionCoordinator.durationBand(profile.minutes)
   val fitted=TrainingSessionCoordinator.fitDaily(doseOptions,fallback,compact,::elapsed,budget)
   fun fitTimed(rows:List<JSONObject>, preferredRows:List<JSONObject>):List<JSONObject>? {
    val preferredFits=fits(preferredRows)
@@ -326,7 +332,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val balanced=fitTimed(fallback,doseOptions)
   val firstFit=if(balanced!=null && (!fits(fitted)||elapsed(balanced)>=durationBand.first ||
     elapsed(balanced)>elapsed(fitted))) balanced else fitted
-  val firstInBand=firstFit.size==profile.dailyLimit && elapsed(firstFit) in durationBand
+  val firstInBand=firstFit.size==profile.dailyLimit &&
+    (elapsed(firstFit) in durationBand || optionalOpening(firstFit)>0)
   val mayTryAlternatives=trainingProfile!=null && profile.mode=="rutinas" && !firstInBand &&
    kind=="strength" && !stop && !limited && !groupFeedback.strain && pinned==null &&
    anchorIds.isEmpty() && eligibleTrials.isEmpty() && mission.equivalentFrom.isEmpty() &&
@@ -359,7 +366,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     val rows=other.ids.mapNotNull{dose(it,allowGrowth=false)}
     if(rows.size!=profile.dailyLimit || rows.any{it.has("progressionFromLevel") ||
       it.has("coordinatedTrial") || it.has("coordinatedSetTargets")}) return@mapNotNull null
-    fitTimed(rows,rows)?.takeIf{elapsed(it) in durationBand}
+    fitTimed(rows,rows)?.takeIf{elapsed(it) in durationBand||optionalOpening(it)>0}
    }.firstOrNull()
   }else null
   items.addAll(alternative?:firstFit)
@@ -375,7 +382,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
    val proposals=challengeCardio(items,p,profile,source,date)
    cardioExtras.addAll(proposals)
   }
-  val finalSteps=sessionSteps(items+cardioExtras)
+  val openingSeconds=optionalOpening(items)
+  val finalSteps=sessionSteps(items+cardioExtras,openingSeconds)
   val clock=TrainingSessionCoordinator.sessionClock(finalSteps.map{it.s("kind") to it.i("seconds").toLong()})
   val estimate=predictedSeconds(finalSteps,learnedPace)
   val missesBand=!challenges && estimate>0 && estimate !in TrainingSessionCoordinator.durationBand(profile.minutes)
@@ -389,7 +397,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   for(item in items){val e=catalog.byId[item.s("id")]?:continue
    planned+=PlanRow(date,e.oldFamily,e.group,e.pattern,item.i("sets").coerceAtMost(6))}
   return obj("items" to arr(items+cardioExtras),"effective" to kind,"requested" to kind,
-   "autoRoutineExtras" to autoRoutineExtras,
+   "autoRoutineExtras" to autoRoutineExtras,"coordinatedWarmupSeconds" to openingSeconds,
    "count" to items.size,"mainCountNote" to mainCountNote,"coordinatedSeconds" to clock.total,"coordinatedAvailableMinutes" to (if(challenges)0 else profile.minutes),
    "coordinatedTimeLimitedByDose" to missesBand,
    "learnedEstimatedSeconds" to (estimate.takeIf{it>clock.total}?:0L),
@@ -484,6 +492,19 @@ class Planner(val catalog:Catalog,val rules:Rules){
     "typeId" to choice.typeId,"technicalLevel" to choice.technicalLevel,"progressStatus" to "PENDING"))
   }
  }
+ // Only extend a compatible cardio warm-up, never rest or mobility.
+ // A plan missing more than this brief allowance stays outside the band.
+ private fun timedWarmupSeconds(steps:List<JSONObject>,p:JSONObject,minutes:Int,count:Int,gap:Long):Int {
+  if(gap<=0||rules.active(p)||rules.gate(p).reduced)return 0
+  val start=steps.firstOrNull()?.takeIf{it.s("kind")=="preparation"}?:return 0
+  val e=catalog.byId[start.s("id")]?:return 0
+  if(e.type!="cardio"||e.unit!="sec"||e.impact||e.power||!rules.compatible(e,p))return 0
+  val lowDemand=e.id in setOf("jog","gym-bike30","gym-recumbent30","gym-elliptical30","seatedpunch")
+  val easy=p.s("intensityPreference","baja") in setOf("baja","low")
+  val intensityCap=if(!lowDemand)90 else if(easy)210 else 180
+  val cap=(minOf(minutes*5,intensityCap)-(if(count>=6)15 else 0)).coerceAtLeast(start.i("seconds"))
+  return if(gap<=cap-start.i("seconds"))start.i("seconds")+gap.toInt() else 0
+ }
  private fun routineCooldown(day:JSONObject,items:List<JSONObject>,p:JSONObject,opening:Exercise?):Exercise?{
   val ids=listOf("walk","fastmarch","stepjack","heeldig","sidestep","seatedmarch","seatedstep")
   val used=items.mapNotNull{catalog.byId[it.s("id")]}+listOfNotNull(opening)
@@ -546,7 +567,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
    if(e!=null)out+=obj("kind" to kind,"id" to e.id,"label" to "$label · ${e.name}",
     "seconds" to seconds,"unit" to "sec","target" to seconds)
   }
-  addPhase(opening,"preparation","Calentamiento progresivo",sec)
+  val openingSeconds=if(automatic&&!rules.active(p)&&!rules.gate(p).reduced)day.i("coordinatedWarmupSeconds").takeIf{it in sec..210}?:sec else sec
+  addPhase(opening,"preparation","Calentamiento progresivo",openingSeconds)
   if(source!=null){var itemIndex=0;for((bi,b)in source.a("steps").objects().withIndex()){if(b.s("kind")!="exercise"){out+=b.copyJson().put("blockIndex",bi);continue};val e=catalog.byId[b.s("exerciseId")]?:continue;val x=b.copyJson();val unit=b.s("unit",e.unit);for(si in 0 until b.i("sets",1)){out+=obj("kind" to "exercise","id" to e.id,"label" to e.name,"target" to b.i("target"),"unit" to unit,"side" to b.s("side"),"seconds" to if(unit=="sec")b.i("target") else workSeconds(e,x),"itemIndex" to itemIndex,"setIndex" to si,"sets" to b.i("sets"),"blockIndex" to bi);if(b.i("restSeconds")>0&&si<b.i("sets")-1)out+=obj("kind" to "rest","label" to "Descanso","seconds" to b.i("restSeconds").coerceIn(30,90),"blockIndex" to bi)};itemIndex++}}
   else{val rounds=p.s("blockMode22")=="rounds";val sequence=if(rounds)(0 until (items.maxOfOrNull{it.i("sets")}?:0)).flatMap{s->items.withIndex().filter{it.value.i("sets")>s}.map{Triple(it.index,s,it.value)}} else items.withIndex().flatMap{(i,x)->(0 until x.i("sets")).map{Triple(i,it,x)}}
    for((ix,v)in sequence.withIndex()){val (i,s,x)=v;val e=catalog.byId[x.s("id")]?:continue;val prescribed=seriesTarget(x,s);out+=obj("kind" to "exercise","id" to e.id,"label" to e.name,"target" to prescribed,"unit" to x.s("unit",e.unit),"side" to x.s("side"),"seconds" to workSeconds(e,x.copyJson().put("target",prescribed)),"itemIndex" to i,"setIndex" to s,"sets" to x.i("sets"),"blockIndex" to i);if(ix<sequence.lastIndex&&(!rounds||sequence[ix+1].second!=s)){
@@ -692,7 +714,14 @@ class Planner(val catalog:Catalog,val rules:Rules){
     val ex=catalog.byId.getValue(row.s("id"))
     source.byId(ex.id)?.let{goalWork(row,ex,it,profile.primaryGoal,tags)}?:0L
    }?:return@generate false
-   val exact=elapsed(items)
+   var exact=elapsed(items)
+   if(exact<band.first&&kind=="strength"&&!conservative){
+    val openingSeconds=timedWarmupSeconds(steps(result,p),effective,duration,items.size,band.first-exact)
+    if(openingSeconds>0){
+     result.put("coordinatedWarmupSeconds",openingSeconds)
+     exact=elapsed(items)
+    }
+   }
    if(exact !in band)return@generate false
    val estimated=((exact+59)/60).toInt()
    val nominal=steps(result,p).sumOf{it.i("seconds").toLong()}
