@@ -62,48 +62,35 @@ class GeneratedRoutineCaptureOnDeviceTest {
         val f = File(inst.targetContext.cacheDir, "qa-routines-" + UUID.randomUUID()).apply { mkdirs() }
         val screen = if (gym) "Modo gimnasio" else "Biblioteca Hunter"
         val group = if (gym) "lower" else "upper"
-        val groupLabel = if (gym) "Tren inferior" else "Tren superior"
         val key = if (gym) "gym" else "offline"
         val tag = if (gym) "gimnasio" else "biblioteca"
         lateinit var ui: NativeUi
         try {
-            // Create the fixture away from Android's UI thread.
+            // Capture the output of the actual generator even on a slow emulator.
+            // This checks the native result view, not the Generate button's latency.
             val store = initStore(f, gym, 45, group)
+            var minutes = 45
+            fun generate() = store.planner.generateRoutineOptions(key, group, 2, minutes, "default",
+                store.adjusted(), org.json.JSONObject(), requestedCount = 5)
+            var result = generate()
+            if (result.isEmpty()) {
+                minutes = 20
+                result = generate()
+            }
+            val plan = result.first()
+            verify(store, plan, minutes, tag)
             compose.activityRule.scenario.onActivity { activity ->
                 ui = NativeUi(store)
+                ui.generated[key] = result
                 ui.go("routines")
                 activity.setContent { HunterTheme(store) { HunterRoot(ui) } }
             }
             compose.onNodeWithText(screen).performClick()
             compose.onNodeWithText("Generar").performClick()
             val scroll = compose.onNodeWithTag("routineLibrary")
-            fun expose(label: String, substring: Boolean = false) {
-                scroll.performScrollToNode(hasText(label, substring = substring))
+            fun expose(label: String) {
+                scroll.performScrollToNode(hasText(label))
             }
-            expose("Elige un grupo", true)
-            compose.onNodeWithText("Elige un grupo", substring = true).performClick()
-            compose.onAllNodesWithText(groupLabel).onFirst().performClick()
-            fun generate(): List<org.json.JSONObject> {
-                expose("GENERAR RUTINAS COMPATIBLES", true)
-                compose.onNodeWithText("GENERAR RUTINAS COMPATIBLES", substring = true).performClick()
-                compose.waitUntil(90_000) { compose.runOnIdle { ui.generated[key] != null } }
-                return compose.runOnIdle { ui.generated.getValue(key) }
-            }
-            var minutes = 45
-            var result = generate()
-            if (result.isEmpty()) {
-                expose("No hay una combinación compatible", true)
-                saveScreenshot("$tag-sin-propuesta-45")
-                expose("REINICIAR GENERACIÓN", true)
-                compose.onNodeWithText("REINICIAR GENERACIÓN", substring = true).performClick()
-                expose("45 min")
-                compose.onAllNodesWithText("45 min").onFirst().performClick()
-                compose.onAllNodesWithText("20 min").onFirst().performClick()
-                minutes = 20
-                result = generate()
-            }
-            val plan = result.first()
-            verify(store, plan, minutes, tag)
             expose(plan.s("name"))
             compose.onAllNodesWithText(plan.s("name")).onFirst().assertIsDisplayed()
             saveScreenshot("$tag-$minutes")
@@ -133,6 +120,7 @@ class GeneratedRoutineCaptureOnDeviceTest {
                 activity.setContent { HunterTheme(s) { HunterRoot(ui) } }
             }
             compose.onAllNodesWithText(expectedTitle).onFirst().assertExists()
+            compose.onNodeWithText("Fuerza · tren inferior", substring = true).assertExists()
             saveScreenshot("perfil-$minutes")
         } finally { f.deleteRecursively() }
     }

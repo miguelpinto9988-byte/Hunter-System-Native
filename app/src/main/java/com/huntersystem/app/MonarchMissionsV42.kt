@@ -49,11 +49,15 @@ private data class MissionDayStyle(
 
 private fun missionDayStyle(store:NativeStore, date:String, day:JSONObject):MissionDayStyle {
     val kind = day.s("kind")
-    val focus = store.profile?.a("weekFocus")?.optString(weekday(date), "upper") ?: "upper"
+    val assignedGroup = com.huntersystem.app.planning.CategoryMapper.normalize(day.s("progressCategory"))
+    val legacyGroup = store.profile?.a("weekFocus")?.optString(weekday(date), "upper") ?: "upper"
+    val focus = assignedGroup ?: com.huntersystem.app.planning.CategoryMapper.normalize(legacyGroup)
     return when (kind) {
-        "strength" -> if (focus == "lower")
-            MissionDayStyle("Fuerza · tren inferior", "INF", MissionHue.lower)
-        else MissionDayStyle("Fuerza · tren superior", "SUP", MissionHue.upper)
+        "strength" -> when(focus) {
+            com.huntersystem.app.planning.Category.LOWER -> MissionDayStyle("Fuerza · tren inferior", "INF", MissionHue.lower)
+            com.huntersystem.app.planning.Category.CENTRAL -> MissionDayStyle("Fuerza · tren central", "CEN", MissionHue.upper)
+            else -> MissionDayStyle("Fuerza · tren superior", "SUP", MissionHue.upper)
+        }
         "cardio" -> MissionDayStyle("Cardio", "CAR", MissionHue.cardio)
         "recovery" -> MissionDayStyle("Movilidad y recuperación", "MOV", MissionHue.mobility)
         "mixed" -> MissionDayStyle("Entrenamiento mixto", "MIX", MissionHue.upper)
