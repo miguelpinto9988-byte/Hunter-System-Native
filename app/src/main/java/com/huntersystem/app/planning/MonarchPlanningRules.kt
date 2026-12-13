@@ -58,9 +58,9 @@ data class ActivityMetadata(
         require(equipment.none { it.isBlank() })
     }
 }
-/** Only timed central-strength sessions may use distinct variants of one family. */
+/** Timed strength sessions may use distinct variants of one catalog family. */
 internal fun timedStrengthIdentity(category:Category,variantId:String,familyId:String):String =
-    if(category==Category.CENTRAL) variantId else familyId
+    if(category in setOf(Category.UPPER,Category.CENTRAL,Category.LOWER)) variantId else familyId
 
 interface ActivityRepositoryInterface {
     /** La revisión cambia cuando cambia cualquier metadato de elegibilidad o relación. */
@@ -515,7 +515,7 @@ object RoutineGenerator {
                  interruptions: List<SessionInterruption> = emptyList(),
                  quality: ((RoutineProposal)->Long)? = null,
                  preferences: Map<String,Int> = emptyMap(),
-                 timedCentralVariants:Boolean = false,
+                 timedStrengthVariants:Boolean = false,
                  accept: (RoutineProposal) -> Boolean = { true }): List<RoutineProposal> {
         require(maxProposals in 0..6)
         val adaptation = CategoryEffortPolicy.decide(efforts, request.date, request.category, interruptions)
@@ -545,7 +545,7 @@ object RoutineGenerator {
         // If no full-length option fits, try smaller lists instead of returning no compatible routine.
         // Prefer the largest feasible list and bound the deterministic search at each size.
         val selectionKey:(ActivityMetadata)->String = {
-            if(timedCentralVariants)timedStrengthIdentity(request.category,it.id,it.familyId) else it.familyId
+            if(timedStrengthVariants)timedStrengthIdentity(request.category,it.id,it.familyId) else it.familyId
         }
         val compatibleCount = pool.map(selectionKey).distinct().size
         val minimumCount = if (request.requestedCount == null) 1 else count

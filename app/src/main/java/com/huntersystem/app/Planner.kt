@@ -932,7 +932,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    quality={plan->offers[plan.ids]?.let {
     val seconds=it.i("learnedEstimatedSeconds",it.i("coordinatedSeconds")).toLong()
     (if(seconds in band)10_000L else 0L)+seconds+plan.ids.sumOf{id->(learnedPriorities[id]?:0).coerceIn(-12,12)}
-   }?:0L}, preferences=preferences,timedCentralVariants=kind=="strength", accept={ accept(it) })
+   }?:0L}, preferences=preferences,timedStrengthVariants=kind=="strength", accept={ accept(it) })
   val ordinary=search(learnedPriorities)
   val needsDurationSearch=duration>=45 || category==Category.CENTRAL&&duration>=20
   val ranked=if(ordinary.isEmpty()&&kind=="strength"&&needsDurationSearch&&!conservative){

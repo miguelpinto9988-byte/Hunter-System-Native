@@ -254,7 +254,7 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
         }
     }
 }
-internal fun generatedFamilySignature(plan:JSONObject,catalog:Catalog):String =
+internal fun generatedExerciseSignature(plan:JSONObject,catalog:Catalog):String =
     plan.a("items").objects().filterNot{it.b("cardioExtra")}.map{
         val id=it.s("id")
         val family=catalog.byId[id]?.family?:id
@@ -401,7 +401,7 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                     val variation=if(generationAttempt==0)"default" else "generation-$generationAttempt"
                     generationAttempt++
                     val earlierLead=lastLeadSignature
-                    val alreadyShown=ui.generated[mode].orEmpty().map{generatedFamilySignature(it,s.catalog)}.toSet()
+                    val alreadyShown=ui.generated[mode].orEmpty().map{generatedExerciseSignature(it,s.catalog)}.toSet()
                     val requestedRevision=s.revision.intValue
                     val logs=s.logs.copyJson()
                     val now=java.time.LocalDate.now()
@@ -442,14 +442,14 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                                 else "No hay una combinación compatible con $requestedCount ejercicios principales en $requestedMinutes min. Ajusta el tiempo o revisa los filtros."
                             }else{
                                 val ranked=if(category in strengthGroups)result.sortedBy{plan->
-                                    when(val signature=generatedFamilySignature(plan,s.catalog)){
+                                    when(val signature=generatedExerciseSignature(plan,s.catalog)){
                                         earlierLead->2
                                         in alreadyShown->1
                                         else->0
                                     }
                                 }else result
                                 ui.generated[mode]=ranked
-                                lastLeadSignature=generatedFamilySignature(ranked.first(),s.catalog)
+                                lastLeadSignature=generatedExerciseSignature(ranked.first(),s.catalog)
                                 val actual=ranked.first().a("items").length()
                                 info=if(!intervals&&!continuous&&actual<requestedCount)
                                     "Por recuperación se incluyeron $actual de $requestedCount ejercicios principales."

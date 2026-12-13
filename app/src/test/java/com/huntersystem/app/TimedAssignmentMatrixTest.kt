@@ -164,17 +164,17 @@ class TimedAssignmentMatrixTest {
             }
             assertTrue("$flow: se necesitan dos generaciones reales", all.all { it.isNotEmpty() })
             assertTrue("$flow: falta una segunda combinación de familias", all.flatten()
-                .map { generatedFamilySignature(it, planner.catalog) }.distinct().size > 1)
+                .map { generatedExerciseSignature(it, planner.catalog) }.distinct().size > 1)
         }
         val p = settings(fixtures[2], false, emptyList(), 20, 5, Category.UPPER)
         val profile = checkNotNull(MonarchProfileAdapter.from(p, day.minusDays(1)))
         val first = planner.choose(p, "strength", "a", date = day.toString(), trainingProfile = profile)
         val firstFamilies = first.a("items").objects().map { planner.catalog.byId.getValue(it.s("id")).family }.toSet()
-        assertEquals(5, firstFamilies.size)
+        assertEquals(5, first.a("items").objects().map { it.s("id") }.toSet().size)
         val next = planner.choose(p, "strength", "b", date = day.plusDays(1).toString(),
             usedBases = firstFamilies, trainingProfile = profile)
         assertEquals(5, next.a("items").length())
-        assertNotEquals(generatedFamilySignature(first, planner.catalog), generatedFamilySignature(next, planner.catalog))
+        assertNotEquals(generatedExerciseSignature(first, planner.catalog), generatedExerciseSignature(next, planner.catalog))
     }
 
     @Test fun provenUnavailableFiltersOnlyImpossibleOptions() {
