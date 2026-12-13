@@ -19,13 +19,14 @@ class GeneratedRoutineCaptureOnDeviceTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private val inst = InstrumentationRegistry.getInstrumentation()
 
-    private fun initStore(f: File, gym: Boolean, minutes: Int, group: String): NativeStore {
+    private fun initStore(f: File, gym: Boolean, minutes: Int, group: String, wantsProfileDay: Boolean = false): NativeStore {
         val s = NativeStore(object : ContextWrapper(inst.targetContext) {
             override fun getFilesDir(): File = f
         })
         val gymMaterials = s.catalog.automaticExercises.filter { it.gym }
             .flatMap { it.gymRequirements + it.equipmentKeys }.distinct()
         val groupIndex = if (group == "lower") 2 else 0
+        val todayIndex = java.time.LocalDate.now().dayOfWeek.value - 1
         s.saveProfile(obj("name" to "Cazador de prueba", "age" to 30, "height" to 175, "weight" to 75,
             "theme" to "light", "gender" to "unspecified", "animate" to false, "trainingMode" to "routines",
             "equipment" to if (gym) "gym" else "db", "bodyAvailable" to true, "dumbbellsAvailable" to !gym,
@@ -35,7 +36,7 @@ class GeneratedRoutineCaptureOnDeviceTest {
             "goalGroup" to "build", "profileObjective" to "strength", "finalTarget" to "strength",
             "minutes" to minutes, "restSeconds" to 90, "trainingScale" to 1,
             "blockMode22" to "exercise", "routineExerciseCount" to 5, "dailyMissions" to 3,
-            "weeklyCategories" to arr(List(7) { groupIndex })))
+            "weeklyCategories" to arr(List(7) { if (wantsProfileDay && it == todayIndex) groupIndex else 5 })))
         return s
     }
 
@@ -64,11 +65,11 @@ class GeneratedRoutineCaptureOnDeviceTest {
         val groupLabel = if (gym) "Tren inferior" else "Tren superior"
         val key = if (gym) "gym" else "offline"
         val tag = if (gym) "gimnasio" else "biblioteca"
-        lateinit var store: NativeStore
         lateinit var ui: NativeUi
         try {
+            // Create the fixture away from Android's UI thread.
+            val store = initStore(f, gym, 45, group)
             compose.activityRule.scenario.onActivity { activity ->
-                store = initStore(f, gym, 45, group)
                 ui = NativeUi(store)
                 ui.go("routines")
                 activity.setContent { HunterTheme(store) { HunterRoot(ui) } }
@@ -115,19 +116,18 @@ class GeneratedRoutineCaptureOnDeviceTest {
     @Test fun capturePlanFromProfile() {
         val f = File(inst.targetContext.cacheDir, "qa-routines-" + UUID.randomUUID()).apply { mkdirs() }
         try {
-            var expectedTitle = ""
             var minutes = 45
+            val s = initStore(f, false, minutes, "lower", wantsProfileDay = true)
+            var plan=s.day(today())
+            if (plan.a("items").length() == 0) {
+                println("HUNTER_CAPTURE_NO_OFFER=perfil|45|5")
+                minutes = 20
+                s.saveProfile(checkNotNull(s.profile).copyJson().put("minutes", minutes))
+                plan=s.day(today())
+            }
+            verify(s, plan, minutes, "perfil")
+            val expectedTitle=plan.s("title")
             compose.activityRule.scenario.onActivity { activity ->
-                val s = initStore(f, false, minutes, "upper")
-                var plan=s.day(today())
-                if (plan.a("items").length() == 0) {
-                    println("HUNTER_CAPTURE_NO_OFFER=perfil|45|5")
-                    minutes = 20
-                    s.saveProfile(checkNotNull(s.profile).copyJson().put("minutes", minutes))
-                    plan=s.day(today())
-                }
-                verify(s, plan, minutes, "perfil")
-                expectedTitle=plan.s("title")
                 val ui=NativeUi(s)
                 ui.open("mission",obj("date" to today()))
                 activity.setContent { HunterTheme(s) { HunterRoot(ui) } }
