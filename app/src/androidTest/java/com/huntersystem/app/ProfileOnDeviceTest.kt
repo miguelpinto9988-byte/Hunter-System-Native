@@ -6,8 +6,6 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
-import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.junit.Assert.assertEquals
@@ -18,14 +16,11 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ProfileOnDeviceTest {
-    @get:Rule val compose = createEmptyComposeRule()
-
     @Test
     fun freshInstallActivatesNativeProfileAndPersistsAfterRecreation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -153,37 +148,45 @@ class ProfileOnDeviceTest {
             awaitText("SIGUIENTE").click()
             awaitText("PASO 2 DE 4")
             awaitText("Rutinas").click()
-            compose.onNodeWithText("Cantidad de ejercicios").assertDoesNotExist()
-            // Use the clickable Compose parent, not the physical center of a
-            // possibly clipped text child exposed by Android accessibility.
-            val time = compose.onNodeWithTag("profile-picker:Tiempo disponible")
-            fun selectDuration(label: String) {
-                time.performScrollTo().performClick()
-                val menu = compose.onNodeWithTag("profile-menu:Tiempo disponible").assertIsDisplayed()
-                compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("profile-menu:Tiempo disponible")))
-                    .performScrollTo().performClick()
-                menu.assertDoesNotExist()
-                time.assert(hasText(label))
+            awaitText("Tiempo disponible")
+            assertTrue("Routine quantity must no longer be a profile control",
+                !device.hasObject(By.text("Cantidad de ejercicios")))
+            fun profilePicker(title: String): androidx.test.uiautomator.UiObject2 {
+                val selector = By.desc(java.util.regex.Pattern.compile(java.util.regex.Pattern.quote("$title: ") + ".+"))
+                repeat(6) {
+                    val candidate = device.findObject(selector)
+                    val bounds = candidate?.visibleBounds
+                    if (candidate != null && bounds != null && bounds.height() >= 36 &&
+                        bounds.bottom <= device.displayHeight * 9 / 10) return candidate
+                    scrollForm(bounds == null || bounds.top >= device.displayHeight / 2)
+                }
+                return checkNotNull(device.wait(Until.findObject(selector), 4_000)) {
+                    "Missing accessible profile picker: $title"
+                }
             }
-            selectDuration("15 minutos")
+            fun selectDuration(label: String) {
+                val picker = profilePicker("Tiempo disponible")
+                assertTrue("The accessible duration control must be clickable", picker.isClickable)
+                picker.click()
+                awaitText(label).click()
+                checkNotNull(device.wait(Until.findObject(By.desc("Tiempo disponible: $label")), 5_000)) {
+                    "Profile did not select duration: $label"
+                }
+            }
+            if (profilePicker("Tiempo disponible").contentDescription == "Tiempo disponible: 10 minutos")
+                selectDuration("15 minutos")
             selectDuration("10 minutos")
             capture("2-claro")
             fun checkTrainingEquipment(theme: String) {
-                val rest = compose.onNodeWithTag("profile-picker:Descanso")
-                val organization = compose.onNodeWithTag("profile-picker:Organización")
-                rest.performScrollTo()
-                val timeBounds = time.getUnclippedBoundsInRoot()
-                val restBounds = rest.getUnclippedBoundsInRoot()
-                val organizationBounds = organization.getUnclippedBoundsInRoot()
-                // Narrow viewports intentionally stack the two secondary controls.
-                val sameRow = kotlin.math.abs(restBounds.top.value - organizationBounds.top.value) < 4f
-                val timeWidth = timeBounds.right.value - timeBounds.left.value
-                val restWidth = restBounds.right.value - restBounds.left.value
-                assertTrue("Available time must fill the card in either layout",
-                    kotlin.math.abs(timeBounds.left.value - restBounds.left.value) < 4f &&
-                    kotlin.math.abs(timeBounds.right.value - organizationBounds.right.value) < 4f &&
-                    (if (sameRow) timeWidth > restWidth
-                     else kotlin.math.abs(timeWidth - restWidth) < 4f))
+                val time = profilePicker("Tiempo disponible").visibleBounds
+                val rest = profilePicker("Descanso").visibleBounds
+                val organization = profilePicker("Organización").visibleBounds
+                val sameRow = kotlin.math.abs(rest.top - organization.top) <= 8
+                assertTrue("Available time must fill the card in either layout: $time vs $rest and $organization",
+                    kotlin.math.abs(time.left - rest.left) <= 8 &&
+                    kotlin.math.abs(time.right - organization.right) <= 8 &&
+                    (if (sameRow) time.width() > rest.width()
+                     else kotlin.math.abs(time.width() - rest.width()) <= 8))
                 repeat(8) { if (!device.hasObject(By.text("Ver equipo"))) scrollForm(true) }
                 assertTrue("Equipment must start collapsed", !device.hasObject(By.text("Equipamiento disponible")))
                 awaitText("Ver equipo").click()

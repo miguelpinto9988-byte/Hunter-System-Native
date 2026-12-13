@@ -418,6 +418,7 @@ private fun ProfilePicker(title: String, options: List<Pair<String, String>>, va
             val shape = RoundedCornerShape(7.dp)
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(p.top)
                 .border(1.dp, p.line, shape)
+                .semantics { contentDescription = "$title: $current" }
                 .then(if(differentiated) Modifier.testTag("profile-picker:$title")
                     .semantics { stateDescription = if(open) "Desplegado" else "Cerrado" } else Modifier)
                 .clickable(role = Role.Button) { open = true }
