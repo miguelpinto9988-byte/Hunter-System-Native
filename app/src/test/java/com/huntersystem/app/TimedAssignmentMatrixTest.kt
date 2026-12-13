@@ -49,6 +49,12 @@ class TimedAssignmentMatrixTest {
         val measuredPlan = guide.sumOf { it.i("seconds") }
         assertTrue("$context: guía=$measuredPlan, permitido=$seconds", measuredPlan in seconds)
         assertEquals(context, measuredPlan, plan.i("coordinatedSeconds"))
+        val mobility = guide.filter { it.s("kind")=="mobility" }
+        assertEquals(context,mobility.size,mobility.map{it.s("id")}.distinct().size)
+        assertTrue(context,mobility.all {
+            it.i("seconds") in 10..15&&TimedRoutineComplements.matches(group,planner.catalog.byId.getValue(it.s("id")))&&
+                rows.none{ row -> row.s("id")==it.s("id") }
+        })
         val work = guide.filter { it.s("kind") == "exercise" }
         assertTrue(context, work.isNotEmpty())
         assertTrue(context, rows.all { row -> work.any { it.s("id") == row.s("id") } })
@@ -193,6 +199,24 @@ class TimedAssignmentMatrixTest {
             usable, JSONObject(), false, false, TrainingHistory(), day))
         assertTrue(planner.generateRoutineOptions("offline","upper",2,20,"default",
             usable,JSONObject(),day,requestedCount=5).isNotEmpty())
+    }
+
+    @Test fun timedComplementsUseExistingVariantsWithoutChangingCatalogTaxonomy() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val catalog = NativeStore(context).planner.catalog
+        val cases=listOf(Triple("shoulder_short",Category.UPPER,Category.LOWER),
+            Triple("thoracic_slow",Category.CENTRAL,Category.UPPER),
+            Triple("hipcircle_short",Category.LOWER,Category.CENTRAL),
+            Triple("cardio-box-jab-upper",Category.UPPER,Category.LOWER),
+            Triple("mountain_short",Category.CENTRAL,Category.UPPER),
+            Triple("jog_short",Category.LOWER,Category.CENTRAL))
+        for((id,yes,no) in cases) {
+            val variant=catalog.byId.getValue(id)
+            val taxonomyBefore=catalog.classification(id)
+            assertTrue(id,TimedRoutineComplements.matches(yes,variant))
+            assertFalse(id,TimedRoutineComplements.matches(no,variant))
+            assertEquals(taxonomyBefore,catalog.classification(id))
+        }
     }
 
     @Test fun variants10Minutes() = matrix(10)
