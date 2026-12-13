@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        qa_case: ['10', '15', '20', '30', '45', '60', selector]
+        qa_case: ['10', '15', '20', '30', '45', '60', selector, variety]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -80,6 +80,8 @@ jobs:
         run: |
           if [[ "$QA_CASE" == "selector" ]]; then
             method=strengthCountSelectorBoundsDoNotChangeDailyMissions
+          elif [[ "$QA_CASE" == "variety" ]]; then
+            method=freshCompatibleTrainingDoesNotRepeatTheWholeCombination
           else
             method="variants${QA_CASE}Minutes"
           fi
