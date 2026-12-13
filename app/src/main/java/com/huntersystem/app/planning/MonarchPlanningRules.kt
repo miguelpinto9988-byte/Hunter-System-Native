@@ -58,10 +58,6 @@ data class ActivityMetadata(
         require(equipment.none { it.isBlank() })
     }
 }
-/** Timed strength sessions may use distinct variants of one catalog family. */
-internal fun timedStrengthIdentity(category:Category,variantId:String,familyId:String):String =
-    if(category in setOf(Category.UPPER,Category.CENTRAL,Category.LOWER)) variantId else familyId
-
 interface ActivityRepositoryInterface {
     /** La revisión cambia cuando cambia cualquier metadato de elegibilidad o relación. */
     val revision: String
@@ -435,7 +431,7 @@ object DailyMissionPlanner {
             preferSimple = adaptation == Adaptation.REDUCE_TWO,
             preferSecondLevel = profile.experience == Experience.ADVANCED &&
                 (adaptation == Adaptation.MAINTAIN || adaptation == Adaptation.EQUIVALENT_VARIATION),
-            selectionKey={if(profile.mode=="rutinas")timedStrengthIdentity(category,it.id,it.familyId) else it.familyId})
+            selectionKey={if(profile.mode=="rutinas")it.id else it.familyId})
         val final = if (adaptation == Adaptation.EQUIVALENT_VARIATION &&
             weekly == WeeklyDecision.EQUIVALENT_VARIATION)
             rotateEquivalent(selected, candidates, participation, efforts, date, category, seed)
@@ -515,7 +511,7 @@ object RoutineGenerator {
                  interruptions: List<SessionInterruption> = emptyList(),
                  quality: ((RoutineProposal)->Long)? = null,
                  preferences: Map<String,Int> = emptyMap(),
-                 timedStrengthVariants:Boolean = false,
+                 timedVariantCounting:Boolean = false,
                  accept: (RoutineProposal) -> Boolean = { true }): List<RoutineProposal> {
         require(maxProposals in 0..6)
         val adaptation = CategoryEffortPolicy.decide(efforts, request.date, request.category, interruptions)
@@ -545,7 +541,7 @@ object RoutineGenerator {
         // If no full-length option fits, try smaller lists instead of returning no compatible routine.
         // Prefer the largest feasible list and bound the deterministic search at each size.
         val selectionKey:(ActivityMetadata)->String = {
-            if(timedStrengthVariants)timedStrengthIdentity(request.category,it.id,it.familyId) else it.familyId
+            if(timedVariantCounting)it.id else it.familyId
         }
         val compatibleCount = pool.map(selectionKey).distinct().size
         val minimumCount = if (request.requestedCount == null) 1 else count

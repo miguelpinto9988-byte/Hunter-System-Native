@@ -43,10 +43,7 @@ class TimedAssignmentMatrixTest {
                          seconds: IntRange, count: Int, group: Category, context: String): Int {
         val rows = plan.a("items").objects().filterNot { it.b("cardioExtra") }
         assertEquals(context, count, rows.size)
-        assertEquals(context,count,rows.map { row ->
-            val id=row.s("id")
-            timedStrengthIdentity(group,id,planner.catalog.byId.getValue(id).family)
-        }.toSet().size)
+        assertEquals(context,count,rows.map { it.s("id") }.toSet().size)
         assertTrue(context, rows.all { planner.catalog.classification(it.s("id"))?.category == group })
         val guide = planner.steps(plan, p)
         val measuredPlan = guide.sumOf { it.i("seconds") }
@@ -164,7 +161,7 @@ class TimedAssignmentMatrixTest {
             }
             assertTrue("$flow: se necesitan dos generaciones reales", all.all { it.isNotEmpty() })
             assertTrue("$flow: falta una segunda combinación de familias", all.flatten()
-                .map { generatedExerciseSignature(it, planner.catalog) }.distinct().size > 1)
+                .map { generatedExerciseSignature(it) }.distinct().size > 1)
         }
         val p = settings(fixtures[2], false, emptyList(), 20, 5, Category.UPPER)
         val profile = checkNotNull(MonarchProfileAdapter.from(p, day.minusDays(1)))
@@ -174,7 +171,7 @@ class TimedAssignmentMatrixTest {
         val next = planner.choose(p, "strength", "b", date = day.plusDays(1).toString(),
             usedBases = firstFamilies, trainingProfile = profile)
         assertEquals(5, next.a("items").length())
-        assertNotEquals(generatedExerciseSignature(first, planner.catalog), generatedExerciseSignature(next, planner.catalog))
+        assertNotEquals(generatedExerciseSignature(first), generatedExerciseSignature(next))
     }
 
     @Test fun provenUnavailableFiltersOnlyImpossibleOptions() {

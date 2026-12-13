@@ -533,8 +533,8 @@ class MonarchPlanningRulesTest {
             profile(), repo).first().ids.size)
         assertEquals(a.size, a.map { it.ids }.distinct().size)
     }
-    @Test fun onlyTimedStrengthRoutinesCanUseDifferentVariantsFromTheSameFamily() {
-        for (category in listOf(Category.UPPER,Category.CENTRAL,Category.LOWER)) {
+    @Test fun onlyTimedGeneratorsCanUseDifferentVariantsFromTheSameFamily() {
+        for (category in Category.values()) {
             val rows=listOf(activity("variant-a",category=category,family="same-family"),
                 activity("variant-b",category=category,family="same-family"),
                 activity("variant-hard",category=category,family="same-family",level=3))
@@ -542,7 +542,7 @@ class MonarchPlanningRulesTest {
                 .copy(dailyLimit=2,mode="rutinas")
             val repo=FakeRepo(rows)
             val request=RoutineRequest(category,20,RoutineLevel.BASIC,date,"variants",2)
-            val guided=RoutineGenerator.generate(request,p,repo,timedStrengthVariants=true)
+            val guided=RoutineGenerator.generate(request,p,repo,timedVariantCounting=true)
             assertTrue(guided.isNotEmpty())
             assertTrue(guided.all{it.ids.toSet()==setOf("variant-a","variant-b")})
             assertTrue(RoutineGenerator.generate(request,p,repo).isEmpty())
