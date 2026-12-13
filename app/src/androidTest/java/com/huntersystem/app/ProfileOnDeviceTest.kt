@@ -149,16 +149,28 @@ class ProfileOnDeviceTest {
             awaitText("PASO 2 DE 4")
             awaitText("Rutinas").click()
             awaitText("Tiempo disponible")
-            awaitText("Cantidad de ejercicios")
+            assertTrue("Routine quantity must no longer be a profile control",
+                !device.hasObject(By.text("Cantidad de ejercicios")))
+            awaitText("30 minutos").click()
+            awaitText("10 minutos").click()
+            awaitText("10 minutos")
             capture("2-claro")
             fun checkTrainingEquipment(theme: String) {
-                val time = awaitText("Tiempo disponible").visibleBounds
-                val quantity = awaitText("Cantidad de ejercicios").visibleBounds
-                val rest = awaitText("Descanso").visibleBounds
-                val organization = awaitText("Organización").visibleBounds
-                assertTrue("Both rows must share their column boundaries",
-                    kotlin.math.abs(time.left - rest.left) <= 2 &&
-                        kotlin.math.abs(quantity.left - organization.left) <= 2)
+                fun controlBounds(label:String):Rect {
+                    var node=awaitText(label)
+                    repeat(4) {
+                        if(node.isClickable)return node.visibleBounds
+                        val parent=node.parent?:return node.visibleBounds
+                        node=parent
+                    }
+                    return node.visibleBounds
+                }
+                val time=controlBounds("10 minutos")
+                val rest=controlBounds("60 segundos")
+                val organization=controlBounds("Por rondas")
+                assertTrue("Available time must fill the two columns of the card",
+                    kotlin.math.abs(time.left-rest.left)<=8&&
+                    kotlin.math.abs(time.right-organization.right)<=8&&time.width()>rest.width())
                 repeat(8) { if (!device.hasObject(By.text("Ver equipo"))) scrollForm(true) }
                 assertTrue("Equipment must start collapsed", !device.hasObject(By.text("Equipamiento disponible")))
                 awaitText("Ver equipo").click()

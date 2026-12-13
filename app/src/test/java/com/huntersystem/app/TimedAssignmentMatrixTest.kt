@@ -264,6 +264,24 @@ class TimedAssignmentMatrixTest {
         assertTrue("Deben existir propuestas reales, no solo negativas",offersFound>0)
     }
 
+    @Test fun automaticSixtyMinutesCanUseCompatibleLowerBodyOptions() {
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val planner=NativeStore(context).planner
+        val materials=planner.catalog.automaticExercises.filter{it.gym}
+            .flatMap{it.gymRequirements+it.equipmentKeys}.distinct()
+        for (flow in listOf("offline","gym")) {
+            val p=settings(fixtures[2],flow=="gym",materials,60,1,Category.LOWER)
+            val offers=planner.generateRoutineOptions(flow,"lower",2,60,"b",p,JSONObject(),day,
+                automaticStrengthCount=true)
+            assertTrue("$flow debe ofrecer al menos una rutina viable de 60 min",offers.isNotEmpty())
+            for(plan in offers) {
+                val count=plan.a("items").length()
+                assertTrue(flow,count in 1..10)
+                validate(planner,p,plan,3300..3600,count,Category.LOWER,flow)
+            }
+        }
+    }
+
     @Test fun strengthCountSelectorBoundsDoNotChangeDailyMissions() {
         for ((minutes, allowed) in counts) {
             assertEquals(allowed, timedStrengthCounts(minutes))
