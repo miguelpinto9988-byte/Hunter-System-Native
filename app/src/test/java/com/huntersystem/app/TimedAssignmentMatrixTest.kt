@@ -141,6 +141,33 @@ class TimedAssignmentMatrixTest {
         assertEquals(7, profileTrainingItemLimit(mission.copyJson().put("trainingMode", "routines")))
     }
 
+    @Test fun freshCompatibleTrainingDoesNotRepeatTheWholeCombination() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val planner = NativeStore(context).planner
+        val inventory = planner.catalog.automaticExercises.filter { it.gym }
+            .flatMap { it.gymRequirements + it.equipmentKeys }.distinct()
+        for ((flow, group, key) in listOf(
+            Triple("offline", Category.UPPER, "upper"), Triple("gym", Category.LOWER, "lower")
+        )) {
+            val p = settings(fixtures[2], flow == "gym", inventory, 20, 5, group)
+            val all = listOf("default", "generation-1").map { variation ->
+                planner.generateRoutineOptions(flow, key, 2, 20, variation, p, JSONObject(), day, requestedCount = 5)
+            }
+            assertTrue("$flow: se necesitan dos generaciones reales", all.all { it.isNotEmpty() })
+            assertTrue("$flow: falta una segunda combinación de familias", all.flatten()
+                .map { generatedFamilySignature(it, planner.catalog) }.distinct().size > 1)
+        }
+        val p = settings(fixtures[2], false, emptyList(), 20, 5, Category.UPPER)
+        val profile = checkNotNull(MonarchProfileAdapter.from(p, day.minusDays(1)))
+        val first = planner.choose(p, "strength", "a", date = day.toString(), trainingProfile = profile)
+        val firstFamilies = first.a("items").objects().map { planner.catalog.byId.getValue(it.s("id")).family }.toSet()
+        assertEquals(5, firstFamilies.size)
+        val next = planner.choose(p, "strength", "b", date = day.plusDays(1).toString(),
+            usedBases = firstFamilies, trainingProfile = profile)
+        assertEquals(5, next.a("items").length())
+        assertNotEquals(generatedFamilySignature(first, planner.catalog), generatedFamilySignature(next, planner.catalog))
+    }
+
     @Test fun variants10Minutes() = matrix(10)
     @Test fun variants15Minutes() = matrix(15)
     @Test fun variants20Minutes() = matrix(20)
