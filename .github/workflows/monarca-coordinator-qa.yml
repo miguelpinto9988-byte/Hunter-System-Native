@@ -222,3 +222,49 @@ jobs:
           path: app/build/qa/monarca3d-*
           if-no-files-found: ignore
           retention-days: 5
+
+  capture-generated-routines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar y compilar solo para el emulador
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+          sudo chmod a+rw /dev/kvm
+          bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Generar y capturar las rutinas en Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            mkdir -p "$RUNNER_TEMP/generated-routines"
+            adb shell wm size 600x1080
+            adb shell wm density 190
+            adb install app/build/outputs/apk/debug/app-debug.apk
+            adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell cmd connectivity airplane-mode enable
+            adb shell am instrument -w -e class 'com.huntersystem.app.GeneratedRoutineCaptureOnDeviceTest' com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/generated-routines/android.txt"
+            adb shell run-as com.huntersystem.app ls files | tr -d '\r' | grep '^hunter-generated-.*\.png$' | while IFS= read -r image; do adb exec-out run-as com.huntersystem.app cat "files/$image" > "$RUNNER_TEMP/generated-routines/$image"; done
+            cat "$RUNNER_TEMP/generated-routines/android.txt"
+            grep -F 'OK (3 tests)' "$RUNNER_TEMP/generated-routines/android.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hunter-rutinas-capturas-reales
+          path: ${{ runner.temp }}/generated-routines
+          if-no-files-found: ignore
+          retention-days: 5
