@@ -27,6 +27,17 @@ class HunterSystemWindowCometsTest {
         assertNull(hunterWindowRimGeometry(7f, 30f, inset = 1f, preferredCut = 12f))
     }
 
+    @Test fun lightThemeKeepsAVisibleSlenderCenterInsideItsBlueCasing() {
+        for (base in listOf(5f, 8.4f)) {
+            for (pulse in listOf(0f, .5f, 1f)) {
+                val core = hunterLightCometCore(base, pulse)
+                val casing = hunterLightCometCasing(base, pulse)
+                assertTrue(core > 0f && core < casing)
+                assertTrue(casing < hunterCometStroke(base, pulse))
+            }
+        }
+    }
+
     @Test fun cornerPeakIsWhiteInBothPalettesWithoutChangingTheTail() {
         val accents = listOf(Color(0xff2963ca),Color(0xff9db6ff))
         val atCorner = hunterCometCornerPulse(0f)

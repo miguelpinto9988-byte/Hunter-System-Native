@@ -39,6 +39,11 @@ internal fun hunterCometTipTint(base: Color, along: Float, pulse: Float): Color 
     lerp(base, hunterCometApprovedWhite, (pulse * along.coerceIn(0f, 1f).pow(2.7f)).coerceIn(0f, 1f))
 internal fun hunterCometStroke(base: Float, pulse: Float): Float = base * (1f + .42f * pulse)
 
+// A slim blue casing keeps the light-theme highlight legible against both the
+// white panel and the dimmed exterior. Both strokes are centered on the rim.
+internal fun hunterLightCometCasing(base: Float, pulse: Float): Float = base * (.52f + .16f * pulse)
+internal fun hunterLightCometCore(base: Float, pulse: Float): Float = base * (.21f + .12f * pulse)
+
 /** The same two single-tail comets follow the actual outline on each app dialog. */
 @Composable
 internal fun Modifier.hunterWindowComets(
@@ -86,7 +91,11 @@ internal fun Modifier.hunterWindowComets(
                     scratch.rewind()
                     if (measure.getSegment(from, to, scratch, true)) drawPath(segment, color, style = line)
                 }
-                val line = Stroke(width = hunterCometStroke(stroke,pulse), cap = StrokeCap.Butt)
+                val line = Stroke(
+                    width = if (light) hunterLightCometCasing(stroke, pulse) else hunterCometStroke(stroke, pulse),
+                    cap = StrokeCap.Butt,
+                )
+                val core = if (light) Stroke(width = hunterLightCometCore(stroke, pulse), cap = StrokeCap.Butt) else null
                 for (i in 0 until chunks) {
                     val along = (i + 1f) / chunks
                     val color = hunterCometTipTint(main, along, pulse).copy(
@@ -94,8 +103,18 @@ internal fun Modifier.hunterWindowComets(
                     )
                     val from = (head - tail + i * step + length) % length
                     val to = from + step + .45f
-                    paint(from, min(to, length), color, line)
-                    if (to > length) paint(0f, to - length, color, line)
+                    fun paintWrapped(tint: Color, brush: Stroke) {
+                        paint(from, min(to, length), tint, brush)
+                        if (to > length) paint(0f, to - length, tint, brush)
+                    }
+                    if (core != null) {
+                        // Keep the casing blue even at the peak; the white peak is the
+                        // thin center, not the side on the higher-contrast background.
+                        paintWrapped(main.copy(alpha = color.alpha), line)
+                        paintWrapped(color, core)
+                    } else {
+                        paintWrapped(color, line)
+                    }
                 }
             }
             drawComet(0f, hunterCometTailShares[0], 1f)
