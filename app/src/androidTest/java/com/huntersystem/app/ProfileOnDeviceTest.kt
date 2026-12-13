@@ -177,11 +177,13 @@ class ProfileOnDeviceTest {
                 val organizationBounds = organization.getUnclippedBoundsInRoot()
                 // Narrow viewports intentionally stack the two secondary controls.
                 val sameRow = kotlin.math.abs(restBounds.top.value - organizationBounds.top.value) < 4f
+                val timeWidth = timeBounds.right.value - timeBounds.left.value
+                val restWidth = restBounds.right.value - restBounds.left.value
                 assertTrue("Available time must fill the card in either layout",
                     kotlin.math.abs(timeBounds.left.value - restBounds.left.value) < 4f &&
                     kotlin.math.abs(timeBounds.right.value - organizationBounds.right.value) < 4f &&
-                    (if (sameRow) timeBounds.width > restBounds.width
-                     else kotlin.math.abs(timeBounds.width.value - restBounds.width.value) < 4f))
+                    (if (sameRow) timeWidth > restWidth
+                     else kotlin.math.abs(timeWidth - restWidth) < 4f))
                 repeat(8) { if (!device.hasObject(By.text("Ver equipo"))) scrollForm(true) }
                 assertTrue("Equipment must start collapsed", !device.hasObject(By.text("Equipamiento disponible")))
                 awaitText("Ver equipo").click()
