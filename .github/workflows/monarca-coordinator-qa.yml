@@ -92,6 +92,10 @@ jobs:
             extra+=(--tests "com.huntersystem.app.TimedAssignmentMatrixTest.timedComplementsUseExistingVariantsWithoutChangingCatalogTaxonomy")
             extra+=(--tests "com.huntersystem.app.planning.MonarchPlanningRulesTest.timedSetsAllowUnevenRepetitionsWithoutChangingTheLimits")
             extra+=(--tests "com.huntersystem.app.planning.MonarchPlanningRulesTest.onlyTimedGeneratorsCanUseDifferentVariantsFromTheSameFamily")
+            extra+=(--tests "com.huntersystem.app.CardioProgressionIntegrationTest.normalCardioAndChallengesDontSelectPreparationOnlyRows")
+            extra+=(--tests "com.huntersystem.app.ExerciseTaxonomyTest.dailyPlansAndRoutineOffersStayInSelectedCategory")
+            extra+=(--tests "com.huntersystem.app.NativeStoreTest.choosingFiveSixSevenInEitherModeKeepsDistinctMainExercises")
+            extra+=(--tests "com.huntersystem.app.NativeStoreTest.profileRoutineUsesExerciseCountWithoutChangingMissionCount")
           fi
           bash gradlew --no-daemon --max-workers=2 -I "$RUNNER_TEMP/coordinator-robolectric.init.gradle" :app:testDebugUnitTest --tests "com.huntersystem.app.TimedAssignmentMatrixTest.$method" "${extra[@]}"
       - name: Registrar las combinaciones de este tiempo

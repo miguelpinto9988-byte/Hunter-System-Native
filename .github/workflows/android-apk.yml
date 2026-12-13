@@ -90,7 +90,7 @@ jobs:
     needs: demo3d
     name: APK release firmada
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - name: Obtener codigo fuente
         uses: actions/checkout@v4

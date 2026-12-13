@@ -215,8 +215,15 @@ class CardioProgressionIntegrationTest {
         assertTrue(extra.all{ CardioProgression.allowsWork(planner.catalog.byId.getValue(it.s("id"))) })
         assertNull(source.byId("walk"))
         assertNotNull(planner.catalog.byId["walk"])
-        val routines = planner.generateRoutineOptions("offline","cardio",0,20,"normal",p,JSONObject(),date)
+        val routines = planner.generateRoutineOptions("offline","cardio",0,10,"normal",p,JSONObject(),date,
+            requestedCount=3)
         assertTrue(routines.toString(),routines.isNotEmpty())
         assertTrue(ids(routines).all { CardioProgression.allowsWork(planner.catalog.byId.getValue(it)) })
+        assertTrue(routines.all { planner.steps(it,p).sumOf { step -> step.i("seconds") } in 480..600 })
+        val longer = planner.generateRoutineOptions("offline","cardio",0,20,"normal",p,JSONObject(),date,
+            requestedCount=3)
+        assertTrue("No debe presentar una rutina corta como si durara 20 min",longer.all {
+            planner.steps(it,p).sumOf { step -> step.i("seconds") } in 1080..1200
+        })
     }
 }

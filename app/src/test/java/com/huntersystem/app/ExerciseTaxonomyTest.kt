@@ -4,6 +4,7 @@ import com.huntersystem.app.planning.Category
 import com.huntersystem.app.planning.DailyMission
 import com.huntersystem.app.planning.ProfileSignature
 import java.io.File
+import org.json.JSONArray
 import java.time.LocalDate
 import org.junit.Assert.*
 import org.junit.Test
@@ -203,6 +204,11 @@ class ExerciseTaxonomyTest {
 
     @Test fun dailyPlansAndRoutineOffersStayInSelectedCategory() {
         val planner = Planner(catalog, rules)
+        // Use a feasible timed request for each category, and keep the
+        // separate daily/pinned plan check on the original basic profile.
+        val timedProfile = JSONArray(checkNotNull(javaClass.classLoader?.getResource("groups-golden.json")).readText())
+            .objects()[7].o("p").copyJson().put("experience","intermediate")
+            .put("difficulty","intermediate").put("restSeconds",60)
         for (category in Category.entries) {
             val p = profile.copyJson().put("weeklyCategories", arr(List(7) { category.ordinal }))
                 .put("custom_goal", "Quiero mejorar mi movilidad")
@@ -219,11 +225,18 @@ class ExerciseTaxonomyTest {
             val items = day.a("items").objects()
             assertTrue("$category: ${day.s("blocked")}", items.isNotEmpty())
             assertTrue(items.all { catalog.classification(it.s("id"))?.category == category })
-            val offers = planner.generateRoutineOptions("home", category.code, 0, 15, "strict-taxonomy", p,
-                obj(), today)
+            val offerProfile = if (category==Category.CARDIO) timedProfile.copyJson()
+                .put("equipment","body").put("intensityPreference","moderate").put("bodyAvailable",true)
+                else timedProfile
+            val count = if (category==Category.MOBILITY) 6 else 3
+            val offers = planner.generateRoutineOptions("offline", category.code, 1, 10, "strict-taxonomy",
+                offerProfile, obj(), today, requestedCount=count)
             assertTrue("Sin rutinas para $category", offers.isNotEmpty())
-            assertTrue(offers.flatMap { it.a("items").objects() }
-                .all { catalog.classification(it.s("id"))?.category == category })
+            assertTrue(offers.all { offer ->
+                val rows=offer.a("items").objects()
+                rows.size==count && rows.all { catalog.classification(it.s("id"))?.category==category } &&
+                    planner.steps(offer,offerProfile).sumOf { it.i("seconds") } in 480..600
+            })
         }
     }
 }

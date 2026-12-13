@@ -140,9 +140,17 @@ class NativeStoreTest {
    val day=s.day(today())
    val rows=day.a("items").objects().filterNot{it.b("cardioExtra")}
    assertEquals("$mode / $count: "+day.s("mainCountNote"),count,rows.size)
-   assertEquals(count,rows.map{s.catalog.byId.getValue(it.s("id")).family}.toSet().size)
-   assertTrue(s.planner.minutes(day,s.adjusted())<=30)
-   val exercises=s.planner.steps(day,s.adjusted()).filter{it.s("kind")=="exercise"}
+   val guide=s.planner.steps(day,s.adjusted())
+   if(mode=="routines"){
+    assertEquals(count,rows.map{it.s("id")}.toSet().size)
+    val seconds=guide.sumOf{it.i("seconds")}
+    assertTrue("$mode / $count: $seconds s",seconds in 1620..1800)
+    assertEquals(seconds,day.i("coordinatedSeconds"))
+   }else{
+    assertEquals(count,rows.map{s.catalog.byId.getValue(it.s("id")).family}.toSet().size)
+    assertEquals("Las misiones no tienen un tiempo elegido",0,day.i("coordinatedAvailableMinutes"))
+   }
+   val exercises=guide.filter{it.s("kind")=="exercise"}
    assertTrue(rows.all{row->exercises.any{it.s("id")==row.s("id")}})
   }
  }
@@ -152,7 +160,9 @@ class NativeStoreTest {
    .put("routineExerciseCount",1).put("dailyMissions",4).put("weeklyCategories",arr(List(7){0}))
   s.saveProfile(p)
   assertEquals(1,MonarchProfileAdapter.from(s)!!.dailyLimit)
-  assertEquals(1,s.day(today()).a("items").objects().count{!it.b("cardioExtra")})
+  val day=s.day(today())
+  assertTrue("No se debe forzar un ejercicio durante 30 minutos",day.a("items").objects().isEmpty())
+  assertTrue("Hay que explicar por qué no se ofreció una rutina",day.s("blocked381").isNotBlank())
   s.saveProfile(p.copyJson().put("trainingMode","challenges"))
   assertEquals(4,MonarchProfileAdapter.from(s)!!.dailyLimit)
   assertEquals(1,s.profile!!.i("routineExerciseCount"))
