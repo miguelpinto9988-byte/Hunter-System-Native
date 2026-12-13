@@ -355,9 +355,27 @@ class Planner(val catalog:Catalog,val rules:Rules){
      candidate.id to ((priority[candidate.id]?:0)+(work/3).coerceIn(0,240))
     }
    }
-   (1..8).asSequence().mapNotNull { attempt ->
-    val needsDurationSearch=profile.minutes>=45 || requested==Category.CENTRAL&&profile.minutes>=20
-    val ranking=if(needsDurationSearch&&attempt>4)durationPriority else priority
+   val needsDurationSearch=profile.minutes>=45 || requested==Category.CENTRAL&&profile.minutes>=20
+   val perMovement=(budget+rest(p))/profile.dailyLimit.coerceAtLeast(1)
+   val fitPriority by lazy {
+    priority + safeSource.compatible(profile,requested,rankLevel+1).mapNotNull { candidate ->
+     val e=catalog.byId[candidate.id]?:return@mapNotNull null
+     val top=dose(candidate.id,allowGrowth=false)?:return@mapNotNull null
+     if(top.has("progressionFromLevel")||top.has("coordinatedTrial")||top.has("coordinatedSetTargets"))
+      return@mapNotNull null
+     val simple=top.s("unit",e.unit)=="reps"&&!e.impact&&!e.power&&!e.raw.b("highSkill46")
+     val doses=adjustableDoses(e,top,doseProfile,simple,raiseWithinCatalog=simple&&
+      priorConfirmedRepetitions(logs,date,e).isEmpty())
+     val bonus=timedDoseFitPriority(e,doses,p,perMovement)
+     candidate.id to ((priority[candidate.id]?:0)+bonus)
+    }.toMap()
+   }
+   (1..12).asSequence().mapNotNull { attempt ->
+    val ranking=when {
+     attempt>8 -> fitPriority
+     needsDurationSearch&&attempt>4 -> durationPriority
+     else -> priority
+    }
     val other=TrainingSessionCoordinator.plan(localDate,profile,safeSource,trainingHistory,
      null,ranking,excluded,"$seed|timed|$attempt").mission
     if(other.ids.size!=profile.dailyLimit || other.equivalentFrom.isNotEmpty() ||
@@ -628,6 +646,11 @@ class Planner(val catalog:Catalog,val rules:Rules){
   if(p.s("blockMode22")=="rounds")return work
   return work + sets*maxOf(rest(p),row.i("rest",rest(p)).coerceIn(30,90))
  }
+ // Search ordering only: never changes a dose or approves an out-of-range guide.
+ private fun timedDoseFitPriority(e:Exercise,doses:List<JSONObject>,p:JSONObject,share:Long):Int {
+  val distance=doses.minOfOrNull { kotlin.math.abs(timedDoseContribution(e,it,p)-share) }?:return -180
+  return (160L-distance*2L).coerceIn(-180L,160L).toInt()
+ }
  private fun goalWork(row:JSONObject,e:Exercise,meta:ActivityMetadata,goal:String,tags:Set<String>):Long {
   val weight=DeterministicSelection.goalScore(meta,goal,tags)
   return weight.toLong() * (0 until row.i("sets",1)).sumOf { index ->
@@ -767,7 +790,17 @@ class Planner(val catalog:Catalog,val rules:Rules){
     }
    search(durationPriority)
   }else ordinary
-  return ranked.map { offers.getValue(it.ids) }
+  val fitted=if(ranked.isEmpty()&&kind=="strength"&&!conservative) {
+   val slots=count?:when { duration<=15->3; duration<=20->4; duration<=30->5; else->6 }
+   val perMovement=(budgetSeconds+rest(effective))/slots.coerceAtLeast(1)
+   val fitPriority=learnedPriorities + source.compatible(profile,category,routineLevel.maxTechnical)
+    .associate { candidate ->
+     val e=catalog.byId.getValue(candidate.id)
+     candidate.id to ((learnedPriorities[candidate.id]?:0)+timedDoseFitPriority(e,choicesFor(e),effective,perMovement))
+    }
+   search(fitPriority)
+  }else ranked
+  return fitted.map { offers.getValue(it.ids) }
  }
  fun generateRoutine(mode:String,type:String,n:Int,variant:Int,range:String,epoch:Int,p:JSONObject,logs:JSONObject=JSONObject(),date:String=today()):JSONObject?{
   val kind=if(type=="cardio")"cardio" else if(type=="mobility")"recovery" else "strength";val low=if(range=="medium")10 else 5;val high=if(range=="short")10 else if(range=="medium")20 else 30;val rankIndex=p.i("hunterXpRankIndex").coerceIn(0,5);val effectiveLevel=RankXp.trainingLevel(n,rankIndex);val adjusted=p.copyJson().put("difficulty",listOf("basic","intermediate","advanced")[effectiveLevel]).put("minutes",high)
