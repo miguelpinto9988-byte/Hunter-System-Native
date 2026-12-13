@@ -41,6 +41,13 @@ class HunterSystemWindowCometsTest {
         assertEquals(7.1f, hunterCometStroke(5f, 1f), .001f)
     }
 
+    @Test fun particlesAndTailWrapTheClosedRimWithoutLeavingItsLength() {
+        assertEquals(99f, hunterWrapCometDistance(-1f, 100f), .001f)
+        assertEquals(0f, hunterWrapCometDistance(100f, 100f), .001f)
+        assertEquals(1f, hunterWrapCometDistance(201f, 100f), .001f)
+        assertTrue(hunterCometTailShares[0] > hunterCometTailShares[1])
+    }
+
     @Test fun cornerPeakIsWhiteInBothPalettesWithoutChangingTheTail() {
         val accents = listOf(Color(0xff2963ca),Color(0xff9db6ff))
         val atCorner = hunterCometCornerPulse(0f)
@@ -59,3 +66,4 @@ class HunterSystemWindowCometsTest {
         assertEquals(9000L,hunterCometLoopMillis)
     }
 }
+

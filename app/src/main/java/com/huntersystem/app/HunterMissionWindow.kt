@@ -94,8 +94,8 @@ internal fun Modifier.hunterMissionNotificationRim(accent: Color, light: Boolean
         val rim = hunterWindowRimGeometry(w, h, inset, hunterMissionWindowCut.toPx())
             ?: return@drawWithContent
         val cut = rim.cut
-        drawPath(rim.path(), accent.copy(alpha=if(light).78f else .85f), style=Stroke(1.dp.toPx()))
-        val arm=minOf(33.dp.toPx(),w/3f,h/3f)
+        drawPath(rim.path(), accent.copy(alpha=if(light).78f else .85f), style=Stroke(2.8.dp.toPx()))
+        val arm=minOf(41.dp.toPx(),w/3f,h/3f)
         fun corner(x:Float,y:Float,sx:Float,sy:Float){
             fun p(dx:Float,dy:Float)=Offset(x+sx*dx,y+sy*dy)
             val outer=Path().apply{
@@ -103,14 +103,14 @@ internal fun Modifier.hunterMissionNotificationRim(accent: Color, light: Boolean
                 moveTo(points.first().x,points.first().y)
                 points.drop(1).forEach{lineTo(it.x,it.y)}
             }
-            val edge=3.8.dp.toPx()
+            val edge=5.1.dp.toPx()
             val inner=Path().apply{
                 val points=listOf(p(arm*.74f,edge),p(cut+edge,edge),p(edge,cut+edge),p(edge,arm*.74f))
                 moveTo(points.first().x,points.first().y)
                 points.drop(1).forEach{lineTo(it.x,it.y)}
             }
-            drawPath(outer,accent,style=Stroke(1.6.dp.toPx()))
-            drawPath(inner,accent.copy(alpha=if(light).38f else .52f),style=Stroke(.85.dp.toPx()))
+            drawPath(outer,accent,style=Stroke(4.dp.toPx()))
+            drawPath(inner,accent.copy(alpha=if(light).67f else .75f),style=Stroke(2.2.dp.toPx()))
         }
         corner(0f,0f,1f,1f)
         corner(w,0f,-1f,1f)
@@ -186,3 +186,4 @@ internal fun HunterMissionStartButton(onClick: () -> Unit) {
         HText("▶  INICIAR SESIÓN GUIADA", size = 16, bold = true, color = c.onAccent)
     }
 }
+
