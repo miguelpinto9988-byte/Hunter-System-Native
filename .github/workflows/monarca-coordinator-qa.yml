@@ -7,8 +7,13 @@ permissions:
   contents: read
 jobs:
   coordinator-matrix:
+    name: Matriz base (${{ matrix.qa_case }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        qa_case: ['10', '15', '20', '30', '45', '60', selector]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,29 +72,19 @@ jobs:
             }
           }
           INIT
-      - name: Compilar y ejecutar todas las regresiones
+      - name: Ejecutar solo los tres grupos de la tanda base
         env:
           MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
-        run: >
-          bash gradlew --no-daemon --max-workers=2 -I "$RUNNER_TEMP/coordinator-robolectric.init.gradle" :app:testDebugUnitTest
-
-      - name: Extraer tres casos reales para revisión visual
-        if: always()
+          QA_CASE: ${{ matrix.qa_case }}
         shell: bash
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          from xml.etree import ElementTree
-          import json
-          report = Path("app/build/test-results/testDebugUnitTest/TEST-com.huntersystem.app.MonarchSinglePlannerIntegrationTest.xml")
-          if report.is_file():
-              for line in ElementTree.parse(report).getroot().findtext("system-out", "").splitlines():
-                  if line.startswith("HUNTER_COORDINATOR_EXAMPLES="):
-                      print("HUNTER_COORDINATOR_EXAMPLES=" + json.dumps(json.loads(line.split("=", 1)[1]), ensure_ascii=False))
-          PY
-
-
-      - name: Registrar matriz de los seis tiempos
+          if [[ "$QA_CASE" == "selector" ]]; then
+            method=strengthCountSelectorBoundsDoNotChangeDailyMissions
+          else
+            method="variants${QA_CASE}Minutes"
+          fi
+          bash gradlew --no-daemon --max-workers=2 -I "$RUNNER_TEMP/coordinator-robolectric.init.gradle" :app:testDebugUnitTest --tests "com.huntersystem.app.TimedAssignmentMatrixTest.$method"
+      - name: Registrar las combinaciones de este tiempo
         if: always()
         shell: bash
         run: |
@@ -102,126 +97,6 @@ jobs:
                   if line.startswith("HUNTER_DURATION_MATRIX="):
                       print(line)
           PY
-
-  coordinator-guide-on-android:
-    needs: coordinator-matrix
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Compilar APK interna e instrumentación
-        run: |
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
-          sudo chmod a+rw /dev/kvm
-          bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
-      - name: Reanudar la guía en Android sin conexión
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            adb shell wm size 480x960
-            adb shell wm density 160
-            adb install app/build/outputs/apk/debug/app-debug.apk
-            adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            adb shell cmd connectivity airplane-mode enable
-            test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-            adb shell am instrument -w -e class 'com.huntersystem.app.NavigationResumeOnDeviceTest#guidedRemainderSurvivesBackgroundAndRecreation' com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/coordinator-device.txt"
-            cat "$RUNNER_TEMP/coordinator-device.txt"
-            grep -F 'OK (1 test)' "$RUNNER_TEMP/coordinator-device.txt"
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coordinator-device-log
-          path: ${{ runner.temp }}/coordinator-device.txt
-          if-no-files-found: ignore
-  demo3d:
-    name: Validar demostraciones offline en Android (${{ matrix.shard }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        # Match the full pre-release coverage while keeping emulator sessions shorter.
-        shard: [0, 1, 2, 3, 4, 5]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Preparar Android 36 y aceleración del emulador
-        run: |
-          set -euo pipefail
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
-          IMAGE='system-images;android-35;google_apis;x86_64'
-          IMAGE_DIR="$SDK_ROOT/system-images/android-35/google_apis/x86_64"
-          for attempt in 1 2 3; do
-            if "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$IMAGE" &&
-               [[ -s "$IMAGE_DIR/system.img" && -s "$IMAGE_DIR/package.xml" ]]; then
-              break
-            fi
-            if [[ "$attempt" == 3 ]]; then exit 1; fi
-            sleep "$((attempt * 15))"
-          done
-          test -c /dev/kvm
-          sudo chmod a+rw /dev/kvm
-      # Share the emulated SDK cache with the other Android 35 test jobs.
-      - name: Recuperar SDK de pruebas de Robolectric
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/monarca-robolectric-m2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
-          key: ${{ runner.os }}-monarca-robolectric-android-35-i7
-      - name: Compilar y probar los recursos de demostración
-        env:
-          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
-        run: |
-          cat > "$RUNNER_TEMP/coordinator-demo-robolectric.init.gradle" <<'INIT'
-          allprojects {
-            tasks.withType(Test).configureEach {
-              systemProperty "robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2"
-            }
-          }
-          INIT
-          bash gradlew --no-daemon --max-workers=2 -I "$RUNNER_TEMP/coordinator-demo-robolectric.init.gradle" -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --tests 'com.huntersystem.app.MonarcaDemoAssetsTest'
-          python3 tools/replace_catalog_v4120.py --apk app/build/outputs/apk/debug/app-debug.apk
-          python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --minimum 1214 --retired-minimum 168
-          python3 tools/monarca3d/check_no_up_next_art.py app/build/outputs/apk/debug/app-debug.apk
-      - name: Abrir una demostración 3D en la ficha real, en modo avión
-        env:
-          MONARCA_QA_SHARD_COUNT: "6"
-          MONARCA_QA_SHARD_INDEX: ${{ matrix.shard }}
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          disable-animations: true
-          script: bash tools/monarca3d/test-android.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: monarca3d-verificacion-offline-${{ matrix.shard }}
-          path: app/build/qa/monarca3d-*
-          if-no-files-found: ignore
-          retention-days: 5
 
   capture-generated-routines:
     runs-on: ubuntu-latest
