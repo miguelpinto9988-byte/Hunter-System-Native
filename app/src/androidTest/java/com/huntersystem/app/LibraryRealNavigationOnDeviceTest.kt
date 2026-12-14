@@ -153,7 +153,8 @@ class LibraryRealNavigationOnDeviceTest {
                     offers=readOffers()
                 }
                 check(offers.isNotEmpty()&&offers.first().s("id")!=previous) {"Generación no terminó con resultados nuevos"}
-                val answer=find(result)
+                // The notice is below the fold when the optional filters are open.
+                val answer=scrollTo(result)
                 println("Hunter QA: "+(android.os.SystemClock.elapsedRealtime()-started)+" ms; "+answer.text)
                 return offers
             }
