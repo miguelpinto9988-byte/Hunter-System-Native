@@ -4,6 +4,7 @@ on:
     branches: [qa/misiones-calendario-ligero]
     paths:
       - '.github/workflows/hunter-stability-qa.yml'
+      - 'tools/test_hunter_stability_android.sh'
       - 'app/src/androidTest/java/com/huntersystem/app/LibraryRealNavigationOnDeviceTest.kt'
       - 'app/src/androidTest/java/com/huntersystem/app/MissionCalendarOnDeviceTest.kt'
       - 'app/src/main/java/com/huntersystem/app/Planner.kt'
@@ -83,30 +84,7 @@ jobs:
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: |
-            bash -e -o pipefail -c 'adb install -r app/build/outputs/apk/debug/app-debug.apk; adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk; adb shell am instrument -w -r -e class "com.huntersystem.app.$QA_CASE" com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee android-result.txt; adb logcat -d -b crash > android-crashes.txt; adb logcat -d -s System.out:I | grep -F "Hunter QA:" | tee android-timings.txt || true; adb pull /sdcard/Android/data/com.huntersystem.app.progressqa/files/hunter-qa android-screens >/dev/null 2>&1 || true; grep -q "OK (" android-result.txt; if grep -Eq "FAILURES|INSTRUMENTATION_FAILED|Process crashed" android-result.txt; then exit 1; fi;
-            if [[ "$QA_CASE" == MissionCalendarOnDeviceTest ]]; then
-                pkg=com.huntersystem.app.progressqa
-                adb shell am force-stop "$pkg"
-                if adb shell pidof "$pkg" | grep -Eq "[0-9]"; then exit 1; fi
-                adb logcat -c
-                start=$(date +%s%3N)
-                adb shell am start -W -n "$pkg/com.huntersystem.app.MainActivity" | tee android-cold-launch.txt
-                grep -q "Status: ok" android-cold-launch.txt
-                found=false
-                for attempt in $(seq 1 10); do
-                  timeout 8 adb shell uiautomator dump /sdcard/hunter-cold.xml >/dev/null 2>&1 || continue
-                  adb shell cat /sdcard/hunter-cold.xml > android-cold-view.txt
-                  if grep -Eq "content-desc=\"Misiones(, seleccionada)?\"" android-cold-view.txt; then
-                    found=true
-                    echo "Hunter QA: cold launch to first UI snapshot with navigation $(( $(date +%s%3N) - start )) ms" | tee -a android-timings.txt
-                    break
-                  fi
-                done
-                adb logcat -d -s HunterStartup:I > android-cold-phases.txt
-                test "$found" = true
-            fi
-            '
+          script: bash tools/test_hunter_stability_android.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
