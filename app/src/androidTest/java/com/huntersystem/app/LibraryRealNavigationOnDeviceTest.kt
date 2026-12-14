@@ -177,10 +177,23 @@ class LibraryRealNavigationOnDeviceTest {
             if(advanced){
                 val initial=validate(first,20,2)
                 val sequence=By.textContains("VER SECUENCIA Y EJERCICIOS")
-                tapLabel(sequence)
-                scenario.onActivity { activity ->
-                    check(currentUi(activity).stack.lastOrNull()!=null) {"No abrió la guía"}
+                fun guideOpen():Boolean {
+                    var open=false
+                    scenario.onActivity { activity -> open=currentUi(activity).stack.isNotEmpty() }
+                    return open
                 }
+                // A tap during LazyColumn settling may only stop the scroll.
+                // Keep the check on the actual navigation state of the activity.
+                repeat(3){
+                    if(!guideOpen()){
+                        scrollTo(sequence)
+                        device.waitForIdle(1_500)
+                        find(sequence).click()
+                        repeat(6){if(!guideOpen()) android.os.SystemClock.sleep(150)}
+                    }
+                }
+                if(!guideOpen()) record("sequence-did-not-open")
+                check(guideOpen()) {"No abrió la guía al pulsar Ver secuencia y ejercicios"}
                 device.pressBack()
                 val next=validate(generateOffers(),20,2)
                 check(next.any{it !in initial}) {"No varió la combinación de ejercicios"}
