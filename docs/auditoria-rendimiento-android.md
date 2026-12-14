@@ -20,6 +20,12 @@
 3. Aplicar [buenas prácticas de rendimiento de Compose](https://developer.android.com/develop/ui/compose/performance/bestpractices) a los cuellos de botella observados y [coroutines de Kotlin en Android](https://developer.android.com/kotlin/coroutines/coroutines-best-practices) para sacar trabajo pesado de la interfaz sin accesos concurrentes no controlados a datos mutables.
 4. Primer candidato localizado por lectura de código, no medido todavía: `HomeScreen` lee `store.stats()` además del cálculo resumido de `MonarchHomeProgressStrip`. Contar ejecuciones y medir las dos lecturas antes de decidir si conviene compartir un resumen o conservar dos resultados con invalidaciones separadas. Confirmar cambio de día y actualización después de registrar una sesión.
 
+## Optimizaciones priorizadas pendientes de medición
+1. **Carga diferida:** en arranque separar catálogo imprescindible, estado guardado y recuperación de sesión de tareas que pueden esperar (días siguientes y áreas no visibles). No disparar un segundo cálculo al abrir Panel o volver a primer plano. Validar mismo día, lunes con ciclo nuevo, sin conexión y con sesión en curso. [Inicialización diferida en Android](https://developer.android.com/topic/libraries/app-startup).
+2. **Resumen compartido y actualizado:** medir recorridos de historial y trabajo por redibujado; reutilizar cálculos iguales solo mientras no cambien los datos o la fecha. Una misma solicitud de generación no debería arrancar otra búsqueda mientras está activa; comprobar cancelación y botón repetido.
+3. **Imágenes y marcos:** probar decodificación al tamaño real de la tarjeta sin alterar originales; medir memoria. Con trazas de fotogramas, verificar si solo se redibuja el borde animado o también contenido que no cambia; conservar aspecto y brillo aprobados. [Optimización de imágenes de Compose](https://developer.android.com/develop/ui/compose/graphics/images/optimization).
+4. **Perfil de referencia:** probar Baseline Profile en compilación representativa con inicio, Panel y navegación común; medir con y sin perfil. Evaluar Startup Profile/R8 después de medir el arranque y validar los recorridos existentes. No atribuirle mejoras del algoritmo ni asegurar una cifra de antemano. [Perfiles de referencia de Android](https://developer.android.com/topic/performance/baselineprofiles/overview).
+
 ## Inventario y pruebas
 | Apartado | Qué se comprueba | Estado inicial / evidencia |
 |---|---|---|
