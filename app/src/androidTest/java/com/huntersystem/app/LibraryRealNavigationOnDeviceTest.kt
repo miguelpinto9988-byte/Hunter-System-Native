@@ -13,10 +13,14 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LibraryRealNavigationOnDeviceTest {
-    @Test fun realAppSearchAndGenerationAreReachable() {
+    @Test fun realAppSearchAndGenerationAreReachable() = exerciseLibrary(false)
+    @Test fun advancedUpperBodyWithoutEquipmentFitsTwentyMinutes() = exerciseLibrary(true)
+
+    private fun exerciseLibrary(advanced:Boolean) {
         val inst=InstrumentationRegistry.getInstrumentation()
         val store=HunterRepository.get(inst.targetContext)
-        store.saveProfile(obj("name" to "QA biblioteca","age" to 30,"difficulty" to "basic",
+        store.saveProfile(obj("name" to "QA biblioteca","age" to 30,"difficulty" to (if(advanced)"advanced" else "basic"),
+            "experience" to (if(advanced)"regular" else "beginner"),
             "trainingMode" to "missions","equipment" to "body","bodyAvailable" to true,
             "modalities" to arr(listOf("body")),"minutes" to 20,"restSeconds" to 60,
             "weeklyCategories" to arr(List(7){0}),"weekPlan" to arr(List(7){"train"}),
@@ -79,12 +83,18 @@ class LibraryRealNavigationOnDeviceTest {
             find(By.text("Generar")).click()
             scrollTo(By.textContains("Elige un grupo")).click()
             find(By.text("Tren superior")).click()
+            if(advanced){
+                val levelControl=device.findObject(By.textContains("Avanzado")) ?: scrollTo(By.textContains("Avanzado"))
+                check(levelControl.visibleBounds.height()>0) {"No se ve el nivel avanzado"}
+                scrollTo(By.text("Ajustes extra")).click()
+                scrollTo(By.text("Generar únicamente ejercicios sin equipamiento")).click()
+            }
             val generate=scrollTo(By.textContains("GENERAR RUTINAS COMPATIBLES"))
             val started=android.os.SystemClock.elapsedRealtime()
             generate.click()
             val result=By.textContains("rutinas generadas")
             val answer=find(result,45_000)
-            println("Hunter QA: rutina superior 20 min en " +
+            println("Hunter QA: rutina superior 20 min "+(if(advanced)"avanzada sin equipo" else "básica")+" en " +
                 (android.os.SystemClock.elapsedRealtime()-started) + " ms; " + answer.text)
             find(By.text("Buscar")).click()
             find(By.text("0 rutinas encontradas"))

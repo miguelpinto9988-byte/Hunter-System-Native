@@ -27,7 +27,9 @@ jobs:
           - case: Library
             selector: RoutineLibraryTabsOnDeviceTest
           - case: LibraryRealNavigation
-            selector: LibraryRealNavigationOnDeviceTest
+            selector: "LibraryRealNavigationOnDeviceTest#realAppSearchAndGenerationAreReachable"
+          - case: LibraryAdvancedNoEquipment
+            selector: "LibraryRealNavigationOnDeviceTest#advancedUpperBodyWithoutEquipmentFitsTwentyMinutes"
           - case: ResumeGuided
             selector: "NavigationResumeOnDeviceTest#guidedRemainderSurvivesBackgroundAndRecreation"
           - case: ResumeMissionWindow
