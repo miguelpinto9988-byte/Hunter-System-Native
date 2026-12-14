@@ -63,7 +63,7 @@ class LibraryRealNavigationOnDeviceTest {
             check(device.click(bounds.left+bounds.width()/3,bounds.centerY()))
             find(By.text(title),20_000)
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             find(By.desc("Rutinas"),30_000).click()
             enterLibrary("Modo gimnasio","Centro de gimnasio")
             find(By.text("Generar"))
@@ -71,13 +71,17 @@ class LibraryRealNavigationOnDeviceTest {
             enterLibrary("Biblioteca Hunter","Biblioteca de rutinas")
             find(By.text("Buscar")).click()
             scrollTo(By.clazz("android.widget.EditText")).text="zz-rutina-inexistente-zz"
-            find(By.text("0 rutinas encontradas"))
+            scenario.onActivity { activity ->
+                activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                    ?.hideSoftInputFromWindow(activity.window.decorView.windowToken,0)
+            }
+            scrollTo(By.text("0 rutinas encontradas"))
             find(By.text("Generar")).click()
             scrollTo(By.textContains("Elige un grupo")).click()
             find(By.text("Tren superior")).click()
             scrollTo(By.textContains("GENERAR RUTINAS COMPATIBLES")).click()
             val result=By.textContains("rutinas generadas")
-            scrollTo(result)
+            find(result,45_000)
             find(By.text("Buscar")).click()
             find(By.text("0 rutinas encontradas"))
         }

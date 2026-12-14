@@ -225,18 +225,18 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
     val c=LocalHunter.current
     // Suscripción a NativeStore: log y día son objetos JSON, no snapshot state.
     val revision=s.revision.intValue
-    key(date,revision) {
-        val day=s.missionForDisplay(date)
-        val log=s.logs.optJSONObject(date)
-        if(day==null){
-            HPanel(padding=18) {
-                Eyebrow("02  ·  MISIÓN SELECCIONADA")
-                Heading("Sin misión guardada",size=27)
-                HText(date,size=15,bold=true,color=c.accent)
-                HNotice("No hay una misión o sesión registrada en esta fecha.")
-            }
-            return@key
+    val day=remember(s,date,revision) { s.missionForDisplay(date) }
+    if(day==null){
+        HPanel(padding=18) {
+            Eyebrow("02  ·  MISIÓN SELECCIONADA")
+            Heading("Sin misión guardada",size=27)
+            HText(date,size=15,bold=true,color=c.accent)
+            HNotice("No hay una misión o sesión registrada en esta fecha.")
         }
+        return
+    }
+    key(date,revision) {
+        val log=s.logs.optJSONObject(date)
         val items=(log?.a("items")?:day.a("items")).objects()
         val tasks=(log?.a("missionTasks")?:day.a("tasks")).objects()
         val style=missionDayStyle(s,date,day)

@@ -46,7 +46,7 @@ class RoutineLibraryTabsOnDeviceTest {
                 val homeTitle = title.getUnclippedBoundsInRoot()
                 val homeProfile = profile.getUnclippedBoundsInRoot()
                 for (library in listOf("Biblioteca Hunter", "Modo gimnasio")) {
-                    compose.onNodeWithContentDescription("$library,", substring = true).performClick()
+                    compose.onNodeWithTag("routine-entry-$library").performScrollTo().performClick()
                     val heading = compose.onNodeWithText(
                         if(library=="Modo gimnasio") "Centro de gimnasio" else "Biblioteca de rutinas")
                     try {
@@ -63,7 +63,7 @@ class RoutineLibraryTabsOnDeviceTest {
                     assertEquals("Perfil en $library", homeProfile, profile.getUnclippedBoundsInRoot())
                     compose.onNodeWithText("VOLVER AL CENTRO", substring = true).performClick()
                 }
-                compose.onNodeWithContentDescription("Biblioteca Hunter,", substring = true).performClick()
+                compose.onNodeWithTag("routine-entry-Biblioteca Hunter").performScrollTo().performClick()
                 val scroll=compose.onNodeWithTag("routineLibrary")
                 fun expose(label:String,substring:Boolean=false){
                     scroll.performScrollToNode(hasText(label,substring=substring))
@@ -71,7 +71,8 @@ class RoutineLibraryTabsOnDeviceTest {
                 compose.onNodeWithText("Buscar").performClick()
                 expose("Buscar por nombre")
                 compose.onNode(hasSetTextAction()).performTextInput("zz-rutina-inexistente-zz")
-                compose.onNodeWithText("0 rutinas encontradas").assertExists()
+                expose("0 rutinas encontradas")
+                compose.onNodeWithText("0 rutinas encontradas").assertIsDisplayed()
                 compose.onNodeWithText("Generar").performClick()
                 expose("Elige un grupo",true)
                 compose.onNodeWithText("Elige un grupo",substring=true).performClick()

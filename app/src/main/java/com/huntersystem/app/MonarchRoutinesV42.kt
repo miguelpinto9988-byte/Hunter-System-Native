@@ -137,7 +137,7 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
     color:Color,onClick:()->Unit){
     val c=LocalHunter.current
     val shape=RoundedCornerShape(23.dp)
-    Box(Modifier.fillMaxWidth().clip(shape)
+    Box(Modifier.fillMaxWidth().testTag("routine-entry-$title").clip(shape)
         .background(Brush.linearGradient(listOf(c.surface,c.panel,c.input)))
         .semantics(mergeDescendants = true) { contentDescription="$title, $subtitle. Abrir biblioteca." }
         .monarchPressable(shape,role=Role.Button,onClick=onClick)
@@ -222,7 +222,8 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
                     HPanel(padding=16){
                         Heading("Encuentra tu sesión",size=26)
                         HunterWindowSections(minimumWidth=512, spacing=10, first = {
- HInput(query,{query=it},"Buscar por nombre")
+                        HInput(query,{query=it},"Buscar por nombre")
+                        HText("${list.size} rutinas encontradas",size=16,color=c.accent,bold=true)
                         Eyebrow("NIVEL DE ENTRENAMIENTO")
                         Chips(routineLevels,n.toString()){n=it.toInt()}
 
@@ -239,7 +240,6 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
                         }
 
  })
- HText("${list.size} rutinas encontradas",size=16,color=c.accent,bold=true)
                         if(category.isNotBlank()||duration.isNotBlank()||equipment!="all"||
                             impact!="all"||query.isNotBlank()||safeOnly||
                             n!=level(s.profile?:JSONObject())){
