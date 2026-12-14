@@ -51,12 +51,13 @@ class BackupAlarmOnDeviceTest {
                 val field=MainActivity::class.java.getDeclaredField("ui").apply{isAccessible=true}
                 (field.get(activity) as NativeUi).open("confirm-import",backup)
             }
+            val beforeCancel=store.export()
             showConfirmation()
             val confirmationButton=By.text("Restaurar esta copia")
             check(device.wait(Until.hasObject(confirmationButton),8_000))
             device.pressBack()
             check(device.wait(Until.gone(confirmationButton),8_000))
-            check(store.export()==before) { "Canceling import altered local data" }
+            check(store.export()==beforeCancel) { "Canceling import altered local data" }
             showConfirmation()
             val confirm=device.wait(Until.findObject(By.text("Restaurar esta copia")),8_000)
                 ?: error("No se abrió la confirmación de la copia")
