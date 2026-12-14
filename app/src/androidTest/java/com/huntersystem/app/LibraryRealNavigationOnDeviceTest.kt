@@ -30,19 +30,29 @@ class LibraryRealNavigationOnDeviceTest {
             error("No se encontró "+selector+"; UI="+state.toString("UTF-8").takeLast(25_000))
         }
         fun scrollTo(selector:BySelector):androidx.test.uiautomator.UiObject2 {
-            repeat(10){
-                device.wait(Until.findObject(selector),650)?.let{return it}
-                device.swipe(device.displayWidth/2,device.displayHeight*3/4,device.displayWidth/2,device.displayHeight*2/5,25)
+            // Slow, short drags keep each card reachable; fast swipes fling past it.
+            repeat(22){
+                device.wait(Until.findObject(selector),400)?.let{
+                    val y=it.visibleBounds.centerY()
+                    if(y in (device.displayHeight/5)..(device.displayHeight*4/5)) return it
+                    if(y<device.displayHeight/5){
+                        device.swipe(device.displayWidth/4,device.displayHeight*2/5,
+                            device.displayWidth/4,device.displayHeight*3/5,40)
+                        return@repeat
+                    }
+                }
+                device.swipe(device.displayWidth/4,device.displayHeight*7/10,
+                    device.displayWidth/4,device.displayHeight/2,40)
             }
             return find(selector)
         }
         fun enterLibrary(name:String, title:String) {
-            val selector=By.descStartsWith("$name,").clickable(true)
-            scrollTo(selector)
+            val selector=By.descStartsWith("$name,")
+            val label=device.findObject(selector) ?: device.findObject(By.text(name))
+                ?: scrollTo(By.text(name))
             device.waitForIdle()
-            val bounds=find(selector).visibleBounds
-            // Tap the label side rather than the floating guide on smaller viewports.
-            check(device.click(bounds.left+bounds.width()/3,bounds.exactCenterY().toInt()))
+            val bounds=label.visibleBounds
+            check(device.click(bounds.centerX(),bounds.centerY()))
             find(By.text(title))
         }
         ActivityScenario.launch(MainActivity::class.java).use {
