@@ -65,5 +65,28 @@ class HunterSystemWindowCometsTest {
         assertTrue(hunterCometWidthDp(600) > hunterCometWidthDp(375))
         assertEquals(9000L,hunterCometLoopMillis)
     }
-}
 
+    @Test fun brightCornerPulseStaysOnEachTrackInPortraitAndLandscape() {
+        for ((width, height) in listOf(360f to 640f, 640f to 360f, 768f to 1024f, 1024f to 768f)) {
+            val rim = checkNotNull(hunterWindowRimGeometry(width, height, 1f, 12f))
+            for (light in listOf(false, true)) {
+                val track = hunterCometOpticalTrack(rim, light, .6f)
+                val points = track.vertices
+                val segments = points.indices.map { (points[(it + 1) % points.size] - points[it]).getDistance() }
+                val total = segments.sum()
+                val corners = track.cornerMidpointDistances()
+                assertEquals(4, corners.size)
+                for ((corner, midpoint) in corners.withIndex()) {
+                    val bevelIndex = corner * 2 + 1
+                    val segmentStart = segments.take(bevelIndex).sum()
+                    assertEquals(segmentStart + segments[bevelIndex] / 2f, midpoint, .002f)
+                    val centerPulse = hunterCometCornerPulse(
+                        (hunterWrapCometDistance(midpoint + total, total) - midpoint) / total
+                    )
+                    assertEquals(1f, centerPulse, .001f)
+                    assertTrue(hunterCometStroke(5f, centerPulse) > hunterCometStroke(5f, 0f))
+                }
+            }
+        }
+    }
+}
