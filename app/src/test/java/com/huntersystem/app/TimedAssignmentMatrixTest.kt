@@ -154,8 +154,11 @@ class TimedAssignmentMatrixTest {
             val atLevel=planner.planningSource(p).compatible(profile,group,1)
             val gyms=atLevel.filter{catalog.byId.getValue(it.id).gym}
             val others=atLevel.filter{!catalog.byId.getValue(it.id).gym}
+            val samples=mutableListOf<String>()
+            val started=System.nanoTime()
             val out=planner.generateRoutineOptions(flow,key,0,minutes,"default",p,JSONObject(),day,
-                automaticStrengthCount=true)
+                timedSearchTrace={ if(samples.size<80) samples.add(it) },automaticStrengthCount=true)
+            println("HUNTER_SEARCH_DIAGNOSTIC=$flow|$key|$minutes|ms=${(System.nanoTime()-started)/1_000_000}|trace=${samples.joinToString(" / ")}")
             println("HUNTER_BOTTLENECK=$flow|$key|$minutes|technical-gym=${gyms.size}|technical-other=${others.size}|options=${out.size}")
             for(plan in out){
                 val count=plan.a("items").objects().count{!it.b("cardioExtra")}
