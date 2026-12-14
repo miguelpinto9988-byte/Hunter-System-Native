@@ -13,6 +13,12 @@
 - **Persistencia y recursos:** medir varias reaperturas, segundo plano y regreso, sin conexión, con historial amplio y un dispositivo de memoria limitada. Probar actualización sobre datos guardados, copia y restauración o fallo sin descartar datos.
 - **Cobertura y comparación:** registrar emulador y teléfono por separado, con vertical/horizontal, claro/oscuro y varias ejecuciones; usar el mismo escenario antes y después de cada optimización. Una prueba que solo comprueba que la pantalla abre no acredita su fluidez.
 
+## Método de medición para Kotlin y Compose
+1. Medir por separado primer dibujo, pantalla lista para responder y elementos secundarios completos. Para Panel, incluir cabecera e imágenes, tarjeta de entrenamiento, resumen de progreso, gráfica semanal y accesos; usar tiempos y conteos de ejecución por bloque, no solo un cronómetro global. Repetir con historial corto y largo y tras abrir/cerrar sin cambiar datos, luego cambiar solo un dato y comprobar que se actualiza la parte correcta.
+2. Usar [Macrobenchmark y métricas de arranque y fotogramas](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-metrics) y trazas de Compose para detectar cálculo repetido, trabajo paralelo duplicado y bloqueos de interfaz. Medir en compilación representativa; marcar al emulador como control, no como sustituto de medir en teléfono.
+3. Aplicar [buenas prácticas de rendimiento de Compose](https://developer.android.com/develop/ui/compose/performance/bestpractices) a los cuellos de botella observados y [coroutines de Kotlin en Android](https://developer.android.com/kotlin/coroutines/coroutines-best-practices) para sacar trabajo pesado de la interfaz sin accesos concurrentes no controlados a datos mutables.
+4. Primer candidato localizado por lectura de código, no medido todavía: `HomeScreen` lee `store.stats()` además del cálculo resumido de `MonarchHomeProgressStrip`. Contar ejecuciones y medir las dos lecturas antes de decidir si conviene compartir un resumen o conservar dos resultados con invalidaciones separadas. Confirmar cambio de día y actualización después de registrar una sesión.
+
 ## Inventario y pruebas
 | Apartado | Qué se comprueba | Estado inicial / evidencia |
 |---|---|---|
