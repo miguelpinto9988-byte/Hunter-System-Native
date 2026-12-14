@@ -1,0 +1,46 @@
+name: QA del calendario de Misiones
+on:
+  push:
+    branches: [qa/misiones-calendario-ligero]
+permissions:
+  contents: read
+jobs:
+  calendar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar SDK Android 36
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Recuperar SDK de pruebas de Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/monarca-robolectric-m2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
+          key: ${{ runner.os }}-monarca-robolectric-android-35-i7
+      - name: Probar el calendario desde Misiones
+        env:
+          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
+        run: |
+          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests '*MissionCalendarNavigationTest'
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          result = next(Path("app/build/test-results/testDebugUnitTest").glob("TEST-*MissionCalendarNavigationTest.xml"))
+          assert int(ET.parse(result).getroot().get("tests", "0")) == 2
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: informe-calendario-misiones
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
