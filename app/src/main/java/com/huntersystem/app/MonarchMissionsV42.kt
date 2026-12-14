@@ -70,9 +70,13 @@ private fun missionDayStyle(kind:String, focus:Category?):MissionDayStyle = when
 internal data class MissionCalendarDay(val date:String, val kind:String, val category:Category?, val completed:Boolean)
 
 /** Calendar markers need schedule metadata, never a generated workout or its history. */
-internal fun NativeStore.missionCalendarMonth(month:YearMonth):List<MissionCalendarDay> {
-    val first = month.atDay(1).toString()
-    val last = month.atEndOfMonth().toString()
+internal fun NativeStore.missionCalendarMonth(month:YearMonth):List<MissionCalendarDay> =
+    missionCalendarDays(month.atDay(1), month.lengthOfMonth())
+
+internal fun NativeStore.missionCalendarDays(start:LocalDate, count:Int):List<MissionCalendarDay> {
+    require(count in 1..31)
+    val first = start.toString()
+    val last = start.plusDays(count.toLong()-1).toString()
     val saved = mutableMapOf<String,JSONObject>()
     // Keep the first copy, as NativeStore.day does for older backups.
     for (day in allDays()) {
@@ -82,8 +86,8 @@ internal fun NativeStore.missionCalendarMonth(month:YearMonth):List<MissionCalen
     val logs = this.logs
     val schedule = MonarchProfileAdapter.from(this)
     val legacyFocus = profile?.a("weekFocus")
-    return (1..month.lengthOfMonth()).map { number ->
-        val localDate = month.atDay(number)
+    return List(count) { offset ->
+        val localDate = start.plusDays(offset.toLong())
         val date = localDate.toString()
         val day = saved[date]
         val log = logs.optJSONObject(date)
@@ -163,7 +167,8 @@ private fun MonarchMissionsWeek(ui:NativeUi, selected:String, onSelect:(String)-
     val current=LocalDate.parse(today())
     val monday=current.minusDays((current.dayOfWeek.value-1).toLong())
     val names=listOf("LU","MA","MI","JU","VI","SA","DO")
-    val days=(0L..6L).map { monday.plusDays(it).toString() }
+    val revision=s.revision.intValue
+    val days=remember(s,monday,revision) { s.missionCalendarDays(monday,7) }
     HPanel(padding=14) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
             verticalAlignment=Alignment.CenterVertically) {
@@ -175,10 +180,10 @@ private fun MonarchMissionsWeek(ui:NativeUi, selected:String, onSelect:(String)-
                 size=16,bold=true,color=c.accent)
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-            days.forEachIndexed { i,date ->
-                val day=s.day(date)
-                val style=missionDayStyle(s,date,day)
-                val complete=s.logs.o(date).b("complete")
+            days.forEachIndexed { i,day ->
+                val date=day.date
+                val style=missionDayStyle(day.kind,day.category)
+                val complete=day.completed
                 val isSelected=selected==date
                 val shape=RoundedCornerShape(12.dp)
                 Column(Modifier.weight(1f).defaultMinSize(minHeight=91.dp)
