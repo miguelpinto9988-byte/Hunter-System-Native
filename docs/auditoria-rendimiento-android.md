@@ -11,13 +11,13 @@
 | Apartado | Qué se comprueba | Estado inicial / evidencia |
 |---|---|---|
 | Arranque sin perfil | Desde proceso sin catálogo cargado hasta el primer paso utilizable; animación y vuelta desde segundo plano | 3,5–4,4 s hasta el primer paso, tres ejecuciones de emulador |
-| Arranque con perfil | Leer datos, preparar plan, restaurar ventana y temporizador; medir cada fase | Fallo reportado: abrió tras ~2–3 min. Emulador, perfil guardado con primera sesión registrada el día anterior y semana sin caché: 4,7 s hasta Misiones; 2,3 s preparar la semana y 1,3 s catálogo/datos. Se conservó la sesión. Sin historial: 3,7 s en otra ejecución. No se reprodujo la demora del teléfono |
+| Arranque con perfil | Leer datos, preparar plan, restaurar ventana y temporizador; medir cada fase | Fallo reportado: abrió tras ~2–3 min. Emulador, perfil guardado con primera sesión registrada el día anterior y semana sin caché: 4,7 s hasta Misiones; 2,3 s preparar la semana y 1,3 s catálogo/datos. Se conservó la sesión. Sin historial: 3,7 s en otra ejecución. Simulando perfil del domingo y sin ciclo del lunes: 5,2 s; se crearon siete días y se conservó la sesión anterior. Misma ejecución del proceso con repositorio reiniciado, no un arranque de proceso en frío. No se reprodujo la demora del teléfono |
 | Recuperación local | Estado inválido, reintentar y preservar el archivo original | Pendiente en copia aislada |
 | Perfil, pasos 1–4 | Crear, teclado, filtros de salud, equipo, objetivo/tiempo, guardar y reabrir | Recorrido de perfil pasó en Android; faltan tiempos y tamaños |
 | Apariencia y tarjeta | Tema claro/oscuro, avatares, fondos, rangos y cambio de orientación | Tema verificado en prueba de perfil; resto pendiente |
 | Panel | Entrenamiento de hoy, estado real, tarjetas, scroll y accesos | Navegación probada como parte de otros flujos; falta tiempo propio |
-| Objetivos / Mis metas | Abrir lista, crear, editar, registrar y eliminar una meta de prueba | Pendiente en esta auditoría |
-| Progreso | Estadísticas, gráficas por periodos, historial y registro sin duplicados | Conteo y reanudación tienen pruebas; falta recorrido y tiempos de cada gráfica |
+| Objetivos / Mis metas | Abrir lista, crear, editar, registrar y eliminar una meta de prueba | En el emulador, 0,17 s desde la navegación interna hasta la vista y se abrió el editor. Pendiente guardar, editar, marcar y eliminar. |
+| Progreso | Estadísticas, gráficas por periodos, historial y registro sin duplicados | En emulador: 0,80 s desde la navegación interna y la gráfica de sesiones cambió en 0,81 s. Faltan otros períodos y navegación desde el panel |
 | Misiones | Desafíos diarios, rutinas completas, cambiar entre secciones | Ruta abre en emulador; falta medir cambios de sección |
 | Misión del día | Abrir, cerrar, reanudar tras salir y no reaparecer tras cerrar | Verificado en emulador |
 | Calendario de Misiones | Abrir Revisar otras fechas, retroceder mes, abrir fecha vacía, regresar | Verificado en la tanda que midió el arranque |
