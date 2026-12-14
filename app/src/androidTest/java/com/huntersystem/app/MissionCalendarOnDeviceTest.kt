@@ -79,7 +79,7 @@ class MissionCalendarOnDeviceTest {
             set(null,null)
         }
         val savedStart=SystemClock.elapsedRealtime()
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             val missions=find(By.descStartsWith("Misiones"), 45_000)
             println("Hunter QA: arranque con perfil ya guardado en "+(SystemClock.elapsedRealtime()-savedStart)+" ms")
             logStartup()
@@ -112,6 +112,58 @@ class MissionCalendarOnDeviceTest {
             find(By.descStartsWith(month.atDay(1).toString()))
             device.pressBack()
             find(By.descContains("Misiones"))
+            auditProgressAndGoals(scenario, device, ::find)
         }
+    }
+
+    private fun auditProgressAndGoals(
+        scenario: ActivityScenario<MainActivity>, device: UiDevice,
+        find: (BySelector, Long) -> androidx.test.uiautomator.UiObject2
+    ) {
+        // Route through the production navigation controller. This measures
+        // rendering and interaction, not the dashboard shortcut itself.
+        fun open(route: String) {
+            scenario.onActivity { activity ->
+                val field = MainActivity::class.java.getDeclaredField("ui")
+                field.isAccessible = true
+                (field.get(activity) as NativeUi).go(route)
+            }
+        }
+        fun reveal(label: String): androidx.test.uiautomator.UiObject2 {
+            val selector = By.text(label)
+            repeat(14) {
+                device.wait(Until.findObject(selector), 500)?.let {
+                    if (it.visibleBounds.height() > 16) return it
+                }
+                device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4,
+                    device.displayWidth / 2, device.displayHeight * 2 / 5, 20)
+            }
+            return find(selector, 8_000)
+        }
+        val progressStart = SystemClock.elapsedRealtime()
+        open("stats")
+        find(By.text("Tu evolución"), 8_000)
+        println("Hunter QA: abre Progreso en ${SystemClock.elapsedRealtime() - progressStart} ms")
+        reveal("30 DÍAS").click()
+        reveal("Series registradas")
+        val graphStart = SystemClock.elapsedRealtime()
+        reveal("SESIONES").click()
+        reveal("Sesiones completadas")
+        println("Hunter QA: gráfica de sesiones en ${SystemClock.elapsedRealtime() - graphStart} ms")
+
+        val goalStart = SystemClock.elapsedRealtime()
+        open("objectives")
+        reveal("Tus objetivos")
+        println("Hunter QA: abre Objetivos en ${SystemClock.elapsedRealtime() - goalStart} ms")
+        reveal("+ Añadir objetivo").click()
+        device.waitForIdle()
+        scenario.onActivity { activity ->
+            val field = MainActivity::class.java.getDeclaredField("ui").apply { isAccessible = true }
+            check((field.get(activity) as NativeUi).stack.lastOrNull()?.type == "goal-edit") {
+                "Add goal did not open the editor"
+            }
+        }
+        device.pressBack()
+        reveal("Tus objetivos")
     }
 }
