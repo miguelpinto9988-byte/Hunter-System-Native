@@ -52,7 +52,7 @@
 | Misiones Monarca y desafío | Ventanas del desafío/ejercicio, temporizador, bloqueo y restauración | Pendiente |
 | Centro de Rutinas | Abrir desde navegación, volver, ir a Biblioteca y a Gimnasio | Ambas entradas verificadas |
 | Biblioteca Hunter · Buscar | Escribir, filtrar y conservar estado entre Generar y Buscar | Verificado; tiempos de búsqueda pendientes |
-| Biblioteca Hunter · Generar | Avanzado, superior, 20 min sin equipo: abrir guía, regenerar y cambiar a 15 min Intermedio | Verificado: 8,0 s primera; 3,5 s al regenerar; 2,9 s ajustada. Ejecución de emulador |
+| Biblioteca Hunter · Generar | Avanzado, superior, 20 min sin equipo: abrir guía, regenerar y cambiar a 15 min Intermedio | Verificado en dos ejecuciones de emulador. Última: 6,161 s primera (6 rutinas), 2,800 s al regenerar con variedad y 2,169 s al cambiar a 15 min Intermedio; equipo y rango comprobados. Recorrido en ventana de 480 × 920 |
 | Modo Gimnasio | Buscar, generar con equipo declarado, cambiar grupo y abrir guía | Android: entrada 3,2 s incluyendo navegación; superior básico de 20 min, 6 rutinas de 5 ejercicios en 5,7 s; guía y equipo validados |
 | Perfil · Rutina coordinada | Abrir rutina programada y contrastar tiempo, nivel y equipo | Motor con catálogo evaluado; medición de pantalla pendiente |
 | Secuencia, asignación y editor | Abrir guía, asignar rutina, editar, guardar, volver y reabrir | Guía de Biblioteca verificada; asignación y edición pendientes |
