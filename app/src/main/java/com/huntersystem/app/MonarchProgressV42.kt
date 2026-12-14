@@ -55,29 +55,36 @@ object MonarchAnalytics {
             else date to log
         }.sortedBy{it.first}
         val complete=recorded.filter{it.second.b("complete")}
-        val confirmed=recorded.filter{(_,l)->l.b("complete")&&
-            l.a("items").objects().none{x->x.a("actual").objects().any{it.b("done")}}}
-        // "Series" cuenta únicamente valores done registrados en actual, no confirmaciones rápidas.
-        fun realSets(log:JSONObject)=log.a("items").objects().sumOf{x->
-            x.a("actual").objects().count{it.b("done")}
+        // Leer cada serie una sola vez. Las confirmaciones rápidas siguen sin sumar series.
+        data class DayTotals(val sets:Int,val exercises:Int,val groupItems:List<JSONObject>)
+        val totals=recorded.associate { (date,log)->
+            var sets=0
+            var exercises=0
+            val groupItems=mutableListOf<JSONObject>()
+            for(item in log.a("items").objects()){
+                val confirmed=item.a("actual").objects().count { it.b("done") }
+                if(confirmed==0)continue
+                sets+=confirmed
+                exercises++
+                if(days==7&&!item.b("cardioExtra"))groupItems.add(item)
+            }
+            date to DayTotals(sets,exercises,groupItems)
         }
-        val setTotal=recorded.sumOf{realSets(it.second)}
-        val exercises=recorded.sumOf{(_,l)->l.a("items").objects().count{x->
-            x.a("actual").objects().any{it.b("done")}
-        }}
+        val confirmed=complete.count { totals.getValue(it.first).sets==0 }
+        val setTotal=totals.values.sumOf { it.sets }
+        val exercises=totals.values.sumOf { it.exercises }
         val dates=(0 until days).map{start.plusDays(it.toLong())}
         val byDay=recorded.associateBy{it.first}
         val chart=if(days==7)dates.map{date->
             val log=byDay[date]?.second
             val dayName=date.dayOfWeek.getDisplayName(TextStyle.SHORT,Locale("es","PE"))
                 .replaceFirstChar{it.uppercase()}
-            val sets=if(log==null)0 else realSets(log)
+            val dayTotals=totals[date]
+            val sets=dayTotals?.sets?:0
             val group=log?.takeIf{sets>0}?.let{ historical ->
                 // Prefer the recorded focus; for old logs, use only exercises with confirmed sets.
                 historical.s("trainingGroup").takeIf{it in GroupEvolution.families}
-                    ?: GroupEvolution.dominant(historical.a("items").objects().filter{
-                        !it.b("cardioExtra")&&it.a("actual").objects().any{actual->actual.b("done")}
-                    },s.catalog)
+                    ?: GroupEvolution.dominant(dayTotals?.groupItems.orEmpty(),s.catalog)
                     ?: when(historical.s("kind")){
                         "cardio"->"cardio"
                         "recovery","mobility"->"mobility"
@@ -88,7 +95,7 @@ object MonarchAnalytics {
         }else (0..6).map{bin->
             val slice=dates.filterIndexed{i,_->i*7/days==bin}
             MonarchSeriesBucket("B${bin+1}",
-                slice.sumOf{date->byDay[date]?.second?.let(::realSets)?:0},
+                slice.sumOf{date->totals[date]?.sets?:0},
                 slice.count{byDay[it]?.second?.b("complete")==true})
         }
         // Un día del plan solo cuenta si existe un ciclo histórico guardado con ese día.
@@ -103,9 +110,8 @@ object MonarchAnalytics {
         return MonarchAnalyticsSnapshot(
             periodDays=days,
             completed=complete.size,plannedCompleted=plannedCompleted,
-            trainingDays=recorded.count{(_,l)->l.a("items").objects().any{x->
-                x.a("actual").objects().any{a->a.b("done")}}},
-            loggedSets=setTotal,loggedExercises=exercises,quickCompletions=confirmed.size,
+            trainingDays=totals.values.count { it.sets>0 },
+            loggedSets=setTotal,loggedExercises=exercises,quickCompletions=confirmed,
             strength=kindCount("strength","mixed"),cardio=kindCount("cardio"),
             mobility=kindCount("recovery","mobility"),planned=planned,buckets=chart
         )
