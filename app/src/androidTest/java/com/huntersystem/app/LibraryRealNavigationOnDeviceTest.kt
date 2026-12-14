@@ -98,11 +98,20 @@ class LibraryRealNavigationOnDeviceTest {
                 tapLabel(closed)
                 if(!device.wait(Until.hasObject(expanded),2_000) && device.hasObject(closed)) tapLabel(closed)
                 find(expanded)
-                val noGear=By.text("Generar únicamente ejercicios sin equipamiento")
+                val filterLabel="Generar únicamente ejercicios sin equipamiento"
+                val noGear=By.text(filterLabel)
+                scrollTo(noGear)
+                record("before-toggle-no-gear")
                 tapLabel(noGear)
-                val checkboxLabel=find(noGear)
-                val checked=generateSequence(checkboxLabel){it.parent}.take(4).any{it.isChecked}
-                check(checked) {"El filtro sin equipo debe estar activado antes de generar"}
+                val checkedFilter=By.descContains(filterLabel).checked(true)
+                if(!device.wait(Until.hasObject(checkedFilter),2_000)) {
+                    record("after-toggle-no-gear")
+                    // A physical tap during scrolling can merely stop the
+                    // gesture. Retry on the stable accessible checkbox itself.
+                    val checkbox=device.findObject(By.descContains(filterLabel).checkable(true))
+                    if(checkbox!=null && !checkbox.isChecked) checkbox.click()
+                }
+                find(checkedFilter)
             }
             val generate=By.textContains("GENERAR RUTINAS COMPATIBLES")
             scrollTo(generate)
