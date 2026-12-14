@@ -50,6 +50,20 @@ class MissionCalendarOnDeviceTest {
             "weekFocus" to arr(List(7) { "upper" })
         ))
         store.claimDailyMissionNotice(today())
+        // Build a first completed session, then place that persisted record
+        // on the previous day to exercise reopening with real training data.
+        val first=store.log(today())
+        val initial=first.a("items").objects()
+        check(initial.isNotEmpty()) {"Expected a first session in this fixture"}
+        initial.forEachIndexed { index,row ->
+            store.completeGuidedExercise(today(),index,row.s("id"),confirmedKg=null)
+        }
+        check(store.finishWithSurvey(today(),ProgressSurveyAnswer(overall=5)))
+        val yesterday=java.time.LocalDate.now().minusDays(1).toString()
+        val recorded=store.logs.getJSONObject(today()).copyJson().put("date",yesterday)
+            .put("finishedAt",java.time.LocalDate.parse(yesterday).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toString())
+        store.logs.remove(today())
+        store.logs.put(yesterday,recorded)
         // Model a date or profile change, not a fast path using a cached weekly plan.
         val currentWeek=store.state.a("cycles").objects().maxByOrNull { it.s("start") }
             ?: error("The saved test profile did not produce a weekly cycle")
@@ -69,6 +83,9 @@ class MissionCalendarOnDeviceTest {
             val missions=find(By.descStartsWith("Misiones"), 45_000)
             println("Hunter QA: arranque con perfil ya guardado en "+(SystemClock.elapsedRealtime()-savedStart)+" ms")
             logStartup()
+            val reopened=HunterRepository.get(instrumentation.targetContext)
+            check(reopened.logs.getJSONObject(yesterday).b("complete")) {"Yesterday's workout was not retained"}
+            check(reopened.logs.getJSONObject(yesterday).a("items").length()==initial.size)
             missions.click()
             val entry = By.textContains("REVISAR OTRAS FECHAS")
             for (i in 0..11) {
