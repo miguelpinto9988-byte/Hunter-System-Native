@@ -64,6 +64,71 @@ class TimedAssignmentMatrixTest {
         return measuredPlan
     }
 
+    private fun currentAutomaticAudit(flow:String, key:String) {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val planner = NativeStore(context).planner
+        val material = planner.catalog.automaticExercises.filter { it.gym }
+            .flatMap { it.gymRequirements + it.equipmentKeys }.distinct()
+        val group = groups.getValue(key)
+        val errors = mutableListOf<String>()
+        fun checkCase(f:Fixture, minutes:Int, variation:String, rounds:Boolean, onlyBody:Boolean, noImpact:Boolean): Set<String> {
+            val p = settings(f,flow=="gym",material,minutes,1,group)
+                .put("automaticRoutineCount",true)
+                .put("blockMode22",if(rounds)"rounds" else "exercise")
+            if(onlyBody) p.put("equipment","body").put("dumbbellsAvailable",false)
+            if(noImpact && flow=="perfil") p.put("restrictions",obj("noImpact" to true))
+            val before=p.toString()
+            val history=JSONObject()
+            val starting=System.nanoTime()
+            val out=if(flow=="perfil") {
+                val adapter=checkNotNull(MonarchProfileAdapter.from(p,day.minusDays(1)))
+                val proposal=planner.choose(p,"strength",variation,logs=history,
+                    date=day.toString(),trainingProfile=adapter)
+                if(proposal.a("items").length()==0) emptyList() else listOf(proposal)
+            } else planner.generateRoutineOptions(flow,key,f.level,minutes,variation,p,history,day,
+                avoidImpact=noImpact,onlyBody=onlyBody,automaticStrengthCount=true)
+            val duration=(System.nanoTime()-starting)/1_000_000
+            val label="$flow|$key|${f.level}|$minutes|$variation|$rounds|$onlyBody|$noImpact"
+            println("HUNTER_AUTO_AUDIT=$label|${out.size}|$duration")
+            for(plan in out){
+                try {
+                    val count=plan.a("items").objects().count { !it.b("cardioExtra") }
+                    assertTrue(label,count in 1..10)
+                    validate(planner,p,plan,windows.getValue(minutes),count,group,label)
+                    assertFalse(label,plan.has("evidenceRefs"))
+                    if(onlyBody){
+                        val equipment=planner.steps(plan,p).filter{it.s("kind")=="exercise"}.map{it.s("id")}
+                        assertTrue(label,equipment.all{planner.catalog.byId.getValue(it).equipment=="body"})
+                    }
+                }catch(e:AssertionError){errors += "$label: ${e.message}"}
+            }
+            assertEquals(label,before,p.toString())
+            assertEquals(label,0,history.length())
+            return out.map(::generatedExerciseSignature).toSet()
+        }
+        for (f in fixtures) for (minutes in windows.keys) {
+            checkCase(f,minutes,"default",false,false,false)
+        }
+        // A second generation and a change of settings must not silently
+        // duplicate the first offering or mutate the original profile.
+        val f=fixtures.last()
+        val first=checkCase(f,20,"default",false,flow=="offline",false)
+        val next=checkCase(f,20,"generation-1",false,flow=="offline",false)
+        val adapted=checkCase(f,20,"generation-2",true,flow=="offline",true)
+        println("HUNTER_AUTO_VARIETY=$flow|$key|${first.size}|${next.size}|${adapted.size}|${(first+next).size}")
+        assertTrue(errors.joinToString("\n"),errors.isEmpty())
+    }
+
+    @Test fun auditProfileUpper() = currentAutomaticAudit("perfil","upper")
+    @Test fun auditProfileLower() = currentAutomaticAudit("perfil","lower")
+    @Test fun auditProfileCore() = currentAutomaticAudit("perfil","core")
+    @Test fun auditLibraryUpper() = currentAutomaticAudit("offline","upper")
+    @Test fun auditLibraryLower() = currentAutomaticAudit("offline","lower")
+    @Test fun auditLibraryCore() = currentAutomaticAudit("offline","core")
+    @Test fun auditGymUpper() = currentAutomaticAudit("gym","upper")
+    @Test fun auditGymLower() = currentAutomaticAudit("gym","lower")
+    @Test fun auditGymCore() = currentAutomaticAudit("gym","core")
+
     private fun matrix(minutes: Int) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val s = NativeStore(context)

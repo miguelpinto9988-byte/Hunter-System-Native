@@ -1,0 +1,57 @@
+name: Auditoría de configuraciones automáticas de Hunter
+on:
+  push:
+    branches: [qa/misiones-calendario-ligero]
+    paths: ['.github/workflows/hunter-automatic-audit-qa.yml', 'app/src/test/java/com/huntersystem/app/TimedAssignmentMatrixTest.kt']
+permissions:
+  contents: read
+jobs:
+  configurations:
+    name: ${{ matrix.case }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [ProfileUpper, ProfileLower, ProfileCore, LibraryUpper, LibraryLower, LibraryCore, GymUpper, GymLower, GymCore]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar SDK Android 36
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Recuperar SDK de pruebas de Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/monarca-robolectric-m2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
+          key: ${{ runner.os }}-monarca-robolectric-android-35-i7
+      - name: Probar los casos y registrar sus tiempos
+        env:
+          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
+          AUDIT_CASE: ${{ matrix.case }}
+        run: |
+          set -o pipefail
+          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests "*TimedAssignmentMatrixTest.audit$AUDIT_CASE"
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          p = next(Path("app/build/test-results/testDebugUnitTest").glob("TEST-*TimedAssignmentMatrixTest.xml"))
+          suite = ET.parse(p).getroot()
+          print(suite.findtext("system-out", ""))
+          assert suite.attrib["tests"] == "1" and suite.attrib["failures"] == "0"
+          assert (suite.findtext("system-out", "")).count("HUNTER_AUTO_AUDIT=") == 21
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audit-${{ matrix.case }}
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
