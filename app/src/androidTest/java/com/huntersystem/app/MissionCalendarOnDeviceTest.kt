@@ -17,6 +17,12 @@ class MissionCalendarOnDeviceTest {
     @Test fun opensRealCalendarAndBrowsesMonths() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val device = UiDevice.getInstance(instrumentation)
+        fun logStartup() {
+            device.executeShellCommand("logcat -d -s HunterStartup:I").lineSequence()
+                .filter { it.contains("HunterStartup") }.toList().takeLast(18).forEach {
+                    println("Hunter QA: $it")
+                }
+        }
         fun find(selector:BySelector, timeout:Long = 8_000):androidx.test.uiautomator.UiObject2 {
             device.wait(Until.findObject(selector), timeout)?.let { return it }
             val base=java.io.File(instrumentation.targetContext.getExternalFilesDir(null),"hunter-qa")
@@ -26,6 +32,7 @@ class MissionCalendarOnDeviceTest {
             device.dumpWindowHierarchy(state)
             val labels=Regex("(?:text|content-desc)=\"([^\"]+)\"").findAll(state.readText())
                 .map { it.groupValues[1] }.distinct().take(35).joinToString(" | ")
+            logStartup()
             error("Missing view: $selector; visible labels: $labels")
         }
         // Measure before any test helper opens the application repository.
@@ -43,6 +50,11 @@ class MissionCalendarOnDeviceTest {
             "weekFocus" to arr(List(7) { "upper" })
         ))
         store.claimDailyMissionNotice(today())
+        // Model a date or profile change, not a fast path using a cached weekly plan.
+        val currentWeek=store.state.a("cycles").objects().maxByOrNull { it.s("start") }
+            ?: error("The saved test profile did not produce a weekly cycle")
+        currentWeek.remove("nativeKey")
+        store.save()
         // Drop only the in-memory store in this isolated emulator test.
         // The profile file stays intact so MainActivity reopens it on launch.
         HunterRepository::class.java.getDeclaredField("instance").apply {
@@ -53,6 +65,7 @@ class MissionCalendarOnDeviceTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             val missions=find(By.descStartsWith("Misiones"), 45_000)
             println("Hunter QA: arranque con perfil ya guardado en "+(SystemClock.elapsedRealtime()-savedStart)+" ms")
+            logStartup()
             missions.click()
             val entry = By.textContains("REVISAR OTRAS FECHAS")
             for (i in 0..11) {
