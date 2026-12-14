@@ -103,15 +103,21 @@ class LibraryRealNavigationOnDeviceTest {
                 scrollTo(noGear)
                 record("before-toggle-no-gear")
                 tapLabel(noGear)
-                val checkedFilter=By.descContains(filterLabel).checked(true)
-                if(!device.wait(Until.hasObject(checkedFilter),2_000)) {
-                    record("after-toggle-no-gear")
-                    // A physical tap during scrolling can merely stop the
-                    // gesture. Retry on the stable accessible checkbox itself.
-                    val checkbox=device.findObject(By.descContains(filterLabel).checkable(true))
-                    if(checkbox!=null && !checkbox.isChecked) checkbox.click()
+                fun equipmentCheckbox():androidx.test.uiautomator.UiObject2 {
+                    var node=find(noGear)
+                    while(!node.isCheckable) {
+                        node=node.parent ?: error("El filtro sin equipo no tiene control seleccionable")
+                    }
+                    return node
                 }
-                find(checkedFilter)
+                device.waitForIdle(1_500)
+                if(!equipmentCheckbox().isChecked) {
+                    record("after-toggle-no-gear")
+                    equipmentCheckbox().click()
+                    device.waitForIdle(1_500)
+                }
+                check(equipmentCheckbox().isChecked) {"No se activó el filtro sin equipamiento"}
+                record("confirmed-no-gear")
             }
             val generate=By.textContains("GENERAR RUTINAS COMPATIBLES")
             scrollTo(generate)
