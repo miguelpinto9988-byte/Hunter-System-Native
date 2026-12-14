@@ -47,8 +47,16 @@ class RoutineLibraryTabsOnDeviceTest {
                 val homeProfile = profile.getUnclippedBoundsInRoot()
                 for (library in listOf("Biblioteca Hunter", "Modo gimnasio")) {
                     compose.onNodeWithContentDescription("$library,", substring = true).performClick()
-                    compose.onNodeWithText(if(library=="Modo gimnasio")"Centro de gimnasio" else "Biblioteca de rutinas")
-                        .assertIsDisplayed()
+                    val heading = compose.onNodeWithText(
+                        if(library=="Modo gimnasio") "Centro de gimnasio" else "Biblioteca de rutinas")
+                    try {
+                        heading.assertIsDisplayed()
+                    } catch (failure: AssertionError) {
+                        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+                        val rendered = runCatching { heading.getUnclippedBoundsInRoot() }.getOrNull()
+                        val route = compose.runOnIdle { "${ui.tab}/${ui.library}" }
+                        throw AssertionError("Biblioteca=$library; ruta=$route; ventana=$screen; encabezado=$rendered", failure)
+                    }
                     compose.onNodeWithText("Generar").assertIsDisplayed()
                     compose.onNodeWithTag("routineLibrary").assertExists()
                     assertEquals("Título en $library", homeTitle, title.getUnclippedBoundsInRoot())

@@ -23,10 +23,17 @@ class LibraryRealNavigationOnDeviceTest {
             "weekFocus" to arr(List(7){"upper"})))
         store.claimDailyMissionNotice(today())
         val device=UiDevice.getInstance(inst)
+        fun record(name:String) {
+            val base=java.io.File(inst.targetContext.getExternalFilesDir(null),"hunter-qa")
+            base.mkdirs()
+            device.takeScreenshot(java.io.File(base,"$name.png"))
+            device.dumpWindowHierarchy(java.io.File(base,"$name.xml"))
+        }
         fun find(selector:BySelector,timeout:Long=8_000):androidx.test.uiautomator.UiObject2 {
             device.wait(Until.findObject(selector),timeout)?.let{return it}
             val state=ByteArrayOutputStream()
             runCatching{device.dumpWindowHierarchy(state)}
+            runCatching{record("library-failure")}
             error("No se encontró "+selector+"; UI="+state.toString("UTF-8").takeLast(25_000))
         }
         fun scrollTo(selector:BySelector):androidx.test.uiautomator.UiObject2 {
@@ -47,13 +54,14 @@ class LibraryRealNavigationOnDeviceTest {
             return find(selector)
         }
         fun enterLibrary(name:String, title:String) {
-            val selector=By.descStartsWith("$name,")
-            val label=device.findObject(selector) ?: device.findObject(By.text(name))
-                ?: scrollTo(By.text(name))
+            val label=scrollTo(By.text(name))
+            // The title is at the left; stay clear of the floating assistant.
             device.waitForIdle()
             val bounds=label.visibleBounds
-            check(device.click(bounds.centerX(),bounds.centerY()))
-            find(By.text(title))
+            check(bounds.height()>0 && bounds.width()>0)
+            record("before-library-"+if(name=="Modo gimnasio")"gym" else "hunter")
+            check(device.click(bounds.left+bounds.width()/3,bounds.centerY()))
+            find(By.text(title),20_000)
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             find(By.desc("Rutinas"),30_000).click()

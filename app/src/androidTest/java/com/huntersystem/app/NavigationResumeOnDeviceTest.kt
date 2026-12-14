@@ -56,12 +56,18 @@ class NavigationResumeOnDeviceTest {
         fun locate(selector: BySelector): UiObject2 {
             device.wait(Until.findObject(selector), 3_000)?.let{return it}
             repeat(12){
-                device.swipe(device.displayWidth/2,device.displayHeight*3/4,
-                    device.displayWidth/2,device.displayHeight*2/5,30)
+                device.swipe(device.displayWidth/4,device.displayHeight*7/10,
+                    device.displayWidth/4,device.displayHeight/2,48)
                 device.wait(Until.findObject(selector),900)?.let{return it}
             }
             val xml=java.io.ByteArrayOutputStream()
             runCatching{device.dumpWindowHierarchy(xml)}
+            val base=java.io.File(instrument.targetContext.getExternalFilesDir(null),"hunter-qa")
+            base.mkdirs()
+            runCatching {
+                device.takeScreenshot(java.io.File(base,"resume-failure.png"))
+                java.io.File(base,"resume-failure.xml").writeBytes(xml.toByteArray())
+            }
             error("Could not locate real view: $selector; UI=" + xml.toString("UTF-8").takeLast(14_000))
         }
         fun guideStep(index:Int)=By.text("Paso $index de ${built.size}")
@@ -71,7 +77,9 @@ class NavigationResumeOnDeviceTest {
             // Start on the real Missions tab, independently of the dashboard card's scroll.
             locate(By.desc("Misiones")).click()
             locate(By.textContains("MISIÓN SELECCIONADA"))
-            locate(By.desc("Iniciar sesión guiada")).click()
+            val start=locate(By.desc("Iniciar sesión guiada")).visibleBounds
+            device.waitForIdle()
+            check(device.click(start.left+start.width()/3,start.centerY()))
             locate(guideStep(1))
             scenario.recreate()
             locate(guideStep(1))
@@ -132,18 +140,26 @@ class NavigationResumeOnDeviceTest {
         fun locate(selector: BySelector): UiObject2 {
             device.wait(Until.findObject(selector), 3_000)?.let{return it}
             repeat(12){
-                device.swipe(device.displayWidth/2,device.displayHeight*3/4,
-                    device.displayWidth/2,device.displayHeight*2/5,30)
+                device.swipe(device.displayWidth/4,device.displayHeight*7/10,
+                    device.displayWidth/4,device.displayHeight/2,48)
                 device.wait(Until.findObject(selector),900)?.let{return it}
             }
             val xml=java.io.ByteArrayOutputStream()
             runCatching{device.dumpWindowHierarchy(xml)}
+            val base=java.io.File(instrument.targetContext.getExternalFilesDir(null),"hunter-qa")
+            base.mkdirs()
+            runCatching {
+                device.takeScreenshot(java.io.File(base,"resume-failure.png"))
+                java.io.File(base,"resume-failure.xml").writeBytes(xml.toByteArray())
+            }
             error("Could not locate real view: $selector; UI=" + xml.toString("UTF-8").takeLast(14_000))
         }
         val mission=By.textContains("MISIÓN SELECCIONADA")
         val dashboard=By.text("Ver rutina de hoy")
         ActivityScenario.launch(MainActivity::class.java).use{
-            locate(dashboard).click()
+            val start=locate(dashboard).visibleBounds
+            device.waitForIdle()
+            check(device.click(start.left+start.width()/3,start.centerY()))
             locate(mission)
         }
         ActivityScenario.launch(MainActivity::class.java).use{ scenario ->
