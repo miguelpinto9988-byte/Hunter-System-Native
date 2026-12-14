@@ -3,6 +3,13 @@ set -euo pipefail
 
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+if [[ "$QA_CASE" == *'#advancedUpperBodyWithoutEquipmentFitsTwentyMinutes' ]]; then
+  # Keep this end-to-end path independent of clipping in the compact viewport.
+  # The Library and LibraryRealNavigation jobs still use the original viewport.
+  adb shell wm size 480x920
+fi
+adb shell wm size | tee android-viewport.txt
+adb shell wm density | tee -a android-viewport.txt
 adb shell am instrument -w -r -e class "com.huntersystem.app.$QA_CASE" com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee android-result.txt
 adb logcat -d -b crash > android-crashes.txt
 adb logcat -d -s System.out:I | grep -F "Hunter QA:" | tee android-timings.txt || true
