@@ -42,12 +42,22 @@ class BackupAlarmOnDeviceTest {
         HunterAlarms.persist(store,listOf(keep,remove))
         HunterAlarms.snooze(context,remove.id)
         check(pending(remove.id,false)!=null && pending(remove.id,true)!=null)
+        val before=store.export()
+        check(runCatching { store.restore(JSONObject()) }.isFailure)
+        check(store.export()==before) { "Invalid copy altered local data" }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             check(device.wait(Until.hasObject(By.descStartsWith("Misiones")),45_000))
-            scenario.onActivity { activity ->
+            fun showConfirmation() = scenario.onActivity { activity ->
                 val field=MainActivity::class.java.getDeclaredField("ui").apply{isAccessible=true}
                 (field.get(activity) as NativeUi).open("confirm-import",backup)
             }
+            showConfirmation()
+            val confirmationButton=By.text("Restaurar esta copia")
+            check(device.wait(Until.hasObject(confirmationButton),8_000))
+            device.pressBack()
+            check(device.wait(Until.gone(confirmationButton),8_000))
+            check(store.export()==before) { "Canceling import altered local data" }
+            showConfirmation()
             val confirm=device.wait(Until.findObject(By.text("Restaurar esta copia")),8_000)
                 ?: error("No se abrió la confirmación de la copia")
             confirm.click()
