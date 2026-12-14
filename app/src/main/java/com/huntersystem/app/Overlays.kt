@@ -90,7 +90,23 @@ import kotlin.math.*
  "reminders"->ReminderPanel(ui)
  "goal-edit"->GoalEditor(ui,overlay.data)
  "delete-goal"->{Heading("Eliminar objetivo");HText(overlay.data.s("title",overlay.data.s("text")));HButton("Eliminar",primary=true){ui.store.removeGoal(overlay.data.s("id"));ui.back()}}
- "confirm-import"->{Heading("Restaurar copia");HText("Se sustituirá el guardado de este dispositivo por el contenido de la copia seleccionada.");HText("Perfil: ${overlay.data.o("profile").s("name")} · ${overlay.data.o("logs").length()} registros");HButton("Restaurar esta copia",primary=true){ui.attempt{ui.store.restore(overlay.data);HunterAlarms.sync(ui.store);ui.stack.clear();ui.go(if(ui.store.profile==null)"profile" else "home");ui.message("Copia restaurada")}}}
+ "confirm-import"->{
+  Heading("Restaurar copia")
+  HText("Se sustituirá el guardado de este dispositivo por el contenido de la copia seleccionada.")
+  HText("Perfil: ${overlay.data.o("profile").s("name")} · ${overlay.data.o("logs").length()} registros")
+  HButton("Restaurar esta copia",primary=true){
+   ui.attempt{
+    val previousAlarmIds=HunterAlarms.list(ui.store).map{it.id}.toSet()
+    ui.store.restore(overlay.data)
+    HunterAlarms.sync(ui.store)
+    val restoredAlarmIds=HunterAlarms.list(ui.store).map{it.id}.toSet()
+    for(id in previousAlarmIds-restoredAlarmIds)HunterAlarms.cancel(ui.store.context,id)
+    ui.stack.clear()
+    ui.go(if(ui.store.profile==null)"profile" else "home")
+    ui.message("Copia restaurada")
+   }
+  }
+ }
  "saved"->{Heading(overlay.data.s("title"));HNotice(overlay.data.s("body"));HButton("Continuar",Modifier.fillMaxWidth(),primary=true){ui.back()}}
  "pain"->{Heading("Detener por molestias");HNotice("Si aparece dolor nuevo o empeoran las molestias, detén la sesión y actualiza las zonas y restricciones de tu perfil.");var note by rememberSaveable{mutableStateOf("")};HInput(note,{note=it},"Anota lo que sentiste",multiline=true);HButton("Detener y guardar",primary=true){ui.attempt{ui.store.pain(overlay.data.s("date",today()),note);ui.stack.clear();ui.go("plan")}}}
  "history"->HistoryDetail(ui,overlay.data.s("date"))
