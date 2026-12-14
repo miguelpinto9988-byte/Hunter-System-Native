@@ -10,8 +10,8 @@
 ## Inventario y pruebas
 | Apartado | Qué se comprueba | Estado inicial / evidencia |
 |---|---|---|
-| Arranque sin perfil | Desde proceso sin catálogo cargado hasta el primer paso utilizable; animación y vuelta desde segundo plano | 4,0 s hasta el primer paso, una ejecución de emulador; falta una muestra repetida |
-| Arranque con perfil | Leer datos, preparar plan, restaurar ventana y temporizador; medir cada fase | Fallo reportado: abrió tras ~2–3 min. Causa exacta pendiente; la primera prueba restauró la ventana de perfil por cómo se prepararon los datos. Nueva prueba con perfil cerrado y semana sin caché en curso |
+| Arranque sin perfil | Desde proceso sin catálogo cargado hasta el primer paso utilizable; animación y vuelta desde segundo plano | 4,0–4,4 s hasta el primer paso, dos ejecuciones de emulador |
+| Arranque con perfil | Leer datos, preparar plan, restaurar ventana y temporizador; medir cada fase | Fallo reportado: abrió tras ~2–3 min. Emulador, perfil sintético y semana sin caché: 3,7 s hasta Misiones; ~2,0 s plan semanal, ~1,1 s catálogo y estado local. No reprodujo 2–3 min del teléfono |
 | Recuperación local | Estado inválido, reintentar y preservar el archivo original | Pendiente en copia aislada |
 | Perfil, pasos 1–4 | Crear, teclado, filtros de salud, equipo, objetivo/tiempo, guardar y reabrir | Recorrido de perfil pasó en Android; faltan tiempos y tamaños |
 | Apariencia y tarjeta | Tema claro/oscuro, avatares, fondos, rangos y cambio de orientación | Tema verificado en prueba de perfil; resto pendiente |
@@ -20,7 +20,7 @@
 | Progreso | Estadísticas, gráficas por periodos, historial y registro sin duplicados | Conteo y reanudación tienen pruebas; falta recorrido y tiempos de cada gráfica |
 | Misiones | Desafíos diarios, rutinas completas, cambiar entre secciones | Ruta abre en emulador; falta medir cambios de sección |
 | Misión del día | Abrir, cerrar, reanudar tras salir y no reaparecer tras cerrar | Verificado en emulador |
-| Calendario de Misiones | Abrir Revisar otras fechas, retroceder mes, abrir fecha vacía, regresar | Verificado; próximo ensayo mide también el arranque |
+| Calendario de Misiones | Abrir Revisar otras fechas, retroceder mes, abrir fecha vacía, regresar | Verificado en la tanda que midió el arranque |
 | Historial y revisión semanal | Fecha con registro, fecha vacía, resumen, conservar decisión | Fecha vacía verificada; falta recorrido con historial realista y revisión |
 | Sesión paso a paso | Abrir, registrar una serie, descanso, interrumpir y volver del fondo | Restauración de serie/descanso verificadas; falta medir cada acción |
 | Registro, editor de series y carga | Abrir registro, editar serie/peso y distinguir registrar de saltar | Registro de reanudación probado; flujos de edición pendientes |
