@@ -64,6 +64,14 @@ class LibraryRealNavigationOnDeviceTest {
             check(b.height()>0 && b.width()>0)
             check(device.click(b.left+b.width()/3,b.centerY()))
         }
+        fun selectOption(current:String,next:String) {
+            val control=By.textContains(current+"  ▾")
+            val option=By.text(next)
+            tapLabel(control)
+            if(!device.wait(Until.hasObject(option),2_000)) tapLabel(control)
+            find(option).click()
+            find(By.textContains(next+"  ▾"))
+        }
         fun enterLibrary(name:String, title:String) {
             val label=scrollTo(By.text(name))
             // The title is at the left; stay clear of the floating assistant.
@@ -91,8 +99,8 @@ class LibraryRealNavigationOnDeviceTest {
             scrollTo(By.textContains("Elige un grupo")).click()
             find(By.text("Tren superior")).click()
             if(advanced){
-                val levelControl=device.findObject(By.textContains("Avanzado")) ?: scrollTo(By.textContains("Avanzado"))
-                check(levelControl.visibleBounds.height()>0) {"No se ve el nivel avanzado"}
+                selectOption("Avanzado","Avanzado")
+                selectOption("20 min","20 min")
                 val closed=By.text("Ajustes extra")
                 val expanded=By.text("Ocultar ajustes extra")
                 tapLabel(closed)
@@ -119,17 +127,66 @@ class LibraryRealNavigationOnDeviceTest {
                 check(equipmentCheckbox().isChecked) {"No se activó el filtro sin equipamiento"}
                 record("confirmed-no-gear")
             }
-            val generate=By.textContains("GENERAR RUTINAS COMPATIBLES")
-            scrollTo(generate)
-            val started=android.os.SystemClock.elapsedRealtime()
-            tapLabel(generate)
-            val result=By.textContains("rutinas generadas")
-            val running=By.text("GENERANDO…")
-            val active=device.wait(Until.hasObject(running),2_000)
-            if(!active && !device.hasObject(result) && device.hasObject(generate)) tapLabel(generate)
-            val answer=find(result,45_000)
-            println("Hunter QA: rutina superior 20 min "+(if(advanced)"avanzada sin equipo" else "básica")+" en " +
-                (android.os.SystemClock.elapsedRealtime()-started) + " ms; " + answer.text)
+            val uiField=MainActivity::class.java.getDeclaredField("ui").apply { isAccessible=true }
+            fun currentUi(activity:MainActivity)=uiField.get(activity) as NativeUi
+            fun readOffers():List<org.json.JSONObject> {
+                var offers=emptyList<org.json.JSONObject>()
+                scenario.onActivity { activity ->
+                    offers=currentUi(activity).generated["offline"].orEmpty().map{it.copyJson()}
+                }
+                return offers
+            }
+            fun generateOffers():List<org.json.JSONObject> {
+                val generate=By.textContains("GENERAR RUTINAS COMPATIBLES")
+                val result=By.textContains("rutinas generadas")
+                val running=By.text("GENERANDO…")
+                val previous=readOffers().firstOrNull()?.s("id")
+                scrollTo(generate)
+                val started=android.os.SystemClock.elapsedRealtime()
+                tapLabel(generate)
+                val active=device.wait(Until.hasObject(running),2_000)
+                if(!active&&readOffers().firstOrNull()?.s("id")==previous&&device.hasObject(generate)) tapLabel(generate)
+                val deadline=started+45_000L
+                var offers=readOffers()
+                while((offers.isEmpty()||offers.first().s("id")==previous)&&android.os.SystemClock.elapsedRealtime()<deadline) {
+                    android.os.SystemClock.sleep(250)
+                    offers=readOffers()
+                }
+                check(offers.isNotEmpty()&&offers.first().s("id")!=previous) {"Generación no terminó con resultados nuevos"}
+                val answer=find(result)
+                println("Hunter QA: "+(android.os.SystemClock.elapsedRealtime()-started)+" ms; "+answer.text)
+                return offers
+            }
+            fun validate(offers:List<org.json.JSONObject>,minutes:Int,rank:Int):Set<Set<String>> =
+                offers.map{routine->
+                    check(routine.i("availableMinutes")==minutes&&routine.i("level")==rank)
+                    check(routine.s("focus3845")=="upper"&&routine.b("optionalBodyOnly"))
+                    val profile=store.adjusted()
+                    val guide=store.planner.steps(routine,profile)
+                    val duration=guide.sumOf{it.i("seconds")}
+                    check(duration in ((minutes-2)*60)..(minutes*60)) {"Guía de $duration s fuera del rango de $minutes min"}
+                    check(guide.mapNotNull{store.catalog.byId[it.s("id")]}.all{it.equipmentKeys.isEmpty()}) {
+                        "El filtro sin equipo debe aplicarse también a los complementos"
+                    }
+                    val ids=routine.a("items").objects().map{it.s("id")}
+                    check(ids.size in 1..10&&ids.toSet().size==ids.size)
+                    ids.toSet()
+                }.toSet()
+            val first=generateOffers()
+            if(advanced){
+                val initial=validate(first,20,2)
+                val sequence=By.textContains("VER SECUENCIA Y EJERCICIOS")
+                tapLabel(sequence)
+                scenario.onActivity { activity ->
+                    check(currentUi(activity).stack.lastOrNull()!=null) {"No abrió la guía"}
+                }
+                device.pressBack()
+                val next=validate(generateOffers(),20,2)
+                check(next.any{it !in initial}) {"No varió la combinación de ejercicios"}
+                selectOption("20 min","15 min")
+                selectOption("Avanzado","Intermedio")
+                validate(generateOffers(),15,1)
+            }
             find(By.text("Buscar")).click()
             find(By.text("0 rutinas encontradas"))
         }
