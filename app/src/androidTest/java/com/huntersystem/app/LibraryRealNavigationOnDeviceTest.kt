@@ -69,27 +69,33 @@ class LibraryRealNavigationOnDeviceTest {
             check(b.height()>0 && b.width()>0)
             check(device.click(b.left+b.width()/3,b.centerY()))
         }
-        fun rewindGenerator() {
-            val heading=By.text("Genera una rutina")
+        fun revealGeneratorControl(selector:BySelector): androidx.test.uiautomator.UiObject2 {
             repeat(24){
-                if(device.hasObject(heading)) return
+                device.findObject(selector)?.let { node ->
+                    if(node.visibleBounds.height() >= 16) return node
+                }
                 val scroll=device.findObjects(By.scrollable(true)).maxByOrNull{it.visibleBounds.height()}
-                    ?: error("No se encontró la lista de rutinas para volver al generador")
+                    ?: error("No se encontró la lista del generador")
                 val b=scroll.visibleBounds
                 check(b.height()>30)
-                val x=b.left+b.width()/3
-                device.swipe(x,b.top+b.height()/5,x,b.bottom-b.height()/5,35)
-                device.waitForIdle(500)
+                val x=b.left+b.width()/4
+                device.swipe(x,b.top+b.height()/5,x,b.bottom-b.height()/5,30)
+                device.waitForIdle(700)
             }
-            check(device.hasObject(heading)) {"No se pudo volver al inicio de la lista de rutinas"}
+            return find(selector)
         }
         fun selectOption(current:String,next:String) {
-            rewindGenerator()
             val control=By.textContains(current+"  ▾")
             val option=By.text(next)
-            tapLabel(control)
-            if(!device.wait(Until.hasObject(option),2_000)) tapLabel(control)
-            find(option).click()
+            repeat(3){
+                if(!device.hasObject(option)) {
+                    val b=revealGeneratorControl(control).visibleBounds
+                    device.click(b.left+b.width()/3,b.centerY())
+                    device.wait(Until.hasObject(option),1_500)
+                }
+            }
+            val bounds=find(option).visibleBounds
+            device.click(bounds.left+bounds.width()/3,bounds.centerY())
             find(By.textContains(next+"  ▾"))
         }
         fun enterLibrary(name:String, title:String) {
