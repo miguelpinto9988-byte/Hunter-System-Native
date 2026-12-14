@@ -10,8 +10,8 @@
 ## Inventario y pruebas
 | Apartado | Qué se comprueba | Estado inicial / evidencia |
 |---|---|---|
-| Arranque sin perfil | Desde proceso sin catálogo cargado hasta el primer paso utilizable; animación y vuelta desde segundo plano | 4,0–4,4 s hasta el primer paso, dos ejecuciones de emulador |
-| Arranque con perfil | Leer datos, preparar plan, restaurar ventana y temporizador; medir cada fase | Fallo reportado: abrió tras ~2–3 min. Emulador, perfil sintético y semana sin caché: 3,7 s hasta Misiones; ~2,0 s plan semanal, ~1,1 s catálogo y estado local. No reprodujo 2–3 min del teléfono |
+| Arranque sin perfil | Desde proceso sin catálogo cargado hasta el primer paso utilizable; animación y vuelta desde segundo plano | 3,5–4,4 s hasta el primer paso, tres ejecuciones de emulador |
+| Arranque con perfil | Leer datos, preparar plan, restaurar ventana y temporizador; medir cada fase | Fallo reportado: abrió tras ~2–3 min. Emulador, perfil guardado con primera sesión registrada el día anterior y semana sin caché: 4,7 s hasta Misiones; 2,3 s preparar la semana y 1,3 s catálogo/datos. Se conservó la sesión. Sin historial: 3,7 s en otra ejecución. No se reprodujo la demora del teléfono |
 | Recuperación local | Estado inválido, reintentar y preservar el archivo original | Pendiente en copia aislada |
 | Perfil, pasos 1–4 | Crear, teclado, filtros de salud, equipo, objetivo/tiempo, guardar y reabrir | Recorrido de perfil pasó en Android; faltan tiempos y tamaños |
 | Apariencia y tarjeta | Tema claro/oscuro, avatares, fondos, rangos y cambio de orientación | Tema verificado en prueba de perfil; resto pendiente |
