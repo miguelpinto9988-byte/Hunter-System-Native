@@ -2,7 +2,9 @@ name: Estabilidad de Hunter en Android
 on:
   push:
     branches: [qa/misiones-calendario-ligero]
-    paths: ['.github/workflows/hunter-stability-qa.yml']
+    paths:
+      - '.github/workflows/hunter-stability-qa.yml'
+      - 'app/src/androidTest/java/com/huntersystem/app/LibraryRealNavigationOnDeviceTest.kt'
 permissions:
   contents: read
 jobs:
@@ -56,7 +58,15 @@ jobs:
           test -c /dev/kvm
           sudo chmod a+rw /dev/kvm
       - name: Compilar app y pruebas Android
-        run: bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest 2>&1 | tee /tmp/hunter-compile.log; then
+              exit 0
+            fi
+            if ! grep -q 'status code 429' /tmp/hunter-compile.log || [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep "$((attempt * 20))"
+          done
       - name: Validar el acceso de las bibliotecas y los controles en Android
         uses: reactivecircus/android-emulator-runner@v2
         env:
