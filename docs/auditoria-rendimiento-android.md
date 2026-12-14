@@ -1,0 +1,50 @@
+# Hunter System · Auditoría de pantallas y rendimiento
+
+**14 de diciembre de 2026.** Inventario extraído de la navegación, el anfitrión de ventanas y los módulos visibles de `main`. Las correcciones y pruebas se mantienen en QA; no se publica ni se distribuye una APK de prueba. Un aprobado anterior no certifica otras rutas, más tamaños de pantalla ni el teléfono de Miky.
+
+## Cómo se califica
+- **Verificado:** el recorrido concreto terminó en un emulador. **Pendiente:** todavía no se ha verificado ese recorrido completo. **Fallo reportado:** observado en el teléfono, aunque aún no se reproduzca en el emulador.
+- Medir desde el toque hasta que aparezca el contenido y responda a una acción; registrar arranques fríos y reaperturas por separado. Para animaciones, grabar por separado claro/oscuro y móvil/tablet; comprobar orientación, marcos y fluidez durante la interacción.
+- Metas iniciales internas, no resultados: panel utilizable en **≤5 s en frío** y **≤2 s al reabrir**, pantallas ligeras **≤1 s**, guías y fichas **≤2 s**, generación habitual **≤5 s** con opción de cancelar búsquedas más largas. Ajustar las metas con mediciones de un teléfono representativo y registrar varias ejecuciones; no comparar directamente cifras de emulador y teléfono.
+
+## Inventario y pruebas
+| Apartado | Qué se comprueba | Estado inicial / evidencia |
+|---|---|---|
+| Arranque sin perfil | Desde proceso sin catálogo cargado hasta el primer paso utilizable; animación y vuelta desde segundo plano | Medición nueva en curso |
+| Arranque con perfil | Leer datos, preparar plan, restaurar ventana y temporizador; medir cada fase | Fallo reportado: abrió tras ~2–3 min. Causa exacta pendiente |
+| Recuperación local | Estado inválido, reintentar y preservar el archivo original | Pendiente en copia aislada |
+| Perfil, pasos 1–4 | Crear, teclado, filtros de salud, equipo, objetivo/tiempo, guardar y reabrir | Recorrido de perfil pasó en Android; faltan tiempos y tamaños |
+| Apariencia y tarjeta | Tema claro/oscuro, avatares, fondos, rangos y cambio de orientación | Tema verificado en prueba de perfil; resto pendiente |
+| Panel | Entrenamiento de hoy, estado real, tarjetas, scroll y accesos | Navegación probada como parte de otros flujos; falta tiempo propio |
+| Objetivos / Mis metas | Abrir lista, crear, editar, registrar y eliminar una meta de prueba | Pendiente en esta auditoría |
+| Progreso | Estadísticas, gráficas por periodos, historial y registro sin duplicados | Conteo y reanudación tienen pruebas; falta recorrido y tiempos de cada gráfica |
+| Misiones | Desafíos diarios, rutinas completas, cambiar entre secciones | Ruta abre en emulador; falta medir cambios de sección |
+| Misión del día | Abrir, cerrar, reanudar tras salir y no reaparecer tras cerrar | Verificado en emulador |
+| Calendario de Misiones | Abrir Revisar otras fechas, retroceder mes, abrir fecha vacía, regresar | Verificado; próximo ensayo mide también el arranque |
+| Historial y revisión semanal | Fecha con registro, fecha vacía, resumen, conservar decisión | Fecha vacía verificada; falta recorrido con historial realista y revisión |
+| Sesión paso a paso | Abrir, registrar una serie, descanso, interrumpir y volver del fondo | Restauración de serie/descanso verificadas; falta medir cada acción |
+| Registro, editor de series y carga | Abrir registro, editar serie/peso y distinguir registrar de saltar | Registro de reanudación probado; flujos de edición pendientes |
+| Encuesta, molestias y progresión | Encuesta única, guardar dificultad, detener por molestias, ajuste en siguiente sesión | Pendiente como recorrido completo |
+| Misiones Monarca y desafío | Ventanas del desafío/ejercicio, temporizador, bloqueo y restauración | Pendiente |
+| Centro de Rutinas | Abrir desde navegación, volver, ir a Biblioteca y a Gimnasio | Ambas entradas verificadas |
+| Biblioteca Hunter · Buscar | Escribir, filtrar y conservar estado entre Generar y Buscar | Verificado; tiempos de búsqueda pendientes |
+| Biblioteca Hunter · Generar | Avanzado, superior, 20 min sin equipo: abrir guía, regenerar y cambiar a 15 min Intermedio | Verificado: 8,0 s primera; 3,5 s al regenerar; 2,9 s ajustada. Ejecución de emulador |
+| Modo Gimnasio | Buscar, generar con equipo declarado, cambiar grupo y abrir guía | Entrada verificada; generación de interfaz pendiente |
+| Perfil · Rutina coordinada | Abrir rutina programada y contrastar tiempo, nivel y equipo | Motor con catálogo evaluado; medición de pantalla pendiente |
+| Secuencia, asignación y editor | Abrir guía, asignar rutina, editar, guardar, volver y reabrir | Guía de Biblioteca verificada; asignación y edición pendientes |
+| Cardio y movilidad | Complementos en guía, módulo independiente, contador y pausa | Sin equipo incluido para complementos de Biblioteca probado; otros recorridos pendientes |
+| Ejercicios | Catálogo, categorías, buscador y ficha original/histórica | Pendiente de medir en esta auditoría |
+| Demostraciones 3D | Abrir sin internet, controles, repetición, espejo, orientación y vuelta | Pendiente de volver a verificar tras optimización |
+| Academia, guías, cuerpo y fuentes | Abrir cada sección, cambiar ficha y regresar | Pendiente |
+| Contenido del creador | Abrir detalle, actualización con y sin conexión y fallback | Pendiente |
+| Asistente local | Abrir y cerrar desde panel, misión y rutina sin interceptar botones | Pendiente |
+| Recordatorios | Abrir, permitir o denegar avisos, programar y abrir desde notificación | Pendiente |
+| Copia y restauración | Exportar, validar, cancelar y restaurar solo en datos de prueba | Pendiente |
+| Avisos y marcos | Cometas y esquinas en claro/oscuro, subida de rango, proporciones verticales y horizontales | Pendiente de grabación y revisión |
+ 
+## Incidencias y orden de corrección
+1. **Arranque (bloqueante para usar la app).** En `main`, la pantalla inicial espera la carga local y la preparación semanal antes de dejar entrar. Se añadió medición por etapa y una prueba que no precarga el catálogo. No se ha aislado aún el punto que consumió 2–3 minutos en el teléfono.
+2. **Bloqueo al abrir calendario.** Se quitó el cálculo repetido de misiones por fecha en la rama QA. El recorrido volvió a pasar en el emulador. No está instalado ni verificado en el teléfono.
+3. **Biblioteca que se queda generando.** Optimización verificada para la configuración reportada. No repetir la matriz completa a menos que un cambio toque el motor; comprobar cancelar/reintentar y el recorrido de Gimnasio.
+4. **Veinte configuraciones sin propuesta.** Distinguir catálogo/nivel/equipo de búsqueda incompleta, sin desactivar restricciones ni cambiar descansos. No equivalen a veinte cierres.
+5. **Animaciones y demás pantallas.** No se registra un fallo como confirmado sin observarlo. Completar la tabla con mediciones, síntoma, pasos de reproducción y resultado posterior al arreglo.
