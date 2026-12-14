@@ -22,6 +22,11 @@ import androidx.compose.ui.unit.dp
 import com.huntersystem.app.planning.TrainingHistory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -168,6 +173,7 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
     var safeOnly by rememberSaveable(mode){mutableStateOf(false)}
     var moreFilters by rememberSaveable(mode){mutableStateOf(false)}
     val generationBusy=remember(mode){mutableStateOf(false)}
+    val generationJob=remember(mode){mutableStateOf<Job?>(null)}
     val generationInfo=rememberSaveable(mode){mutableStateOf("")}
     val generationScope=rememberCoroutineScope()
     val generatedScroll=rememberLazyListState()
@@ -210,7 +216,7 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
             contentPadding=PaddingValues(top=8.dp,bottom=35.dp)){
             if(tab=="generate"){
                 item(key="generator"){
-                    MonarchRoutineGenerator(ui,mode,generationScope,generationBusy,generationInfo)
+                    MonarchRoutineGenerator(ui,mode,generationScope,generationBusy,generationInfo,generationJob)
                 }
                 if(generated!=null){
                     items(generated,key={ "generated-${it.s("id")}" }){r->
@@ -267,7 +273,7 @@ internal fun generatedExerciseSignature(plan:JSONObject):String =
 
 @Composable
 internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScope,
-    busyState:MutableState<Boolean>,infoState:MutableState<String>){
+    busyState:MutableState<Boolean>,infoState:MutableState<String>,jobState:MutableState<Job?>){
     val s=ui.store
     val c=LocalHunter.current
     var selected by rememberSaveable(mode){mutableStateOf("")}
@@ -378,15 +384,16 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                     val continuous=cardioFormat=="continuous" && category=="cardio"
                     busy=true
                     info="Construyendo sesiones compatibles con tu perfil…"
-                    scope.launch {
+                    jobState.value=scope.launch(start=CoroutineStart.UNDISPATCHED) {
                         try {
-                            val result=withContext(Dispatchers.Default){
+                            val result=withTimeout(60_000L) { withContext(Dispatchers.Default){
+                                val generationContext=coroutineContext
                                 s.planner.generateRoutineOptions(mode,category,requestedLevel,
                                     requestedMinutes,variation,p,logs,avoidImpact=avoidImpact,onlyBody=onlyBody,
                                     cardioIntervals=intervals,cardioContinuous=continuous,history=history,
                                     requestedCount=requestedCount,learnedPace=learnedPace,learnedPriorities=learnedPriorities,
-                                    automaticStrengthCount=strengthGroup)
-                            }
+                                    automaticStrengthCount=strengthGroup,checkpoint={generationContext.ensureActive()})
+                            } }
                             if(s.revision.intValue!=requestedRevision){
                                 info="El perfil cambió mientras se generaban las rutinas. Vuelve a generar para usar la configuración actual."
                             }else if(result.isEmpty()){
@@ -412,6 +419,8 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                                 else if(intervals||continuous) "${result.size} rutinas generadas."
                                 else "${result.size} rutinas generadas con $actual ejercicios principales."
                             }
+                        }catch(e:TimeoutCancellationException){
+                            info="La búsqueda tardó más de lo previsto. Puedes volver a intentarlo o cambiar los ajustes."
                         }catch(e:kotlinx.coroutines.CancellationException){
                             throw e
                         }catch(e:Exception){
@@ -420,6 +429,10 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                     }
                 }
             }
+        }
+        if(busy)HButton("CANCELAR GENERACIÓN",Modifier.fillMaxWidth()){
+            jobState.value?.cancel()
+            info="Generación cancelada. Puedes cambiar los ajustes o volver a generar."
         }
         if(info.isNotBlank())HNotice(info)
         if(ui.generated[mode]!=null)HButton("REINICIAR GENERACIÓN",Modifier.fillMaxWidth(),enabled=!busy){

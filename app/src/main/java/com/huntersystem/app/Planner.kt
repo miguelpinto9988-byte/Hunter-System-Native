@@ -901,7 +901,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
   history: TrainingHistory? = null, requestedCount: Int? = null,
   learnedPace:Map<String,Double> = emptyMap(),learnedPriorities:Map<String,Int> = emptyMap(),
   timedSearchTrace:((String)->Unit)?=null,availability:((Set<TimedStrengthOption>)->Unit)?=null,
-  automaticStrengthCount:Boolean=false): List<JSONObject> {
+  automaticStrengthCount:Boolean=false, checkpoint:()->Unit={}): List<JSONObject> {
+  checkpoint()
   if (duration !in setOf(10,15,20,30,45,60) || (mode == "gym" && onlyBody)) return emptyList()
   val category = CategoryMapper.normalize(type) ?: return emptyList()
   val specializedCardio = (cardioIntervals || cardioContinuous) && category == Category.CARDIO
@@ -934,9 +935,10 @@ class Planner(val catalog:Catalog,val rules:Rules){
   if(automaticStrengthCount && requestedCount==null && kind=="strength" && availability==null) {
    val band=TrainingSessionCoordinator.durationBand(duration)
    for (size in AutomaticTimedCount.order(duration,adaptation)) {
+    checkpoint()
     val offers=generateRoutineOptions(mode,type,requestedLevel,duration,variation,p,logs,date,avoidImpact,
      onlyBody,cardioIntervals,cardioContinuous,history,size,learnedPace,learnedPriorities,
-     automaticStrengthCount=true)
+     automaticStrengthCount=true, checkpoint=checkpoint)
     val valid=offers.filter { it.i("coordinatedSeconds").toLong() in band }
     if(valid.isNotEmpty())return valid
    }
@@ -1006,6 +1008,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
   fun renderCandidate(candidate:JSONObject)=guidedSteps(candidate,guideProfile,::allowedComplement)
   fun accept(proposal:RoutineProposal, prepared:List<JSONObject>?=null):Boolean {
+   checkpoint()
    val exercises=proposal.ids.map{catalog.byId.getValue(it)}
    val key=ProfileSignature.stable("$date|$mode|$type|$requestedLevel|$duration|$variation",proposal.ids.joinToString("|"))
    val result=obj("id" to "monarca-routine-$key", "unifiedPlanning" to true,
@@ -1024,6 +1027,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    val workCache=mutableMapOf<JSONObject,Long>()
    val fixedTimeByShape=mutableMapOf<List<Triple<Int,Int,Boolean>>,Long>()
    fun fitElapsed(rows:List<JSONObject>):Long {
+    checkpoint()
     val work=rows.sumOf { row -> workCache.getOrPut(row) {
      val exercise=catalog.byId.getValue(row.s("id"))
      val pace=if(row.s("unit",exercise.unit)=="reps") learnedPace[exercise.id] ?: 1.0 else 1.0
@@ -1112,8 +1116,11 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val pool=source.compatible(profile,category,routineLevel.maxTechnical)
   val shape=obj("id" to "monarca-routine-fit", "unifiedPlanning" to true,"autoRoutineExtras" to true,"variedTimedComplements" to true,
    "optionalBodyOnly" to onlyBody,"optionalImpactLimited" to avoidImpact,"progressCategory" to category.code)
-  fun guide(rows:List<JSONObject>):List<JSONObject> = renderCandidate(shape.put("items",arr(rows)))
-  val extra=timedFamilyFit(pool,count,band,effective,duration,category,learnedPace,"$date|$variation",count,{choicesFor(it,expanded=true)},
+  fun guide(rows:List<JSONObject>):List<JSONObject> {
+   checkpoint()
+   return renderCandidate(shape.put("items",arr(rows)))
+  }
+  val extra=timedFamilyFit(pool,count,band,effective,duration,category,learnedPace,"$date|$variation",count,{checkpoint();choicesFor(it,expanded=true)},
    { predictedSeconds(guide(it),learnedPace) },{ rows ->
     val steps=guide(rows)
     timedWarmupSeconds(steps,effective,duration,rows.size,band.first-predictedSeconds(steps,learnedPace))
