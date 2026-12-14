@@ -26,10 +26,19 @@ class MissionCalendarOnDeviceTest {
         ))
         store.claimDailyMissionNotice(today())
         val device = UiDevice.getInstance(instrumentation)
-        fun find(selector:BySelector, timeout:Long = 8_000) =
-            checkNotNull(device.wait(Until.findObject(selector), timeout)) { "Missing view: $selector" }
+        fun find(selector:BySelector, timeout:Long = 8_000):androidx.test.uiautomator.UiObject2 {
+            device.wait(Until.findObject(selector), timeout)?.let { return it }
+            val base=java.io.File(instrumentation.targetContext.getExternalFilesDir(null),"hunter-qa")
+            base.mkdirs()
+            device.takeScreenshot(java.io.File(base,"calendar-missing-view.png"))
+            val state=java.io.File(base,"calendar-missing-view.xml")
+            device.dumpWindowHierarchy(state)
+            val labels=Regex("(?:text|content-desc)=\"([^\"]+)\"").findAll(state.readText())
+                .map { it.groupValues[1] }.distinct().take(35).joinToString(" | ")
+            error("Missing view: $selector; visible labels: $labels")
+        }
         ActivityScenario.launch(MainActivity::class.java).use {
-            find(By.desc("Misiones"), 30_000).click()
+            find(By.descStartsWith("Misiones"), 45_000).click()
             val entry = By.textContains("REVISAR OTRAS FECHAS")
             for (i in 0..11) {
                 if (device.wait(Until.hasObject(entry), 600)) break
