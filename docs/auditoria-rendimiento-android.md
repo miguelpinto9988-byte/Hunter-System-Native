@@ -29,12 +29,12 @@
 | Centro de Rutinas | Abrir desde navegación, volver, ir a Biblioteca y a Gimnasio | Ambas entradas verificadas |
 | Biblioteca Hunter · Buscar | Escribir, filtrar y conservar estado entre Generar y Buscar | Verificado; tiempos de búsqueda pendientes |
 | Biblioteca Hunter · Generar | Avanzado, superior, 20 min sin equipo: abrir guía, regenerar y cambiar a 15 min Intermedio | Verificado: 8,0 s primera; 3,5 s al regenerar; 2,9 s ajustada. Ejecución de emulador |
-| Modo Gimnasio | Buscar, generar con equipo declarado, cambiar grupo y abrir guía | Entrada verificada; generación de interfaz pendiente |
+| Modo Gimnasio | Buscar, generar con equipo declarado, cambiar grupo y abrir guía | Android: entrada 3,2 s incluyendo navegación; superior básico de 20 min, 6 rutinas de 5 ejercicios en 5,7 s; guía y equipo validados |
 | Perfil · Rutina coordinada | Abrir rutina programada y contrastar tiempo, nivel y equipo | Motor con catálogo evaluado; medición de pantalla pendiente |
 | Secuencia, asignación y editor | Abrir guía, asignar rutina, editar, guardar, volver y reabrir | Guía de Biblioteca verificada; asignación y edición pendientes |
 | Cardio y movilidad | Complementos en guía, módulo independiente, contador y pausa | Sin equipo incluido para complementos de Biblioteca probado; otros recorridos pendientes |
-| Ejercicios | Catálogo, categorías, buscador y ficha original/histórica | Pendiente de medir en esta auditoría |
-| Demostraciones 3D | Abrir sin internet, controles, repetición, espejo, orientación y vuelta | Pendiente de volver a verificar tras optimización |
+| Ejercicios | Catálogo, categorías, buscador y ficha original/histórica | Pantalla abierta en 0,16 s en una ejecución; búsqueda mostró Flexión en pared; ficha pendiente |
+| Demostraciones 3D | Abrir sin internet, controles, repetición, espejo, orientación y vuelta | Pendiente: la captura mostró que el toque de la primera prueba no abrió la ficha; no es prueba de un fallo de renderizado |
 | Academia, guías, cuerpo y fuentes | Abrir cada sección, cambiar ficha y regresar | Pendiente |
 | Contenido del creador | Abrir detalle, actualización con y sin conexión y fallback | Pendiente |
 | Asistente local | Abrir y cerrar desde panel, misión y rutina sin interceptar botones | Pendiente |
