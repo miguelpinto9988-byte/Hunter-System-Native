@@ -78,12 +78,30 @@ class MissionCalendarOnDeviceTest {
             isAccessible=true
             set(null,null)
         }
+        // On Monday, model the previous Sunday's saved profile with an actual
+        // missing current-week cycle rather than just an invalid cache key.
+        val monday=java.time.LocalDate.parse(today()).with(java.time.DayOfWeek.MONDAY)
+        val rollover=java.time.LocalDate.parse(yesterday).isBefore(monday)
+        if(rollover) {
+            currentWeek.put("start",monday.minusWeeks(1).toString())
+            val firstSavedDay=currentWeek.a("days").objects().firstOrNull { it.s("date")==today() }
+                ?: error("Expected a saved training day")
+            currentWeek.put("days",arr(listOf(firstSavedDay.copyJson().put("date",yesterday))))
+            check(store.state.a("cycles").objects().none { it.s("start")==monday.toString() })
+            store.save()
+        }
         val savedStart=SystemClock.elapsedRealtime()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             val missions=find(By.descStartsWith("Misiones"), 45_000)
             println("Hunter QA: arranque con perfil ya guardado en "+(SystemClock.elapsedRealtime()-savedStart)+" ms")
             logStartup()
             val reopened=HunterRepository.get(instrumentation.targetContext)
+            if(rollover) {
+                val week=reopened.state.a("cycles").objects().firstOrNull { it.s("start")==monday.toString() }
+                    ?: error("Monday's cycle did not get created")
+                check(week.a("days").objects().size==7)
+                println("Hunter QA: rollover +7 days, separate previous Sunday retained")
+            }
             check(reopened.logs.getJSONObject(yesterday).b("complete")) {"Yesterday's workout was not retained"}
             check(reopened.logs.getJSONObject(yesterday).a("items").length()==initial.size)
             missions.click()
@@ -136,18 +154,23 @@ class MissionCalendarOnDeviceTest {
                     if (it.visibleBounds.height() > 16) return it
                 }
                 device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4,
-                    device.displayWidth / 2, device.displayHeight * 2 / 5, 20)
+                    device.displayWidth / 2, device.displayHeight * 3 / 5, 26)
             }
             return find(selector, 8_000)
+        }
+        fun tap(node: androidx.test.uiautomator.UiObject2) {
+            val b = node.visibleBounds
+            device.click(b.left + b.width() / 3, b.centerY())
+            device.waitForIdle()
         }
         val progressStart = SystemClock.elapsedRealtime()
         open("stats")
         find(By.text("Tu evolución"), 8_000)
         println("Hunter QA: abre Progreso en ${SystemClock.elapsedRealtime() - progressStart} ms")
-        reveal("30 DÍAS").click()
+        tap(reveal("30 DÍAS"))
         reveal("Series registradas")
         val graphStart = SystemClock.elapsedRealtime()
-        reveal("SESIONES").click()
+        tap(reveal("SESIONES"))
         reveal("Sesiones completadas")
         println("Hunter QA: gráfica de sesiones en ${SystemClock.elapsedRealtime() - graphStart} ms")
 
@@ -155,7 +178,7 @@ class MissionCalendarOnDeviceTest {
         open("objectives")
         reveal("Tus objetivos")
         println("Hunter QA: abre Objetivos en ${SystemClock.elapsedRealtime() - goalStart} ms")
-        reveal("+ Añadir objetivo").click()
+        tap(reveal("+ Añadir objetivo"))
         device.waitForIdle()
         scenario.onActivity { activity ->
             val field = MainActivity::class.java.getDeclaredField("ui").apply { isAccessible = true }
