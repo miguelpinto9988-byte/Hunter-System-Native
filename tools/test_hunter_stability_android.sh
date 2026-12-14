@@ -24,6 +24,11 @@ if [[ "$QA_CASE" == MissionCalendarOnDeviceTest || "$QA_CASE" == *'#opensRealCal
     adb shell am force-stop "$pkg"
     if adb shell pidof "$pkg" | grep -Eq "[0-9]"; then exit 1; fi
     adb logcat -c
+    # Diagnostic only: unavailable kernel tracing must not fail functional QA.
+    panel_trace=false
+    if adb shell atrace --async_start -a "$pkg" -b 16384 gfx view am > android-panel-trace-start.txt 2>&1; then
+      panel_trace=true
+    fi
     start=$(date +%s%3N)
     adb shell am start -W -n "$pkg/com.huntersystem.app.MainActivity" | tee android-cold-launch.txt
     grep -q "Status: ok" android-cold-launch.txt
@@ -38,5 +43,12 @@ if [[ "$QA_CASE" == MissionCalendarOnDeviceTest || "$QA_CASE" == *'#opensRealCal
       fi
     done
     adb logcat -d -s HunterStartup:I > android-cold-phases.txt
+    if [[ "$panel_trace" == true ]]; then
+      adb shell atrace --async_stop > android-panel-trace.txt 2>&1 || true
+      grep -F "Hunter.Panel." android-panel-trace.txt > android-panel-markers.txt || true
+    fi
+    if [[ "$found" == true ]]; then
+      adb shell dumpsys meminfo "$pkg" > android-panel-memory.txt || true
+    fi
     test "$found" = true
 fi
