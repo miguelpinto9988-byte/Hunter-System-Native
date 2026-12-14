@@ -1,6 +1,5 @@
 package com.huntersystem.app
 
-import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -37,14 +36,21 @@ class LibraryRealNavigationOnDeviceTest {
             }
             return find(selector)
         }
+        fun enterLibrary(name:String, title:String) {
+            val selector=By.descStartsWith("$name,").clickable(true)
+            scrollTo(selector)
+            device.waitForIdle()
+            val bounds=find(selector).visibleBounds
+            // Tap the label side rather than the floating guide on smaller viewports.
+            check(device.click(bounds.left+bounds.width()/3,bounds.exactCenterY().toInt()))
+            find(By.text(title))
+        }
         ActivityScenario.launch(MainActivity::class.java).use {
             find(By.desc("Rutinas"),30_000).click()
-            scrollTo(By.descStartsWith("Modo gimnasio,")).click()
-            find(By.text("Centro de gimnasio"))
+            enterLibrary("Modo gimnasio","Centro de gimnasio")
             find(By.text("Generar"))
             find(By.textContains("VOLVER AL CENTRO")).click()
-            scrollTo(By.descStartsWith("Biblioteca Hunter,")).click()
-            find(By.text("Biblioteca de rutinas"))
+            enterLibrary("Biblioteca Hunter","Biblioteca de rutinas")
             find(By.text("Buscar")).click()
             scrollTo(By.clazz("android.widget.EditText")).text="zz-rutina-inexistente-zz"
             find(By.text("0 rutinas encontradas"))
