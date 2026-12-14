@@ -79,9 +79,13 @@ class LibraryRealNavigationOnDeviceTest {
             find(By.text("Generar")).click()
             scrollTo(By.textContains("Elige un grupo")).click()
             find(By.text("Tren superior")).click()
-            scrollTo(By.textContains("GENERAR RUTINAS COMPATIBLES")).click()
+            val generate=scrollTo(By.textContains("GENERAR RUTINAS COMPATIBLES"))
+            val started=android.os.SystemClock.elapsedRealtime()
+            generate.click()
             val result=By.textContains("rutinas generadas")
-            find(result,45_000)
+            val answer=find(result,45_000)
+            println("Hunter QA: rutina superior 20 min en " +
+                (android.os.SystemClock.elapsedRealtime()-started) + " ms; " + answer.text)
             find(By.text("Buscar")).click()
             find(By.text("0 rutinas encontradas"))
         }

@@ -1018,7 +1018,25 @@ class Planner(val catalog:Catalog,val rules:Rules){
     rendered=renderCandidate(result)
     return predictedSeconds(rendered,learnedPace)
    }
-   val items=prepared?:TrainingSessionCoordinator.fitGenerated(choices,budgetSeconds,::elapsed,band.first) { row ->
+   // For a fixed proposal, rep/hold targets change work time but don't
+   // change rests or the placement of cardio/mobility. Only sets, rest and
+   // whether the row is coordinated affect that part of the guide.
+   val workCache=mutableMapOf<JSONObject,Long>()
+   val fixedTimeByShape=mutableMapOf<List<Triple<Int,Int,Boolean>>,Long>()
+   fun fitElapsed(rows:List<JSONObject>):Long {
+    val work=rows.sumOf { row -> workCache.getOrPut(row) {
+     val exercise=catalog.byId.getValue(row.s("id"))
+     val pace=if(row.s("unit",exercise.unit)=="reps") learnedPace[exercise.id] ?: 1.0 else 1.0
+     (0 until row.i("sets")).sumOf { set ->
+      CoordinatorLocalLearning.predictedStep(
+       workSeconds(exercise,row,seriesTarget(row,set)).coerceAtLeast(0),pace)
+     }
+    }}
+    val shape=rows.map { row -> Triple(row.i("sets"),row.i("rest",rest(guideProfile)),row.b("coordinatedPlan")) }
+    val fixed=fixedTimeByShape.getOrPut(shape){elapsed(rows)-work}
+    return fixed+work
+   }
+   val items=prepared?:TrainingSessionCoordinator.fitGenerated(choices,budgetSeconds,::fitElapsed,band.first) { row ->
     val ex=catalog.byId.getValue(row.s("id"))
     source.byId(ex.id)?.let{goalWork(row,ex,it,profile.primaryGoal,tags)}?:0L
    }?:return false
