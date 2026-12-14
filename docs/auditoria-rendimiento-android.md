@@ -26,6 +26,11 @@
 3. **Animaciones y marcos:** medir memoria de las imágenes solo como diagnóstico, sin cambiar cómo se cargan ni su calidad, tamaño, formato o resolución. Con trazas de fotogramas, verificar si solo se redibuja el borde animado o también contenido que no cambia; conservar aspecto y brillo aprobados. [Optimización de imágenes de Compose](https://developer.android.com/develop/ui/compose/graphics/images/optimization).
 4. **Perfil de referencia:** probar Baseline Profile en compilación representativa con inicio, Panel y navegación común; medir con y sin perfil. Evaluar Startup Profile/R8 después de medir el arranque y validar los recorridos existentes. No atribuirle mejoras del algoritmo ni asegurar una cifra de antemano. [Perfiles de referencia de Android](https://developer.android.com/topic/performance/baselineprofiles/overview).
 
+### Hallazgos de código, aún sin medición
+- La imagen local del arranque se decodifica en segundo plano; medir su lectura, decodificación y primer dibujo por separado del catálogo y la preparación de la semana. Panel ya usa caché de imágenes; el avatar personalizado convierte a bitmap en el hilo de interfaz, un candidato a medir con un perfil de prueba. No cambiar archivos, formato, dimensiones ni calidad de imágenes.
+- La fase de cometas se lee en la etapa de dibujo, no durante la composición. Queda medir el trabajo de dibujo y los fotogramas al abrir y mantener la misma ventana, sin cambiar su aspecto.
+- Se añadieron marcas de traza para el resumen y la gráfica semanal del Panel. Todavía no hay cifras ni un conteo de repeticiones.
+
 ## Inventario y pruebas
 | Apartado | Qué se comprueba | Estado inicial / evidencia |
 |---|---|---|
