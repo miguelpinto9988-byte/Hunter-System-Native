@@ -95,6 +95,10 @@ class LibraryRealNavigationOnDeviceTest {
             }
             return find(selector)
         }
+        fun tapGeneratorControl(selector:BySelector) {
+            val b=revealGeneratorControl(selector).visibleBounds
+            check(device.click(b.left+b.width()/3,b.centerY()))
+        }
         fun selectOption(current:String,next:String) {
             val control=By.textContains(current+"  ▾")
             val option=By.text(next)
@@ -156,14 +160,14 @@ class LibraryRealNavigationOnDeviceTest {
                 selectOption("20 min","20 min")
                 val closed=By.text("Ajustes extra")
                 val expanded=By.text("Ocultar ajustes extra")
-                tapLabel(closed)
-                if(!device.wait(Until.hasObject(expanded),2_000) && device.hasObject(closed)) tapLabel(closed)
-                find(expanded)
+                tapGeneratorControl(closed)
+                if(!device.wait(Until.hasObject(expanded),2_000)) tapGeneratorControl(closed)
+                revealGeneratorControl(expanded)
                 val filterLabel="Generar únicamente ejercicios sin equipamiento"
                 val noGear=By.text(filterLabel)
-                scrollTo(noGear)
+                revealGeneratorControl(noGear)
                 record("before-toggle-no-gear")
-                tapLabel(noGear)
+                tapGeneratorControl(noGear)
                 fun equipmentCheckbox():androidx.test.uiautomator.UiObject2 {
                     var node=find(noGear)
                     while(!node.isCheckable) {
