@@ -13,7 +13,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [MissionCalendarOnDeviceTest, ProfileOnDeviceTest, RoutineLibraryTabsOnDeviceTest, NavigationResumeOnDeviceTest]
+        include:
+          - case: Calendar
+            selector: MissionCalendarOnDeviceTest
+          - case: Profile
+            selector: ProfileOnDeviceTest
+          - case: Library
+            selector: RoutineLibraryTabsOnDeviceTest
+          - case: ResumeGuided
+            selector: "NavigationResumeOnDeviceTest#guidedRemainderSurvivesBackgroundAndRecreation"
+          - case: ResumeMissionWindow
+            selector: "NavigationResumeOnDeviceTest#missionWindowRestoresOnNewActivityAndStaysClosedWhenDismissed"
+          - case: ResumeState
+            selector: "NavigationResumeOnDeviceTest#savedTaskBundleKeepsOptionalRoutineStackAndCursorButNotImportPayload"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,7 +58,7 @@ jobs:
       - name: Recorrer el flujo en el emulador Android 35 con las últimas correcciones
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          QA_CASE: ${{ matrix.case }}
+          QA_CASE: ${{ matrix.selector }}
         with:
           api-level: 35
           arch: x86_64

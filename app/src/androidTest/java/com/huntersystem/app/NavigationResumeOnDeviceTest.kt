@@ -68,7 +68,8 @@ class NavigationResumeOnDeviceTest {
         fun countSets()=s.logs.o(date).a("items").objects().sumOf{it.a("actual").objects().count{set->set.b("done")}}
         var expectedSeconds = -1
         ActivityScenario.launch(MainActivity::class.java).use{ scenario ->
-            locate(By.text("Ver rutina de hoy")).click()
+            // Start on the real Missions tab, independently of the dashboard card's scroll.
+            locate(By.desc("Misiones")).click()
             locate(By.textContains("MISIÓN SELECCIONADA"))
             locate(By.desc("Iniciar sesión guiada")).click()
             locate(guideStep(1))
