@@ -31,7 +31,7 @@ jobs:
         env:
           MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
         run: |
-          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests '*MissionCalendarNavigationTest' --tests '*MonarchProgressReadTest' --tests '*RoutineComplementsTest' --tests '*OptionalRoutineExecutionTest'
+          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests '*MissionCalendarNavigationTest' --tests '*MonarchProgressReadTest' --tests '*RoutineComplementsTest' --tests '*OptionalRoutineExecutionTest' --tests '*TimedAssignmentMatrixTest.inspectBasicGymCoreAndLongRoutineLimits'
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET
@@ -39,6 +39,10 @@ jobs:
           assert int(ET.parse(result).getroot().get("tests", "0")) == 3
           progress = next(Path("app/build/test-results/testDebugUnitTest").glob("TEST-*MonarchProgressReadTest.xml"))
           assert int(ET.parse(progress).getroot().get("tests", "0")) == 1
+          diagnostic = next(Path("app/build/test-results/testDebugUnitTest").glob("TEST-*TimedAssignmentMatrixTest.xml"))
+          observed = ET.parse(diagnostic).getroot().findtext("system-out", "")
+          assert observed.count("HUNTER_BOTTLENECK=") == 4
+          print(observed)
           for suite in ("RoutineComplementsTest", "OptionalRoutineExecutionTest"):
               result = next(Path("app/build/test-results/testDebugUnitTest").glob("TEST-*" + suite + ".xml"))
               root = ET.parse(result).getroot()

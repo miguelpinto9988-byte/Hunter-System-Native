@@ -139,6 +139,31 @@ class TimedAssignmentMatrixTest {
     @Test fun auditGymLower() = currentAutomaticAudit("gym","lower")
     @Test fun auditGymCore() = currentAutomaticAudit("gym","core")
 
+    @Test fun inspectBasicGymCoreAndLongRoutineLimits() {
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val planner=NativeStore(context).planner
+        val catalog=planner.catalog
+        val equipment=catalog.automaticExercises.filter{it.gym}.flatMap{it.gymRequirements+it.equipmentKeys}.distinct()
+        val basic=fixtures.first()
+        val scenarios=listOf(Triple("gym","core",20),Triple("gym","core",60),
+            Triple("offline","core",45),Triple("offline","upper",60))
+        for((flow,key,minutes) in scenarios){
+            val group=groups.getValue(key)
+            val p=settings(basic,flow=="gym",equipment,minutes,1,group)
+            val profile=checkNotNull(MonarchProfileAdapter.from(p,day))
+            val atLevel=planner.planningSource(p).compatible(profile,group,1)
+            val gyms=atLevel.filter{catalog.byId.getValue(it.id).gym}
+            val others=atLevel.filter{!catalog.byId.getValue(it.id).gym}
+            val out=planner.generateRoutineOptions(flow,key,0,minutes,"default",p,JSONObject(),day,
+                automaticStrengthCount=true)
+            println("HUNTER_BOTTLENECK=$flow|$key|$minutes|technical-gym=${gyms.size}|technical-other=${others.size}|options=${out.size}")
+            for(plan in out){
+                val count=plan.a("items").objects().count{!it.b("cardioExtra")}
+                validate(planner,p,plan,windows.getValue(minutes),count,group,"$flow/$key/$minutes")
+            }
+        }
+    }
+
     private fun matrix(minutes: Int) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val s = NativeStore(context)
