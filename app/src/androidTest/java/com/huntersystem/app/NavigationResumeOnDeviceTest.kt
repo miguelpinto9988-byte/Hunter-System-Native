@@ -176,10 +176,28 @@ class NavigationResumeOnDeviceTest {
         val mission=By.textContains("MISIÓN SELECCIONADA")
         val dashboard=By.text("Ver rutina de hoy")
         ActivityScenario.launch(MainActivity::class.java).use{
-            val start=locate(dashboard).visibleBounds
-            device.waitForIdle()
-            check(device.click(start.left+start.width()/3,start.centerY()))
-            locate(mission)
+            locate(dashboard)
+            // A sliver of the label can appear above the bottom navigation
+            // while the screen is settling. Tap only after scrolling it into view.
+            repeat(8) {
+                val hit=device.findObject(dashboard)?.visibleBounds
+                if(hit==null||hit.height()<22||hit.centerY()>device.displayHeight*4/5) {
+                    device.swipe(device.displayWidth/4,device.displayHeight*7/10,
+                        device.displayWidth/4,device.displayHeight*6/10,32)
+                    device.waitForIdle(1_500)
+                }
+            }
+            val start=checkNotNull(device.findObject(dashboard)).visibleBounds
+            val path=java.io.File(instrument.targetContext.getExternalFilesDir(null),"hunter-qa")
+            path.mkdirs()
+            device.takeScreenshot(java.io.File(path,"before-mission-window-tap.png"))
+            device.dumpWindowHierarchy(java.io.File(path,"before-mission-window-tap.xml"))
+            check(device.click(start.centerX(),start.centerY()))
+            checkNotNull(device.wait(Until.findObject(mission),15_000)){
+                device.takeScreenshot(java.io.File(path,"after-mission-window-tap.png"))
+                device.dumpWindowHierarchy(java.io.File(path,"after-mission-window-tap.xml"))
+                "Mission window did not open from dashboard label $start"
+            }
         }
         ActivityScenario.launch(MainActivity::class.java).use{ scenario ->
             locate(mission)
