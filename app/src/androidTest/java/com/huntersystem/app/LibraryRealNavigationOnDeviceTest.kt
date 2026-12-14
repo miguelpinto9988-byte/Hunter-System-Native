@@ -13,19 +13,24 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LibraryRealNavigationOnDeviceTest {
-    @Test fun realAppSearchAndGenerationAreReachable() = exerciseLibrary(false)
+    @Test fun realAppSearchAndGenerationAreReachable() {
+        exerciseLibrary(false)
+        exerciseLibrary(false,gym=true)
+    }
     @Test fun advancedUpperBodyWithoutEquipmentFitsTwentyMinutes() = exerciseLibrary(true)
 
-    private fun exerciseLibrary(advanced:Boolean) {
+    private fun exerciseLibrary(advanced:Boolean,gym:Boolean=false) {
         val inst=InstrumentationRegistry.getInstrumentation()
         val store=HunterRepository.get(inst.targetContext)
         store.saveProfile(obj("name" to "QA biblioteca","age" to 30,"difficulty" to (if(advanced)"advanced" else "basic"),
             "experience" to (if(advanced)"regular" else "beginner"),
-            "trainingMode" to "missions","equipment" to "body","bodyAvailable" to true,
-            "modalities" to arr(listOf("body")),"minutes" to 20,"restSeconds" to 60,
+            "trainingMode" to "missions","equipment" to (if(gym)"gym" else "body"),"bodyAvailable" to true,
+            "gymEquipment23" to arr(if(gym)listOf("barbell","cable","machine","smith","bench","cardio") else emptyList<String>()),
+            "modalities" to arr(if(gym)listOf("gym","body") else listOf("body")),"minutes" to 20,"restSeconds" to 60,
             "weeklyCategories" to arr(List(7){0}),"weekPlan" to arr(List(7){"train"}),
             "weekFocus" to arr(List(7){"upper"})))
         store.claimDailyMissionNotice(today())
+        if(gym) NativeNavigationSnapshot.saveForNextLaunch(inst.targetContext,NativeUi(store))
         val device=UiDevice.getInstance(inst)
         fun record(name:String) {
             val base=java.io.File(inst.targetContext.getExternalFilesDir(null),"hunter-qa")
@@ -99,20 +104,28 @@ class LibraryRealNavigationOnDeviceTest {
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             find(By.desc("Rutinas"),30_000).click()
-            enterLibrary("Modo gimnasio","Centro de gimnasio")
-            find(By.text("Generar"))
-            find(By.textContains("VOLVER AL CENTRO")).click()
-            enterLibrary("Biblioteca Hunter","Biblioteca de rutinas")
-            find(By.text("Buscar")).click()
-            scrollTo(By.clazz("android.widget.EditText")).text="zz-rutina-inexistente-zz"
-            scenario.onActivity { activity ->
-                activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
-                    ?.hideSoftInputFromWindow(activity.window.decorView.windowToken,0)
+            if(gym){
+                val started=android.os.SystemClock.elapsedRealtime()
+                enterLibrary("Modo gimnasio","Centro de gimnasio")
+                println("Hunter QA: entrada a Gimnasio en "+(android.os.SystemClock.elapsedRealtime()-started)+" ms")
+                scrollTo(By.textContains("Elige un grupo")).click()
+                find(By.text("Tren superior")).click()
+            }else{
+                enterLibrary("Modo gimnasio","Centro de gimnasio")
+                find(By.text("Generar"))
+                find(By.textContains("VOLVER AL CENTRO")).click()
+                enterLibrary("Biblioteca Hunter","Biblioteca de rutinas")
+                find(By.text("Buscar")).click()
+                scrollTo(By.clazz("android.widget.EditText")).text="zz-rutina-inexistente-zz"
+                scenario.onActivity { activity ->
+                    activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                        ?.hideSoftInputFromWindow(activity.window.decorView.windowToken,0)
+                }
+                scrollTo(By.text("0 rutinas encontradas"))
+                find(By.text("Generar")).click()
+                scrollTo(By.textContains("Elige un grupo")).click()
+                find(By.text("Tren superior")).click()
             }
-            scrollTo(By.text("0 rutinas encontradas"))
-            find(By.text("Generar")).click()
-            scrollTo(By.textContains("Elige un grupo")).click()
-            find(By.text("Tren superior")).click()
             if(advanced){
                 selectOption("Avanzado","Avanzado")
                 selectOption("20 min","20 min")
@@ -147,7 +160,7 @@ class LibraryRealNavigationOnDeviceTest {
             fun readOffers():List<org.json.JSONObject> {
                 var offers=emptyList<org.json.JSONObject>()
                 scenario.onActivity { activity ->
-                    offers=currentUi(activity).generated["offline"].orEmpty().map{it.copyJson()}
+                    offers=currentUi(activity).generated[if(gym)"gym" else "offline"].orEmpty().map{it.copyJson()}
                 }
                 return offers
             }
@@ -171,7 +184,7 @@ class LibraryRealNavigationOnDeviceTest {
                 check(offers.isNotEmpty()&&offers.first().s("id")!=previous) {"Generación no terminó con resultados nuevos"}
                 // The notice is below the fold when the optional filters are open.
                 val answer=scrollTo(result)
-                println("Hunter QA: "+(android.os.SystemClock.elapsedRealtime()-started)+" ms; "+answer.text)
+                println("Hunter QA: "+(if(gym)"Gimnasio " else "Biblioteca ")+(android.os.SystemClock.elapsedRealtime()-started)+" ms; "+answer.text)
                 return offers
             }
             fun validate(offers:List<org.json.JSONObject>,minutes:Int,rank:Int):Set<Set<String>> =
@@ -217,8 +230,66 @@ class LibraryRealNavigationOnDeviceTest {
                 selectOption("Avanzado","Intermedio")
                 validate(generateOffers(),15,1)
             }
-            find(By.text("Buscar")).click()
-            find(By.text("0 rutinas encontradas"))
+            if(gym){
+                first.forEach{ offer ->
+                    check(offer.s("mode3845")=="gym"&&offer.i("availableMinutes")==20)
+                    val guide=store.planner.steps(offer,store.adjusted())
+                    check(guide.sumOf{it.i("seconds")} in 1080..1200)
+                    val exercises=offer.a("items").objects().map { store.catalog.byId.getValue(it.s("id")) }
+                    check(exercises.isNotEmpty()&&exercises.all{it.gym&&store.rules.compatible(it,store.adjusted())})
+                }
+                val sequence=By.textContains("VER SECUENCIA Y EJERCICIOS")
+                val openedAt=android.os.SystemClock.elapsedRealtime()
+                fun isGuideOpen():Boolean {
+                    var open=false
+                    scenario.onActivity { open=currentUi(it).stack.lastOrNull()?.type=="routine" }
+                    return open
+                }
+                repeat(3){
+                    if(!isGuideOpen()){
+                        scrollTo(sequence); device.waitForIdle(1_500); find(sequence).click()
+                        repeat(6){if(!isGuideOpen()) android.os.SystemClock.sleep(150)}
+                    }
+                }
+                check(isGuideOpen()) {"No abrió la guía de Gimnasio"}
+                println("Hunter QA: guía de Gimnasio en "+(android.os.SystemClock.elapsedRealtime()-openedAt)+" ms incluyendo desplazamiento")
+                device.pressBack()
+                val catalogAt=android.os.SystemClock.elapsedRealtime()
+                find(By.descStartsWith("Ejercicios")).click()
+                find(By.text("Catálogo de ejercicios"),20_000)
+                println("Hunter QA: catálogo de Ejercicios en "+(android.os.SystemClock.elapsedRealtime()-catalogAt)+" ms")
+                val chosen=store.catalog.activeExercises.firstOrNull { it.id=="wall" }
+                    ?: error("Missing wall demo exercise for the catalog test")
+                val search=scrollTo(By.clazz("android.widget.EditText"))
+                search.text=chosen.name
+                scenario.onActivity { activity ->
+                    activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                        ?.hideSoftInputFromWindow(activity.window.decorView.windowToken,0)
+                }
+                val demo=By.desc("Abrir ejercicio: "+chosen.name)
+                scrollTo(demo)
+                val demoAt=android.os.SystemClock.elapsedRealtime()
+                tapLabel(demo)
+                var ready=false
+                val deadline=demoAt+35_000L
+                do{
+                    scenario.onActivity { activity ->
+                        val roots=if(android.os.Build.VERSION.SDK_INT>=29)
+                            android.view.inspector.WindowInspector.getGlobalWindowViews()
+                        else listOf(activity.window.decorView)
+                        ready=roots.any { root ->
+                            root.findViewWithTag<android.webkit.WebView>(MonarcaDemoAssets.VIEW_TAG)?.title==MonarcaDemoAssets.READY_TITLE
+                        }
+                    }
+                    if(!ready) android.os.SystemClock.sleep(250)
+                }while(!ready&&android.os.SystemClock.elapsedRealtime()<deadline)
+                if(!ready) record("exercise-demo-not-ready")
+                check(ready) {"No se confirmó la primera imagen de la demostración desde el catálogo"}
+                println("Hunter QA: demostración 3D lista en "+(android.os.SystemClock.elapsedRealtime()-demoAt)+" ms")
+            }else{
+                find(By.text("Buscar")).click()
+                find(By.text("0 rutinas encontradas"))
+            }
         }
     }
 }
