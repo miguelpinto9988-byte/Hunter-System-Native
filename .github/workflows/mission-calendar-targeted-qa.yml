@@ -31,14 +31,19 @@ jobs:
         env:
           MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
         run: |
-          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests '*MissionCalendarNavigationTest' --tests '*MonarchProgressReadTest'
+          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests '*MissionCalendarNavigationTest' --tests '*MonarchProgressReadTest' --tests '*RoutineComplementsTest' --tests '*OptionalRoutineExecutionTest'
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET
           result = next(Path("app/build/test-results/testDebugUnitTest").glob("TEST-*MissionCalendarNavigationTest.xml"))
-          assert int(ET.parse(result).getroot().get("tests", "0")) == 2
+          assert int(ET.parse(result).getroot().get("tests", "0")) == 3
           progress = next(Path("app/build/test-results/testDebugUnitTest").glob("TEST-*MonarchProgressReadTest.xml"))
           assert int(ET.parse(progress).getroot().get("tests", "0")) == 1
+          for suite in ("RoutineComplementsTest", "OptionalRoutineExecutionTest"):
+              result = next(Path("app/build/test-results/testDebugUnitTest").glob("TEST-*" + suite + ".xml"))
+              root = ET.parse(result).getroot()
+              assert int(root.attrib["tests"]) > 0 and root.attrib["failures"] == root.attrib["errors"] == "0"
+              print(suite, root.attrib["tests"], "pruebas correctas")
           PY
       - uses: actions/upload-artifact@v4
         if: always()
