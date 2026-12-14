@@ -183,7 +183,7 @@ class LibraryRealNavigationOnDeviceTest {
                 val result=By.textContains("rutinas generadas")
                 val running=By.text("GENERANDO…")
                 val previous=readOffers().firstOrNull()?.s("id")
-                if(previous!=null) rewindGenerator()
+                if(previous!=null) revealGeneratorControl(By.text("Genera una rutina"))
                 scrollTo(generate)
                 val started=android.os.SystemClock.elapsedRealtime()
                 tapLabel(generate)
