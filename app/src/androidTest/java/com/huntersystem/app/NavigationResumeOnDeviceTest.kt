@@ -29,6 +29,8 @@ class NavigationResumeOnDeviceTest {
             "weeklyCategories" to arr(List(7){2}),
             "weekPlan" to arr(List(7){"train"}),"weekFocus" to arr(List(7){"lower"})
         ))
+        // This suite tests the navigation stack, not the once-per-day welcome dialog.
+        s.claimDailyMissionNotice(today())
     }
 
     @Test fun guidedRemainderSurvivesBackgroundAndRecreation() {

@@ -50,13 +50,16 @@ class RoutineLibraryTabsOnDeviceTest {
                 val homeTitle = title.getUnclippedBoundsInRoot()
                 val homeProfile = profile.getUnclippedBoundsInRoot()
                 for (library in listOf("Biblioteca Hunter", "Modo gimnasio")) {
-                    compose.onNodeWithText(library).performClick()
-                    compose.onNodeWithTag("routineLibrary").assertIsDisplayed()
+                    compose.onNodeWithContentDescription("$library,", substring = true).performClick()
+                    compose.onNodeWithText(if(library=="Modo gimnasio")"Centro de gimnasio" else "Biblioteca de rutinas")
+                        .assertIsDisplayed()
+                    compose.onNodeWithText("Generar").assertIsDisplayed()
+                    compose.onNodeWithTag("routineLibrary").assertExists()
                     assertEquals("Título en $library", homeTitle, title.getUnclippedBoundsInRoot())
                     assertEquals("Perfil en $library", homeProfile, profile.getUnclippedBoundsInRoot())
                     compose.onNodeWithText("VOLVER AL CENTRO", substring = true).performClick()
                 }
-                compose.onNodeWithText("Biblioteca Hunter").performClick()
+                compose.onNodeWithContentDescription("Biblioteca Hunter,", substring = true).performClick()
                 val scroll=compose.onNodeWithTag("routineLibrary")
                 fun expose(label:String,substring:Boolean=false){
                     scroll.performScrollToNode(hasText(label,substring=substring))

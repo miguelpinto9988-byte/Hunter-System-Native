@@ -174,21 +174,26 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
     val searchScroll=rememberLazyListState()
     val p=remember(revision){s.adjusted()}
     val generated=ui.generated[mode]
-    val base=remember(revision,mode){
-        (s.catalog.trainingRoutines+s.state.a("customRoutines").objects())
-            .filter{it.b("gymOnly23")== (mode=="gym") &&
-                it.a("items").objects().all { item -> s.catalog.classification(item.s("id")) != null }}
-    }
-    val list=remember(base,revision,n,category,duration,equipment,impact,query,safeOnly){
-        base.filter{r->
-            r.i("level")==n &&
-            (category.isBlank()||r.s("category")==category) &&
-            (query.isBlank()||normalize(r.s("name")).contains(normalize(query))) &&
-            durationOk(routineMinutes(s,r,p),duration) &&
-            equipmentOk(r,s,equipment) && impactOk(r,s,impact) &&
-            (!safeOnly||routineReasons(s,r,p).isEmpty())
+    // The generator has no dependency on the original-library search results.
+    // Avoid walking/filtering those routines at entry or while generating.
+    val list=if(tab=="search"){
+        val base=remember(revision,mode){
+            (s.catalog.trainingRoutines+s.state.a("customRoutines").objects())
+                .filter{it.b("gymOnly23")== (mode=="gym") &&
+                    it.a("items").objects().all { item -> s.catalog.classification(item.s("id")) != null }}
         }
-    }
+        remember(base,revision,n,category,duration,equipment,impact,query,safeOnly){
+            val needle=normalize(query)
+            base.filter{r->
+                r.i("level")==n &&
+                (category.isBlank()||r.s("category")==category) &&
+                (needle.isBlank()||normalize(r.s("name")).contains(needle)) &&
+                (duration.isBlank()||durationOk(routineMinutes(s,r,p),duration)) &&
+                equipmentOk(r,s,equipment) && (impact=="all"||impactOk(r,s,impact)) &&
+                (!safeOnly||routineReasons(s,r,p).isEmpty())
+            }
+        }
+    }else emptyList()
     Column(Modifier.fillMaxSize().wrapContentWidth(Alignment.CenterHorizontally)
         .widthIn(max=960.dp).fillMaxWidth().padding(start=18.dp,top=20.dp,end=18.dp)){
         Header(ui)
