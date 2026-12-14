@@ -202,15 +202,29 @@ class MissionCalendarOnDeviceTest {
             val input = find(By.clazz("android.widget.EditText"), 8_000)
             input.text = title
             if (device.hasObject(By.pkg("com.google.android.inputmethod.latin"))) device.pressBack()
-            val save = By.text(java.util.regex.Pattern.compile(
-                "(?iu)^guardar(?: objetivo| meta| cambios)?$"))
+            val save = By.text("Guardar objetivo")
+            repeat(12) {
+                device.findObject(save)?.takeIf { it.visibleBounds.height() >= 16 }?.let {
+                    tap(it)
+                    return
+                }
+                val editor = device.findObjects(By.scrollable(true))
+                    .filter { it.visibleBounds.height() >= 40 }
+                    .maxByOrNull { it.visibleBounds.height() }
+                if (editor == null) {
+                    device.swipe(device.displayWidth / 3, device.displayHeight * 3 / 4,
+                        device.displayWidth / 3, device.displayHeight / 2, 40)
+                } else {
+                    editor.scroll(androidx.test.uiautomator.Direction.DOWN, 0.45f)
+                }
+                device.waitForIdle(700)
+            }
             tap(find(save, 8_000))
         }
         check(goals().none { it.s("title") in setOf(original, updated) })
         submit(original)
         awaitGoal { goals().any { it.s("title") == original } }
         val id = goals().single { it.s("title") == original }.s("id")
-        reveal("Editar objetivo")
         tap(reveal("Editar objetivo"))
         submit(updated)
         awaitGoal { goals().any { it.s("id") == id && it.s("title") == updated } }
