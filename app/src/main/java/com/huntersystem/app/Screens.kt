@@ -176,9 +176,14 @@ private val SolarHeaderTypeface = FontFamily(Font(R.font.solar_leveling_v10))
  }
 }
 @Composable fun TopTabs(ui:NativeUi){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){for((id,title)in listOf("home" to "Panel","plan" to "Misiones","objectives" to "Objetivos"))HChip(title,ui.tab==id,Modifier.weight(1f)){ui.go(id)}}}
+internal inline fun <T> hunterPanelTrace(section:String,body:()->T):T {
+ android.os.Trace.beginSection(section)
+ return try { body() } finally { android.os.Trace.endSection() }
+}
+
 @Composable
 fun HomeScreen(ui:NativeUi) {
- val stats=ui.store.stats()
+ val stats=hunterPanelTrace("Hunter.Panel.Stats"){ui.store.stats()}
  SceneColumn(ui) {
   MonarchDashboardWelcome(ui)
   MonarchSpecialMissionsPanel(ui)
