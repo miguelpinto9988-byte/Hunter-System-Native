@@ -186,7 +186,41 @@ class MissionCalendarOnDeviceTest {
                 "Add goal did not open the editor"
             }
         }
-        device.pressBack()
-        reveal("Tus objetivos")
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = HunterRepository.get(ctx)
+        val original = "Meta QA conservar datos"
+        val updated = "Meta QA progreso semanal"
+        fun goals() = store.state.a("goals").objects()
+        fun awaitGoal(predicate: () -> Boolean) {
+            repeat(100) {
+                if (predicate()) return
+                SystemClock.sleep(250)
+            }
+            check(predicate()) { "Goal state did not settle after the UI action" }
+        }
+        fun submit(title: String) {
+            val input = find(By.clazz("android.widget.EditText"), 8_000)
+            input.text = title
+            if (device.hasObject(By.pkg("com.google.android.inputmethod.latin"))) device.pressBack()
+            val save = By.text(java.util.regex.Pattern.compile(
+                "(?iu)^guardar(?: objetivo| meta| cambios)?$"))
+            tap(find(save, 8_000))
+        }
+        check(goals().none { it.s("title") in setOf(original, updated) })
+        submit(original)
+        awaitGoal { goals().any { it.s("title") == original } }
+        val id = goals().single { it.s("title") == original }.s("id")
+        reveal("Editar objetivo")
+        tap(reveal("Editar objetivo"))
+        submit(updated)
+        awaitGoal { goals().any { it.s("id") == id && it.s("title") == updated } }
+        tap(reveal("Completado hoy"))
+        awaitGoal { goals().any { it.s("id") == id && today() in it.a("dates").strings() } }
+        tap(reveal("Eliminar"))
+        find(By.text("Eliminar objetivo"), 8_000)
+        val confirm = device.findObjects(By.text("Eliminar")).last()
+        tap(confirm)
+        awaitGoal { goals().none { it.s("id") == id } }
+        println("Hunter QA: meta creada, editada, marcada para hoy y eliminada")
     }
 }
