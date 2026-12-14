@@ -10,8 +10,8 @@
 ## Inventario y pruebas
 | Apartado | Qué se comprueba | Estado inicial / evidencia |
 |---|---|---|
-| Arranque sin perfil | Desde proceso sin catálogo cargado hasta el primer paso utilizable; animación y vuelta desde segundo plano | Medición nueva en curso |
-| Arranque con perfil | Leer datos, preparar plan, restaurar ventana y temporizador; medir cada fase | Fallo reportado: abrió tras ~2–3 min. Causa exacta pendiente |
+| Arranque sin perfil | Desde proceso sin catálogo cargado hasta el primer paso utilizable; animación y vuelta desde segundo plano | 4,0 s hasta el primer paso, una ejecución de emulador; falta una muestra repetida |
+| Arranque con perfil | Leer datos, preparar plan, restaurar ventana y temporizador; medir cada fase | Fallo reportado: abrió tras ~2–3 min. Causa exacta pendiente; la primera prueba restauró la ventana de perfil por cómo se prepararon los datos. Nueva prueba con perfil cerrado y semana sin caché en curso |
 | Recuperación local | Estado inválido, reintentar y preservar el archivo original | Pendiente en copia aislada |
 | Perfil, pasos 1–4 | Crear, teclado, filtros de salud, equipo, objetivo/tiempo, guardar y reabrir | Recorrido de perfil pasó en Android; faltan tiempos y tamaños |
 | Apariencia y tarjeta | Tema claro/oscuro, avatares, fondos, rangos y cambio de orientación | Tema verificado en prueba de perfil; resto pendiente |
