@@ -77,10 +77,29 @@ class NavigationResumeOnDeviceTest {
             // Start on the real Missions tab, independently of the dashboard card's scroll.
             locate(By.desc("Misiones")).click()
             locate(By.textContains("MISIÓN SELECCIONADA"))
-            val start=locate(By.desc("Iniciar sesión guiada")).visibleBounds
-            device.waitForIdle()
-            check(device.click(start.left+start.width()/3,start.centerY()))
-            locate(guideStep(1))
+            val startLabel=By.textContains("INICIAR SESIÓN GUIADA")
+            locate(startLabel)
+            // A node at the clipped bottom edge is "visible" to UI Automator.
+            // Bring the full label clear of the navigation bar before tapping.
+            repeat(8) {
+                val b=device.findObject(startLabel)?.visibleBounds
+                if(b==null||b.height()<22||b.centerY()>device.displayHeight*4/5){
+                    device.swipe(device.displayWidth/4,device.displayHeight*7/10,
+                        device.displayWidth/4,device.displayHeight*6/10,32)
+                    device.waitForIdle(1_500)
+                }
+            }
+            val start=checkNotNull(device.findObject(startLabel)).visibleBounds
+            val base=java.io.File(instrument.targetContext.getExternalFilesDir(null),"hunter-qa")
+            base.mkdirs()
+            device.takeScreenshot(java.io.File(base,"before-guided-tap.png"))
+            device.dumpWindowHierarchy(java.io.File(base,"before-guided-tap.xml"))
+            check(device.click(start.centerX(),start.centerY()))
+            checkNotNull(device.wait(Until.findObject(guideStep(1)),15_000)){
+                device.takeScreenshot(java.io.File(base,"after-guided-tap.png"))
+                device.dumpWindowHierarchy(java.io.File(base,"after-guided-tap.xml"))
+                "Guided session did not open from label bounds $start"
+            }
             scenario.recreate()
             locate(guideStep(1))
             assertEquals("Recreation must not confirm any series",0,countSets())

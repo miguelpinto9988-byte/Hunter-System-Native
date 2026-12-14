@@ -166,9 +166,14 @@ class ProfileOnDeviceTest {
             awaitText("ATRÁS").click()
             awaitText("PASO 2 DE 4")
             capture("2-oscuro")
-            repeat(7) { if(!device.hasObject(By.text("Indicaciones y restricciones"))) scrollForm(true) }
-            awaitText("Indicaciones y restricciones")
-            val filterSwitch=checkNotNull(device.wait(Until.findObject(By.desc("Filtros opcionales")),4_000))
+            val optionalFilters=By.desc("Filtros opcionales")
+            repeat(16) {
+                val bounds=device.findObject(optionalFilters)?.visibleBounds
+                if(bounds==null||bounds.height()<38||bounds.centerY()>device.displayHeight*4/5) scrollForm(true)
+            }
+            val filterSwitch=checkNotNull(device.wait(Until.findObject(optionalFilters),4_000)) {
+                "Missing optional filters switch after scrolling through Step 2"
+            }
             filterSwitch.click()
             awaitText("PAUSADOS")
             capture("2-restricciones-oscuro")

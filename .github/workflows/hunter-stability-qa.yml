@@ -7,6 +7,8 @@ on:
       - 'app/src/androidTest/java/com/huntersystem/app/LibraryRealNavigationOnDeviceTest.kt'
       - 'app/src/androidTest/java/com/huntersystem/app/MissionCalendarOnDeviceTest.kt'
       - 'app/src/main/java/com/huntersystem/app/Planner.kt'
+      - 'app/src/main/java/com/huntersystem/app/ComposeProfile.kt'
+      - 'app/src/androidTest/java/com/huntersystem/app/NavigationResumeOnDeviceTest.kt'
 permissions:
   contents: read
 jobs:
@@ -80,7 +82,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: |
-            bash -e -o pipefail -c 'adb install -r app/build/outputs/apk/debug/app-debug.apk; adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk; adb shell am instrument -w -r -e class "com.huntersystem.app.$QA_CASE" com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee android-result.txt; adb logcat -d -b crash > android-crashes.txt; adb pull /sdcard/Android/data/com.huntersystem.app.progressqa/files/hunter-qa android-screens >/dev/null 2>&1 || true; grep -q "OK (" android-result.txt; ! grep -Eq "FAILURES|INSTRUMENTATION_FAILED|Process crashed" android-result.txt'
+            bash -e -o pipefail -c 'adb install -r app/build/outputs/apk/debug/app-debug.apk; adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk; adb shell am instrument -w -r -e class "com.huntersystem.app.$QA_CASE" com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee android-result.txt; adb logcat -d -b crash > android-crashes.txt; adb logcat -d -s System.out:I | grep -F "Hunter QA:" | tee android-timings.txt || true; adb pull /sdcard/Android/data/com.huntersystem.app.progressqa/files/hunter-qa android-screens >/dev/null 2>&1 || true; grep -q "OK (" android-result.txt; ! grep -Eq "FAILURES|INSTRUMENTATION_FAILED|Process crashed" android-result.txt'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
