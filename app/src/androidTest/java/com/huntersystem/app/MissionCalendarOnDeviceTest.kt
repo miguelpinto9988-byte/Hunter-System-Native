@@ -1,0 +1,53 @@
+package com.huntersystem.app
+
+import android.os.SystemClock
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import java.time.YearMonth
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class MissionCalendarOnDeviceTest {
+    @Test fun opensRealCalendarAndBrowsesMonths() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val store = HunterRepository.get(instrumentation.targetContext)
+        store.saveProfile(obj(
+            "name" to "QA calendario", "age" to 30, "difficulty" to "basic",
+            "trainingMode" to "missions", "equipment" to "body", "bodyAvailable" to true,
+            "modalities" to arr(listOf("body")), "minutes" to 30, "restSeconds" to 60,
+            "weeklyCategories" to arr(List(7) { 0 }), "weekPlan" to arr(List(7) { "train" }),
+            "weekFocus" to arr(List(7) { "upper" })
+        ))
+        store.claimDailyMissionNotice(today())
+        val device = UiDevice.getInstance(instrumentation)
+        fun find(selector:BySelector, timeout:Long = 8_000) =
+            checkNotNull(device.wait(Until.findObject(selector), timeout)) { "Missing view: $selector" }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            find(By.desc("Misiones"), 30_000).click()
+            val entry = By.textContains("REVISAR OTRAS FECHAS")
+            for (i in 0..11) {
+                if (device.wait(Until.hasObject(entry), 600)) break
+                device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4,
+                    device.displayWidth / 2, device.displayHeight * 2 / 5, 18)
+            }
+            val button = find(entry)
+            val start = SystemClock.elapsedRealtime()
+            button.click()
+            find(By.text("Selecciona una fecha"))
+            val month = YearMonth.now()
+            println("Calendario accesible en " + (SystemClock.elapsedRealtime() - start) + " ms")
+            find(By.text("‹")).click()
+            find(By.descStartsWith(month.minusMonths(1).atDay(1).toString()))
+            find(By.text("›")).click()
+            find(By.descStartsWith(month.atDay(1).toString()))
+            device.pressBack()
+            find(By.descContains("Misiones"))
+        }
+    }
+}
