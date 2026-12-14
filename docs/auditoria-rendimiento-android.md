@@ -7,6 +7,12 @@
 - Medir desde el toque hasta que aparezca el contenido y responda a una acción; registrar arranques fríos y reaperturas por separado. Para animaciones, grabar por separado claro/oscuro y móvil/tablet; comprobar orientación, marcos y fluidez durante la interacción.
 - Metas iniciales internas, no resultados: panel utilizable en **≤5 s en frío** y **≤2 s al reabrir**, pantallas ligeras **≤1 s**, guías y fichas **≤2 s**, generación habitual **≤5 s** con opción de cancelar búsquedas más largas. Ajustar las metas con mediciones de un teléfono representativo y registrar varias ejecuciones; no comparar directamente cifras de emulador y teléfono.
 
+## Comprobaciones de rendimiento que faltan en varias pantallas
+- **Imágenes y memoria:** medir tiempo de decodificación y pico de memoria en arranque, Panel, retratos, catálogo y ficha; comprobar dimensiones decodificadas frente al tamaño visible y comparar caché fría/caliente. Mantener las imágenes originales si las mediciones no justifican cambiarlas.
+- **Fluidez y trabajo en pantalla:** medir fotogramas lentos durante scroll, apertura/cierre de ventanas, cambio de tema y cometas. Separar carga de imagen o animación de cálculos de catálogo, sesión y plan. Registrar pausas al pulsar y fugas tras repetir recorridos.
+- **Persistencia y recursos:** medir varias reaperturas, segundo plano y regreso, sin conexión, con historial amplio y un dispositivo de memoria limitada. Probar actualización sobre datos guardados, copia y restauración o fallo sin descartar datos.
+- **Cobertura y comparación:** registrar emulador y teléfono por separado, con vertical/horizontal, claro/oscuro y varias ejecuciones; usar el mismo escenario antes y después de cada optimización. Una prueba que solo comprueba que la pantalla abre no acredita su fluidez.
+
 ## Inventario y pruebas
 | Apartado | Qué se comprueba | Estado inicial / evidencia |
 |---|---|---|
