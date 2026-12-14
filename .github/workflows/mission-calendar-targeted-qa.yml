@@ -31,12 +31,14 @@ jobs:
         env:
           MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
         run: |
-          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests '*MissionCalendarNavigationTest'
+          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests '*MissionCalendarNavigationTest' --tests '*MonarchProgressReadTest'
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET
           result = next(Path("app/build/test-results/testDebugUnitTest").glob("TEST-*MissionCalendarNavigationTest.xml"))
           assert int(ET.parse(result).getroot().get("tests", "0")) == 2
+          progress = next(Path("app/build/test-results/testDebugUnitTest").glob("TEST-*MonarchProgressReadTest.xml"))
+          assert int(ET.parse(progress).getroot().get("tests", "0")) == 1
           PY
       - uses: actions/upload-artifact@v4
         if: always()
