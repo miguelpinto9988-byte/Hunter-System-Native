@@ -72,26 +72,22 @@ class LibraryRealNavigationOnDeviceTest {
         fun revealGeneratorControl(selector:BySelector): androidx.test.uiautomator.UiObject2 {
             fun current(): androidx.test.uiautomator.UiObject2? =
                 device.findObject(selector)?.takeIf { it.visibleBounds.height() >= 16 }
-            fun swipeWithinPanel(towardTop: Boolean) {
-                val scroll=device.findObjects(By.scrollable(true)).maxByOrNull{it.visibleBounds.height()}
+            fun move(towardTop: Boolean): Boolean {
+                val panel=device.findObjects(By.scrollable(true)).maxByOrNull{it.visibleBounds.height()}
                     ?: error("No se encontró la lista del generador")
-                val b=scroll.visibleBounds
-                check(b.height()>30)
-                val x=b.left+b.width()/4
-                val high=b.top+b.height()/4
-                val low=b.bottom-b.height()/4
-                device.swipe(x,if(towardTop)high else low,x,if(towardTop)low else high,34)
+                val direction=if(towardTop) androidx.test.uiautomator.Direction.UP
+                    else androidx.test.uiautomator.Direction.DOWN
+                val canContinue=panel.scroll(direction,0.32f)
                 device.waitForIdle(700)
+                return canContinue
             }
-            val heading=By.text("Genera una rutina")
-            for(attempt in 1..28) {
+            for(attempt in 1..42) {
                 current()?.let { return it }
-                if(device.hasObject(heading)) break
-                swipeWithinPanel(true)
+                if(!move(true)) break
             }
-            repeat(12) {
+            for(attempt in 1..42) {
                 current()?.let { return it }
-                swipeWithinPanel(false)
+                if(!move(false)) break
             }
             return find(selector)
         }
