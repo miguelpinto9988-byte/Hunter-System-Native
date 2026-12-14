@@ -93,14 +93,22 @@ class LibraryRealNavigationOnDeviceTest {
             find(By.textContains(next+"  ▾"))
         }
         fun enterLibrary(name:String, title:String) {
-            val label=scrollTo(By.text(name))
-            // The title is at the left; stay clear of the floating assistant.
-            device.waitForIdle()
-            val bounds=label.visibleBounds
-            check(bounds.height()>0 && bounds.width()>0)
+            val label=By.text(name)
+            val card=By.descStartsWith("$name,")
+            val destination=By.text(title)
+            scrollTo(label)
             record("before-library-"+if(name=="Modo gimnasio")"gym" else "hunter")
-            check(device.click(bounds.left+bounds.width()/3,bounds.centerY()))
-            find(By.text(title),20_000)
+            repeat(3){
+                if(device.hasObject(destination)) return
+                device.waitForIdle(1_500)
+                val target=device.findObject(card) ?: scrollTo(label)
+                val bounds=target.visibleBounds
+                check(bounds.height()>0 && bounds.width()>0)
+                // Tap the actionable card on the left, away from the floating assistant.
+                check(device.click(bounds.left+bounds.width()/4,bounds.centerY()))
+                if(device.wait(Until.hasObject(destination),2_500)) return
+            }
+            find(destination,10_000)
         }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             find(By.desc("Rutinas"),30_000).click()
