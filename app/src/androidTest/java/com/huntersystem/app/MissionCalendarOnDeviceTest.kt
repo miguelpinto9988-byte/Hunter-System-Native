@@ -14,7 +14,11 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MissionCalendarOnDeviceTest {
-    @Test fun opensRealCalendarAndBrowsesMonths() {
+    @Test fun opensRealCalendarAndBrowsesMonths() = runSavedProfile("calendar")
+    @Test fun rendersProgressAndSwitchesGraph() = runSavedProfile("progress")
+    @Test fun createsUpdatesCompletesAndDeletesGoal() = runSavedProfile("goals")
+
+    private fun runSavedProfile(section: String) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val device = UiDevice.getInstance(instrumentation)
         fun logStartup() {
@@ -104,6 +108,10 @@ class MissionCalendarOnDeviceTest {
             }
             check(reopened.logs.getJSONObject(yesterday).b("complete")) {"Yesterday's workout was not retained"}
             check(reopened.logs.getJSONObject(yesterday).a("items").length()==initial.size)
+            if (section != "calendar") {
+                auditProgressAndGoals(scenario, device, ::find, section)
+                return@use
+            }
             missions.click()
             val entry = By.textContains("REVISAR OTRAS FECHAS")
             for (i in 0..11) {
@@ -130,13 +138,13 @@ class MissionCalendarOnDeviceTest {
             find(By.descStartsWith(month.atDay(1).toString()))
             device.pressBack()
             find(By.descContains("Misiones"))
-            auditProgressAndGoals(scenario, device, ::find)
         }
     }
 
     private fun auditProgressAndGoals(
         scenario: ActivityScenario<MainActivity>, device: UiDevice,
-        find: (BySelector, Long) -> androidx.test.uiautomator.UiObject2
+        find: (BySelector, Long) -> androidx.test.uiautomator.UiObject2,
+        section: String
     ) {
         // Route through the production navigation controller. This measures
         // rendering and interaction, not the dashboard shortcut itself.
@@ -179,6 +187,7 @@ class MissionCalendarOnDeviceTest {
             }
             error("Chip did not enter selected state: $label")
         }
+        if (section == "progress") {
         val progressStart = SystemClock.elapsedRealtime()
         open("stats")
         find(By.text("Tu evolución"), 8_000)
@@ -189,6 +198,9 @@ class MissionCalendarOnDeviceTest {
         selectChip("SESIONES")
         reveal("Sesiones completadas")
         println("Hunter QA: gráfica de sesiones en ${SystemClock.elapsedRealtime() - graphStart} ms")
+
+            return
+        }
 
         val goalStart = SystemClock.elapsedRealtime()
         open("objectives")
