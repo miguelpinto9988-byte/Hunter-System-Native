@@ -163,14 +163,30 @@ class MissionCalendarOnDeviceTest {
             device.click(b.left + b.width() / 3, b.centerY())
             device.waitForIdle()
         }
+        fun selectChip(label: String) {
+            fun clickableChip(leaf: androidx.test.uiautomator.UiObject2): androidx.test.uiautomator.UiObject2 {
+                var node = leaf
+                while (!node.isClickable) node = node.parent ?: error("No action for chip $label")
+                return node
+            }
+            repeat(4) {
+                val chip = clickableChip(reveal(label))
+                if (chip.isSelected) return
+                chip.click()
+                device.waitForIdle(1_500)
+                val leaf = device.findObject(By.text(label))
+                if (leaf != null && clickableChip(leaf).isSelected) return
+            }
+            error("Chip did not enter selected state: $label")
+        }
         val progressStart = SystemClock.elapsedRealtime()
         open("stats")
         find(By.text("Tu evolución"), 8_000)
         println("Hunter QA: abre Progreso en ${SystemClock.elapsedRealtime() - progressStart} ms")
-        tap(reveal("30 DÍAS"))
+        selectChip("30 DÍAS")
         reveal("Series registradas")
         val graphStart = SystemClock.elapsedRealtime()
-        tap(reveal("SESIONES"))
+        selectChip("SESIONES")
         reveal("Sesiones completadas")
         println("Hunter QA: gráfica de sesiones en ${SystemClock.elapsedRealtime() - graphStart} ms")
 
