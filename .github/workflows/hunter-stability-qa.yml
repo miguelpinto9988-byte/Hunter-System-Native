@@ -43,7 +43,7 @@ jobs:
           sudo chmod a+rw /dev/kvm
       - name: Compilar app y pruebas Android
         run: bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
-      - name: Recorrer el flujo en el emulador Android 35
+      - name: Recorrer el flujo en el emulador Android 35 con las últimas correcciones
         uses: reactivecircus/android-emulator-runner@v2
         env:
           QA_CASE: ${{ matrix.case }}

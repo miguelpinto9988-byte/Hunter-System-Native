@@ -1,7 +1,7 @@
 package com.huntersystem.app
 
 import android.content.ContextWrapper
-import androidx.activity.compose.setContent
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Rule
@@ -21,16 +21,13 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class RoutineLibraryTabsOnDeviceTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     @Test fun originalSearchAndGeneratedRoutinesRemainSeparate() {
         val inst = InstrumentationRegistry.getInstrumentation()
         val files = File(inst.targetContext.cacheDir, "routine-library-" + UUID.randomUUID()).apply { mkdirs() }
         try {
-            val scenario = compose.activityRule.scenario
             run {
-                lateinit var ui: NativeUi
-                scenario.onActivity { activity ->
-                    val store = NativeStore(object : ContextWrapper(activity.applicationContext) {
+                    val store = NativeStore(object : ContextWrapper(inst.targetContext.applicationContext) {
                         override fun getFilesDir(): File = files
                     })
                     store.saveProfile(obj("name" to "Cazador", "age" to 30, "height" to 175, "weight" to 75,
@@ -41,10 +38,9 @@ class RoutineLibraryTabsOnDeviceTest {
                         "animate" to false, "bench" to true, "step" to true,
                         "weekPlan" to arr(List(7) { "train" }), "weekFocus" to arr(List(7) { "upper" }),
                         "weeklyCategories" to arr(List(7) { 0 })))
-                    ui = NativeUi(store)
+                    val ui = NativeUi(store)
                     ui.go("routines")
-                    activity.setContent { HunterTheme(store) { HunterRoot(ui) } }
-                }
+                    compose.setContent { HunterTheme(store) { HunterRoot(ui) } }
                 val title = compose.onNodeWithText("Hunter System")
                 val profile = compose.onNodeWithContentDescription("Abrir perfil")
                 val homeTitle = title.getUnclippedBoundsInRoot()

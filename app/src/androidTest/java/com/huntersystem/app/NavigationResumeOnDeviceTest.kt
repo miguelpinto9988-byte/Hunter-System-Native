@@ -70,7 +70,7 @@ class NavigationResumeOnDeviceTest {
         ActivityScenario.launch(MainActivity::class.java).use{ scenario ->
             locate(By.text("Ver rutina de hoy")).click()
             locate(By.textContains("MISIÓN SELECCIONADA"))
-            locate(By.textContains("INICIAR SESIÓN GUIADA")).click()
+            locate(By.desc("Iniciar sesión guiada")).click()
             locate(guideStep(1))
             scenario.recreate()
             locate(guideStep(1))

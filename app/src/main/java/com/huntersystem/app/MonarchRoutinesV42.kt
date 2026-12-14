@@ -194,8 +194,9 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
             }
         }
     }else emptyList()
-    Column(Modifier.fillMaxSize().wrapContentWidth(Alignment.CenterHorizontally)
-        .widthIn(max=960.dp).fillMaxWidth().padding(start=18.dp,top=20.dp,end=18.dp)){
+    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) {
+    Column(Modifier.widthIn(max=960.dp).fillMaxWidth().fillMaxHeight()
+        .padding(start=18.dp,top=20.dp,end=18.dp)){
         Header(ui)
         Column(Modifier.fillMaxWidth().padding(vertical=6.dp),
             verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -257,6 +258,7 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
                 }
             }
         }
+    }
     }
 }
 internal fun generatedExerciseSignature(plan:JSONObject):String =
