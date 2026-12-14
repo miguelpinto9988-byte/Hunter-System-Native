@@ -361,9 +361,10 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
  }
  fun refreshWeek(replanToday:Boolean=false){if(profile==null||readError!=null)return;val monday=LocalDate.now().minusDays((LocalDate.now().dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var c=cycles.objects().firstOrNull{it.s("start")==monday};if(c==null){c=obj("index" to cycles.length()+1,"start" to monday,"days" to JSONArray(),"reviews" to JSONArray());cycles.put(c);state.put("cycles",cycles)};val q=adjusted();val key="monarca-planner-v2|hunter-performance-intervals|main-count-v1|coordinator-time-v2-local-v1|"+(if(q.s("trainingMode")=="routines")"timed-complements-v5-auto|" else "")+ExerciseUnitRevision.REVISION+"|"+planner.profileKey(q)+"|goals="+hash(coordinatorGoalText(today()).joinToString())+"|rank="+q.i("hunterXpRankIndex")+"|"+today()+"|"+hash(logs.toString()).toString(36)+"|"+MonarchProgressRepository(this).planningRevisionKey();if(c.s("nativeKey")==key&&!replanToday)return
   if(c.a("reviews").objects().lastOrNull()?.s("action")=="pausar")return
-  val days=c.a("days").objects().associateBy{it.s("date")};val planned=allDays().filter{it.s("date")>=today()&&locked(it)&&!(replanToday&&it.s("date")==today())}.flatMap{d->d.a("items").objects().mapNotNull{x->catalog.byId[x.s("id")]?.let{PlanRow(d.s("date"),it.oldFamily,it.group,it.pattern,x.i("sets").coerceAtMost(6))}}}.toMutableList();val used=mutableSetOf<String>();val newDays=(0L..6L).map{offset->val date=plus(monday,offset);val old=days[date];val d=when{
+  val days=c.a("days").objects().associateBy{it.s("date")};val planned=allDays().filter{it.s("date")>=today()&&locked(it)&&!(replanToday&&it.s("date")==today())}.flatMap{d->d.a("items").objects().mapNotNull{x->catalog.byId[x.s("id")]?.let{PlanRow(d.s("date"),it.oldFamily,it.group,it.pattern,x.i("sets").coerceAtMost(6))}}}.toMutableList();val used=mutableSetOf<String>();val newDays=(0L..6L).mapNotNull{offset->val date=plus(monday,offset);val old=days[date];val d=when{
+   // A missing past date has no plan to display. Do not create one during startup.
+   date<today()->old?:return@mapNotNull null
    old==null->makeDay(date,planned,used)
-   date<today()->old
    replanToday&&date==today()->makeDay(date,planned,used,reuseTodayPin=false).also{archiveReplacedToday(date,old,it)}
    locked(old)->removeRetiredItems(old)
    else->makeDay(date,planned,used)
