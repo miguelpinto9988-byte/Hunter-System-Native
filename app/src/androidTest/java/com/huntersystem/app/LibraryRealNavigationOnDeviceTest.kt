@@ -64,7 +64,22 @@ class LibraryRealNavigationOnDeviceTest {
             check(b.height()>0 && b.width()>0)
             check(device.click(b.left+b.width()/3,b.centerY()))
         }
+        fun rewindGenerator() {
+            val heading=By.text("Genera una rutina")
+            repeat(24){
+                if(device.hasObject(heading)) return
+                val scroll=device.findObjects(By.scrollable(true)).maxByOrNull{it.visibleBounds.height()}
+                    ?: error("No se encontró la lista de rutinas para volver al generador")
+                val b=scroll.visibleBounds
+                check(b.height()>30)
+                val x=b.left+b.width()/3
+                device.swipe(x,b.top+b.height()/5,x,b.bottom-b.height()/5,35)
+                device.waitForIdle(500)
+            }
+            check(device.hasObject(heading)) {"No se pudo volver al inicio de la lista de rutinas"}
+        }
         fun selectOption(current:String,next:String) {
+            rewindGenerator()
             val control=By.textContains(current+"  ▾")
             val option=By.text(next)
             tapLabel(control)
@@ -141,16 +156,7 @@ class LibraryRealNavigationOnDeviceTest {
                 val result=By.textContains("rutinas generadas")
                 val running=By.text("GENERANDO…")
                 val previous=readOffers().firstOrNull()?.s("id")
-                if(previous!=null){
-                    // Returning from a guide restores the results scroll position,
-                    // below the generator. Move upwards before searching down.
-                    repeat(18){
-                        if(!device.hasObject(generate)){
-                            device.swipe(device.displayWidth/4,device.displayHeight*3/10,
-                                device.displayWidth/4,device.displayHeight*8/10,35)
-                        }
-                    }
-                }
+                if(previous!=null) rewindGenerator()
                 scrollTo(generate)
                 val started=android.os.SystemClock.elapsedRealtime()
                 tapLabel(generate)
