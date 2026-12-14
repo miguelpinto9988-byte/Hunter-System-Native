@@ -100,10 +100,9 @@ class LibraryRealNavigationOnDeviceTest {
                 find(expanded)
                 val noGear=By.text("Generar únicamente ejercicios sin equipamiento")
                 tapLabel(noGear)
-                val checkbox=find(noGear).parent
-                check(checkbox!=null && (checkbox.isChecked || checkbox.children.any{it.isChecked})) {
-                    "El filtro sin equipo debe estar activado antes de generar"
-                }
+                val checkboxLabel=find(noGear)
+                val checked=generateSequence(checkboxLabel){it.parent}.take(4).any{it.isChecked}
+                check(checked) {"El filtro sin equipo debe estar activado antes de generar"}
             }
             val generate=By.textContains("GENERAR RUTINAS COMPATIBLES")
             scrollTo(generate)
