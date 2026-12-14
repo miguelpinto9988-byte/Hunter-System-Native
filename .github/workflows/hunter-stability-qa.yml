@@ -39,7 +39,11 @@ jobs:
           - case: BackupAlarm
             selector: BackupAlarmOnDeviceTest#restoredBackupCancelsOnlyRemovedAlarms
           - case: Calendar
-            selector: MissionCalendarOnDeviceTest
+            selector: 'MissionCalendarOnDeviceTest#opensRealCalendarAndBrowsesMonths'
+          - case: Progress
+            selector: 'MissionCalendarOnDeviceTest#rendersProgressAndSwitchesGraph'
+          - case: Goals
+            selector: 'MissionCalendarOnDeviceTest#createsUpdatesCompletesAndDeletesGoal'
           - case: Profile
             selector: ProfileOnDeviceTest
           - case: Library
