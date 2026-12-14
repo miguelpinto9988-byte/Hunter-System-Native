@@ -16,15 +16,6 @@ import org.junit.runner.RunWith
 class MissionCalendarOnDeviceTest {
     @Test fun opensRealCalendarAndBrowsesMonths() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val store = HunterRepository.get(instrumentation.targetContext)
-        store.saveProfile(obj(
-            "name" to "QA calendario", "age" to 30, "difficulty" to "basic",
-            "trainingMode" to "missions", "equipment" to "body", "bodyAvailable" to true,
-            "modalities" to arr(listOf("body")), "minutes" to 30, "restSeconds" to 60,
-            "weeklyCategories" to arr(List(7) { 0 }), "weekPlan" to arr(List(7) { "train" }),
-            "weekFocus" to arr(List(7) { "upper" })
-        ))
-        store.claimDailyMissionNotice(today())
         val device = UiDevice.getInstance(instrumentation)
         fun find(selector:BySelector, timeout:Long = 8_000):androidx.test.uiautomator.UiObject2 {
             device.wait(Until.findObject(selector), timeout)?.let { return it }
@@ -37,8 +28,32 @@ class MissionCalendarOnDeviceTest {
                 .map { it.groupValues[1] }.distinct().take(35).joinToString(" | ")
             error("Missing view: $selector; visible labels: $labels")
         }
+        // Measure before any test helper opens the application repository.
+        val coldStart=SystemClock.elapsedRealtime()
         ActivityScenario.launch(MainActivity::class.java).use {
-            find(By.descStartsWith("Misiones"), 45_000).click()
+            find(By.text("PASO 1 DE 4"),45_000)
+            println("Hunter QA: arranque sin perfil en "+(SystemClock.elapsedRealtime()-coldStart)+" ms")
+        }
+        val store = HunterRepository.get(instrumentation.targetContext)
+        store.saveProfile(obj(
+            "name" to "QA calendario", "age" to 30, "difficulty" to "basic",
+            "trainingMode" to "missions", "equipment" to "body", "bodyAvailable" to true,
+            "modalities" to arr(listOf("body")), "minutes" to 30, "restSeconds" to 60,
+            "weeklyCategories" to arr(List(7) { 0 }), "weekPlan" to arr(List(7) { "train" }),
+            "weekFocus" to arr(List(7) { "upper" })
+        ))
+        store.claimDailyMissionNotice(today())
+        // Drop only the in-memory store in this isolated emulator test.
+        // The profile file stays intact so MainActivity reopens it on launch.
+        HunterRepository::class.java.getDeclaredField("instance").apply {
+            isAccessible=true
+            set(null,null)
+        }
+        val savedStart=SystemClock.elapsedRealtime()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val missions=find(By.descStartsWith("Misiones"), 45_000)
+            println("Hunter QA: arranque con perfil ya guardado en "+(SystemClock.elapsedRealtime()-savedStart)+" ms")
+            missions.click()
             val entry = By.textContains("REVISAR OTRAS FECHAS")
             for (i in 0..11) {
                 if (device.wait(Until.hasObject(entry), 600)) break
