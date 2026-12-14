@@ -55,6 +55,9 @@ class MissionCalendarOnDeviceTest {
             ?: error("The saved test profile did not produce a weekly cycle")
         currentWeek.remove("nativeKey")
         store.save()
+        // Programmatic setup bypasses the real profile screen's close action.
+        // Make the fixture reflect a saved profile whose onboarding was closed.
+        NativeNavigationSnapshot.saveForNextLaunch(instrumentation.targetContext,NativeUi(store))
         // Drop only the in-memory store in this isolated emulator test.
         // The profile file stays intact so MainActivity reopens it on launch.
         HunterRepository::class.java.getDeclaredField("instance").apply {
