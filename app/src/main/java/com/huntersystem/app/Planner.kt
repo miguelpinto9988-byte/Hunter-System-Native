@@ -938,7 +938,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     checkpoint()
     val offers=generateRoutineOptions(mode,type,requestedLevel,duration,variation,p,logs,date,avoidImpact,
      onlyBody,cardioIntervals,cardioContinuous,history,size,learnedPace,learnedPriorities,
-     automaticStrengthCount=true, checkpoint=checkpoint)
+     timedSearchTrace=timedSearchTrace,automaticStrengthCount=true,checkpoint=checkpoint)
     val valid=offers.filter { it.i("coordinatedSeconds").toLong() in band }
     if(valid.isNotEmpty())return valid
    }
