@@ -83,11 +83,12 @@ class LibraryRealNavigationOnDeviceTest {
             }
             for(attempt in 1..42) {
                 current()?.let { return it }
-                if(!move(true)) break
+                move(true)
+                if(device.hasObject(By.text("Genera una rutina"))) break
             }
             for(attempt in 1..42) {
                 current()?.let { return it }
-                if(!move(false)) break
+                move(false)
             }
             return find(selector)
         }
@@ -194,12 +195,11 @@ class LibraryRealNavigationOnDeviceTest {
                 val result=By.textContains("rutinas generadas")
                 val running=By.text("GENERANDO…")
                 val previous=readOffers().firstOrNull()?.s("id")
-                if(previous!=null) revealGeneratorControl(By.text("Genera una rutina"))
-                scrollTo(generate)
+                revealGeneratorControl(generate)
                 val started=android.os.SystemClock.elapsedRealtime()
-                tapLabel(generate)
+                tapGeneratorControl(generate)
                 val active=device.wait(Until.hasObject(running),2_000)
-                if(!active&&readOffers().firstOrNull()?.s("id")==previous&&device.hasObject(generate)) tapLabel(generate)
+                if(!active&&readOffers().firstOrNull()?.s("id")==previous&&device.hasObject(generate)) tapGeneratorControl(generate)
                 val deadline=started+45_000L
                 var offers=readOffers()
                 while((offers.isEmpty()||offers.first().s("id")==previous)&&android.os.SystemClock.elapsedRealtime()<deadline) {
