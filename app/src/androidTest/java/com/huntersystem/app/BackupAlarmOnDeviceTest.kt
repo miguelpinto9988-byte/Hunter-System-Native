@@ -46,21 +46,38 @@ class BackupAlarmOnDeviceTest {
         check(runCatching { store.restore(JSONObject()) }.isFailure)
         check(store.export()==before) { "Invalid copy altered local data" }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            check(device.wait(Until.hasObject(By.descStartsWith("Misiones")),45_000))
+            val field=MainActivity::class.java.getDeclaredField("ui").apply{isAccessible=true}
+            fun waitForApp(): Boolean {
+                var ready=false
+                val deadline=android.os.SystemClock.elapsedRealtime()+45_000
+                while(!ready && android.os.SystemClock.elapsedRealtime()<deadline){
+                    scenario.onActivity { ready=field.get(it) is NativeUi }
+                    if(!ready)android.os.SystemClock.sleep(150)
+                }
+                return ready
+            }
+            fun missingView(message: String): Nothing {
+                val folder=java.io.File(context.getExternalFilesDir(null),"hunter-qa")
+                folder.mkdirs()
+                device.dumpWindowHierarchy(java.io.File(folder,"backup-missing.xml"))
+                device.takeScreenshot(java.io.File(folder,"backup-missing.png"))
+                val startup=device.executeShellCommand("logcat -d -s HunterStartup:I")
+                error("$message: "+startup.lineSequence().toList().takeLast(14).joinToString(" | "))
+            }
+            if(!waitForApp())missingView("El controlador de Hunter no se inició")
             fun showConfirmation() = scenario.onActivity { activity ->
-                val field=MainActivity::class.java.getDeclaredField("ui").apply{isAccessible=true}
                 (field.get(activity) as NativeUi).open("confirm-import",backup)
             }
             val beforeCancel=store.export()
             showConfirmation()
             val confirmationButton=By.text("Restaurar esta copia")
-            check(device.wait(Until.hasObject(confirmationButton),8_000))
+            if(!device.wait(Until.hasObject(confirmationButton),8_000))missingView("No apareció el botón de confirmación")
             device.pressBack()
             check(device.wait(Until.gone(confirmationButton),8_000))
             check(store.export()==beforeCancel) { "Canceling import altered local data" }
             showConfirmation()
             val confirm=device.wait(Until.findObject(By.text("Restaurar esta copia")),8_000)
-                ?: error("No se abrió la confirmación de la copia")
+                ?: missingView("No se abrió la confirmación de la copia")
             confirm.click()
             val deadline=android.os.SystemClock.elapsedRealtime()+20_000L
             while(pending(remove.id,false)!=null && android.os.SystemClock.elapsedRealtime()<deadline)
