@@ -268,8 +268,25 @@ class LibraryRealNavigationOnDeviceTest {
                 }
                 val demo=By.desc("Abrir ejercicio: "+chosen.name)
                 scrollTo(demo)
+                fun exerciseIsOpen():Boolean {
+                    var open=false
+                    scenario.onActivity { activity ->
+                        val route=currentUi(activity).stack.lastOrNull()
+                        open=route?.type=="exercise"&&route.data.s("id")==chosen.id
+                    }
+                    return open
+                }
                 val demoAt=android.os.SystemClock.elapsedRealtime()
-                tapLabel(demo)
+                repeat(3){
+                    if(!exerciseIsOpen()){
+                        device.waitForIdle(1_500)
+                        val bounds=find(demo).visibleBounds
+                        check(device.click(bounds.left+bounds.width()/3,bounds.centerY()))
+                        repeat(6){ if(!exerciseIsOpen()) android.os.SystemClock.sleep(150) }
+                    }
+                }
+                if(!exerciseIsOpen()) record("exercise-catalog-navigation-failed")
+                check(exerciseIsOpen()) {"El toque no abrió la ficha desde el catálogo"}
                 var ready=false
                 val deadline=demoAt+35_000L
                 do{
