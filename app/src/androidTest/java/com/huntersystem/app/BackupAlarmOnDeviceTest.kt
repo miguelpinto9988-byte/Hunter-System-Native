@@ -1,0 +1,62 @@
+package com.huntersystem.app
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.net.Uri
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import java.time.LocalTime
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.json.JSONObject
+
+@RunWith(AndroidJUnit4::class)
+class BackupAlarmOnDeviceTest {
+    @Test fun restoredBackupCancelsOnlyRemovedAlarms() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val device = UiDevice.getInstance(instrumentation)
+        val store = HunterRepository.get(context)
+        store.saveProfile(obj(
+            "name" to "QA copia", "age" to 30, "difficulty" to "basic",
+            "trainingMode" to "missions", "equipment" to "body",
+            "bodyAvailable" to true, "minutes" to 20,
+            "weeklyCategories" to arr(List(7) { 0 }), "weekPlan" to arr(List(7) { "train" }),
+            "weekFocus" to arr(List(7) { "upper" })
+        ))
+        NativeNavigationSnapshot.saveForNextLaunch(context, NativeUi(store))
+        fun alarm(title: String) = HunterAlarms.newAlarm(title,LocalTime.of(18,30),(1..7).toSet(),"soft","")
+        fun pending(id: String, snoozed: Boolean): PendingIntent? {
+            val uri = Uri.parse("hunteralarm://ALARM_FIRE/"+ Uri.encode(id)+if(snoozed)"/snooze" else "")
+            val intent = Intent(context,HunterAlarmReceiver::class.java).setAction(HunterAlarms.FIRE).setData(uri)
+            return PendingIntent.getBroadcast(context,0,intent,PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+        }
+        val keep = alarm("Conservar")
+        val remove = alarm("Quitar")
+        HunterAlarms.persist(store,listOf(keep))
+        val backup = JSONObject(store.export())
+        HunterAlarms.persist(store,listOf(keep,remove))
+        HunterAlarms.snooze(context,remove.id)
+        check(pending(remove.id,false)!=null && pending(remove.id,true)!=null)
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            check(device.wait(Until.hasObject(By.descStartsWith("Misiones")),45_000))
+            scenario.onActivity { activity ->
+                val field=MainActivity::class.java.getDeclaredField("ui").apply{isAccessible=true}
+                (field.get(activity) as NativeUi).open("confirm-import",backup)
+            }
+            val confirm=device.wait(Until.findObject(By.text("Restaurar esta copia")),8_000)
+                ?: error("No se abrió la confirmación de la copia")
+            confirm.click()
+            val deadline=android.os.SystemClock.elapsedRealtime()+20_000L
+            while(pending(remove.id,false)!=null && android.os.SystemClock.elapsedRealtime()<deadline)
+                android.os.SystemClock.sleep(100)
+            check(HunterAlarms.list(store).map{it.id}==listOf(keep.id))
+            check(pending(keep.id,false)!=null)
+            check(pending(remove.id,false)==null && pending(remove.id,true)==null)
+        }
+    }
+}
