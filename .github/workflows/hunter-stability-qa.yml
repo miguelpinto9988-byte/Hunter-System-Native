@@ -1,0 +1,63 @@
+name: Estabilidad de Hunter en Android
+on:
+  push:
+    branches: [qa/misiones-calendario-ligero]
+    paths: ['app/**', '.github/workflows/hunter-stability-qa.yml']
+permissions:
+  contents: read
+jobs:
+  flows:
+    name: Android (${{ matrix.case }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [MissionCalendarOnDeviceTest, ProfileOnDeviceTest, RoutineLibraryTabsOnDeviceTest, NavigationResumeOnDeviceTest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar Android 36 y aceleración del emulador
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          IMAGE='system-images;android-35;google_apis;x86_64'
+          IMAGE_DIR="$SDK_ROOT/system-images/android-35/google_apis/x86_64"
+          for attempt in 1 2 3; do
+            if "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$IMAGE" &&
+               [[ -s "$IMAGE_DIR/system.img" && -s "$IMAGE_DIR/package.xml" ]]; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep "$((attempt * 15))"
+          done
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Compilar app y pruebas Android
+        run: bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Recorrer el flujo en el emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          QA_CASE: ${{ matrix.case }}
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            bash -e -o pipefail -c 'adb install -r app/build/outputs/apk/debug/app-debug.apk; adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk; adb shell am instrument -w -r -e class "com.huntersystem.app.$QA_CASE" com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner | tee android-result.txt; adb logcat -d -b crash > android-crashes.txt; grep -q "OK (" android-result.txt; ! grep -Eq "FAILURES|INSTRUMENTATION_FAILED|Process crashed" android-result.txt'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultado-${{ matrix.case }}
+          path: android-*.txt
+          if-no-files-found: ignore
