@@ -19,7 +19,7 @@ if grep -Eq "FAILURES|INSTRUMENTATION_FAILED|Process crashed" android-result.txt
 then exit 1
 fi
 
-if [[ "$QA_CASE" == MissionCalendarOnDeviceTest ]]; then
+if [[ "$QA_CASE" == MissionCalendarOnDeviceTest || "$QA_CASE" == *'#opensRealCalendarAndBrowsesMonths' ]]; then
     pkg=com.huntersystem.app.progressqa
     adb shell am force-stop "$pkg"
     if adb shell pidof "$pkg" | grep -Eq "[0-9]"; then exit 1; fi
