@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/hunter-stability-qa.yml'
       - 'tools/test_hunter_stability_android.sh'
+      - 'app/src/androidTest/java/com/huntersystem/app/BackupAlarmOnDeviceTest.kt'
+      - 'app/src/test/java/com/huntersystem/app/HunterSystemWindowCometsTest.kt'
       - 'app/src/androidTest/java/com/huntersystem/app/LibraryRealNavigationOnDeviceTest.kt'
       - 'app/src/androidTest/java/com/huntersystem/app/MissionCalendarOnDeviceTest.kt'
       - 'app/src/main/java/com/huntersystem/app/Planner.kt'
@@ -13,6 +15,19 @@ on:
 permissions:
   contents: read
 jobs:
+  comets:
+    name: Cometas en claro y oscuro
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests '*HunterSystemWindowCometsTest'
   flows:
     name: Android (${{ matrix.case }})
     runs-on: ubuntu-latest
@@ -21,6 +36,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - case: BackupAlarm
+            selector: BackupAlarmOnDeviceTest#restoredBackupCancelsOnlyRemovedAlarms
           - case: Calendar
             selector: MissionCalendarOnDeviceTest
           - case: Profile
