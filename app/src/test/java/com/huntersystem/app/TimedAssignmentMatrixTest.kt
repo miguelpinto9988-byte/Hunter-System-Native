@@ -66,7 +66,8 @@ class TimedAssignmentMatrixTest {
 
     private fun currentAutomaticAudit(flow:String, key:String) {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val planner = NativeStore(context).planner
+        val auditStore = NativeStore(context)
+        val planner = auditStore.planner
         val material = planner.catalog.automaticExercises.filter { it.gym }
             .flatMap { it.gymRequirements + it.equipmentKeys }.distinct()
         val group = groups.getValue(key)
@@ -75,16 +76,25 @@ class TimedAssignmentMatrixTest {
             val p = settings(f,flow=="gym",material,minutes,1,group)
                 .put("automaticRoutineCount",true)
                 .put("blockMode22",if(rounds)"rounds" else "exercise")
+            if(flow=="perfil")p.put("weekPlan",arr(List(7){"train"})).put("weekFocus",arr(List(7){key}))
             if(onlyBody) p.put("equipment","body").put("dumbbellsAvailable",false)
             if(noImpact && flow=="perfil") p.put("restrictions",obj("noImpact" to true))
             val before=p.toString()
             val history=JSONObject()
             val starting=System.nanoTime()
             val out=if(flow=="perfil") {
-                val adapter=checkNotNull(MonarchProfileAdapter.from(p,day.minusDays(1)))
-                val proposal=planner.choose(p,"strength",variation,logs=history,
-                    date=day.toString(),trainingProfile=adapter)
-                if(proposal.a("items").length()==0) emptyList() else listOf(proposal)
+                val targetRank=listOf(0,2,4)[f.level]
+                val xp=(0..100000 step 10).first { RankXp.rankIndex(it)==targetRank }
+                auditStore.state.put("profile", p.copyJson())
+                auditStore.state.put("hunterXpV1",obj("baseline" to xp,"awards" to obj()))
+                val date=day.plusDays(when(variation){"generation-1"->7L;"generation-2"->14L;else->0L})
+                val proposal=auditStore.makeDay(date.toString(),reuseTodayPin=false)
+                assertEquals("El motor de Perfil respeta el grupo elegido",group.code,proposal.s("progressCategory"))
+                assertTrue("La vista previa no registra actividad",auditStore.logs.length()==0)
+                if(proposal.a("items").length()==0) {
+                    assertTrue("Perfil debe explicar una fecha sin rutina",proposal.s("blocked381").isNotBlank())
+                    emptyList()
+                } else listOf(proposal)
             } else planner.generateRoutineOptions(flow,key,f.level,minutes,variation,p,history,day,
                 avoidImpact=noImpact,onlyBody=onlyBody,automaticStrengthCount=true)
             val duration=(System.nanoTime()-starting)/1_000_000

@@ -57,6 +57,13 @@ class LibraryRealNavigationOnDeviceTest {
             }
             return find(selector)
         }
+        fun tapLabel(selector:BySelector) {
+            scrollTo(selector)
+            device.waitForIdle(1_500)
+            val b=find(selector).visibleBounds
+            check(b.height()>0 && b.width()>0)
+            check(device.click(b.left+b.width()/3,b.centerY()))
+        }
         fun enterLibrary(name:String, title:String) {
             val label=scrollTo(By.text(name))
             // The title is at the left; stay clear of the floating assistant.
@@ -86,13 +93,26 @@ class LibraryRealNavigationOnDeviceTest {
             if(advanced){
                 val levelControl=device.findObject(By.textContains("Avanzado")) ?: scrollTo(By.textContains("Avanzado"))
                 check(levelControl.visibleBounds.height()>0) {"No se ve el nivel avanzado"}
-                scrollTo(By.text("Ajustes extra")).click()
-                scrollTo(By.text("Generar únicamente ejercicios sin equipamiento")).click()
+                val closed=By.text("Ajustes extra")
+                val expanded=By.text("Ocultar ajustes extra")
+                tapLabel(closed)
+                if(!device.wait(Until.hasObject(expanded),2_000) && device.hasObject(closed)) tapLabel(closed)
+                find(expanded)
+                val noGear=By.text("Generar únicamente ejercicios sin equipamiento")
+                tapLabel(noGear)
+                val checkbox=find(noGear).parent
+                check(checkbox!=null && (checkbox.isChecked || checkbox.children.any{it.isChecked})) {
+                    "El filtro sin equipo debe estar activado antes de generar"
+                }
             }
-            val generate=scrollTo(By.textContains("GENERAR RUTINAS COMPATIBLES"))
+            val generate=By.textContains("GENERAR RUTINAS COMPATIBLES")
+            scrollTo(generate)
             val started=android.os.SystemClock.elapsedRealtime()
-            generate.click()
+            tapLabel(generate)
             val result=By.textContains("rutinas generadas")
+            val running=By.text("GENERANDO…")
+            val active=device.wait(Until.hasObject(running),2_000)
+            if(!active && !device.hasObject(result) && device.hasObject(generate)) tapLabel(generate)
             val answer=find(result,45_000)
             println("Hunter QA: rutina superior 20 min "+(if(advanced)"avanzada sin equipo" else "básica")+" en " +
                 (android.os.SystemClock.elapsedRealtime()-started) + " ms; " + answer.text)
