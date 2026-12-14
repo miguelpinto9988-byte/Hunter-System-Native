@@ -271,7 +271,9 @@ fun MonarchHomeProgressStrip(ui:NativeUi){
     val revision=s.revision.intValue
     val today=LocalDate.parse(today())
     val start=today.minusDays(6)
-    val data=remember(revision,today){MonarchAnalytics.calculate(s,7,today)}
+    val data=remember(revision,today){
+        hunterPanelTrace("Hunter.Panel.WeeklyGraph"){MonarchAnalytics.calculate(s,7,today)}
+    }
     val c=LocalHunter.current
     val locale=Locale("es","PE")
     val month=DateTimeFormatter.ofPattern("MMMM",locale)
