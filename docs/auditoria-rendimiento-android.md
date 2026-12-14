@@ -33,8 +33,8 @@
 | Perfil · Rutina coordinada | Abrir rutina programada y contrastar tiempo, nivel y equipo | Motor con catálogo evaluado; medición de pantalla pendiente |
 | Secuencia, asignación y editor | Abrir guía, asignar rutina, editar, guardar, volver y reabrir | Guía de Biblioteca verificada; asignación y edición pendientes |
 | Cardio y movilidad | Complementos en guía, módulo independiente, contador y pausa | Sin equipo incluido para complementos de Biblioteca probado; otros recorridos pendientes |
-| Ejercicios | Catálogo, categorías, buscador y ficha original/histórica | Pantalla abierta en 0,16 s en una ejecución; búsqueda mostró Flexión en pared; ficha pendiente |
-| Demostraciones 3D | Abrir sin internet, controles, repetición, espejo, orientación y vuelta | Pendiente: la captura mostró que el toque de la primera prueba no abrió la ficha; no es prueba de un fallo de renderizado |
+| Ejercicios | Catálogo, categorías, buscador y ficha original/histórica | Pantalla abierta en 0,16–0,27 s en dos ejecuciones; búsqueda y ficha de Flexión en pared verificadas |
+| Demostraciones 3D | Abrir sin internet, controles, repetición, espejo, orientación y vuelta | La ficha de Flexión en pared abrió y su demostración 3D quedó lista en 4,6 s; quedan otras fichas, controles y orientación |
 | Academia, guías, cuerpo y fuentes | Abrir cada sección, cambiar ficha y regresar | Pendiente |
 | Contenido del creador | Abrir detalle, actualización con y sin conexión y fallback | Pendiente |
 | Asistente local | Abrir y cerrar desde panel, misión y rutina sin interceptar botones | Pendiente |
@@ -46,5 +46,5 @@
 1. **Arranque (bloqueante para usar la app).** En `main`, la pantalla inicial espera la carga local y la preparación semanal antes de dejar entrar. Se añadió medición por etapa y una prueba que no precarga el catálogo. No se ha aislado aún el punto que consumió 2–3 minutos en el teléfono.
 2. **Bloqueo al abrir calendario.** Se quitó el cálculo repetido de misiones por fecha en la rama QA. El recorrido volvió a pasar en el emulador. No está instalado ni verificado en el teléfono.
 3. **Biblioteca que se queda generando.** Optimización verificada para la configuración reportada. No repetir la matriz completa a menos que un cambio toque el motor; comprobar cancelar/reintentar y el recorrido de Gimnasio.
-4. **Veinte configuraciones sin propuesta.** Distinguir catálogo/nivel/equipo de búsqueda incompleta, sin desactivar restricciones ni cambiar descansos. No equivalen a veinte cierres.
+4. **Veinte configuraciones sin propuesta.** Cuatro diagnósticos con cota de tiempo bajo los filtros y dosis actuales: Gimnasio central básico de 20 y 60 min (1 candidato técnico; cotas 6:22 y 7:42); Biblioteca central básico de 45 min (37:11) y superior básico de 60 min (41:01). Son casos que no alcanzan el tiempo, no cierres. Falta clasificar el resto sin desactivar restricciones ni cambiar descansos.
 5. **Animaciones y demás pantallas.** No se registra un fallo como confirmado sin observarlo. Completar la tabla con mediciones, síntoma, pasos de reproducción y resultado posterior al arreglo.
