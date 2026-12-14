@@ -43,8 +43,15 @@ class MissionCalendarOnDeviceTest {
             val month = YearMonth.now()
             println("Calendario accesible en " + (SystemClock.elapsedRealtime() - start) + " ms")
             find(By.text("‹")).click()
-            find(By.descStartsWith(month.minusMonths(1).atDay(1).toString()))
-            find(By.text("›")).click()
+            val historicalDate=month.minusMonths(1).atDay(1).toString()
+            find(By.descStartsWith(historicalDate)).click()
+            find(By.text("Sin misión guardada"))
+            find(By.text(historicalDate))
+            device.pressBack()
+            find(By.text("Selecciona una fecha"))
+            if(!device.hasObject(By.descStartsWith(month.atDay(1).toString()))) {
+                find(By.text("›")).click()
+            }
             find(By.descStartsWith(month.atDay(1).toString()))
             device.pressBack()
             find(By.descContains("Misiones"))

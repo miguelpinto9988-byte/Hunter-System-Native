@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/hunter-stability-qa.yml'
       - 'app/src/androidTest/java/com/huntersystem/app/LibraryRealNavigationOnDeviceTest.kt'
+      - 'app/src/androidTest/java/com/huntersystem/app/MissionCalendarOnDeviceTest.kt'
 permissions:
   contents: read
 jobs:

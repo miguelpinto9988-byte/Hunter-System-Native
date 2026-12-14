@@ -75,6 +75,22 @@ class MissionCalendarNavigationTest {
         compose.runOnIdle { assertEquals(before, previewDates()) }
     }
 
+    @Test fun historicalDetailsNeverCreateAPreviewOrReplaceSavedData() {
+        val missing = "2001-01-01"
+        val stored = "2001-01-02"
+        val logged = "2001-01-03"
+        val mission = obj("date" to stored, "kind" to "strength", "title" to "Misión conservada")
+        val log = obj("date" to logged, "kind" to "cardio", "complete" to true)
+        store.state.put("cycles", arr(listOf(obj("days" to arr(listOf(mission))))))
+        store.state.put("logs", obj(logged to log))
+        val before = store.export()
+        assertNull(store.missionForDisplay(missing))
+        assertSame(mission, store.missionForDisplay(stored))
+        assertSame(log, store.missionForDisplay(logged))
+        assertEquals(before, store.export())
+        assertTrue(previewDates().isEmpty())
+    }
+
     // Detect regressions where a seemingly read-only month calls NativeStore.day.
     private fun previewDates(): Set<*> {
         val field = NativeStore::class.java.getDeclaredField("previews").apply { isAccessible = true }
