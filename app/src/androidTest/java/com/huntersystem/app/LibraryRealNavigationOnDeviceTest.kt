@@ -1,0 +1,61 @@
+package com.huntersystem.app
+
+import android.os.SystemClock
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import java.io.ByteArrayOutputStream
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class LibraryRealNavigationOnDeviceTest {
+    @Test fun realAppSearchAndGenerationAreReachable() {
+        val inst=InstrumentationRegistry.getInstrumentation()
+        val store=HunterRepository.get(inst.targetContext)
+        store.saveProfile(obj("name" to "QA biblioteca","age" to 30,"difficulty" to "basic",
+            "trainingMode" to "missions","equipment" to "body","bodyAvailable" to true,
+            "modalities" to arr(listOf("body")),"minutes" to 20,"restSeconds" to 60,
+            "weeklyCategories" to arr(List(7){0}),"weekPlan" to arr(List(7){"train"}),
+            "weekFocus" to arr(List(7){"upper"})))
+        store.claimDailyMissionNotice(today())
+        val device=UiDevice.getInstance(inst)
+        fun find(selector:BySelector,timeout:Long=8_000):androidx.test.uiautomator.UiObject2 {
+            device.wait(Until.findObject(selector),timeout)?.let{return it}
+            val state=ByteArrayOutputStream()
+            runCatching{device.dumpWindowHierarchy(state)}
+            error("No se encontró "+selector+"; UI="+state.toString("UTF-8").takeLast(25_000))
+        }
+        fun scrollTo(selector:BySelector):androidx.test.uiautomator.UiObject2 {
+            repeat(10){
+                device.wait(Until.findObject(selector),650)?.let{return it}
+                device.swipe(device.displayWidth/2,device.displayHeight*3/4,device.displayWidth/2,device.displayHeight*2/5,25)
+            }
+            return find(selector)
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            find(By.desc("Rutinas"),30_000).click()
+            scrollTo(By.descStartsWith("Modo gimnasio,")).click()
+            find(By.text("Centro de gimnasio"))
+            find(By.text("Generar"))
+            find(By.textContains("VOLVER AL CENTRO")).click()
+            scrollTo(By.descStartsWith("Biblioteca Hunter,")).click()
+            find(By.text("Biblioteca de rutinas"))
+            find(By.text("Buscar")).click()
+            scrollTo(By.clazz("android.widget.EditText")).text="zz-rutina-inexistente-zz"
+            find(By.text("0 rutinas encontradas"))
+            find(By.text("Generar")).click()
+            scrollTo(By.textContains("Elige un grupo")).click()
+            find(By.text("Tren superior")).click()
+            scrollTo(By.textContains("GENERAR RUTINAS COMPATIBLES")).click()
+            val result=By.textContains("rutinas generadas")
+            scrollTo(result)
+            find(By.text("Buscar")).click()
+            find(By.text("0 rutinas encontradas"))
+        }
+    }
+}

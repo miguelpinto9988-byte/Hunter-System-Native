@@ -20,6 +20,8 @@ jobs:
             selector: ProfileOnDeviceTest
           - case: Library
             selector: RoutineLibraryTabsOnDeviceTest
+          - case: LibraryRealNavigation
+            selector: LibraryRealNavigationOnDeviceTest
           - case: ResumeGuided
             selector: "NavigationResumeOnDeviceTest#guidedRemainderSurvivesBackgroundAndRecreation"
           - case: ResumeMissionWindow
