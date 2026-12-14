@@ -141,6 +141,16 @@ class LibraryRealNavigationOnDeviceTest {
                 val result=By.textContains("rutinas generadas")
                 val running=By.text("GENERANDO…")
                 val previous=readOffers().firstOrNull()?.s("id")
+                if(previous!=null){
+                    // Returning from a guide restores the results scroll position,
+                    // below the generator. Move upwards before searching down.
+                    repeat(18){
+                        if(!device.hasObject(generate)){
+                            device.swipe(device.displayWidth/4,device.displayHeight*3/10,
+                                device.displayWidth/4,device.displayHeight*8/10,35)
+                        }
+                    }
+                }
                 scrollTo(generate)
                 val started=android.os.SystemClock.elapsedRealtime()
                 tapLabel(generate)
