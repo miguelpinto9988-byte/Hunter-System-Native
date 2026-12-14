@@ -80,7 +80,7 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null,
  fun matchesExercise(exercise:Exercise,normalizedQuery:String):Boolean {
   if(normalizedQuery.isEmpty())return true
   val indexed=normalizedExerciseNames[exercise.id]
-  val name=if(indexed?.first==exercise.name)indexed.second else normalize(exercise.name)
+  val name=if(indexed!=null&&indexed.first==exercise.name)indexed.second else normalize(exercise.name)
   return normalizedQuery in name
  }
  private val classifications=originalExercises.mapNotNull{exercise->
