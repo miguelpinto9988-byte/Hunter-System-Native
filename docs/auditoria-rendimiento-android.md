@@ -62,9 +62,9 @@
 | Academia, guías, cuerpo y fuentes | Abrir cada sección, cambiar ficha y regresar | Pendiente |
 | Contenido del creador | Abrir detalle, actualización con y sin conexión y fallback | Pendiente |
 | Asistente local | Abrir y cerrar desde panel, misión y rutina sin interceptar botones | Pendiente |
-| Recordatorios | Abrir, permitir o denegar avisos, programar y abrir desde notificación | Pendiente |
-| Copia y restauración | Exportar, validar, cancelar y restaurar solo en datos de prueba | Pendiente |
-| Avisos y marcos | Cometas y esquinas en claro/oscuro, subida de rango, proporciones verticales y horizontales | Pendiente de grabación y revisión |
+| Recordatorios | Abrir, permitir o denegar avisos, programar y abrir desde notificación | Restauración conserva avisos válidos y cancela los quitados; faltan permisos y apertura |
+| Copia y restauración | Exportar, validar, cancelar y restaurar solo en datos de prueba | Android: rechazar inválida, cancelar y restaurar pasaron con archivo de prueba. Falta el selector de archivos y exportar por interfaz |
+| Avisos y marcos | Cometas y esquinas en claro/oscuro, subida de rango, proporciones verticales y horizontales | Las comprobaciones de geometría y brillo de las cuatro esquinas pasaron en claro/oscuro, móvil/tablet y ambas orientaciones. Pendientes grabación y fluidez real, y subida de rango |
  
 ## Incidencias y orden de corrección
 1. **Arranque (bloqueante para usar la app).** En `main`, la pantalla inicial espera la carga local y la preparación semanal antes de dejar entrar. Se añadió medición por etapa y una prueba que no precarga el catálogo. No se ha aislado aún el punto que consumió 2–3 minutos en el teléfono.
