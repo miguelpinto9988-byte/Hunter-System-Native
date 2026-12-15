@@ -4,7 +4,7 @@ name: Compilar Hunter System Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, candidate/hunter-native-43.12.136]
     paths:
       - "app/**"
       - "*.gradle.kts"
@@ -80,7 +80,7 @@ jobs:
           disable-animations: true
           script: bash tools/monarca3d/test-android.sh
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && github.ref == 'refs/heads/main'
         with:
           name: monarca3d-verificacion-offline-${{ matrix.shard }}
           path: app/build/qa/monarca3d-*
@@ -128,7 +128,7 @@ jobs:
           print(f"Pruebas ejecutadas en el grupo: {executed}")
           PY
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && github.ref == 'refs/heads/main'
         with:
           name: monarca-pruebas-unitarias-${{ matrix.group }}
           path: app/build/test-results/testDebugUnitTest/
@@ -136,7 +136,7 @@ jobs:
           retention-days: 7
   build:
     needs: [demo3d, unit]
-    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/candidate/hunter-native-43.12.136')
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/candidate/hunter-native-43.12.136'
     name: APK release firmada
     runs-on: ubuntu-latest
     timeout-minutes: 100
@@ -308,7 +308,58 @@ jobs:
           python3 tools/monarca3d/check_apk.py "$APK" --minimum 1214 --retired-minimum 168
           python3 tools/monarca3d/check_no_up_next_art.py "$APK"
 
-      - name: Guardar APK instalable como artefacto privado de CI
+      - name: Cifrar APK candidata para el destinatario autorizado
+        if: github.ref == 'refs/heads/candidate/hunter-native-43.12.136'
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          apk="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
+          test -s "$apk"
+          cat > "$RUNNER_TEMP/hunter-candidate-recipient.pem" <<'HUNTER_RECIPIENT'
+          -----BEGIN CERTIFICATE-----
+          MIIEUTCCArmgAwIBAgIUdfvBxXUf1ZKTdnXjCmpdhgxg7JcwDQYJKoZIhvcNAQEL
+          BQAwODE2MDQGA1UEAwwtSHVudGVyIDQzLjEyLjEzNiBlcGhlbWVyYWwgY2FuZGlk
+          YXRlIGRlbGl2ZXJ5MB4XDTI2MTIxNTEyMzAzNVoXDTI2MTIxODEyMzAzNVowODE2
+          MDQGA1UEAwwtSHVudGVyIDQzLjEyLjEzNiBlcGhlbWVyYWwgY2FuZGlkYXRlIGRl
+          bGl2ZXJ5MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAvu4SzwRbd7ti
+          IHtN7aZ0ekQuLDWh/yYJG63oD4X8uep9IC0ClwOOxoYDc7RkHBXGHISsaE9ZZyJn
+          vhR0e8xCapnXwcON2Kr+CTZeyBNMCzivdxItf4NjEsGGqP7oQ8egzrXPxFMXiICS
+          pHOS49ficy8k6bdKbbW62aLyiKozaw2wxhi/oiM8RcTNOUaweA7KBM5R34FDL74+
+          hFQJP3xp+JY+LZ/MOT7Iz37/Zgwe2CreleMhczMWVTDrnUTgZeHQe9+nmHs9xzLo
+          XbtX0udiiYOH1pw4bd3iB1f679XPfu36Md/Hs5VqRXUkQJkooEENfP6zbC6qVFSb
+          0fqOZeOHamDv3/ivSCKVYpcODFPs2LP7wx7o9DrsylFSGzxaWsHkaZAilaigtNLN
+          WbZGP4hZ0M/AKWOkR5Na5L/bRlLkSv1zvrvrKwtkrTzvxuQZah1LbSLmDKz0Ak6o
+          qpexnedaQLaBNIbWvswq9+cG6Q6Lt6gf+sPRVlEWNjuO4R9pyZL7AgMBAAGjUzBR
+          MB0GA1UdDgQWBBQaEBnO858IAKzIy0u4/fg1qjkn3TAfBgNVHSMEGDAWgBQaEBnO
+          858IAKzIy0u4/fg1qjkn3TAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUA
+          A4IBgQCVudCuOaigAauqBGMk6xCN6Qp2e1YexRaN3L9GATCF2qzIvUa6VEGfwt3t
+          eDW15asrkywzD+tUL5yvYLaMVTZ33k/m+A6QYFNaO3R0ADquumO0gve/nd/q7bII
+          L8QzLc70NSPYa3ystp42doGUuTs0Bg1M4m629+yqoGpySU9dpupR4S3MLOWaXYBn
+          3OQviawgnTNEPY2Qrf8eTofyznv46iRAWDSUkelD34Z6n/0rJMcu8mgRQfEVtPEn
+          +aaJaeM4j+eDQ5SypCnpVB5sYwKe2sewdmvhJVXAsTcweSDt2jsjzVEGfGQvyARN
+          xAUhFpczXllgIrsF87CJYTU6g4qIP5fdCXBVE2ybre93ROuh+Psk0l7kk15NAFg3
+          CeVRePjzH6weot0eR23iaqrWhg5JqlcCByaqu6ZzhVs3GXZpZGihwrpJwQ+rwmI2
+          kK3ch0J4Lsq0D1lexgeZLRmemZxhVoA1CKMm9HhoUZFSQjcM9tlTf9OX56Ey3rva
+          0wR+XJE=
+          -----END CERTIFICATE-----
+          HUNTER_RECIPIENT
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER \
+            -in "$apk" -out "$RUNNER_TEMP/Hunter-43.12.136-candidate.apk.cms" \
+            "$RUNNER_TEMP/hunter-candidate-recipient.pem"
+          test -s "$RUNNER_TEMP/Hunter-43.12.136-candidate.apk.cms"
+
+      - name: Guardar solo el artefacto cifrado de la candidata
+        if: github.ref == 'refs/heads/candidate/hunter-native-43.12.136'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hunter-43.12.136-encrypted-candidate
+          path: ${{ runner.temp }}/Hunter-43.12.136-candidate.apk.cms
+          if-no-files-found: error
+          retention-days: 2
+
+      - name: Publicar APK instalable
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
           name: Hunter-System-V43-12-Monarca-Eclipse-APK
