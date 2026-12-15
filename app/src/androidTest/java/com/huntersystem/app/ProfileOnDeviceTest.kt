@@ -223,10 +223,13 @@ class ProfileOnDeviceTest {
         }
     }
 
-    @Test fun editingSavedProfileReplansAndPersistsThroughStepFour() {
-        val instrumentation=InstrumentationRegistry.getInstrumentation()
-        val device=UiDevice.getInstance(instrumentation)
-        val store=HunterRepository.get(instrumentation.targetContext)
+    @Test fun seedProfileForClearData() {
+        seedExistingProfile()
+        check(HunterRepository.get(InstrumentationRegistry.getInstrumentation().targetContext).profile!=null)
+    }
+
+    private fun seedExistingProfile() {
+        val store=HunterRepository.get(InstrumentationRegistry.getInstrumentation().targetContext)
         store.saveProfile(obj(
             "name" to "QA ajustes", "age" to 30, "difficulty" to "intermediate", "theme" to "light", "lightAccent" to "ocean",
             "trainingMode" to "routines", "equipment" to "body", "bodyAvailable" to true,
@@ -235,6 +238,18 @@ class ProfileOnDeviceTest {
             "weekFocus" to arr(List(7) { "upper" })
         ))
         store.claimDailyMissionNotice(today())
+    }
+
+    @Test fun editingSavedProfileReplansAndPersistsThroughStepFour() = runProfileEditFlow(true)
+    @Test fun createsAdvancedProfileFromScratchAfterDataClear() = runProfileEditFlow(false)
+
+    private fun runProfileEditFlow(editing:Boolean) {
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        val device=UiDevice.getInstance(instrumentation)
+        val store=HunterRepository.get(instrumentation.targetContext)
+        if(editing) seedExistingProfile()
+        else check(store.profile==null) {"Profile unexpectedly survived the QA data clear"}
+        val phase=if(editing) "existing profile" else "fresh profile after clear"
         fun get(label:String, timeout:Long=15_000)=checkNotNull(device.wait(Until.findObject(By.text(label)),timeout)){
             val output=java.io.File(instrumentation.targetContext.getExternalFilesDir(null),"hunter-qa").apply{mkdirs()}
             val xml=java.io.File(output,"profile-edit-missing.xml")
@@ -245,13 +260,22 @@ class ProfileOnDeviceTest {
         }
         fun tap(label:String){val b=get(label).visibleBounds; device.click(b.centerX(),b.centerY()); device.waitForIdle(700)}
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            checkNotNull(device.wait(Until.findObject(By.desc("Abrir perfil")),35_000)).click()
-            get("PASO 1 DE 4")
+            if(editing) checkNotNull(device.wait(Until.findObject(By.desc("Abrir perfil")),35_000)).click()
+            get("PASO 1 DE 4",50_000)
+            println("Hunter QA: $phase reached step one")
+            if(!editing){
+                val inputs=device.findObjects(By.clazz("android.widget.EditText")).sortedBy{it.visibleBounds.top}
+                check(inputs.size>=2)
+                inputs[0].text="QA datos limpios"
+                inputs[1].text="30"
+            }
             tap("SIGUIENTE")
             get("PASO 2 DE 4")
+            println("Hunter QA: $phase identity validated")
             tap("Avanzado")
             tap("SIGUIENTE")
             get("PASO 3 DE 4")
+            println("Hunter QA: $phase reached appearance")
             fun visible(selector:androidx.test.uiautomator.BySelector):androidx.test.uiautomator.UiObject2 {
                 repeat(14) {
                     device.findObject(selector)?.takeIf { it.visibleBounds.height()>=18 }?.let{return it}
@@ -266,7 +290,7 @@ class ProfileOnDeviceTest {
             val reviewStart=SystemClock.elapsedRealtime()
             tap("SIGUIENTE")
             get("PASO 4 DE 4",35_000)
-            println("Hunter QA: exact existing profile reached step four UI_ms=${SystemClock.elapsedRealtime()-reviewStart}")
+            println("Hunter QA: $phase reached step four UI_ms=${SystemClock.elapsedRealtime()-reviewStart}")
             val confirm="He revisado mi información y deseo activar mi perfil de cazador."
             repeat(12){
                 if(!device.hasObject(By.text(confirm))) {
@@ -276,10 +300,10 @@ class ProfileOnDeviceTest {
             }
             tap(confirm)
             val start=SystemClock.elapsedRealtime()
-            val b=get("GUARDAR CAMBIOS").visibleBounds
+            val b=get(if(editing)"GUARDAR CAMBIOS" else "ACTIVAR PERFIL").visibleBounds
             device.click(b.centerX(),b.centerY())
             get("ENTRAR AL SISTEMA",55_000)
-            println("Hunter QA: existing profile save UI_ms=${SystemClock.elapsedRealtime()-start}")
+            println("Hunter QA: $phase save UI_ms=${SystemClock.elapsedRealtime()-start}")
             device.executeShellCommand("logcat -d -s HunterProfile:I").lineSequence()
                 .filter{it.contains("Profile save diskMs=")}.toList().takeLast(2)
                 .forEach{ println("Hunter QA: $it") }
@@ -289,8 +313,11 @@ class ProfileOnDeviceTest {
             tap("ENTRAR AL SISTEMA")
             checkNotNull(device.wait(Until.findObject(By.descStartsWith("Panel")),25_000))
             scenario.recreate()
+            device.wait(Until.findObject(By.text("Ahora no")),5_000)?.click()
             checkNotNull(device.wait(Until.findObject(By.descStartsWith("Panel")),25_000))
-            assertEquals("intermediate",store.profile?.s("difficulty"))
+            assertEquals("advanced",store.profile?.s("difficulty"))
+            assertEquals("dark",store.profile?.s("theme"))
+            assertEquals("astral",store.profile?.s("lightAccent"))
         }
     }
 }
