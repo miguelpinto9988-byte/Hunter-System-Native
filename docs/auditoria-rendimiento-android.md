@@ -76,3 +76,7 @@
 ### Primera traza del Panel: selección explícita (15 dic., UTC)
 
 En la ejecución Android 49446766751, artefacto Calendar 16837165598, el volcado identifica al Panel real por «Bienvenido, QA», «ENTRENAMIENTO DE HOY» y la navegación. Al emparejar inicio y fin de los marcadores en el mismo hilo, se observó una invocación de `Hunter.Panel.Stats` (0,314 ms) y una de `Hunter.Panel.WeeklyGraph` (27,251 ms). Es una muestra con datos del emulador, no una medida de primera interacción, trabajo duplicado, ni una mejora antes/después. `TOTAL PSS` de 132106 KiB corresponde al proceso, no a estas vistas ni a las imágenes. Verificar con historial extenso, entradas/salidas repetidas y métricas de fotogramas antes de atribuir un cuello de botella. Las imágenes no se modificaron.
+
+### Decisión sobre la capa experimental del marco
+
+QA 49518356482, mismo escenario con cometas activos, emulador Android 35 y SwiftShader. Medianas del fotograma en pares alternados: base/capa 97,03/66,80 ms; capa/base 66,78/66,78 ms; base/capa 66,80/66,85 ms. La diferencia aparece solo en el primer par; no promover la capa a producción. Un reintento anterior registró 99,39 ms con el ajuste aritmético y 133,56 ms en una ejecución previa; la variación entre ejecuciones impide atribuir esa diferencia de manera firme. Se conserva validación geométrica y sigue pendiente dispositivo físico. No son tiempos de apertura o respuesta al toque.
