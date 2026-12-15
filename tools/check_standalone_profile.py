@@ -26,11 +26,18 @@ checks={
      'MonarchScreenTransition(ui.tab' in main,
  "guardar vuelve al Panel":'ui.profileSaved()' in prototype and 'ENTRAR AL SISTEMA' in prototype and
      'tab="home"' in screens and 'fun profileSaved()' in screens,
- "persistencia y plan":'store.saveProfile(p,appearance,ui.pendingAvatar)' in profile and
-     'save();refreshWeek()' in store and 'saveProfile(p:JSONObject' in store,
+ "persistencia y plan sin bloquear la interfaz":
+     'registration.submitWithoutBlocking(' in prototype and
+     'store.saveProfileWithoutBlocking(checkNotNull(update))' in profile and
+     'target.saveProfile(p,appearance,avatar)' in profile and
+     'save();refreshWeek(replanToday)' in store and 'saveProfile(p:JSONObject' in store and
+     'withContext(kotlinx.coroutines.Dispatchers.Default)' in store and
+     'update(sandbox)' in store and
+     'baselineRevision==revision.intValue&&baseline==state.toString()&&date==today()' in store and
+     'try { save() } catch(e:Exception) { state=previous; throw e }' in store,
  "recuperacion mantiene prioridad":'store.readError!=null -> MonarchRecoveryScreen(ui,store.readError!!)' in main,
  "orientacion conserva editor":'NativeNavigationSnapshot::capture' in main and
-     'NativeNavigationSnapshot.restore(controller,snapshot)' in main and
+     'NativeNavigationSnapshot.restore(controller,snapshot,restoreSavedRoute=!openPanelOnLauncher)' in main and
      'putBoolean("profileOpen", ui.profileEditorOpen)' in (src/"NativeNavigationSnapshot.kt").read_text(encoding="utf-8") and
      'ui.profileEditorOpen = stored.getBoolean("profileOpen")' in (src/"NativeNavigationSnapshot.kt").read_text(encoding="utf-8"),
 }
