@@ -28,7 +28,20 @@ class MissionCalendarOnDeviceTest {
                 }
         }
         fun find(selector:BySelector, timeout:Long = 8_000):androidx.test.uiautomator.UiObject2 {
-            device.wait(Until.findObject(selector), timeout)?.let { return it }
+            val until=SystemClock.elapsedRealtime()+timeout
+            var dismissedLauncher=false
+            while(SystemClock.elapsedRealtime()<until) {
+                device.wait(Until.findObject(selector),1_000)?.let { return it }
+                if(!dismissedLauncher &&
+                    device.hasObject(By.text("Pixel Launcher isn't responding"))) {
+                    val close=device.findObject(By.text("Close app"))
+                    if(close!=null) {
+                        close.click()
+                        dismissedLauncher=true
+                        println("Hunter QA: dismissed emulator launcher dialog only")
+                    }
+                }
+            }
             val base=java.io.File(instrumentation.targetContext.getExternalFilesDir(null),"hunter-qa")
             base.mkdirs()
             device.takeScreenshot(java.io.File(base,"calendar-missing-view.png"))
