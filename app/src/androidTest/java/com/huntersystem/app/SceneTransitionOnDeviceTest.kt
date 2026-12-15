@@ -25,7 +25,7 @@ class SceneTransitionOnDeviceTest {
         val routineContent = By.text("Centro de rutinas")
         val hunterLibrary = By.text("Biblioteca Hunter")
         val hunterContents = By.text("Biblioteca de rutinas")
-        val goalsLink = By.textStartsWith("VER TODAS")
+        val goalsLink = By.text("Organiza tus metas")
         val goalsContent = By.text("Tus objetivos")
         val goalButton = By.text("+ Añadir objetivo")
         val goalSave = By.text("Guardar objetivo")
@@ -64,7 +64,7 @@ class SceneTransitionOnDeviceTest {
             val attempts = if (scroll) 14 else 1
             repeat(attempts) {
                 val b = device.findObject(selector)?.visibleBounds
-                if (b != null && b.height() >= 19 && b.centerY() > 35 &&
+                if (b != null && !b.isEmpty && b.centerY() > 35 &&
                     (if (scroll) b.centerY() < device.displayHeight * 84 / 100 else true)) {
                     return android.graphics.Point(b.centerX(), b.centerY())
                 }
@@ -123,7 +123,7 @@ class SceneTransitionOnDeviceTest {
                     backMeasure("Biblioteca close $sample", routineContent, hunterContents)
                     tapMeasure("Rutinas→Panel $sample", panelTab, panelContent, route = "home", navDesc = "Panel, seleccionada")
                 }
-                tapMeasure("Panel→Objetivos", goalsLink, goalsContent, scroll = true)
+                tapMeasure("Panel→Objetivos", goalsLink, goalsContent, scroll = true, route = "objectives")
                 repeat(4) { index ->
                     val sample = if (index == 0) "first" else "warm-$index"
                     tapMeasure("Goal editor open $sample", goalButton, goalSave, scroll = true)
