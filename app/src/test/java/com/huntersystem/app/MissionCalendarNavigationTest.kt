@@ -69,8 +69,8 @@ class MissionCalendarNavigationTest {
             obj("date" to legacy, "kind" to "strength")
         ))))))
         store.state.put("logs", obj(
-            assigned to obj("trainingGroup" to "central", "complete" to true),
-            logged to obj("trainingGroup" to "central", "complete" to true)
+            assigned to obj("trainingGroup" to "core", "complete" to true),
+            logged to obj("trainingGroup" to "core", "complete" to true)
         ))
         val before = store.export()
         val days = store.missionCalendarMonth(month)
