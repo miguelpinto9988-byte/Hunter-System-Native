@@ -74,7 +74,7 @@ class NavigationResumeOnDeviceTest {
         fun guideStep(index:Int)=By.text("Paso $index de ${built.size}")
         fun countSets()=s.logs.o(date).a("items").objects().sumOf{it.a("actual").objects().count{set->set.b("done")}}
         var expectedSeconds = -1
-        ActivityScenario.launch(MainActivity::class.java).use{ scenario ->
+        ActivityScenario.launch<MainActivity>(Intent(instrument.targetContext,MainActivity::class.java)).use{ scenario ->
             // Start on the real Missions tab, independently of the dashboard card's scroll.
             locate(By.desc("Misiones")).click()
             locate(By.textContains("MISIÓN SELECCIONADA"))
@@ -137,7 +137,7 @@ class NavigationResumeOnDeviceTest {
         }
         // Close the Activity, then launch a NEW one (not recreate). There is
         // no saved-instance Bundle to fall back to, as on some phone launchers.
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch<MainActivity>(Intent(instrument.targetContext,MainActivity::class.java)).use {
             locate(guideStep(restIndex+1))
             locate(By.desc("Reanudar reloj"))
             locate(By.text(guidedSessionClock(expectedSeconds)))
@@ -176,7 +176,7 @@ class NavigationResumeOnDeviceTest {
         }
         val mission=By.textContains("MISIÓN SELECCIONADA")
         val dashboard=By.text("Ver rutina de hoy")
-        ActivityScenario.launch(MainActivity::class.java).use{
+        ActivityScenario.launch<MainActivity>(Intent(instrument.targetContext,MainActivity::class.java)).use{
             locate(dashboard)
             // A sliver of the label can appear above the bottom navigation
             // while the screen is settling. Tap only after scrolling it into view.
@@ -200,7 +200,7 @@ class NavigationResumeOnDeviceTest {
                 "Mission window did not open from dashboard label $start"
             }
         }
-        ActivityScenario.launch(MainActivity::class.java).use{ scenario ->
+        ActivityScenario.launch<MainActivity>(Intent(instrument.targetContext,MainActivity::class.java)).use{ scenario ->
             locate(mission)
             scenario.moveToState(Lifecycle.State.CREATED)
             scenario.moveToState(Lifecycle.State.RESUMED)
@@ -208,7 +208,7 @@ class NavigationResumeOnDeviceTest {
             device.pressBack()
             locate(dashboard)
         }
-        ActivityScenario.launch(MainActivity::class.java).use{
+        ActivityScenario.launch<MainActivity>(Intent(instrument.targetContext,MainActivity::class.java)).use{
             locate(dashboard)
             assertFalse("An explicitly closed window must not reopen",device.hasObject(mission))
         }
@@ -226,12 +226,11 @@ class NavigationResumeOnDeviceTest {
         original.open("confirm-import",obj("blob" to "x".repeat(1_000_000)))
         original.tab = "plan"
         val launcher=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        assertTrue(NativeNavigationSnapshot.opensPanelOnProcessColdLauncher(launcher,false,true,true))
-        assertFalse(NativeNavigationSnapshot.opensPanelOnProcessColdLauncher(launcher,true,true,true))
-        assertFalse(NativeNavigationSnapshot.opensPanelOnProcessColdLauncher(launcher,false,false,true))
-        assertFalse(NativeNavigationSnapshot.opensPanelOnProcessColdLauncher(launcher,false,true,false))
-        assertFalse(NativeNavigationSnapshot.opensPanelOnProcessColdLauncher(Intent(HunterAlarms.OPEN),false,true,true))
-        assertFalse(NativeNavigationSnapshot.opensPanelOnProcessColdLauncher(Intent(Intent.ACTION_VIEW),false,true,true))
+        assertTrue(NativeNavigationSnapshot.opensPanelOnNewLauncherTask(launcher,false,true))
+        assertFalse(NativeNavigationSnapshot.opensPanelOnNewLauncherTask(launcher,true,true))
+        assertFalse(NativeNavigationSnapshot.opensPanelOnNewLauncherTask(launcher,false,false))
+        assertFalse(NativeNavigationSnapshot.opensPanelOnNewLauncherTask(Intent(HunterAlarms.OPEN),false,true))
+        assertFalse(NativeNavigationSnapshot.opensPanelOnNewLauncherTask(Intent(Intent.ACTION_VIEW),false,true))
         val onPanel=NativeUi(store)
         NativeNavigationSnapshot.restore(onPanel,NativeNavigationSnapshot.capture(original),restoreSavedRoute=false)
         assertEquals("home",onPanel.tab)
@@ -252,5 +251,40 @@ class NavigationResumeOnDeviceTest {
             assertEquals(2,restored.optionalGuideCursors[key]?.i("index"))
             assertEquals(17,restored.optionalGuideCursors[key]?.i("remaining"))
         } finally { parcel.recycle() }
+
+        val frontDoor=Intent(instrument.targetContext,MainActivity::class.java)
+            .setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val device=UiDevice.getInstance(instrument)
+        val uiField=MainActivity::class.java.getDeclaredField("ui").apply{isAccessible=true}
+        ActivityScenario.launch<MainActivity>(frontDoor).use { scenario ->
+            check(device.wait(Until.hasObject(By.descStartsWith("Panel")),30_000))
+            scenario.onActivity { activity ->
+                check(activity.isTaskRoot) {"The launcher must own a real root task"}
+                val ui=uiField.get(activity) as NativeUi
+                ui.tab="plan"
+                ui.open("history",obj("date" to "2000-01-01"))
+                ui.optionalGuideCursors[key]=obj("index" to 2,"remaining" to 17)
+            }
+            scenario.moveToState(Lifecycle.State.CREATED)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            scenario.onActivity { activity ->
+                val ui=uiField.get(activity) as NativeUi
+                assertEquals("plan",ui.tab)
+                assertEquals("history",ui.stack.lastOrNull()?.type)
+                activity.finishAndRemoveTask()
+            }
+        }
+        ActivityScenario.launch<MainActivity>(frontDoor).use { scenario ->
+            check(device.wait(Until.hasObject(By.descStartsWith("Panel")),30_000))
+            scenario.onActivity { activity ->
+                val ui=uiField.get(activity) as NativeUi
+                assertEquals("home",ui.tab)
+                assertTrue(ui.stack.isEmpty())
+                assertEquals(2,ui.optionalGuideCursors[key]?.i("index"))
+                assertEquals(17,ui.optionalGuideCursors[key]?.i("remaining"))
+                println("Hunter QA: task removed then launcher opens Panel and preserves guide cursor")
+            }
+        }
     }
 }
