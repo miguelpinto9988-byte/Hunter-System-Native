@@ -139,6 +139,104 @@ class TimedAssignmentMatrixTest {
     @Test fun auditGymLower() = currentAutomaticAudit("gym","lower")
     @Test fun auditGymCore() = currentAutomaticAudit("gym","core")
 
+
+    private data class EmptyCase(val flow:String,val key:String,val level:Int,val minutes:Int)
+    private val observedEmpty = listOf(
+        EmptyCase("gym", "lower", 0, 60),
+        EmptyCase("perfil", "upper", 0, 45),
+        EmptyCase("perfil", "upper", 0, 60),
+        EmptyCase("offline", "lower", 0, 60),
+        EmptyCase("offline", "core", 0, 45),
+        EmptyCase("offline", "core", 0, 60),
+        EmptyCase("gym", "core", 0, 10),
+        EmptyCase("gym", "core", 0, 15),
+        EmptyCase("gym", "core", 0, 20),
+        EmptyCase("gym", "core", 0, 30),
+        EmptyCase("gym", "core", 0, 45),
+        EmptyCase("gym", "core", 0, 60),
+        EmptyCase("gym", "core", 1, 60),
+        EmptyCase("perfil", "lower", 0, 60),
+        EmptyCase("offline", "upper", 0, 45),
+        EmptyCase("offline", "upper", 0, 60),
+        EmptyCase("gym", "upper", 0, 45),
+        EmptyCase("gym", "upper", 0, 60),
+        EmptyCase("perfil", "core", 0, 45),
+        EmptyCase("perfil", "core", 0, 60)
+    )
+
+    @Test fun diagnoseEmptyProfile268() = classifyObservedEmpty("perfil")
+    @Test fun diagnoseEmptyLibrary268() = classifyObservedEmpty("offline")
+    @Test fun diagnoseEmptyGym268() = classifyObservedEmpty("gym")
+
+    private fun classifyObservedEmpty(flow:String) {
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val store=NativeStore(context)
+        val planner=store.planner
+        val equipment=planner.catalog.automaticExercises.filter{it.gym}
+            .flatMap{it.gymRequirements+it.equipmentKeys}.distinct()
+        val localCases=observedEmpty.filter{it.flow==flow}
+        check(localCases.size==if(flow=="gym")10 else 5)
+        for(case in localCases){
+            val f=fixtures[case.level]
+            val group=groups.getValue(case.key)
+            val p=settings(f,flow=="gym",equipment,case.minutes,1,group)
+                .put("automaticRoutineCount",true).put("blockMode22","exercise")
+            if(flow=="perfil"){
+                p.put("weekPlan",arr(List(7){"train"})).put("weekFocus",arr(List(7){case.key}))
+                val targetRank=listOf(0,2,4)[f.level]
+                val xp=(0..100000 step 10).first { RankXp.rankIndex(it)==targetRank }
+                store.state.put("profile",p.copyJson())
+                store.state.put("hunterXpV1",obj("baseline" to xp,"awards" to obj()))
+            }
+            val reported = if(flow=="perfil") store.makeDay(day.toString(),reuseTodayPin=false) else null
+            val profile=if(flow=="perfil") checkNotNull(store.coordinatedTrainingProfile(day)) else null
+            val adjusted=if(flow=="perfil")store.adjusted() else p
+            val prior=JSONObject()
+            val adaptation=CategoryEffortPolicy.decide(emptyList(),day,group,emptyList())
+            val countOrder=AutomaticTimedCount.order(case.minutes,adaptation)
+            var proofCount=0
+            var searchCount=0
+            var unknownCount=0
+            var validCount=0
+            val bounds=mutableListOf<Int>()
+            val details=mutableListOf<String>()
+            for(count in countOrder){
+                val trace=mutableListOf<String>()
+                val valid=if(profile!=null){
+                    val option=planner.choose(adjusted,"strength","${day}|unificado",prior,
+                        day.toString(),trainingProfile=profile.copy(dailyLimit=count),timedSearchTrace={trace.add(it)})
+                    option.a("items").length()>0 && option.i("coordinatedSeconds") in windows.getValue(case.minutes)
+                } else {
+                    planner.generateRoutineOptions(flow,case.key,case.level,case.minutes,"default",p,prior,day,
+                        requestedCount=count,timedSearchTrace={trace.add(it)},automaticStrengthCount=true).any {
+                            it.i("coordinatedSeconds") in windows.getValue(case.minutes)
+                        }
+                }
+                val proof=trace.filter{it.startsWith("FAMILIAS=")||it.startsWith("MAXIMO_A_LO_SUMO:")||it.startsWith("MINIMO_AL_MENOS:")}
+                val search=trace.any{it=="BUSQUEDA_SIN_AJUSTE"}
+                for(entry in proof)if(entry.startsWith("MAXIMO_A_LO_SUMO:"))entry.substringAfter(':').toIntOrNull()?.let{bounds+=it}
+                when{
+                    valid -> validCount++
+                    search -> searchCount++
+                    proof.isNotEmpty() -> proofCount++
+                    else -> unknownCount++
+                }
+                details+="$count:${if(valid)"VALIDA" else trace.distinct().joinToString("+").ifBlank{"SIN_TRAZA"}}"
+            }
+            val classification=when {
+                validCount>0 -> "VALID_CANDIDATE"
+                proofCount==countOrder.size -> "RULE_BOUND"
+                searchCount>0 -> "SEARCH_UNPROVEN"
+                else -> "EARLY_EXIT_UNPROVEN"
+            }
+            val profileEmpty=reported?.a("items")?.length()==0
+            val profileExplained=reported?.s("blocked381")?.isNotBlank()==true
+            println("HUNTER_EMPTY_CASE=$flow|${case.key}|${case.level}|${case.minutes}|$classification|proof=$proofCount|search=$searchCount|unseen=$unknownCount|max-proof-seconds=${bounds.maxOrNull() ?: -1}|profile-empty=$profileEmpty|profile-notice=$profileExplained|"+details.joinToString(","))
+            assertEquals("Read-only diagnosis must not record training",0,prior.length())
+            if(profileEmpty) assertTrue("Empty Profile case must explain next steps",profileExplained)
+        }
+    }
+
     @Test fun inspectBasicGymCoreAndLongRoutineLimits() {
         val context=ApplicationProvider.getApplicationContext<Context>()
         val planner=NativeStore(context).planner
