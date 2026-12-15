@@ -54,6 +54,8 @@ jobs:
             selector: 'MissionCalendarOnDeviceTest#createsUpdatesCompletesAndDeletesGoal'
           - case: Profile
             selector: 'ProfileOnDeviceTest#freshInstallActivatesNativeProfileAndPersistsAfterRecreation'
+          - case: ProfileAfterClear
+            selector: 'ProfileOnDeviceTest#createsAdvancedProfileFromScratchAfterDataClear'
           - case: ProfileEdit
             selector: 'ProfileOnDeviceTest#editingSavedProfileReplansAndPersistsThroughStepFour'
           - case: Library
