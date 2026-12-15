@@ -21,7 +21,7 @@ class NavigationResumeOnDeviceTest {
     private val instrument = InstrumentationRegistry.getInstrumentation()
     private val store: NativeStore get() = HunterRepository.get(instrument.targetContext)
 
-    private fun seed() {
+    private fun seed(claimNotice:Boolean=true) {
         val s=store
         if(s.profile==null)s.saveProfile(obj(
             "name" to "QA reanudación", "age" to 30, "difficulty" to "basic",
@@ -31,7 +31,7 @@ class NavigationResumeOnDeviceTest {
             "weekPlan" to arr(List(7){"train"}),"weekFocus" to arr(List(7){"lower"})
         ))
         // This suite tests the navigation stack, not the once-per-day welcome dialog.
-        s.claimDailyMissionNotice(today())
+        if(claimNotice)s.claimDailyMissionNotice(today())
     }
 
     @Test fun guidedRemainderSurvivesBackgroundAndRecreation() {
@@ -299,7 +299,8 @@ class NavigationResumeOnDeviceTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val panel=By.descStartsWith("Panel, seleccionada").pkg(pkg)
         val calendar=By.text("Selecciona una fecha").pkg(pkg)
-        val card=By.res(java.util.regex.Pattern.compile(".*:id/(task_view|task_thumbnail)"))
+        val label=instrument.targetContext.applicationInfo.loadLabel(instrument.targetContext.packageManager).toString()
+        val card=By.res(java.util.regex.Pattern.compile(".*:id/(task|task_view)")).desc(label)
         val field=MainActivity::class.java.getDeclaredField("ui").apply{isAccessible=true}
         fun waitFor(selector:BySelector,label:String):UiObject2 {
             device.wait(Until.findObject(selector),20_000)?.let{return it}
@@ -328,7 +329,6 @@ class NavigationResumeOnDeviceTest {
             device.pressHome()
             val x=device.displayWidth/2
             device.swipe(x,device.displayHeight*9/10,x,device.displayHeight/5,34)
-            val label=instrument.targetContext.applicationInfo.loadLabel(instrument.targetContext.packageManager).toString()
             waitFor(By.text(label),"Hunter icon in launcher drawer").click()
             waitFor(panel,"usable Panel after removing Hunter")
             check(!device.hasObject(calendar)) {"Calendar incorrectly resurfaced after task removal"}
@@ -337,7 +337,7 @@ class NavigationResumeOnDeviceTest {
     }
 
     @Test fun freshDailyNoticeDoesNotRestoreStaleOverlay() {
-        seed()
+        seed(claimNotice=false)
         val context=instrument.targetContext
         val prefs=context.getSharedPreferences("hunter-daily-mission-notice",android.content.Context.MODE_PRIVATE)
         check(context.packageName.endsWith(".progressqa"))
@@ -352,8 +352,18 @@ class NavigationResumeOnDeviceTest {
             .addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val device=UiDevice.getInstance(instrument)
         ActivityScenario.launch<MainActivity>(launch).use {
-            checkNotNull(device.wait(Until.findObject(By.text("Misiones de hoy")),30_000)) {
-                "A legitimate first-unseen daily notice should still open"
+            if(device.wait(Until.findObject(By.text("Misiones de hoy")),35_000)==null) {
+                val folder=java.io.File(context.getExternalFilesDir(null),"hunter-qa").apply{mkdirs()}
+                val xml=java.io.File(folder,"launcher-daily-notice-missing.xml")
+                device.dumpWindowHierarchy(xml)
+                val uiField=MainActivity::class.java.getDeclaredField("ui").apply{isAccessible=true}
+                it.onActivity { activity ->
+                    val ui=uiField.get(activity) as? NativeUi
+                    println("Hunter QA: missing daily notice; root=${activity.isTaskRoot}; action=${activity.intent.action}; categories=${activity.intent.categories}; tab=${ui?.tab}; stack=${ui?.stack?.map{row->row.type}}; claimed=${prefs.all}; log=${ui?.store?.logs?.has(today())}; guide=${ui?.store?.state?.o("guidedSessions")?.has(today())}; cardio=${MonarchCardioTimer.hasOngoingBlock()}")
+                }
+                val labels=Regex("""(?:text|content-desc)="([^"]+)"""").findAll(xml.readText())
+                    .map{match->match.groupValues[1]}.distinct().take(30).joinToString(" | ")
+                error("A legitimate first-unseen daily notice should still open; visible: $labels")
             }
             check(!device.hasObject(By.text("Selecciona una fecha")))
             device.pressBack()
