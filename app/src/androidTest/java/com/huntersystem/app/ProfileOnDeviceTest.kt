@@ -311,12 +311,34 @@ class ProfileOnDeviceTest {
                     device.swipe(x,device.displayHeight*3/4,x,device.displayHeight/3,40)
                 }
             }
-            tap(confirm)
-            val start=SystemClock.elapsedRealtime()
-            val b=get(if(editing)"GUARDAR CAMBIOS" else "ACTIVAR PERFIL").visibleBounds
-            device.click(b.centerX(),b.centerY())
-            get("ENTRAR AL SISTEMA",55_000)
-            println("Hunter QA: $phase save UI_ms=${SystemClock.elapsedRealtime()-start}")
+            val mainThread = android.os.Looper.getMainLooper().thread
+            val activeStage = java.util.concurrent.atomic.AtomicReference("confirm")
+            val sampler = Thread({
+                try {
+                    repeat(14) {
+                        Thread.sleep(if (it == 0) 1_000L else 3_000L)
+                        val stack = mainThread.stackTrace.take(28).joinToString(" < ")
+                        android.util.Log.i("HunterProfile", "QA main stage=${activeStage.get()} stack=$stack")
+                    }
+                } catch (_: InterruptedException) {
+                    // Stop sampling once the test completes.
+                }
+            },"hunter-qa-profile-sampler").apply { isDaemon = true; start() }
+            try {
+                android.util.Log.i("HunterProfile", "QA tapping profile confirmation")
+                tap(confirm)
+                activeStage.set("find save")
+                val save = get(if(editing)"GUARDAR CAMBIOS" else "ACTIVAR PERFIL")
+                val b = save.visibleBounds
+                activeStage.set("save")
+                android.util.Log.i("HunterProfile", "QA tapping profile save bounds=$b")
+                val start=SystemClock.elapsedRealtime()
+                device.click(b.centerX(),b.centerY())
+                get("ENTRAR AL SISTEMA",55_000)
+                println("Hunter QA: $phase save UI_ms=${SystemClock.elapsedRealtime()-start}")
+            } finally {
+                sampler.interrupt()
+            }
             device.executeShellCommand("logcat -d -s HunterProfile:I").lineSequence()
                 .filter{it.contains("Profile save diskMs=")}.toList().takeLast(2)
                 .forEach{ println("Hunter QA: $it") }
