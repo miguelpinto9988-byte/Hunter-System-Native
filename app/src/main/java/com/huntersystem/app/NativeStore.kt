@@ -196,7 +196,11 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   val replanToday=previousPlanning!=null&&todayPlanningChanged(previousPlanning,adjusted())&&logs.optJSONObject(today())?.b("complete")!=true
   // Confirmed work remains immutable; pending incompatible records are archived in place.
   val ap=adjusted();for((date,v)in logs.entries()){val l=v as? JSONObject?:continue;if(date<today()||l.b("complete")||(replanToday&&date==today()))continue;for(x in l.a("items").objects()){val e=catalog.byId[x.s("id")]?:continue;if(!rules.compatibleWithMission(e,ap,x)){x.put("archived",true);x.put("archiveReason","Perfil actualizado: revisar compatibilidad antes de continuar.")}}}
-  save();refreshWeek(replanToday)
+  val saveStarted=android.os.SystemClock.elapsedRealtime()
+  save()
+  val planningStarted=android.os.SystemClock.elapsedRealtime()
+  refreshWeek(replanToday)
+  android.util.Log.i("HunterProfile","Profile save diskMs=${planningStarted-saveStarted} planningMs=${android.os.SystemClock.elapsedRealtime()-planningStarted} mainThread=${android.os.Looper.myLooper()==android.os.Looper.getMainLooper()}")
  }
  private fun todayPlanningChanged(previous:JSONObject,next:JSONObject):Boolean {
   val date=LocalDate.parse(today())
