@@ -40,10 +40,17 @@ def locate(label):
     return None
 
 def require(label):
-    result = locate(label)
-    if result is None:
-        raise SystemExit(f"No se encontró {label!r}; revisar fixture y área visible.")
-    return result
+    # The accessibility snapshot can precede the app's updated semantics even
+    # after frames are rendered. Keep these retries outside measured windows.
+    for _ in range(5):
+        try:
+            result = locate(label)
+            if result is not None:
+                return result
+        except (subprocess.SubprocessError, ET.ParseError):
+            pass
+        time.sleep(.35)
+    raise SystemExit(f"No se encontró {label!r}; revisar fixture y área visible.")
 
 def reset():
     shell("dumpsys", "gfxinfo", pkg, "reset")
@@ -114,6 +121,7 @@ try:
     for index in range(1, 6):
         hit = require(dashboard)
         reset()
+        print(f"open-{index}: adb tap {hit}", flush=True)
         shell("input", "tap", *map(str, hit))
         time.sleep(1.1)
         results.append(sample(f"open-{index}"))
@@ -123,6 +131,7 @@ try:
             time.sleep(10)
             results.append(sample("mission-idle-comets"))
         reset()
+        print(f"close-{index}: adb back", flush=True)
         shell("input", "keyevent", "KEYCODE_BACK")
         time.sleep(1.1)
         results.append(sample(f"close-{index}"))
