@@ -29,22 +29,22 @@ out.mkdir(parents=True, exist_ok=True)
 def shell(*command):
     return subprocess.check_output(adb + ["shell", *command], text=True, timeout=25)
 
-def locate(label):
+def locate(label, min_height=1):
     shell("uiautomator", "dump", "/sdcard/hunter-frame-qa.xml")
     tree = ET.fromstring(shell("cat", "/sdcard/hunter-frame-qa.xml"))
     for node in tree.iter("node"):
         if node.get("package") == pkg and label in node.get("text", ""):
             bounds = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
-            if len(bounds) == 4 and bounds[2] > bounds[0] and bounds[3] - bounds[1] >= 20:
+            if len(bounds) == 4 and bounds[2] > bounds[0] and bounds[3] - bounds[1] >= min_height:
                 return (bounds[0] + bounds[2]) // 2, (bounds[1] + bounds[3]) // 2
     return None
 
-def require(label):
+def require(label, min_height=1):
     # The accessibility snapshot can precede the app's updated semantics even
     # after frames are rendered. Keep these retries outside measured windows.
     for _ in range(5):
         try:
-            result = locate(label)
+            result = locate(label, min_height)
             if result is not None:
                 return result
         except (subprocess.SubprocessError, ET.ParseError):
@@ -102,14 +102,14 @@ def capture_failure():
 try:
     dashboard, mission = "Ver rutina de hoy", "MISIÓN SELECCIONADA"
     for _ in range(12):
-        if locate(dashboard) is not None:
+        if locate(dashboard, 20) is not None:
             break
         size = re.findall(r"(\d+)x(\d+)", shell("wm", "size"))[-1]
         width, height = map(int, size)
         shell("input", "swipe", str(width // 4), str(height * 7 // 10),
               str(width // 4), str(height * 6 // 10), "400")
     else:
-        require(dashboard)
+        require(dashboard, 20)
     for setting in ("animator_duration_scale", "transition_animation_scale"):
         if shell("settings", "get", "global", setting).strip() in {"0", "0.0"}:
             raise SystemExit("Las animaciones Android están desactivadas; la medición no sería válida.")
@@ -119,7 +119,7 @@ try:
     time.sleep(10)
     results.append(sample("panel-idle"))
     for index in range(1, 6):
-        hit = require(dashboard)
+        hit = require(dashboard, 20)
         reset()
         print(f"open-{index}: adb tap {hit}", flush=True)
         shell("input", "tap", *map(str, hit))
@@ -135,7 +135,7 @@ try:
         shell("input", "keyevent", "KEYCODE_BACK")
         time.sleep(1.1)
         results.append(sample(f"close-{index}"))
-        require(dashboard)
+        require(dashboard, 20)
         if locate(mission) is not None:
             raise SystemExit("La ventana sigue abierta tras regresar.")
     summary = json.dumps(results, ensure_ascii=False, indent=2)
