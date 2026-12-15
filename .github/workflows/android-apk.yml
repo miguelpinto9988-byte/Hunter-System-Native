@@ -303,7 +303,73 @@ jobs:
           python3 tools/monarca3d/check_apk.py "$APK" --minimum 1214 --retired-minimum 168
           python3 tools/monarca3d/check_no_up_next_art.py "$APK"
 
+      - name: Seleccionar entrega privada de Hunter 43.12.137
+        id: distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -Eq 'versionCode[[:space:]]*=[[:space:]]*269[[:space:]]*;' app/build.gradle.kts; then
+            echo 'private_delivery=true' >> "$GITHUB_OUTPUT"
+            apk="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
+            sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/36.0.0"
+            "$sdk/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/verified-signer.txt"
+            grep -Fx 'Signer #1 certificate SHA-256 digest: 14d45b292461d22772fdf4953b9c2bb1c3cfc262e5f1498855aae1374fd08713' "$RUNNER_TEMP/verified-signer.txt"
+            "$sdk/aapt" dump badging "$apk" > "$RUNNER_TEMP/verified-package.txt"
+            grep -F "package: name='com.huntersystem.app' versionCode='269' versionName='43.12.137-monarca-eclipse'" "$RUNNER_TEMP/verified-package.txt"
+            sha256sum "$apk"
+          fi
+
+      - name: Cifrar APK oficial para el destinatario autorizado
+        if: steps.distribution.outputs.private_delivery == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          apk="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
+          test -s "$apk"
+          cat > "$RUNNER_TEMP/hunter-official-recipient.pem" <<'HUNTER_RECIPIENT'
+          -----BEGIN CERTIFICATE-----
+          MIIEKTCCApGgAwIBAgIUOKV8c5vgwv9SpnLaW0y7UBjBN8YwDQYJKoZIhvcNAQEL
+          BQAwJDEiMCAGA1UEAwwZSHVudGVyIDQzLjEyLjEzNyBkZWxpdmVyeTAeFw0yNjEy
+          MTUyMjUyMjlaFw0yNjEyMjAyMjUyMjlaMCQxIjAgBgNVBAMMGUh1bnRlciA0My4x
+          Mi4xMzcgZGVsaXZlcnkwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQCw
+          2qktuW+fIOZrBPUb6/CO2DKaSbGLiyTSbQvjSjuDS42l8nz2L6ykExrCFhP8YdjM
+          CSapfap36YU6N9EDHwcCmjPWQvSgkocIgts1q1cZON1vM98uxD50tAKZQFM+D2jZ
+          JI2KdXXQUl8ygXRB4lYv/UBxfjimaQ84/bA8IKSZQCuL96H+IxwOUCk2vRgdEs2Y
+          xWft+u/eN/XMJEhuVuI7uW503JrRPYqGTz+SnOUUCepyd4ZsVzYzOesx2KNk+26J
+          ER1j+QTbz6mXZZVS/O8ySP1Wptyj69QW/fCxBVT7DvSJMe+NpQjxN5r1z+95bWaE
+          s/a/wAv9Y5Ghse5hkeDAEh5k8rCNc42d1m8wNraubDPODiKUwqxO5Vm9V2RRRXvG
+          VCHW+jK+NVfJIW9zznghc2bqoR8lBCuGo4maNMD2BvVxPf71wii0SMNA9FaQ3Owd
+          AvHbV5CJ/dqxn01nwbrVOR4RzR4QhZFUqqxcnxKO1c7bVm9TYBA1ZAtCfICALIUC
+          AwEAAaNTMFEwHQYDVR0OBBYEFD/42KPfCr/oQSyAc/EwOOxPhAmXMB8GA1UdIwQY
+          MBaAFD/42KPfCr/oQSyAc/EwOOxPhAmXMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZI
+          hvcNAQELBQADggGBAE3QQQ/4hllcRhsR52eSJfIBbYC8xS6hI5PThmc6n3haFSSs
+          YUD6j1aYHJjQperH8pmzdgQtZeBUMycGqbOnEBcxpWCpW5wx/yIKJp8puu151Vb/
+          qejx1jIK0H4PinJ4lDkKrYCpbTTk/JX4vGevP02RzIcqZ7Tsdn9XIrHeQoKOrscJ
+          eVkYI3ughCBpwwhvbfr4D0JTUzIQUFJEkJdD7jmuIxkXo6kNc2zeg09Dwz1LGUMU
+          dZyhs85485aqc7j3A1JI9GgkTVQYJfM6Ic4VfjPk6RoV1mC0tr6THPlvy7FL2242
+          GGIeDcv4zrtr1G/9musbAob+Nib4BCYhsNlelfnC8tkc96T6wIf/9Jnxbno5JrW8
+          bov/QoZghSMqyG9PfHC/mazm70K0bQ+vHsP5EvZI6LiUgleyszGLGsLHZAw6HnGy
+          Tferl42BeRY/W4m7LNrk32RvSJuXVlhFD19d0V6264VBSIYRjYac/WRGQq+45h6n
+          0M0S3Yc0P+k9m+uQ5Q==
+          -----END CERTIFICATE-----
+          HUNTER_RECIPIENT
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER \
+            -in "$apk" -out "$RUNNER_TEMP/Hunter-43.12.137-official.apk.cms" \
+            "$RUNNER_TEMP/hunter-official-recipient.pem"
+          test -s "$RUNNER_TEMP/Hunter-43.12.137-official.apk.cms"
+
+      - name: Guardar solo el artefacto cifrado de la oficial
+        if: steps.distribution.outputs.private_delivery == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hunter-43.12.137-encrypted-official
+          path: ${{ runner.temp }}/Hunter-43.12.137-official.apk.cms
+          if-no-files-found: error
+          retention-days: 2
+
       - name: Publicar APK instalable
+        if: steps.distribution.outputs.private_delivery != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Hunter-System-V43-12-Monarca-Eclipse-APK
