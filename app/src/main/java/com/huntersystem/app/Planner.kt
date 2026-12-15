@@ -318,10 +318,19 @@ class Planner(val catalog:Catalog,val rules:Rules){
    weeklyCooldownRank.getOrPut(seed to id){ ProfileSignature.stable(seed,id) }
   fun weeklyComplementAllowed(exercise: Exercise): Boolean =
    weeklyComplementEligibility.getOrPut(exercise.id) { rules.compatible(exercise, p) }
+  // The mobile transition order depends on day, category and slot, not the
+  // candidate's dose. Only eligibility and previously used IDs vary.
+  val weeklyMobilityOrder=mutableMapOf<Pair<Category?,String>,List<Exercise>>()
+  fun orderedWeeklyMobility(category:Category?,seed:String):List<Exercise> =
+   weeklyMobilityOrder.getOrPut(category to seed) {
+    val end="|"+seed.reversed()
+    timedComplements[category].orEmpty().filter { it.type=="mobility" }
+     .sortedBy { (seed+"|"+it.id+end).hashCode() }
+   }
   fun sessionSteps(rows:List<JSONObject>,openingSeconds:Int=0):List<JSONObject> {
    val tentative=obj("items" to arr(rows),"unifiedPlanning" to true,"autoRoutineExtras" to autoRoutineExtras,
     "progressCategory" to dateCategory,"date" to date,"variedTimedComplements" to autoRoutineExtras,"coordinatedWarmupSeconds" to openingSeconds)
-   return guidedSteps(tentative,p,::weeklyComplementAllowed,::weeklyCooldownKey)
+   return guidedSteps(tentative,p,::weeklyComplementAllowed,::weeklyCooldownKey,::orderedWeeklyMobility)
   }
   fun elapsed(rows:List<JSONObject>):Long=predictedSeconds(sessionSteps(rows),learnedPace)
   fun fits(rows:List<JSONObject>):Boolean=challenges || elapsed(rows)<=budget
@@ -665,16 +674,21 @@ class Planner(val catalog:Catalog,val rules:Rules){
  }
  // Mobility is a short timed guide step, not an exercise slot or a substitute for rest.
  private fun transitionMobility(day:JSONObject,p:JSONObject,exercises:List<Exercise>,
-  round:Int, used:MutableSet<String>,allowed:(Exercise)->Boolean):JSONObject? {
+  round:Int, used:MutableSet<String>,allowed:(Exercise)->Boolean,
+  orderedMobility:((Category?,String)->List<Exercise>)?=null):JSONObject? {
   if(!day.b("autoRoutineExtras")||exercises.isEmpty())return null
   val category=routineGroup(day,exercises)
   val seed=day.s("date")+"|${category?.code}|$round"
   val varied=day.b("variedTimedComplements")
   val e=if(varied){
-   timedComplements[category].orEmpty().asSequence().filter{ candidate ->
-    candidate.type=="mobility"&&candidate.id !in used&&
-     exercises.none{it.family==candidate.family}&&allowed(candidate)
-   }.minByOrNull{ (seed+"|"+it.id+"|"+seed.reversed()).hashCode() }
+   fun eligible(candidate:Exercise)=candidate.type=="mobility"&&candidate.id !in used&&
+    exercises.none{it.family==candidate.family}&&allowed(candidate)
+   if(orderedMobility!=null)orderedMobility(category,seed).firstOrNull(::eligible)
+   else {
+    val end="|"+seed.reversed()
+    timedComplements[category].orEmpty().asSequence().filter(::eligible)
+     .minByOrNull{ (seed+"|"+it.id+end).hashCode() }
+   }
   }else{
    val ids=when(category){
     Category.UPPER->listOf("shoulder","wrist")
@@ -715,7 +729,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
  }
  private fun guidedSteps(day:JSONObject,p:JSONObject,
   complementAllowed:(Exercise)->Boolean={rules.compatible(it,p)},
-  cooldownRank:(String,String)->String=ProfileSignature::stable):List<JSONObject>{
+  cooldownRank:(String,String)->String=ProfileSignature::stable,
+  orderedMobility:((Category?,String)->List<Exercise>)?=null):List<JSONObject>{
   val items=day.a("items").objects();if(items.isEmpty())return emptyList();val out=mutableListOf<JSONObject>();val phase=if(day.b("unifiedPlanning") || items.any{it.b("unifiedPlanning")}) null
    else phase(items,p);val sec=phaseSeconds(p)
   val source=day.optJSONObject("sourceSequence")
@@ -738,7 +753,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     if(rounds || completedPair){
      val slot=if(rounds)s else (i+1)/2-1
      val relevant=if(rounds)items else items.subList(i-1,i+1)
-     transitionMobility(day,p,relevant.mapNotNull{catalog.byId[it.s("id")]},slot,usedComplements,complementAllowed)
+     transitionMobility(day,p,relevant.mapNotNull{catalog.byId[it.s("id")]},slot,usedComplements,complementAllowed,orderedMobility)
       ?.let{out+=it.put("blockIndex",i)}
     }
     val restSeconds=if(x.b("coordinatedPlan")) maxOf(rest(p),x.i("rest",rest(p)).coerceIn(30,90))
@@ -794,7 +809,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
  private fun timedDoseContribution(e:Exercise,row:JSONObject,p:JSONObject):Int {
   val sets=row.i("sets",1)
   val work=(0 until sets).sumOf { index ->
-   workSeconds(e,row.copyJson().put("target",seriesTarget(row,index)))
+   workSeconds(e,row,seriesTarget(row,index))
   }
   if(p.s("blockMode22")=="rounds")return work
   return work + sets*maxOf(rest(p),row.i("rest",rest(p)).coerceIn(30,90))
