@@ -323,9 +323,20 @@ class NavigationResumeOnDeviceTest {
             waitFor(card,"Hunter card in Android overview").click()
             waitFor(calendar,"calendar preserved when returning through Android overview")
             device.pressRecentApps()
-            val b=waitFor(card,"card before dismiss gesture").visibleBounds
-            check(device.swipe(b.centerX(),b.centerY(),b.centerX(),device.displayHeight/12,30))
-            check(device.wait(Until.gone(card),15_000)) {"Overview card was not removed"}
+            waitFor(card,"card before dismiss gesture")
+            var removed=false
+            for(steps in listOf(12,8,16)){
+                val task=device.findObject(card)?:break
+                val b=task.visibleBounds
+                val start=b.top+b.height()*2/3
+                check(device.swipe(b.centerX(),start,b.centerX(),maxOf(8,b.top/2),steps))
+                if(device.wait(Until.gone(card),4_000)){removed=true;break}
+            }
+            if(!removed){
+                val output=java.io.File(instrument.targetContext.getExternalFilesDir(null),"hunter-qa").apply{mkdirs()}
+                device.dumpWindowHierarchy(java.io.File(output,"android-overview-after-gesture.xml"))
+                error("Overview still exposes the Hunter card after the swipe")
+            }
             device.pressHome()
             val x=device.displayWidth/2
             device.swipe(x,device.displayHeight*9/10,x,device.displayHeight/5,34)
