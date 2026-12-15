@@ -222,4 +222,60 @@ class ProfileOnDeviceTest {
             }
         }
     }
+
+    @Test fun editingSavedProfileReplansAndPersistsThroughStepFour() {
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        val device=UiDevice.getInstance(instrumentation)
+        val store=HunterRepository.get(instrumentation.targetContext)
+        store.saveProfile(obj(
+            "name" to "QA ajustes", "age" to 30, "difficulty" to "basic",
+            "trainingMode" to "routines", "equipment" to "body", "bodyAvailable" to true,
+            "modalities" to arr(listOf("body")), "minutes" to 30, "restSeconds" to 60,
+            "weeklyCategories" to arr(List(7) { 0 }), "weekPlan" to arr(List(7) { "train" }),
+            "weekFocus" to arr(List(7) { "upper" })
+        ))
+        store.claimDailyMissionNotice(today())
+        fun get(label:String, timeout:Long=15_000)=checkNotNull(device.wait(Until.findObject(By.text(label)),timeout)){
+            val output=java.io.File(instrumentation.targetContext.getExternalFilesDir(null),"hunter-qa").apply{mkdirs()}
+            val xml=java.io.File(output,"profile-edit-missing.xml")
+            device.dumpWindowHierarchy(xml)
+            val labels=Regex("""(?:text|content-desc)="([^"]+)"""").findAll(xml.readText())
+                .map{it.groupValues[1]}.distinct().take(35).joinToString(" | ")
+            "Profile editor missing $label; visible: $labels"
+        }
+        fun tap(label:String){val b=get(label).visibleBounds; device.click(b.centerX(),b.centerY()); device.waitForIdle(700)}
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            checkNotNull(device.wait(Until.findObject(By.desc("Abrir perfil")),35_000)).click()
+            get("PASO 1 DE 4")
+            tap("SIGUIENTE")
+            get("PASO 2 DE 4")
+            tap("Intermedio")
+            tap("SIGUIENTE")
+            get("PASO 3 DE 4")
+            tap("SIGUIENTE")
+            get("PASO 4 DE 4")
+            val confirm="He revisado mi información y deseo activar mi perfil de cazador."
+            repeat(12){
+                if(!device.hasObject(By.text(confirm))) {
+                    val x=device.displayWidth/3
+                    device.swipe(x,device.displayHeight*3/4,x,device.displayHeight/3,40)
+                }
+            }
+            tap(confirm)
+            val start=SystemClock.elapsedRealtime()
+            val b=get("GUARDAR CAMBIOS").visibleBounds
+            device.click(b.centerX(),b.centerY())
+            get("ENTRAR AL SISTEMA",55_000)
+            println("Hunter QA: existing profile save UI_ms=${SystemClock.elapsedRealtime()-start}")
+            device.executeShellCommand("logcat -d -s HunterProfile:I").lineSequence()
+                .filter{it.contains("Profile save diskMs=")}.toList().takeLast(2)
+                .forEach{ println("Hunter QA: $it") }
+            assertEquals("intermediate",store.profile?.s("difficulty"))
+            tap("ENTRAR AL SISTEMA")
+            checkNotNull(device.wait(Until.findObject(By.descStartsWith("Panel")),25_000))
+            scenario.recreate()
+            checkNotNull(device.wait(Until.findObject(By.descStartsWith("Panel")),25_000))
+            assertEquals("intermediate",store.profile?.s("difficulty"))
+        }
+    }
 }
