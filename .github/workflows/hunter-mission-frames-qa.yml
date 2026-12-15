@@ -1,0 +1,72 @@
+name: Medición de fotogramas de Misiones
+on:
+  push:
+    branches: [qa/misiones-calendario-ligero]
+    paths:
+      - '.github/workflows/hunter-mission-frames-qa.yml'
+      - 'tools/measure_hunter_mission_frames.py'
+permissions:
+  contents: read
+jobs:
+  measures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar Android 36 y aceleración del emulador
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          IMAGE='system-images;android-35;google_apis;x86_64'
+          IMAGE_DIR="$SDK_ROOT/system-images/android-35/google_apis/x86_64"
+          for attempt in 1 2 3; do
+            if "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$IMAGE" &&
+               [[ -s "$IMAGE_DIR/system.img" && -s "$IMAGE_DIR/package.xml" ]]; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep "$((attempt * 15))"
+          done
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Compilar app y pruebas Android
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest 2>&1 | tee /tmp/hunter-compile.log; then
+              exit 0
+            fi
+            if ! grep -q 'status code 429' /tmp/hunter-compile.log || [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep "$((attempt * 20))"
+          done
+      - name: Medir ventana real con animaciones activadas
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: false
+          script: >-
+            bash -e -o pipefail -c 'adb install -r app/build/outputs/apk/debug/app-debug.apk;
+            adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk;
+            adb shell am instrument -w -r -e class "com.huntersystem.app.NavigationResumeOnDeviceTest#savedTaskBundleKeepsOptionalRoutineStackAndCursorButNotImportPayload" com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee hunter-frame-seed.txt;
+            grep -q "OK (1 test)" hunter-frame-seed.txt;
+            adb shell am start -W -n com.huntersystem.app.progressqa/com.huntersystem.app.MainActivity;
+            python3 tools/measure_hunter_mission_frames.py android35-default'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hunter-mission-frame-results
+          path: |
+            hunter-frame-seed.txt
+            hunter-frame-results
