@@ -186,8 +186,17 @@ object PersonalGoalInterpreter {
     }
 }
 object ProfileSignature {
-    private fun hash(text: String): String = MessageDigest.getInstance("SHA-256")
-        .digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    private const val hex = "0123456789abcdef"
+    private fun hash(text: String): String {
+        val bytes = MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
+        return buildString(bytes.size * 2) {
+            for (byte in bytes) {
+                val value = byte.toInt() and 0xff
+                append(hex[value ushr 4])
+                append(hex[value and 0x0f])
+            }
+        }
+    }
     fun of(profile: TrainingProfile): String = hash(listOf(
         profile.experience.name, profile.experienceStart.toString(),
         profile.weekly.joinToString(","), profile.equipment.sorted().joinToString(","),

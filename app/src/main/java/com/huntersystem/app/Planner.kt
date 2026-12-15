@@ -367,7 +367,24 @@ class Planner(val catalog:Catalog,val rules:Rules){
     adjustableDoses(e,top,doseProfile,adjustable,raiseWithinCatalog=adjustable &&
      priorConfirmedRepetitions(logs,date,e).isEmpty())
    }
-   return TrainingSessionCoordinator.fitGenerated(alternatives,budget,::elapsed,durationBand.first) { row ->
+   // During this fit the profile is fixed. The guide's non-exercise time
+   // depends on ordered IDs, sets, and rests, never on rep or hold targets.
+   data class GuideShape(val id:String,val sets:Int,val rest:Int,val coordinated:Boolean)
+   val fixedTime=mutableMapOf<List<GuideShape>,Long>()
+   val workByOption=mutableMapOf<JSONObject,Long>()
+   val defaultRest=rest(p)
+   fun fitElapsed(rows:List<JSONObject>):Long {
+    val work=rows.sumOf { row -> workByOption.getOrPut(row) {
+     val exercise=catalog.byId.getValue(row.s("id"))
+     val pace=if(row.s("unit",exercise.unit)=="reps") learnedPace[exercise.id]?:1.0 else 1.0
+     (0 until row.i("sets")).sumOf { set ->
+      CoordinatorLocalLearning.predictedStep(workSeconds(exercise,row,seriesTarget(row,set)).coerceAtLeast(0),pace)
+     }
+    }}
+    val shape=rows.map { GuideShape(it.s("id"),it.i("sets"),it.i("rest",defaultRest),it.b("coordinatedPlan")) }
+    return work+fixedTime.getOrPut(shape){ elapsed(rows)-work }
+   }
+   return TrainingSessionCoordinator.fitGenerated(alternatives,budget,::fitElapsed,durationBand.first) { row ->
     val metadata=source.byId(row.s("id"))
     val e=catalog.byId[row.s("id")]
     if(metadata==null||e==null)0L else goalWork(row,e,metadata,profile.primaryGoal,tags)
