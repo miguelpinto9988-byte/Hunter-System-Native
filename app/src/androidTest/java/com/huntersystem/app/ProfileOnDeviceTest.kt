@@ -335,7 +335,7 @@ class ProfileOnDeviceTest {
                 val start=SystemClock.elapsedRealtime()
                 device.click(b.centerX(),b.centerY())
                 val responsive=device.wait(
-                    Until.hasObject(By.textMatches(Regex("GUARDANDO PERFIL.*|ENTRAR AL SISTEMA").toPattern())),8_000)
+                    Until.hasObject(By.text(Regex("GUARDANDO PERFIL.*|ENTRAR AL SISTEMA").toPattern())),8_000)
                 assertTrue("Saving must leave the profile screen responsive",responsive==true)
                 get("ENTRAR AL SISTEMA",150_000)
                 println("Hunter QA: $phase save UI_ms=${SystemClock.elapsedRealtime()-start}")
