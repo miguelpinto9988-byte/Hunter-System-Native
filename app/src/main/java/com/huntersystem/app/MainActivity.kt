@@ -32,7 +32,6 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 
 class MainActivity:ComponentActivity(){
- private companion object { var createdInProcess=false }
  private var ui:NativeUi?=null
  private var dailyForeground by mutableStateOf<String?>(null)
  private var pendingWindows:Bundle?=null
@@ -43,9 +42,8 @@ class MainActivity:ComponentActivity(){
  private fun toast(message:String){Toast.makeText(this,message,Toast.LENGTH_LONG).show()}
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
-  val openPanelOnLauncher=NativeNavigationSnapshot.opensPanelOnProcessColdLauncher(
-      intent,savedInstanceState!=null,!createdInProcess,isTaskRoot)
-  createdInProcess=true
+  val openPanelOnLauncher=NativeNavigationSnapshot.opensPanelOnNewLauncherTask(
+      intent,savedInstanceState!=null,isTaskRoot)
   pendingWindows=savedInstanceState?.getBundle(NativeNavigationSnapshot.KEY)
   setContent{var repository by remember{mutableStateOf<NativeStore?>(null)};var error by remember{mutableStateOf<String?>(null)};
   var slowLoading by remember{mutableStateOf(false)}
