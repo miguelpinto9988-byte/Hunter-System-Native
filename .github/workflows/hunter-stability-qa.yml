@@ -62,6 +62,10 @@ jobs:
             selector: "NavigationResumeOnDeviceTest#guidedRemainderSurvivesBackgroundAndRecreation"
           - case: ResumeMissionWindow
             selector: "NavigationResumeOnDeviceTest#missionWindowRestoresOnNewActivityAndStaysClosedWhenDismissed"
+          - case: LauncherOverview
+            selector: "NavigationResumeOnDeviceTest#androidOverviewSwipeOpensPanelFromLauncherIcon"
+          - case: LauncherDailyNotice
+            selector: "NavigationResumeOnDeviceTest#freshDailyNoticeDoesNotRestoreStaleOverlay"
           - case: ResumeState
             selector: "NavigationResumeOnDeviceTest#savedTaskBundleKeepsOptionalRoutineStackAndCursorButNotImportPayload"
     steps:
