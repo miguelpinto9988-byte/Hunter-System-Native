@@ -1,0 +1,23 @@
+name: Validar compilación integrada de Hunter
+on:
+  push:
+    branches: [qa/validacion-integrada-4312137]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b3780533b25039df60035efde43a89fcc331cb13
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verificar el código integrado sin distribuir una APK
+        run: bash gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease
