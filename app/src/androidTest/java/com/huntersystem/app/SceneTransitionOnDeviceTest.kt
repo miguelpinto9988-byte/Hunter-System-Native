@@ -22,6 +22,16 @@ class SceneTransitionOnDeviceTest {
         val panelSelected = By.desc("Panel, seleccionada")
         val missionSelected = By.desc("Misiones, seleccionada")
         val panelContent = By.textStartsWith("Bienvenido")
+        val missionContent = By.text("Tus misiones")
+        val routineTab = By.descStartsWith("Rutinas")
+        val routineSelected = By.desc("Rutinas, seleccionada")
+        val routineContent = By.text("Centro de rutinas")
+        val hunterLibrary = By.text("Biblioteca Hunter")
+        val hunterContents = By.text("Biblioteca de rutinas")
+        val goalsLink = By.textStartsWith("VER TODAS")
+        val goalsContent = By.text("Tus objetivos")
+        val goalButton = By.text("+ Añadir objetivo")
+        val goalSave = By.text("Guardar objetivo")
         val panelMission = By.text("Ver rutina de hoy")
         val modal = By.textContains("MISIÓN SELECCIONADA")
         val calendarButton = By.textContains("REVISAR OTRAS FECHAS")
@@ -63,14 +73,14 @@ class SceneTransitionOnDeviceTest {
             val start = SystemClock.elapsedRealtime()
             check(device.click(hit.x, hit.y))
             val visible = awaitVisible(destination, companion = companion)
-            println("Hunter transition QA: $label ${visible - start} ms (tap ${hit.x},${hit.y})")
+            println("Hunter transition QA: $label ${visible - start} ms [elapsed=${start}..${visible}] (tap ${hit.x},${hit.y})")
         }
 
         fun backMeasure(label: String, destination: BySelector, gone: BySelector) {
             val start = SystemClock.elapsedRealtime()
             check(device.pressBack())
             val visible = awaitVisible(destination, absent = gone)
-            println("Hunter transition QA: $label ${visible - start} ms (back)")
+            println("Hunter transition QA: $label ${visible - start} ms [elapsed=${start}..${visible}] (back)")
         }
 
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -78,13 +88,25 @@ class SceneTransitionOnDeviceTest {
                 awaitVisible(panelSelected, 45_000, companion = panelContent)
                 repeat(4) { index ->
                     val sample = if (index == 0) "first" else "warm-$index"
-                    tapMeasure("Panel→Misiones $sample", missionTab, missionSelected)
+                    tapMeasure("Panel→Misiones $sample", missionTab, missionSelected, companion = missionContent)
                     tapMeasure("Calendar open $sample", calendarButton, calendar, scroll = true)
                     backMeasure("Calendar close $sample", missionSelected, calendar)
-                    tapMeasure("Misiones→Panel $sample", panelTab, panelSelected)
+                    tapMeasure("Misiones→Panel $sample", panelTab, panelSelected, companion = panelContent)
                     tapMeasure("Mission open $sample", panelMission, modal, scroll = true)
                     backMeasure("Mission close $sample", panelSelected, modal)
+                    tapMeasure("Panel→Rutinas $sample", routineTab, routineSelected, companion = routineContent)
+                    tapMeasure("Biblioteca open $sample", hunterLibrary, hunterContents, scroll = true)
+                    backMeasure("Biblioteca close $sample", routineContent, hunterContents)
+                    tapMeasure("Rutinas→Panel $sample", panelTab, panelSelected, companion = panelContent)
                 }
+                tapMeasure("Panel→Objetivos", goalsLink, goalsContent, scroll = true)
+                repeat(4) { index ->
+                    val sample = if (index == 0) "first" else "warm-$index"
+                    tapMeasure("Goal editor open $sample", goalButton, goalSave, scroll = true)
+                    backMeasure("Goal editor close $sample", goalsContent, goalSave)
+                }
+                check(HunterRepository.get(instrumentation.targetContext).state.a("goals").length() == 0)
+
             } catch (failure: Throwable) {
                 device.takeScreenshot(File(output, "failure.png"))
                 device.dumpWindowHierarchy(File(output, "failure.xml"))
