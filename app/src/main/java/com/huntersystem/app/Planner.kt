@@ -321,6 +321,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   // The mobile transition order depends on day, category and slot, not the
   // candidate's dose. Only eligibility and previously used IDs vary.
   val weeklyMobilityOrder=mutableMapOf<Pair<Category?,String>,List<Exercise>>()
+  val weeklyPhaseByExercises=mutableMapOf<List<String>,Pair<Exercise?,Exercise?>>()
   fun orderedWeeklyMobility(category:Category?,seed:String):List<Exercise> =
    weeklyMobilityOrder.getOrPut(category to seed) {
     val end="|"+seed.reversed()
@@ -330,7 +331,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
   fun sessionSteps(rows:List<JSONObject>,openingSeconds:Int=0):List<JSONObject> {
    val tentative=obj("items" to arr(rows),"unifiedPlanning" to true,"autoRoutineExtras" to autoRoutineExtras,
     "progressCategory" to dateCategory,"date" to date,"variedTimedComplements" to autoRoutineExtras,"coordinatedWarmupSeconds" to openingSeconds)
-   return guidedSteps(tentative,p,::weeklyComplementAllowed,::weeklyCooldownKey,::orderedWeeklyMobility)
+   return guidedSteps(tentative,p,::weeklyComplementAllowed,::weeklyCooldownKey,::orderedWeeklyMobility,
+    weeklyPhaseByExercises)
   }
   fun elapsed(rows:List<JSONObject>):Long=predictedSeconds(sessionSteps(rows),learnedPace)
   fun fits(rows:List<JSONObject>):Boolean=challenges || elapsed(rows)<=budget
@@ -730,15 +732,23 @@ class Planner(val catalog:Catalog,val rules:Rules){
  private fun guidedSteps(day:JSONObject,p:JSONObject,
   complementAllowed:(Exercise)->Boolean={rules.compatible(it,p)},
   cooldownRank:(String,String)->String=ProfileSignature::stable,
-  orderedMobility:((Category?,String)->List<Exercise>)?=null):List<JSONObject>{
+  orderedMobility:((Category?,String)->List<Exercise>)?=null,
+  phasesByExercises:MutableMap<List<String>,Pair<Exercise?,Exercise?>>?=null):List<JSONObject>{
   val items=day.a("items").objects();if(items.isEmpty())return emptyList();val out=mutableListOf<JSONObject>();val phase=if(day.b("unifiedPlanning") || items.any{it.b("unifiedPlanning")}) null
    else phase(items,p);val sec=phaseSeconds(p)
   val source=day.optJSONObject("sourceSequence")
   val automatic = day.b("autoRoutineExtras") && source==null
   val mainExercises=if(automatic)items.mapNotNull{catalog.byId[it.s("id")]} else emptyList()
-  val opening = if(!automatic)phase else if(day.b("variedTimedComplements"))routineOpening(day,p,mainExercises,complementAllowed)
-   else CardioProgression.warmup(catalog,rules,p)
-  val closing = if(automatic) routineCooldown(day,items,opening,complementAllowed,cooldownRank) else phase
+  fun phases():Pair<Exercise?,Exercise?> {
+   if(!automatic)return phase to phase
+   val opening=if(day.b("variedTimedComplements"))routineOpening(day,p,mainExercises,complementAllowed)
+    else CardioProgression.warmup(catalog,rules,p)
+   return opening to routineCooldown(day,items,opening,complementAllowed,cooldownRank)
+  }
+  // The cache belongs to a single choose call with a fixed date, category
+  // and profile. Different doses do not affect the selected start or finish.
+  val (opening,closing)=if(automatic&&phasesByExercises!=null)
+   phasesByExercises.getOrPut(items.map{it.s("id")},::phases) else phases()
   val usedComplements=(mainExercises.map{it.id}+listOfNotNull(opening?.id,closing?.id)).toMutableSet()
   fun addPhase(e:Exercise?,kind:String,label:String,seconds:Int){
    if(e!=null)out+=obj("kind" to kind,"id" to e.id,"label" to "$label · ${e.name}",
