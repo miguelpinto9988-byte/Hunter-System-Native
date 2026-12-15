@@ -23,6 +23,14 @@ if [[ "$QA_CASE" == *'#advancedUpperBodyWithoutEquipmentFitsTwentyMinutes' ]]; t
   # The Library and LibraryRealNavigation jobs still use the original viewport.
   adb shell wm size 480x920
 fi
+if [[ "$QA_CASE" == *'#createsAdvancedProfileFromScratchAfterDataClear' ]]; then
+  test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+  adb shell am instrument -w -r -e class 'com.huntersystem.app.ProfileOnDeviceTest#seedProfileForClearData' \
+    com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee android-profile-seed.txt
+  grep -q 'OK (' android-profile-seed.txt
+  adb shell pm clear com.huntersystem.app.progressqa | tee android-profile-clear.txt
+  grep -q 'Success' android-profile-clear.txt
+fi
 adb shell wm size | tee android-viewport.txt
 adb shell wm density | tee -a android-viewport.txt
 adb shell am instrument -w -r -e class "com.huntersystem.app.$QA_CASE" com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee android-result.txt
