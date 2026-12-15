@@ -3,6 +3,7 @@ on:
   push:
     branches: [qa/misiones-calendario-ligero]
     paths:
+      - 'app/src/main/java/com/huntersystem/app/HunterWindowComets.kt'
       - '.github/workflows/hunter-mission-frames-qa.yml'
       - 'tools/measure_hunter_mission_frames.py'
       - 'app/src/androidTest/java/com/huntersystem/app/MissionFrameFixtureOnDeviceTest.kt'
