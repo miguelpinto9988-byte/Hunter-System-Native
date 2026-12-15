@@ -272,10 +272,6 @@ class ProfileOnDeviceTest {
             tap("SIGUIENTE")
             get("PASO 2 DE 4")
             println("Hunter QA: $phase identity validated")
-            tap("Avanzado")
-            tap("SIGUIENTE")
-            get("PASO 3 DE 4")
-            println("Hunter QA: $phase reached appearance")
             fun visible(selector:androidx.test.uiautomator.BySelector):androidx.test.uiautomator.UiObject2 {
                 val h=device.displayHeight
                 val w=device.displayWidth
@@ -290,12 +286,22 @@ class ProfileOnDeviceTest {
                     device.waitForIdle(700)
                 }
                 val output=java.io.File(instrumentation.targetContext.getExternalFilesDir(null),"hunter-qa").apply{mkdirs()}
-                val xml=java.io.File(output,"profile-appearance-missing.xml")
+                val xml=java.io.File(output,"profile-step-missing.xml")
                 device.dumpWindowHierarchy(xml)
                 val labels=Regex("""(?:text|content-desc)="([^"]+)"""").findAll(xml.readText())
                     .map{it.groupValues[1]}.distinct().take(60).joinToString(" | ")
-                error("Missing appearance control $selector; visible: $labels")
+                error("Missing step control $selector; visible: $labels")
             }
+            tap("Avanzado")
+            val dayIndex=java.time.LocalDate.now().dayOfWeek.value-1
+            if(!editing){
+                val day=listOf("Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo")[dayIndex]
+                visible(By.desc("$day: Descanso")).click()
+                visible(By.desc("$day: Tren superior"))
+            }
+            tap("SIGUIENTE")
+            get("PASO 3 DE 4")
+            println("Hunter QA: $phase reached appearance")
             // Select an accent, then verify it survives the theme change and save.
             visible(By.desc("Violeta")).click()
             device.waitForIdle(700)
@@ -348,6 +354,12 @@ class ProfileOnDeviceTest {
             assertEquals("advanced",store.profile?.s("difficulty"))
             assertEquals("dark",store.profile?.s("theme"))
             assertEquals("astral",store.profile?.s("lightAccent"))
+            val fromDisk=NativeStore(instrumentation.targetContext,store.catalog)
+            check(fromDisk.readError==null) { "The saved profile could not be read from disk" }
+            assertEquals("advanced",fromDisk.profile?.s("difficulty"))
+            assertEquals("dark",fromDisk.profile?.s("theme"))
+            assertEquals("astral",fromDisk.profile?.s("lightAccent"))
+            assertEquals(0,fromDisk.profile?.a("weeklyCategories")?.optInt(dayIndex))
             tap("ENTRAR AL SISTEMA")
             checkNotNull(device.wait(Until.findObject(By.descStartsWith("Panel")),25_000))
             scenario.recreate()
