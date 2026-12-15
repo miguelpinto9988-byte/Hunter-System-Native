@@ -50,7 +50,7 @@ check("MonarchRoutinesScreen(ui)" in screens
       and "MonarchRoutinesLibrary(ui,mode)" in screens,
       "No se enlazó la pantalla original a rutinas Monarca.")
 check("fun RoutineGenerator(ui:NativeUi,mode:String){MonarchRoutinesLibrary(ui,mode)}" in screens
-      and "MonarchRoutineGenerator(ui,mode,generationScope,generationBusy,generationInfo)" in routines,
+      and "MonarchRoutineGenerator(ui,mode,generationScope,generationBusy,generationInfo,generationJob)" in routines,
       "El acceso anterior debe delegar en la biblioteca y su generador compartido.")
 check('ui.open("routine",obj("id" to r.s("id")))' in routines,
       "Se perdió la ruta a detalle de rutina.")

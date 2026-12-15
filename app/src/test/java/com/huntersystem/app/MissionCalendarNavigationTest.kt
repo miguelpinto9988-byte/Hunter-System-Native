@@ -57,6 +57,30 @@ class MissionCalendarNavigationTest {
         assertTrue(previewDates().isEmpty())
     }
 
+    @Test fun calendarPrioritizesAssignedThenLoggedGroupAndKeepsLegacyWeekFallback() {
+        val month = YearMonth.of(2040, 2)
+        val assigned = "2040-02-01"
+        val logged = "2040-02-02"
+        val legacy = "2040-02-03"
+        // Existing stored strength plans may predate progressCategory.
+        store.state.put("cycles", arr(listOf(obj("days" to arr(listOf(
+            obj("date" to assigned, "kind" to "strength", "progressCategory" to "lower"),
+            obj("date" to logged, "kind" to "strength"),
+            obj("date" to legacy, "kind" to "strength")
+        ))))))
+        store.state.put("logs", obj(
+            assigned to obj("trainingGroup" to "central", "complete" to true),
+            logged to obj("trainingGroup" to "central", "complete" to true)
+        ))
+        val before = store.export()
+        val days = store.missionCalendarMonth(month)
+        assertEquals(MissionCalendarDay(assigned, "strength", Category.LOWER, true), days[0])
+        assertEquals(MissionCalendarDay(logged, "strength", Category.CENTRAL, true), days[1])
+        assertEquals(MissionCalendarDay(legacy, "strength", Category.UPPER, false), days[2])
+        assertEquals(before, store.export())
+        assertTrue(previewDates().isEmpty())
+    }
+
     @Test(timeout = 90000) fun opensThroughMissionsAndMovesThroughMonthsWithoutGeneratingTheirRoutines() {
         val ui = NativeUi(store)
         compose.setContent { HunterTheme(store) { HunterRoot(ui) } }

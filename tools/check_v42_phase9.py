@@ -37,13 +37,17 @@ for label, fragment in [
     ("Logros objetivos", "fun MonarchAchievementGrid("),
     ("Lectura de XP y rangos", 'HText("RANGO ${RankXp.rank(all.i("xp"))}'),
     ("Estadísticas sin valores simulados", 's.logs.entries()'),
-    ("Solo series finalizadas reales", 'x.a("actual").objects().count{it.b("done")}'),
     ("Distinción confirmación rápida", "quickCompletions"),
     ("Adherencia por día planificado", "plannedCompleted"),
     ("Animación ligera", "animateFloatAsState"),
     ("Vista compacta en Inicio", "fun MonarchHomeProgressStrip(ui:NativeUi)")
 ]:
     check(fragment in progress, label)
+history_test = (root / "app/src/test/java/com/huntersystem/app/MonarchProgressReadTest.kt").read_text(encoding="utf-8")
+check(re.search(r'item\.a\("actual"\)\.objects\(\)\.count\s*\{\s*it\.b\("done"\)\s*\}', progress) is not None and
+      "sets+=confirmed" in progress and "loggedSets=setTotal" in progress and
+      "keepsSeriesHistoryAndQuickCompletionsDistinctAcrossPeriods" in history_test,
+      "Solo series finalizadas reales")
 check("MonarchProgressScreen(ui)" in screens, "Estadísticas no conectadas")
 check("MonarchHomeProgressStrip(ui)" in screens, "Inicio no muestra progreso")
 check("fun MonarchEvolutionScreen(" not in progress and
