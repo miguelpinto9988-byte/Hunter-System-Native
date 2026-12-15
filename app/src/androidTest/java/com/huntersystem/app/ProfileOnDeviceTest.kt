@@ -282,7 +282,7 @@ class ProfileOnDeviceTest {
                 repeat(24) { attempt ->
                     device.findObject(selector)?.takeIf {
                         val bounds=it.visibleBounds
-                        bounds.height()>=18 && bounds.centerY() in (h/9)..(h*9/10)
+                        !bounds.isEmpty && bounds.centerY() in (h/9)..(h*9/10)
                     }?.let{return it}
                     val x=if(attempt%2==0) w*3/4 else w/2
                     val forward=attempt<12
@@ -296,7 +296,7 @@ class ProfileOnDeviceTest {
                     .map{it.groupValues[1]}.distinct().take(60).joinToString(" | ")
                 error("Missing appearance control $selector; visible: $labels")
             }
-            // The border color is a light-theme preference; choose it before switching to dark.
+            // Select an accent, then verify it survives the theme change and save.
             visible(By.desc("Violeta")).click()
             device.waitForIdle(700)
             visible(By.text("Oscuro")).click()
