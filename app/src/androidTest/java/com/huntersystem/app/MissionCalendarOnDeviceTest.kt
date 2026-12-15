@@ -227,6 +227,23 @@ class MissionCalendarOnDeviceTest {
             find(By.descStartsWith(month.atDay(1).toString()))
             device.pressBack()
             find(By.descContains("Misiones"))
+            // Re-seed a missing current cycle for the host's subsequent force-stop
+            // launch. Otherwise this launch measures only a warmed weekly cache.
+            scenario.onActivity {
+                val priorSunday=monday.minusDays(1)
+                if (!reopened.logs.has(priorSunday.toString())) {
+                    reopened.logs.put(priorSunday.toString(),
+                        reopened.logs.getJSONObject(yesterday).copyJson().put("date",priorSunday.toString())
+                            .put("finishedAt",priorSunday.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toString()))
+                }
+                val preserved=reopened.state.a("cycles").objects().filterNot { it.s("start")==monday.toString() }
+                reopened.state.put("cycles",arr(preserved))
+                check(reopened.state.a("cycles").objects().none { it.s("start")==monday.toString() })
+                check(reopened.logs.getJSONObject(priorSunday.toString()).b("complete"))
+                reopened.save()
+                val start=java.time.LocalDate.parse(today())
+                println("Hunter QA: seeded process-cold cycle miss; prior Sunday retained; weekday=${start.dayOfWeek}")
+            }
         }
     }
 
