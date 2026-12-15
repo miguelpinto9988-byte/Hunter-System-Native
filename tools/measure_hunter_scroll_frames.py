@@ -101,6 +101,23 @@ def manifest():
         raise SystemExit("Use el emulador vertical para esta muestra")
     return width, height
 
+def signature(name):
+    shell("uiautomator", "dump", "/sdcard/hunter-scroll-qa.xml")
+    xml = shell("cat", "/sdcard/hunter-scroll-qa.xml")
+    (out / (name + ".xml")).write_text(xml, encoding="utf-8")
+    return [(node.get("text"), node.get("bounds")) for node in ET.fromstring(xml).iter("node")
+            if node.get("package") == pkg and node.get("text")]
+
+def verify_motion(name):
+    before = signature(name + "-before")
+    shell("input", "swipe", str(width // 3), str(height * 74 // 100),
+          str(width // 3), str(height * 46 // 100), "350")
+    after = signature(name + "-after")
+    if not before or not after or before == after:
+        raise SystemExit("No se observó movimiento de contenido: " + name)
+    shell("input", "swipe", str(width // 3), str(height * 46 // 100),
+          str(width // 3), str(height * 74 // 100), "350")
+
 def baseline(name):
     reset()
     time.sleep(5)
@@ -117,6 +134,7 @@ def swipe_set(name):
 
 width, height = manifest()
 assert_screen("Panel")
+verify_motion("panel")
 results = [baseline("panel")]
 for _ in range(3):
     results.append(swipe_set("panel-scroll-" + str(_ + 1)))
@@ -128,6 +146,7 @@ if tab is None:
 x0, y0, x1, y1 = map(int, re.findall(r"\d+", tab.get("bounds")))
 shell("input", "tap", str((x0 + x1) // 2), str((y0 + y1) // 2))
 assert_screen("Misiones")
+verify_motion("misiones")
 results.append(baseline("misiones"))
 for _ in range(3):
     results.append(swipe_set("misiones-scroll-" + str(_ + 1)))
