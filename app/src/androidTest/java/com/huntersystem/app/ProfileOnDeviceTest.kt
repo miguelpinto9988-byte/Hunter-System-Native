@@ -321,10 +321,15 @@ class ProfileOnDeviceTest {
             val activeStage = java.util.concurrent.atomic.AtomicReference("confirm")
             val sampler = Thread({
                 try {
-                    repeat(14) {
+                    repeat(42) {
                         Thread.sleep(if (it == 0) 1_000L else 3_000L)
                         val stack = mainThread.stackTrace.take(28).joinToString(" < ")
                         android.util.Log.i("HunterProfile", "QA main stage=${activeStage.get()} stack=$stack")
+                        Thread.getAllStackTraces().values.firstOrNull { trace ->
+                            trace.any { it.className=="com.huntersystem.app.NativeStore" && it.methodName=="refreshWeek" }
+                        }?.let { trace ->
+                            android.util.Log.i("HunterProfile", "QA plan stack=${trace.take(22).joinToString(" < ")}")
+                        }
                     }
                 } catch (_: InterruptedException) {
                     // Stop sampling once the test completes.
