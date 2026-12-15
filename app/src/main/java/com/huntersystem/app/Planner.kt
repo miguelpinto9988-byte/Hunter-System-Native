@@ -310,10 +310,15 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val budget=profile.minutes.toLong()*60
   val autoRoutineExtras = kind=="strength" && !challenges
   val dateCategory = requested.code
+  // Candidate guides have no saved routine ID or optional overrides; all use p.
+  // Reuse fixed eligibility checks across these candidates, not chosen exercises.
+  val weeklyComplementEligibility = mutableMapOf<String, Boolean>()
+  fun weeklyComplementAllowed(exercise: Exercise): Boolean =
+   weeklyComplementEligibility.getOrPut(exercise.id) { rules.compatible(exercise, p) }
   fun sessionSteps(rows:List<JSONObject>,openingSeconds:Int=0):List<JSONObject> {
    val tentative=obj("items" to arr(rows),"unifiedPlanning" to true,"autoRoutineExtras" to autoRoutineExtras,
     "progressCategory" to dateCategory,"date" to date,"variedTimedComplements" to autoRoutineExtras,"coordinatedWarmupSeconds" to openingSeconds)
-   return steps(tentative,p)
+   return guidedSteps(tentative,p,::weeklyComplementAllowed)
   }
   fun elapsed(rows:List<JSONObject>):Long=predictedSeconds(sessionSteps(rows),learnedPace)
   fun fits(rows:List<JSONObject>):Boolean=challenges || elapsed(rows)<=budget
