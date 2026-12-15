@@ -287,4 +287,78 @@ class NavigationResumeOnDeviceTest {
             }
         }
     }
+
+    @Test fun androidOverviewSwipeOpensPanelFromLauncherIcon() {
+        seed()
+        val device=UiDevice.getInstance(instrument)
+        check(device.executeShellCommand("getprop ro.kernel.qemu").trim()=="1")
+        val pkg=instrument.targetContext.packageName
+        check(pkg.endsWith(".progressqa"))
+        val launcher=Intent(instrument.targetContext,MainActivity::class.java)
+            .setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val panel=By.descStartsWith("Panel, seleccionada").pkg(pkg)
+        val calendar=By.text("Selecciona una fecha").pkg(pkg)
+        val card=By.res(java.util.regex.Pattern.compile(".*:id/(task_view|task_thumbnail)"))
+        val field=MainActivity::class.java.getDeclaredField("ui").apply{isAccessible=true}
+        fun waitFor(selector:BySelector,label:String):UiObject2 {
+            device.wait(Until.findObject(selector),20_000)?.let{return it}
+            val output=java.io.File(instrument.targetContext.getExternalFilesDir(null),"hunter-qa")
+            output.mkdirs()
+            device.dumpWindowHierarchy(java.io.File(output,"android-overview-missing.xml"))
+            error("Launcher QA failed at: $label")
+        }
+        ActivityScenario.launch<MainActivity>(launcher).use { scenario ->
+            waitFor(panel,"initial Panel")
+            scenario.onActivity {
+                val ui=field.get(it) as NativeUi
+                ui.tab="plan"
+                ui.open("mission-calendar")
+            }
+            waitFor(calendar,"actual calendar overlay")
+            device.pressHome()
+            check(device.wait(Until.gone(calendar),12_000)) {"Home did not background Hunter"}
+            device.pressRecentApps()
+            waitFor(card,"Hunter card in Android overview").click()
+            waitFor(calendar,"calendar preserved when returning through Android overview")
+            device.pressRecentApps()
+            val b=waitFor(card,"card before dismiss gesture").visibleBounds
+            check(device.swipe(b.centerX(),b.centerY(),b.centerX(),device.displayHeight/12,30))
+            check(device.wait(Until.gone(card),15_000)) {"Overview card was not removed"}
+            device.pressHome()
+            val x=device.displayWidth/2
+            device.swipe(x,device.displayHeight*9/10,x,device.displayHeight/5,34)
+            val label=instrument.targetContext.applicationInfo.loadLabel(instrument.targetContext.packageManager).toString()
+            waitFor(By.text(label),"Hunter icon in launcher drawer").click()
+            waitFor(panel,"usable Panel after removing Hunter")
+            check(!device.hasObject(calendar)) {"Calendar incorrectly resurfaced after task removal"}
+            println("Hunter QA: physical overview swipe on emulator removed Hunter; launcher returned to Panel")
+        }
+    }
+
+    @Test fun freshDailyNoticeDoesNotRestoreStaleOverlay() {
+        seed()
+        val context=instrument.targetContext
+        val prefs=context.getSharedPreferences("hunter-daily-mission-notice",android.content.Context.MODE_PRIVATE)
+        check(context.packageName.endsWith(".progressqa"))
+        // Only this isolated day's notification claim is reset in the QA app;
+        // no clocks or workout records are changed.
+        check(prefs.edit().clear().commit())
+        val old=NativeUi(store)
+        old.tab="plan"
+        old.open("mission-calendar")
+        NativeNavigationSnapshot.saveForNextLaunch(context,old)
+        val launch=Intent(context,MainActivity::class.java).setAction(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val device=UiDevice.getInstance(instrument)
+        ActivityScenario.launch<MainActivity>(launch).use {
+            checkNotNull(device.wait(Until.findObject(By.text("Misiones de hoy")),30_000)) {
+                "A legitimate first-unseen daily notice should still open"
+            }
+            check(!device.hasObject(By.text("Selecciona una fecha")))
+            device.pressBack()
+            checkNotNull(device.wait(Until.findObject(By.descStartsWith("Panel, seleccionada")),20_000))
+            println("Hunter QA: new daily notice preserved, stale calendar not restored")
+        }
+    }
 }
