@@ -141,14 +141,18 @@ class LibraryRealNavigationOnDeviceTest {
                 find(By.text("Generar"))
                 find(By.textContains("VOLVER AL CENTRO")).click()
                 enterLibrary("Biblioteca Hunter","Biblioteca de rutinas")
-                find(By.text("Buscar")).click()
-                scrollTo(By.clazz("android.widget.EditText")).text="zz-rutina-inexistente-zz"
-                scenario.onActivity { activity ->
-                    activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
-                        ?.hideSoftInputFromWindow(activity.window.decorView.windowToken,0)
+                // Keep the search/IME regression in the general navigation test.
+                // The exact advanced scenario should start from a fresh generator.
+                if(!advanced){
+                    find(By.text("Buscar")).click()
+                    scrollTo(By.clazz("android.widget.EditText")).text="zz-rutina-inexistente-zz"
+                    scenario.onActivity { activity ->
+                        activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                            ?.hideSoftInputFromWindow(activity.window.decorView.windowToken,0)
+                    }
+                    scrollTo(By.text("0 rutinas encontradas"))
+                    find(By.text("Generar")).click()
                 }
-                scrollTo(By.text("0 rutinas encontradas"))
-                find(By.text("Generar")).click()
                 scrollTo(By.textContains("Elige un grupo")).click()
                 find(By.text("Tren superior")).click()
             }
