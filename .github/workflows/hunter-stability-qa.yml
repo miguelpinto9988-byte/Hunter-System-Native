@@ -42,6 +42,8 @@ jobs:
             selector: 'MissionCalendarOnDeviceTest#opensRealCalendarAndBrowsesMonths'
           - case: Progress
             selector: 'MissionCalendarOnDeviceTest#rendersProgressAndSwitchesGraph'
+          - case: AnalyticsHistory
+            selector: 'MissionCalendarOnDeviceTest#measuresAnalyticsWithSyntheticHistory'
           - case: Goals
             selector: 'MissionCalendarOnDeviceTest#createsUpdatesCompletesAndDeletesGoal'
           - case: Profile
