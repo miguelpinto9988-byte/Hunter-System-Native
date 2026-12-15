@@ -258,8 +258,20 @@ class MissionCalendarOnDeviceTest {
         awaitGoal { goals().any { it.s("id") == id && it.s("title") == updated } }
         tap(reveal("Completado hoy"))
         awaitGoal { goals().any { it.s("id") == id && today() in it.a("dates").strings() } }
-        tap(reveal("Eliminar"))
-        find(By.text("Eliminar objetivo"), 8_000)
+        val deleteTitle=By.text("Eliminar objetivo")
+        repeat(4) {
+            if (!device.hasObject(deleteTitle)) {
+                val leaf=reveal("Eliminar")
+                var action=leaf
+                while (!action.isClickable) action=action.parent ?: error("No action for delete")
+                val b=action.visibleBounds
+                // Use the exposed left side; the floating guide can cover the
+                // trailing edge of a control near the bottom of the screen.
+                device.click(b.left + b.width()/4,b.centerY())
+                device.wait(Until.hasObject(deleteTitle),1_200)
+            }
+        }
+        find(deleteTitle, 8_000)
         val confirm = device.findObjects(By.text("Eliminar")).last()
         tap(confirm)
         awaitGoal { goals().none { it.s("id") == id } }
