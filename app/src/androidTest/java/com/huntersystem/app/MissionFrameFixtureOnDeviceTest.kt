@@ -12,7 +12,7 @@ class MissionFrameFixtureOnDeviceTest {
         val args = InstrumentationRegistry.getArguments()
         check(context.getSharedPreferences("hunter_frame_qa", 0).edit().putBoolean(
             "freeze_comets", args.getString("freeze_comets") == "true"
-        ).commit())
+        ).putBoolean("isolate_comet_content", args.getString("isolate_comet_content") == "true").commit())
         val store = HunterRepository.get(context)
         store.saveProfile(obj(
             "name" to "QA fotogramas", "age" to 30, "difficulty" to "basic",
