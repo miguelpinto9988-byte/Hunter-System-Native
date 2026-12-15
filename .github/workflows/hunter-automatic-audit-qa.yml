@@ -45,9 +45,18 @@ jobs:
           import xml.etree.ElementTree as ET
           p = next(Path("app/build/test-results/testDebugUnitTest").glob("TEST-*TimedAssignmentMatrixTest.xml"))
           suite = ET.parse(p).getroot()
-          print(suite.findtext("system-out", ""))
+          output = suite.findtext("system-out", "")
+          print(output)
           assert suite.attrib["tests"] == "1" and suite.attrib["failures"] == "0"
-          assert (suite.findtext("system-out", "")).count("HUNTER_AUTO_AUDIT=") == 21
+          rows = [line.split("HUNTER_AUTO_AUDIT=", 1)[1].split("|")
+                  for line in output.splitlines() if "HUNTER_AUTO_AUDIT=" in line]
+          assert len(rows) == 21 and all(len(row) == 10 for row in rows)
+          assert sum(row[4] == "default" for row in rows) == 19
+          print("HUNTER_AUTO_SUMMARY=" + str(sum(int(row[-2]) > 0 for row in rows))
+                + "/" + str(len(rows)) + " configuraciones con propuesta")
+          for row in rows:
+              if int(row[-2]) == 0:
+                  print("HUNTER_AUTO_NO_PROPOSAL=" + "|".join(row[:8]))
           PY
       - uses: actions/upload-artifact@v4
         if: always()
