@@ -66,6 +66,19 @@ class MissionCalendarOnDeviceTest {
                 }
                 check(logs.length()==730)
                 measure("resumen",730) { store.stats().i("days") }
+                val xpBefore=store.stats().i("xp")
+                measure("XP del encabezado",xpBefore) { store.hunterXp() }
+                val previousLedger=store.state.optJSONObject("hunterXpV1")?.copyJson()
+                try {
+                    val rankBefore=RankXp.rank(xpBefore)
+                    val changedXp=if(rankBefore=="S") 0 else Int.MAX_VALUE
+                    store.restoreHunterXp(obj("baseline" to changedXp))
+                    check(store.hunterXp()==changedXp)
+                    check(RankXp.rank(store.hunterXp())!=rankBefore)
+                    check(RankXp.rank(store.hunterXp())==RankXp.rank(store.stats().i("xp")))
+                } finally {
+                    store.restoreHunterXp(previousLedger)
+                }
                 for (period in listOf(7,30,90)) {
                     // No entry for today; the period includes today.
                     measure("gráfica $period días",period-1){ MonarchAnalytics.calculate(store,period).completed }
