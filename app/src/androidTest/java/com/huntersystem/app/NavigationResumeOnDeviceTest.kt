@@ -1,5 +1,6 @@
 package com.huntersystem.app
 
+import android.content.Intent
 import android.os.Parcel
 import android.os.SystemClock
 import androidx.lifecycle.Lifecycle
@@ -223,6 +224,21 @@ class NavigationResumeOnDeviceTest {
         val key="${today()}|${routine.s("id")}"
         original.optionalGuideCursors[key]=obj("index" to 2,"remaining" to 17)
         original.open("confirm-import",obj("blob" to "x".repeat(1_000_000)))
+        original.tab = "plan"
+        val launcher=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        assertTrue(NativeNavigationSnapshot.opensPanelOnProcessColdLauncher(launcher,false,true,true))
+        assertFalse(NativeNavigationSnapshot.opensPanelOnProcessColdLauncher(launcher,true,true,true))
+        assertFalse(NativeNavigationSnapshot.opensPanelOnProcessColdLauncher(launcher,false,false,true))
+        assertFalse(NativeNavigationSnapshot.opensPanelOnProcessColdLauncher(launcher,false,true,false))
+        assertFalse(NativeNavigationSnapshot.opensPanelOnProcessColdLauncher(Intent(HunterAlarms.OPEN),false,true,true))
+        assertFalse(NativeNavigationSnapshot.opensPanelOnProcessColdLauncher(Intent(Intent.ACTION_VIEW),false,true,true))
+        val onPanel=NativeUi(store)
+        NativeNavigationSnapshot.restore(onPanel,NativeNavigationSnapshot.capture(original),restoreSavedRoute=false)
+        assertEquals("home",onPanel.tab)
+        assertTrue(onPanel.stack.isEmpty())
+        assertEquals("Rutina temporal",onPanel.routine(routine.s("id"))?.s("name"))
+        assertEquals(2,onPanel.optionalGuideCursors[key]?.i("index"))
+        assertEquals(17,onPanel.optionalGuideCursors[key]?.i("remaining"))
         val parcel=Parcel.obtain()
         try {
             parcel.writeBundle(NativeNavigationSnapshot.capture(original))
@@ -230,6 +246,7 @@ class NavigationResumeOnDeviceTest {
             parcel.setDataPosition(0)
             val restored=NativeUi(store)
             NativeNavigationSnapshot.restore(restored,checkNotNull(parcel.readBundle(javaClass.classLoader)))
+            assertEquals("plan",restored.tab)
             assertEquals(listOf("routine","session"),restored.stack.map{it.type})
             assertEquals("Rutina temporal",restored.routine(routine.s("id"))?.s("name"))
             assertEquals(2,restored.optionalGuideCursors[key]?.i("index"))
