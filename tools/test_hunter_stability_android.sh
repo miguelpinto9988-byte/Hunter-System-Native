@@ -34,8 +34,10 @@ if [[ "$QA_CASE" == MissionCalendarOnDeviceTest || "$QA_CASE" == *'#opensRealCal
     grep -q "Status: ok" android-cold-launch.txt
     found=false
     for attempt in $(seq 1 10); do
-      timeout 8 adb shell uiautomator dump /sdcard/hunter-cold.xml >/dev/null 2>&1 || continue
-      adb shell cat /sdcard/hunter-cold.xml > android-cold-view.txt
+      # The dump may return success without creating the file while Android is animating.
+      if ! timeout 8 adb shell 'rm -f /sdcard/hunter-cold.xml; uiautomator dump /sdcard/hunter-cold.xml >&2; test -s /sdcard/hunter-cold.xml && cat /sdcard/hunter-cold.xml' > android-cold-view.txt 2>> android-cold-dump.log; then
+        continue
+      fi
       if grep -Eq "content-desc=\"Misiones(, seleccionada)?\"" android-cold-view.txt; then
         found=true
         echo "Hunter QA: cold launch to first UI snapshot with navigation $(( $(date +%s%3N) - start )) ms" | tee -a android-timings.txt
