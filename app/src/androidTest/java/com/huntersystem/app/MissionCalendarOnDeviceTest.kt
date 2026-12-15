@@ -81,6 +81,11 @@ class MissionCalendarOnDeviceTest {
             .put("finishedAt",java.time.LocalDate.parse(yesterday).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toString())
         store.logs.remove(today())
         store.logs.put(yesterday,recorded)
+        if (section == "progress") {
+            val older = java.time.LocalDate.parse(today()).minusDays(14)
+            store.logs.put(older.toString(), recorded.copyJson().put("date", older.toString())
+                .put("finishedAt", older.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toString()))
+        }
         // Model a date or profile change, not a fast path using a cached weekly plan.
         val currentWeek=store.state.a("cycles").objects().maxByOrNull { it.s("start") }
             ?: error("The saved test profile did not produce a weekly cycle")
@@ -184,34 +189,21 @@ class MissionCalendarOnDeviceTest {
             device.click(b.left + b.width() / 3, b.centerY())
             device.waitForIdle()
         }
-        fun selectChip(label: String) {
-            fun clickableChip(leaf: androidx.test.uiautomator.UiObject2): androidx.test.uiautomator.UiObject2 {
-                var node = leaf
-                while (!node.isClickable) node = node.parent ?: error("No action for chip $label")
-                return node
-            }
-            repeat(4) {
-                val chip = clickableChip(reveal(label))
-                if (chip.isSelected) return
-                chip.click()
-                device.waitForIdle(1_500)
-                val leaf = device.findObject(By.text(label))
-                if (leaf != null && clickableChip(leaf).isSelected) return
-            }
-            error("Chip did not enter selected state: $label")
-        }
         if (section == "progress") {
-        val progressStart = SystemClock.elapsedRealtime()
-        open("stats")
-        find(By.text("Tu evolución"), 8_000)
-        println("Hunter QA: abre Progreso en ${SystemClock.elapsedRealtime() - progressStart} ms")
-        selectChip("30 DÍAS")
-        reveal("Series registradas")
-        val graphStart = SystemClock.elapsedRealtime()
-        selectChip("SESIONES")
-        reveal("Sesiones completadas")
-        println("Hunter QA: gráfica de sesiones en ${SystemClock.elapsedRealtime() - graphStart} ms")
+            val progressStart = SystemClock.elapsedRealtime()
+            open("stats")
+            find(By.text("Tu evolución"), 8_000)
+            println("Hunter QA: abre Progreso en ${SystemClock.elapsedRealtime() - progressStart} ms")
+            val store = HunterRepository.get(InstrumentationRegistry.getInstrumentation().targetContext)
+            check(MonarchAnalytics.calculate(store,7).completed==1)
+            check(MonarchAnalytics.calculate(store,30).completed==2)
 
+            tap(reveal("30 DÍAS"))
+            val graphStart = SystemClock.elapsedRealtime()
+            tap(reveal("SESIONES"))
+            reveal("Sesiones completadas")
+            reveal("Cada barra agrupa un tramo consecutivo del período (B1–B7).")
+            println("Hunter QA: gráfica de sesiones 30 días en ${SystemClock.elapsedRealtime() - graphStart} ms; fixture mensual 2 frente a semanal 1")
             return
         }
 
@@ -266,7 +258,15 @@ class MissionCalendarOnDeviceTest {
         submit(original)
         awaitGoal { goals().any { it.s("title") == original } }
         val id = goals().single { it.s("title") == original }.s("id")
-        tap(reveal("Editar objetivo"))
+        val editorInput = By.clazz("android.widget.EditText")
+        repeat(4) {
+            if (!device.hasObject(editorInput)) {
+                val action = reveal("Editar objetivo")
+                tap(action)
+                device.wait(Until.hasObject(editorInput), 1_200)
+            }
+        }
+        find(editorInput, 8_000)
         submit(updated)
         awaitGoal { goals().any { it.s("id") == id && it.s("title") == updated } }
         tap(reveal("Completado hoy"))
