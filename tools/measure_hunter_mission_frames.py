@@ -81,7 +81,15 @@ def sample(name):
             "missed_deadlines_observed": len(missed)}
 
 dashboard, mission = "Ver rutina de hoy", "MISIÓN SELECCIONADA"
-require(dashboard)
+for _ in range(12):
+    if locate(dashboard) is not None:
+        break
+    size = re.findall(r"(\d+)x(\d+)", shell("wm", "size"))[-1]
+    width, height = map(int, size)
+    shell("input", "swipe", str(width // 4), str(height * 7 // 10),
+          str(width // 4), str(height * 6 // 10), "400")
+else:
+    require(dashboard)
 for setting in ("animator_duration_scale", "transition_animation_scale"):
     if shell("settings", "get", "global", setting).strip() in {"0", "0.0"}:
         raise SystemExit("Las animaciones Android están desactivadas; la medición no sería válida.")
