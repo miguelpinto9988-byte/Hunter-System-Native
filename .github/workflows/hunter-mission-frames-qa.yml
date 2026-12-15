@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/hunter-mission-frames-qa.yml'
       - 'tools/measure_hunter_mission_frames.py'
+      - 'app/src/androidTest/java/com/huntersystem/app/MissionFrameFixtureOnDeviceTest.kt'
 permissions:
   contents: read
 jobs:
@@ -59,7 +60,7 @@ jobs:
           script: >-
             bash -e -o pipefail -c 'adb install -r app/build/outputs/apk/debug/app-debug.apk;
             adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk;
-            adb shell am instrument -w -r -e class "com.huntersystem.app.NavigationResumeOnDeviceTest#savedTaskBundleKeepsOptionalRoutineStackAndCursorButNotImportPayload" com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee hunter-frame-seed.txt;
+            adb shell am instrument -w -r -e class "com.huntersystem.app.MissionFrameFixtureOnDeviceTest#seedDashboardWithRealRoutine" com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee hunter-frame-seed.txt;
             grep -q "OK (1 test)" hunter-frame-seed.txt;
             adb shell am start -W -n com.huntersystem.app.progressqa/com.huntersystem.app.MainActivity;
             python3 tools/measure_hunter_mission_frames.py android35-default'
