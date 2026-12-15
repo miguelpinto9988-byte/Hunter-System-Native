@@ -40,7 +40,7 @@
 | Perfil, pasos 1–4 | Crear, teclado, filtros de salud, equipo, objetivo/tiempo, guardar y reabrir | Recorrido de perfil pasó en Android; faltan tiempos y tamaños |
 | Apariencia y tarjeta | Tema claro/oscuro, avatares, fondos, rangos y cambio de orientación | Tema verificado en prueba de perfil; resto pendiente |
 | Panel | Entrenamiento de hoy, estado real, tarjetas, scroll y accesos | Navegación probada como parte de otros flujos; falta tiempo propio |
-| Objetivos / Mis metas | Abrir lista, crear, editar, registrar y eliminar una meta de prueba | En el emulador, 0,17 s desde la navegación interna hasta la vista y se abrió el editor. Pendiente guardar, editar, marcar y eliminar. |
+| Objetivos / Mis metas | Abrir lista, crear, editar, registrar y eliminar una meta de prueba | En el emulador, 0,17 s desde la navegación interna hasta la vista y se abrió el editor. Crear, editar, marcar y eliminar verificados con una meta de prueba en Android. |
 | Progreso | Estadísticas, gráficas por periodos, historial y registro sin duplicados | En emulador: 0,80 s desde la navegación interna y la gráfica de sesiones cambió en 0,81 s. Faltan otros períodos y navegación desde el panel |
 | Misiones | Desafíos diarios, rutinas completas, cambiar entre secciones | Ruta abre en emulador; falta medir cambios de sección |
 | Misión del día | Abrir, cerrar, reanudar tras salir y no reaparecer tras cerrar | Verificado en emulador |
