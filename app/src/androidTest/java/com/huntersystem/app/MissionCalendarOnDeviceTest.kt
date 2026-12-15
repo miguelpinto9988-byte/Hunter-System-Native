@@ -256,11 +256,36 @@ class MissionCalendarOnDeviceTest {
             check(MonarchAnalytics.calculate(store,7).completed==1)
             check(MonarchAnalytics.calculate(store,30).completed==2)
 
-            tap(reveal("30 DÍAS"))
+            fun inProgressViewport(label: String): androidx.test.uiautomator.UiObject2 {
+                val target=By.text(label)
+                val heading=By.text("Tu evolución")
+                for (down in listOf(true,false,true)) {
+                    repeat(13) {
+                        device.findObject(target)?.takeIf { it.visibleBounds.height() >= 16 }?.let { return it }
+                        if (down || !device.hasObject(heading)) {
+                            val scroll=device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }
+                            val b=scroll?.visibleBounds
+                            val x=b?.let { it.left+it.width()/3 } ?: device.displayWidth/3
+                            val upper=b?.let { it.top+it.height()/3 } ?: device.displayHeight*2/5
+                            val lower=b?.let { it.bottom-it.height()/3 } ?: device.displayHeight*3/5
+                            device.swipe(x,if(down)lower else upper,x,if(down)upper else lower,34)
+                            device.waitForIdle(700)
+                        }
+                    }
+                }
+                return find(target,8_000)
+            }
+            tap(inProgressViewport("30 DÍAS"))
+            inProgressViewport("Cada barra agrupa un tramo consecutivo del período (B1–B7).")
             val graphStart = SystemClock.elapsedRealtime()
-            tap(reveal("SESIONES"))
-            reveal("Sesiones completadas")
-            reveal("Cada barra agrupa un tramo consecutivo del período (B1–B7).")
+            repeat(3) {
+                if (!device.hasObject(By.text("Sesiones completadas"))) {
+                    tap(inProgressViewport("SESIONES"))
+                    device.wait(Until.hasObject(By.text("Sesiones completadas")),1_200)
+                }
+            }
+            inProgressViewport("Sesiones completadas")
+            inProgressViewport("Cada barra agrupa un tramo consecutivo del período (B1–B7).")
             println("Hunter QA: gráfica de sesiones 30 días en ${SystemClock.elapsedRealtime() - graphStart} ms; fixture mensual 2 frente a semanal 1")
 
             return
