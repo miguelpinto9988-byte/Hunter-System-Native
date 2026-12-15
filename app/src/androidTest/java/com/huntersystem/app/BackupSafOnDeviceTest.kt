@@ -30,6 +30,27 @@ class BackupSafOnDeviceTest {
         ))
         NativeNavigationSnapshot.saveForNextLaunch(context, NativeUi(store))
         val field = MainActivity::class.java.getDeclaredField("ui").apply { isAccessible = true }
+        val documentsPackages = setOf("com.google.android.documentsui", "com.android.documentsui")
+        fun safSaveControl(): androidx.test.uiautomator.UiObject2 {
+            val until=android.os.SystemClock.elapsedRealtime()+15_000L
+            val seen=linkedSetOf<String>()
+            while(android.os.SystemClock.elapsedRealtime()<until) {
+                val owner=device.currentPackageName
+                if(owner in documentsPackages) {
+                    seen.add("DocumentsUI")
+                    val button=device.findObject(By.res(owner,"action_menu_save"))
+                        ?: device.findObject(By.res(owner,"save_button"))
+                        ?: device.findObject(By.text(java.util.regex.Pattern.compile("(?i)^\\s*(save|guardar)\\s*$")))
+                    if(button != null && button.applicationPackage == owner && button.isEnabled) return button
+                    for(label in listOf("Downloads","Descargas","Recent","Recientes","Cancel","Cancelar",filename)) {
+                        if(device.hasObject(By.text(label)))seen.add(label)
+                    }
+                } else if(owner==context.packageName)seen.add("Hunter")
+                else seen.add("Android-other-window")
+                android.os.SystemClock.sleep(200)
+            }
+            error("Android save control not ready; recognized surfaces: ${seen.joinToString()}")
+        }
         fun visible(label: String, timeout: Long = 10_000) = device.wait(Until.findObject(By.text(label)), timeout)
             ?: error("Expected test control was unavailable: $label")
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -43,15 +64,15 @@ class BackupSafOnDeviceTest {
             check(controller != null) { "Hunter controller did not attach" }
             // Use Hunter's registered real SAF contracts; do not mock the document provider.
             scenario.onActivity { controller!!.export() }
-            val save = visible("Save")
-            check(save.applicationPackage in setOf("com.google.android.documentsui", "com.android.documentsui")) {
+            val save = safSaveControl()
+            check(save.applicationPackage in documentsPackages) {
                 "Save control did not belong to Android DocumentsUI"
             }
             save.click()
             check(device.wait(Until.hasObject(By.pkg(context.packageName)), 12_000)) { "Export did not return to Hunter" }
             scenario.onActivity { controller!!.import() }
             val document = visible(filename)
-            check(document.applicationPackage in setOf("com.google.android.documentsui", "com.android.documentsui")) {
+            check(document.applicationPackage in documentsPackages) {
                 "Exported synthetic document not visible in Android Files"
             }
             document.click()

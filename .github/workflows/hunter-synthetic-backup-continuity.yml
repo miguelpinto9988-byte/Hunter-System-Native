@@ -1,7 +1,7 @@
-name: Respaldo y continuidad sintéticos Hunter
+name: Selector Android de respaldo Hunter
 on:
   push:
-    branches: [qa/respaldo-continuidad-sintetica]
+    branches: [qa/respaldo-saf-diagnostico]
     paths:
       - '.github/workflows/hunter-synthetic-backup-continuity.yml'
       - 'app/src/androidTest/java/com/huntersystem/app/BackupSafOnDeviceTest.kt'
@@ -17,14 +17,8 @@ jobs:
       matrix:
         include:
           - case: BackupDocuments
-            selector: BackupSafOnDeviceTest
+            selector: BackupSafOnDeviceTest#exportsSyntheticProfileAndImportsThroughAndroidDocuments
             offline: 'false'
-          - case: AlarmRestore
-            selector: BackupAlarmOnDeviceTest#restoredBackupCancelsOnlyRemovedAlarms
-            offline: 'false'
-          - case: GuidedResumeOffline
-            selector: NavigationResumeOnDeviceTest#guidedRemainderSurvivesBackgroundAndRecreation
-            offline: 'true'
     steps:
       - uses: actions/checkout@v4
         with:
