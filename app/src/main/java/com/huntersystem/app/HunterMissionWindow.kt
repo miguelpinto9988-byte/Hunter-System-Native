@@ -22,8 +22,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -75,14 +73,7 @@ internal fun Modifier.hunterSystemWindowDecoration(
     accent: Color = LocalHunter.current.accent,
     light: Boolean = LocalHunter.current.isLight
 ): Modifier {
-    val context = LocalContext.current
-    val isolateContent = remember(context) {
-        context.packageName == "com.huntersystem.app.progressqa" &&
-            context.getSharedPreferences("hunter_frame_qa", 0).getBoolean("isolate_comet_content", false)
-    }
-    val decorative = hunterWindowComets(accent, light)
-    val framed = if (isolateContent) decorative.graphicsLayer { clip = false } else decorative
-    return framed.hunterMissionNotificationRim(accent, light)
+    return hunterWindowComets(accent, light).hunterMissionNotificationRim(accent, light)
 }
 
 @Composable
