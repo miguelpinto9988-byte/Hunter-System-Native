@@ -350,10 +350,20 @@ class MissionCalendarOnDeviceTest {
             input.text = title
             if (device.hasObject(By.pkg("com.google.android.inputmethod.latin"))) device.pressBack()
             val save = By.text("Guardar objetivo")
+            device.waitForIdle(1_500)
             repeat(12) {
-                device.findObject(save)?.takeIf { it.visibleBounds.height() >= 16 }?.let {
-                    tap(it)
-                    return
+                try {
+                    val bounds=device.findObject(save)?.visibleBounds
+                    if (bounds!=null && bounds.height()>=16 && bounds.width()>0) {
+                        device.click(bounds.left+bounds.width()/3,bounds.centerY())
+                        device.waitForIdle(1_500)
+                        return
+                    }
+                } catch (_: androidx.test.uiautomator.StaleObjectException) {
+                    // Keyboard dismissal/layout can replace the node before bounds are read.
+                    // Reacquire the selector; the persisted goal assertions remain unchanged.
+                    device.waitForIdle(700)
+                    return@repeat
                 }
                 val editor = device.findObjects(By.scrollable(true))
                     .filter { it.visibleBounds.height() >= 40 }
