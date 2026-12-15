@@ -19,6 +19,9 @@ internal class RoutineEvidenceBank(private val load: (String) -> String,
             .map { Document(it.s("id"),it.s("title"),it.s("topic"),it.a("terms").strings(),it.a("actions").strings().toSet(),it.s("format"),it.s("scope","general")) }
         }.getOrDefault(emptyList())
     }
+    private val epubPage = Regex("EPUB/p[0-9]{4}\\.xhtml")
+    private val paragraphBoundary = Regex("\\n[ \\t]*\\n")
+    private val whitespace = Regex("\\s+")
     private val paragraphs = mutableMapOf<String,List<Pair<String,String>>>()
     @Synchronized fun search(topics:Set<String>,terms:Set<String> = emptySet(),limit:Int=4,scopes:Set<String>?=null):List<Hit> {
         val query=terms.map { it.lowercase(Locale.ROOT) }.filter{it.length>2}.distinct()
@@ -45,7 +48,7 @@ internal class RoutineEvidenceBank(private val load: (String) -> String,
         ZipInputStream(stream).use { zip ->
             while(true) {
                 val entry=zip.nextEntry?:break
-                if(entry.isDirectory || !entry.name.matches(Regex("EPUB/p[0-9]{4}\\.xhtml")))continue
+                if(entry.isDirectory || !epubPage.matches(entry.name))continue
                 val buffer=java.io.ByteArrayOutputStream()
                 val chunk=ByteArray(4096)
                 while(buffer.size()<=128*1024) {
@@ -61,18 +64,26 @@ internal class RoutineEvidenceBank(private val load: (String) -> String,
                     .substringAfter("<pre", "").substringAfter(">","").substringBefore("</pre>")
                     .replace("&lt;","<").replace("&gt;",">").replace("&quot;","\"")
                     .replace("&#x27;","'").replace("&amp;","&")
-                output+=page.split(Regex("\\n[ \\t]*\\n")).map{it.trim().replace(Regex("\\s+")," ")}
+                output+=page.split(paragraphBoundary).map{it.trim().replace(whitespace," ")}
             }
         }
         return output
     }
-    fun forRoutine(age:Int,goal:String,rounds:Boolean):List<Hit> {
+    // The bundled evidence and ranking queries are fixed. Cache the eight query
+    // combinations, never a person's data or a routine recommendation.
+    private val routineHits = mutableMapOf<Triple<Boolean,Boolean,Boolean>,List<Hit>>()
+
+    @Synchronized fun forRoutine(age:Int,goal:String,rounds:Boolean):List<Hit> {
         if(age<18)return emptyList()
-        val goalTerms=if(goal in setOf("muscle","hypertrophy"))setOf("hypertrophy") else setOf("strength")
-        val topics=linkedSetOf("programacion","variantes","descanso","tiempo","ejemplos")
-        topics += if(goalTerms.contains("hypertrophy"))"volumen" else "carga"
-        if(rounds)topics += "organizacion"
-        return search(topics,goalTerms,if(rounds)7 else 6,
-            if(age>=65)setOf("general","older") else setOf("general"))
+        val hypertrophy=goal=="muscle"||goal=="hypertrophy"
+        val older=age>=65
+        return routineHits.getOrPut(Triple(hypertrophy,older,rounds)) {
+            val goalTerms=if(hypertrophy)setOf("hypertrophy") else setOf("strength")
+            val topics=linkedSetOf("programacion","variantes","descanso","tiempo","ejemplos")
+            topics += if(hypertrophy)"volumen" else "carga"
+            if(rounds)topics += "organizacion"
+            search(topics,goalTerms,if(rounds)7 else 6,
+                if(older)setOf("general","older") else setOf("general"))
+        }
     }
 }

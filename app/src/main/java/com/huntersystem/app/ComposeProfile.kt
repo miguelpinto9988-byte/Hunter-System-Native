@@ -12,6 +12,8 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -143,8 +145,11 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
     val editing = rememberSaveable { registration.editing }
     var confirmed by rememberSaveable { mutableStateOf(false) }
     var issue by rememberSaveable { mutableStateOf("") }
+    val saveScope=rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
     fun navigate(target: Int) { step = target; confirmed = false; issue = "" }
     fun back() = when {
+        saving -> Unit
         step == 4 -> ui.profileSaved()
         step > 0 -> navigate(step - 1)
         editing -> ui.closeProfile()
@@ -183,7 +188,9 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
                             2 -> ProfileAppearance(fields,
                                 if (editing) rankKey(ui.store.stats().i("level", 1)) else "E", ::field,
                                 if (editing) ({ onSupplement("settings",fields.s("theme"),fields.s("lightAccent")) }) else null)
-                            3 -> ProfileReview(fields, gear, List(7) { week.getInt(it) }, accessories, confirmed) { confirmed = it }
+                            3 -> ProfileReview(fields, gear, List(7) { week.getInt(it) }, accessories, confirmed) {
+                                if(!saving)confirmed = it
+                            }
                             4 -> Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
                                 ProfileTitle(if (editing) "Cambios guardados" else "Registro completado", 18)
                             }
@@ -195,14 +202,15 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
                 HorizontalDivider(color = palette.line)
                 Row(Modifier.fillMaxWidth().padding(7.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (step in 1..3 || step == 0 && editing)
-                        FrameAction("ATRÁS", Modifier.weight(.29f), false, onClick = ::back)
+                        FrameAction("ATRÁS", Modifier.weight(.29f), false, !saving, onClick = ::back)
                     val label = when {
+                        saving -> "GUARDANDO PERFIL…"
                         step < 3 -> "SIGUIENTE"
                         step == 4 -> "ENTRAR AL SISTEMA"
                         editing -> "GUARDAR CAMBIOS"
                         else -> "ACTIVAR PERFIL"
                     }
-                    FrameAction(label, Modifier.weight(.71f), true, step != 3 || confirmed) {
+                    FrameAction(label, Modifier.weight(.71f), true, !saving && (step != 3 || confirmed)) {
                         when (step) {
                             0 -> {
                                 issue = profileIdentityIssue(fields).orEmpty()
@@ -210,10 +218,25 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
                             }
                             1 -> navigate(2)
                             2 -> navigate(3)
-                            3 -> runCatching {
-                                registration.submit(JSONObject(draftJson).put("confirmed", confirmed))
-                            }.onSuccess { navigate(4) }
-                                .onFailure { issue = it.message ?: "No se pudo guardar el perfil." }
+                            3 -> {
+                                if (!saving) {
+                                    saving=true
+                                    issue=""
+                                    val submission=JSONObject(draftJson).put("confirmed", confirmed)
+                                    saveScope.launch {
+                                        try {
+                                            registration.submitWithoutBlocking(submission)
+                                            navigate(4)
+                                        } catch(e:CancellationException) {
+                                            throw e
+                                        } catch(e:Exception) {
+                                            issue=e.message ?: "No se pudo guardar el perfil."
+                                        } finally {
+                                            saving=false
+                                        }
+                                    }
+                                }
+                            }
                             4 -> ui.profileSaved()
                         }
                     }

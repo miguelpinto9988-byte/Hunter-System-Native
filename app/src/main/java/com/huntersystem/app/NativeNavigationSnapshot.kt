@@ -1,6 +1,7 @@
 package com.huntersystem.app
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import org.json.JSONArray
 import org.json.JSONObject
@@ -100,15 +101,23 @@ internal object NativeNavigationSnapshot {
         }
     }.getOrNull()
 
-    fun restore(ui: NativeUi, stored: Bundle) {
+    fun opensPanelOnNewLauncherTask(
+        intent: Intent?, hasSavedInstance: Boolean, taskRoot: Boolean
+    ): Boolean = taskRoot && !hasSavedInstance && intent != null &&
+        intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER) &&
+        intent.data == null
+
+    fun restore(ui: NativeUi, stored: Bundle, restoreSavedRoute: Boolean = true) {
         if (ui.store.readError != null || ui.store.profile == null) return
         fun rows(key: String) = stored.getStringArrayList(key).orEmpty()
             .asSequence().filter { it.length <= MAX_ROUTE_CHARS }
             .mapNotNull { runCatching { JSONObject(it) }.getOrNull() }
-        ui.tab = stored.getString("tab")?.takeIf { it in MonarchNavigation.routes } ?: "home"
-        ui.library = stored.getString("library").orEmpty().take(64)
-        ui.top = stored.getString("top").orEmpty().take(64).ifBlank { "home" }
-        ui.profileEditorOpen = stored.getBoolean("profileOpen")
+        if (restoreSavedRoute) {
+            ui.tab = stored.getString("tab")?.takeIf { it in MonarchNavigation.routes } ?: "home"
+            ui.library = stored.getString("library").orEmpty().take(64)
+            ui.top = stored.getString("top").orEmpty().take(64).ifBlank { "home" }
+            ui.profileEditorOpen = stored.getBoolean("profileOpen")
+        }
         rows("generated").mapNotNull { row ->
             val routine = row.optJSONObject("routine") ?: return@mapNotNull null
             row.s("mode").takeIf(String::isNotBlank)?.let { it to routine }
@@ -117,6 +126,7 @@ internal object NativeNavigationSnapshot {
             val key = row.s("id")
             row.optJSONObject("cursor")?.takeIf { key.isNotBlank() }?.let { ui.optionalGuideCursors[key] = it }
         }
+        if (!restoreSavedRoute) return
         rows("stack").take(MAX_ROUTES).forEach { row ->
             val kind = row.s("type")
             if (kind in restorableTypes) ui.open(kind, row.optJSONObject("data") ?: JSONObject())
