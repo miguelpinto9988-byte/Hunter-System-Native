@@ -228,7 +228,7 @@ class ProfileOnDeviceTest {
         val device=UiDevice.getInstance(instrumentation)
         val store=HunterRepository.get(instrumentation.targetContext)
         store.saveProfile(obj(
-            "name" to "QA ajustes", "age" to 30, "difficulty" to "basic",
+            "name" to "QA ajustes", "age" to 30, "difficulty" to "intermediate", "theme" to "light", "lightAccent" to "ocean",
             "trainingMode" to "routines", "equipment" to "body", "bodyAvailable" to true,
             "modalities" to arr(listOf("body")), "minutes" to 30, "restSeconds" to 60,
             "weeklyCategories" to arr(List(7) { 0 }), "weekPlan" to arr(List(7) { "train" }),
@@ -249,11 +249,24 @@ class ProfileOnDeviceTest {
             get("PASO 1 DE 4")
             tap("SIGUIENTE")
             get("PASO 2 DE 4")
-            tap("Intermedio")
+            tap("Avanzado")
             tap("SIGUIENTE")
             get("PASO 3 DE 4")
+            fun visible(selector:androidx.test.uiautomator.BySelector):androidx.test.uiautomator.UiObject2 {
+                repeat(14) {
+                    device.findObject(selector)?.takeIf { it.visibleBounds.height()>=18 }?.let{return it}
+                    val x=device.displayWidth/3
+                    device.swipe(x,device.displayHeight*3/4,x,device.displayHeight/2,35)
+                    device.waitForIdle(500)
+                }
+                return checkNotNull(device.wait(Until.findObject(selector),8_000)) {"Missing appearance control $selector"}
+            }
+            visible(By.text("Oscuro")).click()
+            visible(By.desc("Violeta")).click()
+            val reviewStart=SystemClock.elapsedRealtime()
             tap("SIGUIENTE")
-            get("PASO 4 DE 4")
+            get("PASO 4 DE 4",35_000)
+            println("Hunter QA: exact existing profile reached step four UI_ms=${SystemClock.elapsedRealtime()-reviewStart}")
             val confirm="He revisado mi información y deseo activar mi perfil de cazador."
             repeat(12){
                 if(!device.hasObject(By.text(confirm))) {
@@ -270,7 +283,9 @@ class ProfileOnDeviceTest {
             device.executeShellCommand("logcat -d -s HunterProfile:I").lineSequence()
                 .filter{it.contains("Profile save diskMs=")}.toList().takeLast(2)
                 .forEach{ println("Hunter QA: $it") }
-            assertEquals("intermediate",store.profile?.s("difficulty"))
+            assertEquals("advanced",store.profile?.s("difficulty"))
+            assertEquals("dark",store.profile?.s("theme"))
+            assertEquals("astral",store.profile?.s("lightAccent"))
             tap("ENTRAR AL SISTEMA")
             checkNotNull(device.wait(Until.findObject(By.descStartsWith("Panel")),25_000))
             scenario.recreate()
