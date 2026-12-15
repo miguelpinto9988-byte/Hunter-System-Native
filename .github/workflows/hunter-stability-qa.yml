@@ -3,6 +3,7 @@ on:
   push:
     branches: [qa/misiones-calendario-ligero]
     paths:
+      - 'app/src/main/java/com/huntersystem/app/HunterWindowComets.kt'
       - '.github/workflows/hunter-stability-qa.yml'
       - 'tools/test_hunter_stability_android.sh'
       - 'app/src/androidTest/java/com/huntersystem/app/BackupAlarmOnDeviceTest.kt'
