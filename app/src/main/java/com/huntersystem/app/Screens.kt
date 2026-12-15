@@ -114,7 +114,9 @@ private val SolarHeaderTypeface = FontFamily(Font(R.font.solar_leveling_v10))
 
 @Composable fun Header(ui:NativeUi){
  val s=ui.store
- val rank=RankXp.rank(s.stats().i("xp"))
+ // The header only needs XP; the full history totals belong to Panel/Progress.
+ val revision=s.revision.intValue
+ val rank=remember(s,revision){RankXp.rank(s.hunterXp())}
  Row(Modifier.fillMaxWidth().padding(bottom=12.dp),
      verticalAlignment=Alignment.CenterVertically,
      horizontalArrangement=Arrangement.spacedBy(8.dp)){
