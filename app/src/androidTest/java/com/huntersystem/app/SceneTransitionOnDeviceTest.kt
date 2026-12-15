@@ -88,7 +88,9 @@ class SceneTransitionOnDeviceTest {
 
         fun backMeasure(label: String, destination: BySelector, gone: BySelector) {
             val start = SystemClock.elapsedRealtime()
-            check(device.pressBack())
+            // UiDevice can return false after delivering Back when the animated
+            // modal prevents its idle wait. Grade the observed destination instead.
+            device.executeShellCommand("input keyevent KEYCODE_BACK")
             val visible = awaitVisible(destination, absent = gone)
             println("Hunter transition QA: $label ${visible - start} ms [elapsed=${start}..${visible}] (back)")
         }
