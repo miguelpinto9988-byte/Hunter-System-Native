@@ -18,6 +18,64 @@ class MissionCalendarOnDeviceTest {
     @Test fun rendersProgressAndSwitchesGraph() = runSavedProfile("progress")
     @Test fun createsUpdatesCompletesAndDeletesGoal() = runSavedProfile("goals")
 
+    @Test fun measuresAnalyticsWithSyntheticHistory() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val store = HunterRepository.get(instrumentation.targetContext)
+        store.saveProfile(obj(
+            "name" to "QA historial sintético", "age" to 30, "difficulty" to "basic",
+            "trainingMode" to "missions", "equipment" to "body", "bodyAvailable" to true,
+            "modalities" to arr(listOf("body")), "minutes" to 30, "restSeconds" to 60,
+            "weeklyCategories" to arr(List(7) { 0 }), "weekPlan" to arr(List(7) { "train" }),
+            "weekFocus" to arr(List(7) { "upper" })
+        ))
+        val first=store.log(today())
+        check(first.a("items").length()>0)
+        first.a("items").objects().forEachIndexed { index,row ->
+            store.completeGuidedExercise(today(),index,row.s("id"),confirmedKg=null)
+        }
+        check(store.finishWithSurvey(today(),ProgressSurveyAnswer(overall=5)))
+        val sample=store.logs.getJSONObject(today()).copyJson()
+        store.logs.remove(today())
+        // Time the exact builders, not frame time/recomposition. Do not save the synthetic history.
+        val todayDate=java.time.LocalDate.parse(today())
+        instrumentation.runOnMainSync {
+            val logs=store.logs
+            val inserted=mutableListOf<String>()
+            try {
+                for (offset in 1L..730L) {
+                    val date=todayDate.minusDays(offset).toString()
+                    if (!logs.has(date)) {
+                        logs.put(date,sample.copyJson().put("date",date))
+                        inserted.add(date)
+                    }
+                }
+                val rt=Runtime.getRuntime()
+                fun usedHeap()=rt.totalMemory()-rt.freeMemory()
+                fun measure(label:String, expected:Int, calculation:()->Int) {
+                    val before=usedHeap()
+                    val times=(1..6).map {
+                        val started=SystemClock.elapsedRealtimeNanos()
+                        val result=calculation()
+                        val elapsed=(SystemClock.elapsedRealtimeNanos()-started)/1_000_000.0
+                        check(result==expected) { "$label expected $expected, got $result" }
+                        elapsed
+                    }
+                    val warm=times.drop(1).sorted()
+                    val last=usedHeap()
+                    println("Hunter QA: historial 730, $label llamadas=${times.size} primera_ms=${times.first()} mediana_ms=${warm[2]} heap_delta_bytes=${last-before}")
+                }
+                check(logs.length()==730)
+                measure("resumen",730) { store.stats().i("days") }
+                for (period in listOf(7,30,90)) {
+                    // No entry for today; the period includes today.
+                    measure("gráfica $period días",period-1){ MonarchAnalytics.calculate(store,period).completed }
+                }
+            } finally {
+                inserted.forEach { logs.remove(it) }
+            }
+        }
+    }
+
     private fun runSavedProfile(section: String) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val device = UiDevice.getInstance(instrumentation)
@@ -204,46 +262,7 @@ class MissionCalendarOnDeviceTest {
             reveal("Sesiones completadas")
             reveal("Cada barra agrupa un tramo consecutivo del período (B1–B7).")
             println("Hunter QA: gráfica de sesiones 30 días en ${SystemClock.elapsedRealtime() - graphStart} ms; fixture mensual 2 frente a semanal 1")
-            // Timings for the exact builders used by Dashboard and Progress, not a
-            // claim about frame time/recomposition. Isolated fixture, not saved.
-            val todayDate=java.time.LocalDate.parse(today())
-            scenario.onActivity {
-                val logs=store.logs
-                val sample=logs.getJSONObject(todayDate.minusDays(1).toString())
-                val inserted=mutableListOf<String>()
-                try {
-                    for (offset in 1L..730L) {
-                        val date=todayDate.minusDays(offset).toString()
-                        if (!logs.has(date)) {
-                            logs.put(date,sample.copyJson().put("date",date))
-                            inserted.add(date)
-                        }
-                    }
-                    val rt=Runtime.getRuntime()
-                    fun usedHeap()=rt.totalMemory()-rt.freeMemory()
-                    fun measure(label:String, expected:Int, calculation:()->Int) {
-                        val before=usedHeap()
-                        val times=(1..6).map {
-                            val started=SystemClock.elapsedRealtimeNanos()
-                            val result=calculation()
-                            val elapsed=(SystemClock.elapsedRealtimeNanos()-started)/1_000_000.0
-                            check(result==expected) { "$label expected $expected, got $result" }
-                            elapsed
-                        }
-                        val warm=times.drop(1).sorted()
-                        val last=usedHeap()
-                        println("Hunter QA: historial 730, $label llamadas=${times.size} primera_ms=${times.first()} mediana_ms=${warm[2]} heap_delta_bytes=${last-before}")
-                    }
-                    check(logs.length()==730)
-                    measure("resumen",730) { store.stats().i("days") }
-                    for (period in listOf(7,30,90)) {
-                        // No entry for today; the period includes today.
-                        measure("gráfica $period días",period-1){ MonarchAnalytics.calculate(store,period).completed }
-                    }
-                } finally {
-                    inserted.forEach { logs.remove(it) }
-                }
-            }
+
             return
         }
 
