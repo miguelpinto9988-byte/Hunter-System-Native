@@ -35,7 +35,15 @@ jobs:
         run: bash gradlew --no-daemon --max-workers=2 :app:assembleDebug
       - name: Verificar catálogos y alias empaquetados
         run: python3 tools/replace_catalog_v4120.py --apk app/build/outputs/apk/debug/app-debug.apk
+      - name: Seleccionar publicación de prueba
+        id: debug_distribution
+        shell: bash
+        run: |
+          if grep -Eq 'versionCode[[:space:]]*=[[:space:]]*269[[:space:]]*;' app/build.gradle.kts; then
+            echo 'skip_upload=true' >> "$GITHUB_OUTPUT"
+          fi
       - name: Publicar APK de pruebas
+        if: steps.debug_distribution.outputs.skip_upload != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Hunter-System-Monarca-Eclipse-debug-QA
