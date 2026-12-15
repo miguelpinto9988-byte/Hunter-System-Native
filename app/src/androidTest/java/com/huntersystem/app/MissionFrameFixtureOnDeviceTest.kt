@@ -9,6 +9,10 @@ import org.junit.runner.RunWith
 class MissionFrameFixtureOnDeviceTest {
     @Test fun seedDashboardWithRealRoutine() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val args = InstrumentationRegistry.getArguments()
+        check(context.getSharedPreferences("hunter_frame_qa", 0).edit().putBoolean(
+            "freeze_comets", args.getString("freeze_comets") == "true"
+        ).commit())
         val store = HunterRepository.get(context)
         store.saveProfile(obj(
             "name" to "QA fotogramas", "age" to 30, "difficulty" to "basic",
