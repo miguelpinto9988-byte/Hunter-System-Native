@@ -1,0 +1,59 @@
+name: Diagnóstico focalizado de duración Hunter
+on:
+  push:
+    branches: [qa/diagnostico-duracion-268]
+    paths:
+      - '.github/workflows/hunter-duration-diagnosis-268.yml'
+      - 'app/src/test/java/com/huntersystem/app/TimedAssignmentMatrixTest.kt'
+permissions:
+  contents: read
+jobs:
+  trace:
+    name: Duration ${{ matrix.scope }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [Profile, Library, Gym]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar SDK Android 36
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Recuperar SDK de pruebas de Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/monarca-robolectric-m2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
+          key: ${{ runner.os }}-monarca-robolectric-android-35-i7
+      - name: Clasificar solo los casos sin propuesta
+        env:
+          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
+          SCOPE: ${{ matrix.scope }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests "*TimedAssignmentMatrixTest.diagnoseEmpty${SCOPE}268" 2>&1 | tee /tmp/hunter-duration-test.log; then break; fi
+            if ! grep -q 'status code 429' /tmp/hunter-duration-test.log || [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep "$((15*attempt))"
+          done
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          f=next(Path('app/build/test-results/testDebugUnitTest').glob('TEST-*TimedAssignmentMatrixTest.xml'))
+          tree=ET.parse(f).getroot()
+          assert tree.get('failures') == tree.get('errors') == '0'
+          lines=[line for line in tree.findtext('system-out','').splitlines() if line.startswith('HUNTER_EMPTY_CASE=')]
+          assert len(lines) == (10 if os.getenv('SCOPE') == 'Gym' else 5), lines
+          print('\n'.join(lines))
+          PY
