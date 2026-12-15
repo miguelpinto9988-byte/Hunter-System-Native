@@ -214,23 +214,26 @@ internal fun Modifier.hunterWindowComets(
                     val u = i.toFloat() / chunks
                     val s = head - tail * (1f - u)
                     val b = trackPoint(s)
-                    val db = normal(direction(s))
+                    val tangentAtSegment = direction(s)
+                    val db = normal(tangentAtSegment)
                     val wb = thick * (.023f + .977f * u.pow(1.22f))
-                    val overlap = direction(s) * min(.45f, stroke / 8f)
-                    ribbon(a, da, wa * 1.38f, b + overlap, db, wb * 1.38f,
+                    val overlap = tangentAtSegment * min(.45f, stroke / 8f)
+                    val ribbonEnd = b + overlap
+                    ribbon(a, da, wa * 1.38f, ribbonEnd, db, wb * 1.38f,
                         paletteBlue.copy(alpha = (.035f + .17f * u * u) * strength))
-                    ribbon(a, da, wa, b + overlap, db, wb,
+                    ribbon(a, da, wa, ribbonEnd, db, wb,
                         paletteBlue.copy(alpha = (.025f + .975f * u.pow(.94f)) * strength))
-                    if (u > .28f) ribbon(a, da, wa * .70f, b + overlap, db, wb * .70f,
+                    if (u > .28f) ribbon(a, da, wa * .70f, ribbonEnd, db, wb * .70f,
                         pale.copy(alpha = .92f * u.pow(1.45f) * strength))
-                    if (u > .46f) ribbon(a, da, wa * .28f, b + overlap, db, wb * .28f,
+                    if (u > .46f) ribbon(a, da, wa * .28f, ribbonEnd, db, wb * .28f,
                         hunterCometApprovedWhite.copy(alpha = .92f * u.pow(2.05f) * strength))
                     a = b
                     da = db
                     wa = wb
                 }
-                val origin = trackPoint(head) - direction(head) * .35f
+                val headPoint = trackPoint(head)
                 val forward = direction(head)
+                val origin = headPoint - forward * .35f
                 val side = normal(forward)
                 val reach = unit * 2.86f * burst
                 cap(origin, forward, side, reach * 1.45f, thick * 1.38f, paletteBlue.copy(alpha = (.22f + .14f * pulse) * strength))
