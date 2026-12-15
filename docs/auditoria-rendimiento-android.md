@@ -80,3 +80,10 @@ En la ejecución Android 49446766751, artefacto Calendar 16837165598, el volcado
 ### Decisión sobre la capa experimental del marco
 
 QA 49518356482, mismo escenario con cometas activos, emulador Android 35 y SwiftShader. Medianas del fotograma en pares alternados: base/capa 97,03/66,80 ms; capa/base 66,78/66,78 ms; base/capa 66,80/66,85 ms. La diferencia aparece solo en el primer par; no promover la capa a producción. Un reintento anterior registró 99,39 ms con el ajuste aritmético y 133,56 ms en una ejecución previa; la variación entre ejecuciones impide atribuir esa diferencia de manera firme. Se conserva validación geométrica y sigue pendiente dispositivo físico. No son tiempos de apertura o respuesta al toque.
+
+### Preparación de la compilación final (sin publicar)
+
+- Comparación `main` → QA: 31 archivos, 13 de código de aplicación y ninguno en los recursos de imágenes o el catálogo de datos. La rama de QA incluye pruebas, trazas y un brazo experimental de cometas; no promoverla en bloque sin clasificar esos cambios. Excluir de la candidata el control experimental de capa/fase aunque esté inactivo por defecto; conservar solo el ajuste aritmético con validación geométrica y las correcciones verificadas de calendario, Biblioteca, historial y restauración.
+- Para la candidata: revisar navegación/Perfil, arranque en frío, reanudación, historial, alarmas, restauración, rutina avanzada y los temas de cometas con los cambios juntos. Ejecutar separadamente la matriz de rutinas del catálogo. Una aprobación de la compilación no sustituye esas verificaciones.
+- Usar la firma oficial y verificar paquete, certificado compatible, versión ascendente y catálogo antes de entregar. La cadena existente lo verifica en CI; no instala la APK firmada sobre un teléfono físico.
+- Verificación física pendiente: Android autorizado, perfil ficticio con una rutina previa, instalación de la última oficial y actualización sin borrar datos. Medir hasta que el Panel responda, incluyendo un arranque en frío con historial y navegación repetida. No borrar progreso ni usar el teléfono del usuario como dispositivo de pruebas sin su consentimiento.
