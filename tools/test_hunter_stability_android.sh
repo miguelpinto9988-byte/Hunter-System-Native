@@ -43,6 +43,27 @@ if [[ "$QA_CASE" == MissionCalendarOnDeviceTest || "$QA_CASE" == *'#opensRealCal
       fi
     done
     adb logcat -d -s HunterStartup:I > android-cold-phases.txt
+    # The saved route may be Misiones. Visit Panel explicitly while tracing.
+    if [[ "$found" == true ]]; then
+      panel_xy=$(python3 - android-cold-view.txt <<'PY' || true
+import re
+import sys
+import xml.etree.ElementTree as ET
+for node in ET.parse(sys.argv[1]).iter("node"):
+    if node.get("content-desc") in ("Panel", "Panel, seleccionada"):
+        points = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+        if len(points) == 4:
+            print((points[0] + points[2]) // 2, (points[1] + points[3]) // 2)
+            break
+PY
+)
+      if [[ -n "$panel_xy" ]]; then
+        read -r panel_x panel_y <<< "$panel_xy"
+        adb shell input tap "$panel_x" "$panel_y"
+        timeout 8 adb shell uiautomator dump /sdcard/hunter-panel.xml >/dev/null 2>&1 &&
+          adb shell cat /sdcard/hunter-panel.xml > android-panel-view.txt || true
+      fi
+    fi
     if [[ "$panel_trace" == true ]]; then
       adb shell atrace --async_stop > android-panel-trace.txt 2>&1 || true
       grep -F "Hunter.Panel." android-panel-trace.txt > android-panel-markers.txt || true
