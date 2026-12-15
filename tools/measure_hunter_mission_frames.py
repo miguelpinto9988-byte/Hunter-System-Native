@@ -80,42 +80,58 @@ def sample(name):
             "p95_ms": round(times[-1 - (len(times) - 1) // 20], 2) if times else None,
             "missed_deadlines_observed": len(missed)}
 
-dashboard, mission = "Ver rutina de hoy", "MISIÓN SELECCIONADA"
-for _ in range(12):
-    if locate(dashboard) is not None:
-        break
-    size = re.findall(r"(\d+)x(\d+)", shell("wm", "size"))[-1]
-    width, height = map(int, size)
-    shell("input", "swipe", str(width // 4), str(height * 7 // 10),
-          str(width // 4), str(height * 6 // 10), "400")
-else:
-    require(dashboard)
-for setting in ("animator_duration_scale", "transition_animation_scale"):
-    if shell("settings", "get", "global", setting).strip() in {"0", "0.0"}:
-        raise SystemExit("Las animaciones Android están desactivadas; la medición no sería válida.")
+def capture_failure():
+    try:
+        (out / "failure.png").write_bytes(subprocess.check_output(
+            adb + ["exec-out", "screencap", "-p"], timeout=15))
+    except Exception as error:
+        print(f"Captura no disponible: {error}")
+    try:
+        shell("uiautomator", "dump", "/sdcard/hunter-frame-failure.xml")
+        (out / "failure.xml").write_text(shell("cat", "/sdcard/hunter-frame-failure.xml"), encoding="utf-8")
+    except Exception as error:
+        print(f"Árbol Android no disponible: {error}")
 
-results = []
-reset()
-time.sleep(10)
-results.append(sample("panel-idle"))
-for index in range(1, 6):
-    hit = require(dashboard)
+try:
+    dashboard, mission = "Ver rutina de hoy", "MISIÓN SELECCIONADA"
+    for _ in range(12):
+        if locate(dashboard) is not None:
+            break
+        size = re.findall(r"(\d+)x(\d+)", shell("wm", "size"))[-1]
+        width, height = map(int, size)
+        shell("input", "swipe", str(width // 4), str(height * 7 // 10),
+              str(width // 4), str(height * 6 // 10), "400")
+    else:
+        require(dashboard)
+    for setting in ("animator_duration_scale", "transition_animation_scale"):
+        if shell("settings", "get", "global", setting).strip() in {"0", "0.0"}:
+            raise SystemExit("Las animaciones Android están desactivadas; la medición no sería válida.")
+
+    results = []
     reset()
-    shell("input", "tap", *map(str, hit))
-    time.sleep(1.1)
-    results.append(sample(f"open-{index}"))
-    require(mission)
-    if index == 1:
+    time.sleep(10)
+    results.append(sample("panel-idle"))
+    for index in range(1, 6):
+        hit = require(dashboard)
         reset()
-        time.sleep(10)
-        results.append(sample("mission-idle-comets"))
-    reset()
-    shell("input", "keyevent", "KEYCODE_BACK")
-    time.sleep(1.1)
-    results.append(sample(f"close-{index}"))
-    require(dashboard)
-    if locate(mission) is not None:
-        raise SystemExit("La ventana sigue abierta tras regresar.")
-summary = json.dumps(results, ensure_ascii=False, indent=2)
-(out / "summary.json").write_text(summary + "\n", encoding="utf-8")
-print(summary)
+        shell("input", "tap", *map(str, hit))
+        time.sleep(1.1)
+        results.append(sample(f"open-{index}"))
+        require(mission)
+        if index == 1:
+            reset()
+            time.sleep(10)
+            results.append(sample("mission-idle-comets"))
+        reset()
+        shell("input", "keyevent", "KEYCODE_BACK")
+        time.sleep(1.1)
+        results.append(sample(f"close-{index}"))
+        require(dashboard)
+        if locate(mission) is not None:
+            raise SystemExit("La ventana sigue abierta tras regresar.")
+    summary = json.dumps(results, ensure_ascii=False, indent=2)
+    (out / "summary.json").write_text(summary + "\n", encoding="utf-8")
+    print(summary)
+except (Exception, SystemExit):
+    capture_failure()
+    raise
