@@ -12,6 +12,8 @@ on:
       - 'app/src/androidTest/java/com/huntersystem/app/MissionCalendarOnDeviceTest.kt'
       - 'app/src/main/java/com/huntersystem/app/Planner.kt'
       - 'app/src/main/java/com/huntersystem/app/ComposeProfile.kt'
+      - 'app/src/main/java/com/huntersystem/app/NativeStore.kt'
+      - 'app/src/androidTest/java/com/huntersystem/app/ProfileOnDeviceTest.kt'
       - 'app/src/androidTest/java/com/huntersystem/app/NavigationResumeOnDeviceTest.kt'
 permissions:
   contents: read
@@ -51,7 +53,9 @@ jobs:
           - case: Goals
             selector: 'MissionCalendarOnDeviceTest#createsUpdatesCompletesAndDeletesGoal'
           - case: Profile
-            selector: ProfileOnDeviceTest
+            selector: 'ProfileOnDeviceTest#freshInstallActivatesNativeProfileAndPersistsAfterRecreation'
+          - case: ProfileEdit
+            selector: 'ProfileOnDeviceTest#editingSavedProfileReplansAndPersistsThroughStepFour'
           - case: Library
             selector: RoutineLibraryTabsOnDeviceTest
           - case: LibraryRealNavigation
