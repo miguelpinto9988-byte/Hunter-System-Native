@@ -35,6 +35,9 @@ adb shell wm size | tee android-viewport.txt
 adb shell wm density | tee -a android-viewport.txt
 adb shell am instrument -w -r -e class "com.huntersystem.app.$QA_CASE" com.huntersystem.app.progressqa.test/androidx.test.runner.AndroidJUnitRunner | tee android-result.txt
 adb logcat -d -b crash > android-crashes.txt
+if [[ "$QA_CASE" == ProfileOnDeviceTest* ]]; then
+  adb logcat -d -s HunterProfile:I | tee android-profile-phases.txt || true
+fi
 adb logcat -d -s System.out:I | grep -F "Hunter QA:" | tee android-timings.txt || true
 adb pull /sdcard/Android/data/com.huntersystem.app.progressqa/files/hunter-qa android-screens >/dev/null 2>&1 || true
 grep -q "OK (" android-result.txt
