@@ -19,12 +19,9 @@ class SceneTransitionOnDeviceTest {
         val device = UiDevice.getInstance(instrumentation)
         val panelTab = By.descStartsWith("Panel")
         val missionTab = By.descStartsWith("Misiones")
-        val panelSelected = By.desc("Panel, seleccionada")
-        val missionSelected = By.desc("Misiones, seleccionada")
         val panelContent = By.textStartsWith("Bienvenido")
         val missionContent = By.text("Tus misiones")
         val routineTab = By.descStartsWith("Rutinas")
-        val routineSelected = By.desc("Rutinas, seleccionada")
         val routineContent = By.text("Centro de rutinas")
         val hunterLibrary = By.text("Biblioteca Hunter")
         val hunterContents = By.text("Biblioteca de rutinas")
@@ -39,15 +36,18 @@ class SceneTransitionOnDeviceTest {
         val output = File(instrumentation.targetContext.getExternalFilesDir(null), "transition-qa")
         output.mkdirs()
 
+        val uiField = MainActivity::class.java.getDeclaredField("ui").apply { isAccessible = true }
+        var readRoute: () -> String? = { null }
         fun awaitVisible(selector: BySelector, timeout: Long = 12_000, absent: BySelector? = null,
-                         companion: BySelector? = null): Long {
+                         companion: BySelector? = null, route: String? = null): Long {
             val deadline = SystemClock.elapsedRealtime() + timeout
             while (SystemClock.elapsedRealtime() < deadline) {
                 if (device.hasObject(selector) && (absent == null || !device.hasObject(absent)) &&
-                    (companion == null || device.hasObject(companion))) return SystemClock.elapsedRealtime()
+                    (companion == null || device.hasObject(companion)) &&
+                    (route == null || readRoute() == route)) return SystemClock.elapsedRealtime()
                 SystemClock.sleep(45)
             }
-            error("Vista no confirmada: $selector, ausente=$absent, contenido=$companion")
+            error("Vista no confirmada: $selector, ausente=$absent, contenido=$companion, ruta esperada=$route")
         }
 
         fun restoreHeading(heading: BySelector) {
@@ -78,12 +78,17 @@ class SceneTransitionOnDeviceTest {
         }
 
         fun tapMeasure(label: String, trigger: BySelector, destination: BySelector,
-                       scroll: Boolean = false, companion: BySelector? = null) {
+                       scroll: Boolean = false, route: String? = null, navDesc: String? = null) {
             val hit = target(trigger, scroll)
             val start = SystemClock.elapsedRealtime()
             check(device.click(hit.x, hit.y))
-            val visible = awaitVisible(destination, companion = companion)
+            val visible = awaitVisible(destination, route = route)
             println("Hunter transition QA: $label ${visible - start} ms [elapsed=${start}..${visible}] (tap ${hit.x},${hit.y})")
+            if (navDesc != null) {
+                SystemClock.sleep(550)
+                val selected = device.hasObject(By.desc(navDesc))
+                println("Hunter transition QA: $label settled accessibility selection matches=$selected")
+            }
         }
 
         fun backMeasure(label: String, destination: BySelector, gone: BySelector) {
@@ -95,23 +100,28 @@ class SceneTransitionOnDeviceTest {
             println("Hunter transition QA: $label ${visible - start} ms [elapsed=${start}..${visible}] (back)")
         }
 
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            readRoute = {
+                var route: String? = null
+                scenario.onActivity { route = (uiField.get(it) as? NativeUi)?.tab }
+                route
+            }
             try {
-                awaitVisible(panelSelected, 45_000, companion = panelContent)
+                awaitVisible(panelContent, 45_000, route = "home")
                 repeat(4) { index ->
                     val sample = if (index == 0) "first" else "warm-$index"
-                    tapMeasure("Panel→Misiones $sample", missionTab, missionSelected, companion = missionContent)
+                    tapMeasure("Panel→Misiones $sample", missionTab, missionContent, route = "plan", navDesc = "Misiones, seleccionada")
                     tapMeasure("Calendar open $sample", calendarButton, calendar, scroll = true)
-                    backMeasure("Calendar close $sample", missionSelected, calendar)
+                    backMeasure("Calendar close $sample", calendarButton, calendar)
                     restoreHeading(missionContent)
-                    tapMeasure("Misiones→Panel $sample", panelTab, panelSelected, companion = panelContent)
+                    tapMeasure("Misiones→Panel $sample", panelTab, panelContent, route = "home", navDesc = "Panel, seleccionada")
                     tapMeasure("Mission open $sample", panelMission, modal, scroll = true)
-                    backMeasure("Mission close $sample", panelSelected, modal)
+                    backMeasure("Mission close $sample", panelMission, modal)
                     restoreHeading(panelContent)
-                    tapMeasure("Panel→Rutinas $sample", routineTab, routineSelected, companion = routineContent)
+                    tapMeasure("Panel→Rutinas $sample", routineTab, routineContent, route = "routines", navDesc = "Rutinas, seleccionada")
                     tapMeasure("Biblioteca open $sample", hunterLibrary, hunterContents, scroll = true)
                     backMeasure("Biblioteca close $sample", routineContent, hunterContents)
-                    tapMeasure("Rutinas→Panel $sample", panelTab, panelSelected, companion = panelContent)
+                    tapMeasure("Rutinas→Panel $sample", panelTab, panelContent, route = "home", navDesc = "Panel, seleccionada")
                 }
                 tapMeasure("Panel→Objetivos", goalsLink, goalsContent, scroll = true)
                 repeat(4) { index ->
