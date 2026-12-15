@@ -50,6 +50,16 @@ class SceneTransitionOnDeviceTest {
             error("Vista no confirmada: $selector, ausente=$absent, contenido=$companion")
         }
 
+        fun restoreHeading(heading: BySelector) {
+            repeat(14) {
+                if (device.hasObject(heading)) return
+                device.swipe(device.displayWidth / 4, device.displayHeight * 43 / 100,
+                    device.displayWidth / 4, device.displayHeight * 74 / 100, 35)
+                SystemClock.sleep(160)
+            }
+            awaitVisible(heading)
+        }
+
         fun target(selector: BySelector, scroll: Boolean): android.graphics.Point {
             val attempts = if (scroll) 14 else 1
             repeat(attempts) {
@@ -91,9 +101,11 @@ class SceneTransitionOnDeviceTest {
                     tapMeasure("Panel→Misiones $sample", missionTab, missionSelected, companion = missionContent)
                     tapMeasure("Calendar open $sample", calendarButton, calendar, scroll = true)
                     backMeasure("Calendar close $sample", missionSelected, calendar)
+                    restoreHeading(missionContent)
                     tapMeasure("Misiones→Panel $sample", panelTab, panelSelected, companion = panelContent)
                     tapMeasure("Mission open $sample", panelMission, modal, scroll = true)
                     backMeasure("Mission close $sample", panelSelected, modal)
+                    restoreHeading(panelContent)
                     tapMeasure("Panel→Rutinas $sample", routineTab, routineSelected, companion = routineContent)
                     tapMeasure("Biblioteca open $sample", hunterLibrary, hunterContents, scroll = true)
                     backMeasure("Biblioteca close $sample", routineContent, hunterContents)
