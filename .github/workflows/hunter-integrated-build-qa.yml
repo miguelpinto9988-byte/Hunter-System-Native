@@ -20,4 +20,17 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - name: Verificar el código integrado sin distribuir una APK
-        run: bash gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work" app/build/outputs/apk/release' EXIT
+          export HUNTER_KEYSTORE="$work/qa.p12"
+          export HUNTER_STORE_PASSWORD="$(openssl rand -hex 24)"
+          keytool -genkeypair -keyalg RSA -keysize 2048 -validity 1 \
+            -alias hunter-system-release -dname "CN=Hunter integrated QA only" \
+            -keystore "$HUNTER_KEYSTORE" -storetype PKCS12 \
+            -storepass:env HUNTER_STORE_PASSWORD -keypass:env HUNTER_STORE_PASSWORD
+          bash gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          "$sdk/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/release/app-release.apk
