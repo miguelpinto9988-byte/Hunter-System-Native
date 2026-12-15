@@ -677,12 +677,14 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
         val p=LocalProfilePalette.current
         val active=fields.s("optionalFiltersEnabled","true")=="true"
         var expanded by rememberSaveable { mutableStateOf(false) }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
+            .toggleable(value=active,role=Role.Switch,onValueChange={set("optionalFiltersEnabled",it.toString())})
+            .semantics { contentDescription="Filtros opcionales" },
+            horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
             ProfileStepTwoOrLegacyIcon("step2:filters",p.highlight,17,dark=p.dark)
             Text("Filtros opcionales",Modifier.weight(1f),color=p.ink,fontSize=13.sp,fontWeight=FontWeight.Bold)
             Text(if(active)"ACTIVOS" else "PAUSADOS",color=if(active)p.highlight else p.muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
-            Switch(checked=active,onCheckedChange={set("optionalFiltersEnabled",it.toString())},
-                modifier=Modifier.semantics { contentDescription="Filtros opcionales" })
+            Switch(checked=active,onCheckedChange=null)
         }
         ProfileChoice(if(expanded)"Ocultar" else "Ver o editar",Modifier.fillMaxWidth(),icon=if(expanded)"step2:filters" else "step2:view"){expanded=!expanded}
         if(expanded){

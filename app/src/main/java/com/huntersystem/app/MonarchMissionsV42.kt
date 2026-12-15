@@ -19,6 +19,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.huntersystem.app.planning.Category
+import com.huntersystem.app.planning.CategoryMapper
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.YearMonth
@@ -48,11 +50,12 @@ private data class MissionDayStyle(
 )
 
 private fun missionDayStyle(store:NativeStore, date:String, day:JSONObject):MissionDayStyle {
-    val kind = day.s("kind")
-    val assignedGroup = com.huntersystem.app.planning.CategoryMapper.normalize(day.s("progressCategory"))
+    val assignedGroup = CategoryMapper.normalize(day.s("progressCategory"))
     val legacyGroup = store.profile?.a("weekFocus")?.optString(weekday(date), "upper") ?: "upper"
-    val focus = assignedGroup ?: com.huntersystem.app.planning.CategoryMapper.normalize(legacyGroup)
-    return when (kind) {
+    return missionDayStyle(day.s("kind"), assignedGroup ?: CategoryMapper.normalize(legacyGroup))
+}
+
+private fun missionDayStyle(kind:String, focus:Category?):MissionDayStyle = when (kind) {
         "strength" -> when(focus) {
             com.huntersystem.app.planning.Category.LOWER -> MissionDayStyle("Fuerza · tren inferior", "INF", MissionHue.lower)
             com.huntersystem.app.planning.Category.CENTRAL -> MissionDayStyle("Fuerza · tren central", "CEN", MissionHue.upper)
@@ -62,6 +65,45 @@ private fun missionDayStyle(store:NativeStore, date:String, day:JSONObject):Miss
         "recovery" -> MissionDayStyle("Movilidad y recuperación", "MOV", MissionHue.mobility)
         "mixed" -> MissionDayStyle("Entrenamiento mixto", "MIX", MissionHue.upper)
         else -> MissionDayStyle("Descanso programado", "DES", MissionHue.rest)
+}
+
+internal data class MissionCalendarDay(val date:String, val kind:String, val category:Category?, val completed:Boolean)
+
+/** Calendar markers need schedule metadata, never a generated workout or its history. */
+internal fun NativeStore.missionCalendarMonth(month:YearMonth):List<MissionCalendarDay> =
+    missionCalendarDays(month.atDay(1), month.lengthOfMonth())
+
+internal fun NativeStore.missionCalendarDays(start:LocalDate, count:Int):List<MissionCalendarDay> {
+    require(count in 1..31)
+    val first = start.toString()
+    val last = start.plusDays(count.toLong()-1).toString()
+    val saved = mutableMapOf<String,JSONObject>()
+    // Keep the first copy, as NativeStore.day does for older backups.
+    for (day in allDays()) {
+        val date = day.s("date")
+        if (date in first..last) saved.putIfAbsent(date, day)
+    }
+    val logs = this.logs
+    val schedule = MonarchProfileAdapter.from(this)
+    val legacyFocus = profile?.a("weekFocus")
+    return List(count) { offset ->
+        val localDate = start.plusDays(offset.toLong())
+        val date = localDate.toString()
+        val day = saved[date]
+        val log = logs.optJSONObject(date)
+        val source = day ?: log
+        val scheduledCategory = schedule?.category(localDate)
+        val kind = source?.s("kind")?.takeIf { it.isNotBlank() } ?: when (scheduledCategory) {
+            Category.CARDIO -> "cardio"
+            Category.MOBILITY -> "recovery"
+            null -> "rest"
+            else -> "strength"
+        }
+        val category = CategoryMapper.normalize(source?.s("progressCategory").orEmpty())
+            ?: CategoryMapper.normalize(log?.s("trainingGroup").orEmpty())
+            ?: if (source == null) scheduledCategory else if (kind != "strength") null else
+                CategoryMapper.normalize(legacyFocus?.optString(localDate.dayOfWeek.value % 7, "upper") ?: "upper")
+        MissionCalendarDay(date,kind,category,log?.b("complete") == true)
     }
 }
 
@@ -125,7 +167,8 @@ private fun MonarchMissionsWeek(ui:NativeUi, selected:String, onSelect:(String)-
     val current=LocalDate.parse(today())
     val monday=current.minusDays((current.dayOfWeek.value-1).toLong())
     val names=listOf("LU","MA","MI","JU","VI","SA","DO")
-    val days=(0L..6L).map { monday.plusDays(it).toString() }
+    val revision=s.revision.intValue
+    val days=remember(s,monday,revision) { s.missionCalendarDays(monday,7) }
     HPanel(padding=14) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
             verticalAlignment=Alignment.CenterVertically) {
@@ -137,10 +180,10 @@ private fun MonarchMissionsWeek(ui:NativeUi, selected:String, onSelect:(String)-
                 size=16,bold=true,color=c.accent)
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-            days.forEachIndexed { i,date ->
-                val day=s.day(date)
-                val style=missionDayStyle(s,date,day)
-                val complete=s.logs.o(date).b("complete")
+            days.forEachIndexed { i,day ->
+                val date=day.date
+                val style=missionDayStyle(day.kind,day.category)
+                val complete=day.completed
                 val isSelected=selected==date
                 val shape=RoundedCornerShape(12.dp)
                 Column(Modifier.weight(1f).defaultMinSize(minHeight=91.dp)
@@ -168,6 +211,13 @@ private fun MonarchMissionsWeek(ui:NativeUi, selected:String, onSelect:(String)-
     }
 }
 
+/** Los días pasados se consultan, no se recalculan con el perfil actual. */
+internal fun NativeStore.missionForDisplay(date:String):JSONObject? {
+    if (date >= today()) return day(date)
+    return allDays().firstOrNull { it.s("date") == date }
+        ?: logs.optJSONObject(date)
+}
+
 /** Utilizado por la pestaña de misiones y por el overlay de fechas históricas. */
 @Composable
 fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=false) {
@@ -175,8 +225,17 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
     val c=LocalHunter.current
     // Suscripción a NativeStore: log y día son objetos JSON, no snapshot state.
     val revision=s.revision.intValue
+    val day=remember(s,date,revision) { s.missionForDisplay(date) }
+    if(day==null){
+        HPanel(padding=18) {
+            Eyebrow("02  ·  MISIÓN SELECCIONADA")
+            Heading("Sin misión guardada",size=27)
+            HText(date,size=15,bold=true,color=c.accent)
+            HNotice("No hay una misión o sesión registrada en esta fecha.")
+        }
+        return
+    }
     key(date,revision) {
-        val day=s.day(date)
         val log=s.logs.optJSONObject(date)
         val items=(log?.a("items")?:day.a("items")).objects()
         val tasks=(log?.a("missionTasks")?:day.a("tasks")).objects()
@@ -441,7 +500,10 @@ fun MonarchMissionsCalendar(ui:NativeUi) {
     var month by remember { mutableStateOf(YearMonth.now()) }
     val locale=Locale("es")
     val offset=month.atDay(1).dayOfWeek.value-1
-    val count=month.lengthOfMonth()
+    val revision=s.revision.intValue
+    val monthDays=remember(s,month,revision) { s.missionCalendarMonth(month) }
+    val count=monthDays.size
+    val todayDate=today()
     val short=LocalHunterShortLandscape.current
     HPanel(padding=if(short)10 else 14) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
@@ -467,11 +529,11 @@ fun MonarchMissionsCalendar(ui:NativeUi) {
                     if(number !in 1..count) {
                         Spacer(Modifier.weight(1f))
                     } else {
-                        val date=month.atDay(number).toString()
-                        val day=s.day(date)
-                        val style=missionDayStyle(s,date,day)
-                        val done=s.logs.o(date).b("complete")
-                        val current=date==today()
+                        val day=monthDays[number-1]
+                        val date=day.date
+                        val style=missionDayStyle(day.kind,day.category)
+                        val done=day.completed
+                        val current=date==todayDate
                         val shape=RoundedCornerShape(9.dp)
                         Column(Modifier.weight(1f)
                             .defaultMinSize(minHeight=if(short)48.dp else 55.dp)

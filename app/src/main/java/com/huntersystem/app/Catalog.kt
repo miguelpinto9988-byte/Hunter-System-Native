@@ -72,7 +72,17 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null,
  internal fun isWithdrawn(id:String)=archivedInUpdate(id)
  internal fun blockedNewSelection(e:Exercise)=e.id !in originalById || technicalOnly(e) ||
   e.raw.a("sequenceParts").strings().any { isWithdrawn(it)||byId[it]?.let(::technicalOnly)==true }
- fun matchesExercise(exercise:Exercise,normalizedQuery:String)=normalizedQuery in normalize(exercise.name)
+ // Search is optional; keep name normalization out of app startup and reuse
+ // it across keystrokes. Match semantics remain identical for custom entries.
+ private val normalizedExerciseNames by lazy {
+  originalExercises.associate { it.id to (it.name to normalize(it.name)) }
+ }
+ fun matchesExercise(exercise:Exercise,normalizedQuery:String):Boolean {
+  if(normalizedQuery.isEmpty())return true
+  val indexed=normalizedExerciseNames[exercise.id]
+  val name=if(indexed!=null&&indexed.first==exercise.name)indexed.second else normalize(exercise.name)
+  return normalizedQuery in name
+ }
  private val classifications=originalExercises.mapNotNull{exercise->
   ExerciseTaxonomy.classify(exercise){originalById[it]}?.let{exercise.id to it}
  }.toMap()

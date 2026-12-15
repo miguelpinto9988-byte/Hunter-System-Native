@@ -64,6 +64,109 @@ class TimedAssignmentMatrixTest {
         return measuredPlan
     }
 
+    private fun currentAutomaticAudit(flow:String, key:String) {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val auditStore = NativeStore(context)
+        val planner = auditStore.planner
+        val material = planner.catalog.automaticExercises.filter { it.gym }
+            .flatMap { it.gymRequirements + it.equipmentKeys }.distinct()
+        val group = groups.getValue(key)
+        val errors = mutableListOf<String>()
+        fun checkCase(f:Fixture, minutes:Int, variation:String, rounds:Boolean, onlyBody:Boolean, noImpact:Boolean): Set<String> {
+            val p = settings(f,flow=="gym",material,minutes,1,group)
+                .put("automaticRoutineCount",true)
+                .put("blockMode22",if(rounds)"rounds" else "exercise")
+            if(flow=="perfil")p.put("weekPlan",arr(List(7){"train"})).put("weekFocus",arr(List(7){key}))
+            if(onlyBody) p.put("equipment","body").put("dumbbellsAvailable",false)
+            if(noImpact && flow=="perfil") p.put("restrictions",obj("noImpact" to true))
+            val before=p.toString()
+            val history=JSONObject()
+            val starting=System.nanoTime()
+            val out=if(flow=="perfil") {
+                val targetRank=listOf(0,2,4)[f.level]
+                val xp=(0..100000 step 10).first { RankXp.rankIndex(it)==targetRank }
+                auditStore.state.put("profile", p.copyJson())
+                auditStore.state.put("hunterXpV1",obj("baseline" to xp,"awards" to obj()))
+                val date=day.plusDays(when(variation){"generation-1"->7L;"generation-2"->14L;else->0L})
+                val proposal=auditStore.makeDay(date.toString(),reuseTodayPin=false)
+                assertEquals("El motor de Perfil respeta el grupo elegido",group.code,proposal.s("progressCategory"))
+                assertTrue("La vista previa no registra actividad",auditStore.logs.length()==0)
+                if(proposal.a("items").length()==0) {
+                    assertTrue("Perfil debe explicar una fecha sin rutina",proposal.s("blocked381").isNotBlank())
+                    emptyList()
+                } else listOf(proposal)
+            } else planner.generateRoutineOptions(flow,key,f.level,minutes,variation,p,history,day,
+                avoidImpact=noImpact,onlyBody=onlyBody,automaticStrengthCount=true)
+            val duration=(System.nanoTime()-starting)/1_000_000
+            val label="$flow|$key|${f.level}|$minutes|$variation|$rounds|$onlyBody|$noImpact"
+            println("HUNTER_AUTO_AUDIT=$label|${out.size}|$duration")
+            for(plan in out){
+                try {
+                    val count=plan.a("items").objects().count { !it.b("cardioExtra") }
+                    assertTrue(label,count in 1..10)
+                    validate(planner,p,plan,windows.getValue(minutes),count,group,label)
+                    assertFalse(label,plan.has("evidenceRefs"))
+                    if(onlyBody){
+                        val equipment=planner.steps(plan,p).filter{it.s("kind")=="exercise"}.map{it.s("id")}
+                        assertTrue(label,equipment.all{planner.catalog.byId.getValue(it).equipment=="body"})
+                    }
+                }catch(e:AssertionError){errors += "$label: ${e.message}"}
+            }
+            assertEquals(label,before,p.toString())
+            assertEquals(label,0,history.length())
+            return out.map(::generatedExerciseSignature).toSet()
+        }
+        for (f in fixtures) for (minutes in windows.keys) {
+            checkCase(f,minutes,"default",false,false,false)
+        }
+        // A second generation and a change of settings must not silently
+        // duplicate the first offering or mutate the original profile.
+        val f=fixtures.last()
+        val first=checkCase(f,20,"default",false,flow=="offline",false)
+        val next=checkCase(f,20,"generation-1",false,flow=="offline",false)
+        val adapted=checkCase(f,20,"generation-2",true,flow=="offline",true)
+        println("HUNTER_AUTO_VARIETY=$flow|$key|${first.size}|${next.size}|${adapted.size}|${(first+next).size}")
+        assertTrue(errors.joinToString("\n"),errors.isEmpty())
+    }
+
+    @Test fun auditProfileUpper() = currentAutomaticAudit("perfil","upper")
+    @Test fun auditProfileLower() = currentAutomaticAudit("perfil","lower")
+    @Test fun auditProfileCore() = currentAutomaticAudit("perfil","core")
+    @Test fun auditLibraryUpper() = currentAutomaticAudit("offline","upper")
+    @Test fun auditLibraryLower() = currentAutomaticAudit("offline","lower")
+    @Test fun auditLibraryCore() = currentAutomaticAudit("offline","core")
+    @Test fun auditGymUpper() = currentAutomaticAudit("gym","upper")
+    @Test fun auditGymLower() = currentAutomaticAudit("gym","lower")
+    @Test fun auditGymCore() = currentAutomaticAudit("gym","core")
+
+    @Test fun inspectBasicGymCoreAndLongRoutineLimits() {
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val planner=NativeStore(context).planner
+        val catalog=planner.catalog
+        val equipment=catalog.automaticExercises.filter{it.gym}.flatMap{it.gymRequirements+it.equipmentKeys}.distinct()
+        val basic=fixtures.first()
+        val scenarios=listOf(Triple("gym","core",20),Triple("gym","core",60),
+            Triple("offline","core",45),Triple("offline","upper",60))
+        for((flow,key,minutes) in scenarios){
+            val group=groups.getValue(key)
+            val p=settings(basic,flow=="gym",equipment,minutes,1,group)
+            val profile=checkNotNull(MonarchProfileAdapter.from(p,day))
+            val atLevel=planner.planningSource(p).compatible(profile,group,1)
+            val gyms=atLevel.filter{catalog.byId.getValue(it.id).gym}
+            val others=atLevel.filter{!catalog.byId.getValue(it.id).gym}
+            val samples=mutableListOf<String>()
+            val started=System.nanoTime()
+            val out=planner.generateRoutineOptions(flow,key,0,minutes,"default",p,JSONObject(),day,
+                timedSearchTrace={ if(samples.size<80) samples.add(it) },automaticStrengthCount=true)
+            println("HUNTER_SEARCH_DIAGNOSTIC=$flow|$key|$minutes|ms=${(System.nanoTime()-started)/1_000_000}|trace=${samples.joinToString(" / ")}")
+            println("HUNTER_BOTTLENECK=$flow|$key|$minutes|technical-gym=${gyms.size}|technical-other=${others.size}|options=${out.size}")
+            for(plan in out){
+                val count=plan.a("items").objects().count{!it.b("cardioExtra")}
+                validate(planner,p,plan,windows.getValue(minutes),count,group,"$flow/$key/$minutes")
+            }
+        }
+    }
+
     private fun matrix(minutes: Int) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val s = NativeStore(context)

@@ -43,8 +43,19 @@ check(bool(re.search(r"MonarchMissionContent\(ui\s*,\s*date(?:\s*,\s*notificatio
       "El detalle de la misión no comparte el contenido nativo")
 check("MonarchMissionsCalendar(ui)" in screens and
       '"mission-calendar"' in overlays, "Calendario no enlazado")
-check('s.day(date)' in m and 's.logs.optJSONObject(date)' in m,
-      "La vista no consulta la planificación y registro reales")
+# Month markers consume saved metadata without calling the generation path.
+month = m.split("internal fun NativeStore.missionCalendarDays(", 1)[-1].split("private fun missionState", 1)[0]
+detail = m.split("internal fun NativeStore.missionForDisplay(", 1)[-1].split("@Composable", 1)[0]
+calendar_test = (root / "app/src/test/java/com/huntersystem/app/MissionCalendarNavigationTest.kt").read_text(encoding="utf-8")
+check('s.missionCalendarMonth(month)' in m and 'for (day in allDays())' in month and
+      'val logs = this.logs' in month and 'logs.optJSONObject(date)' in month and
+      re.search(r'\b(?:day|makeDay|mutableDay|log)\s*\(', month) is None and
+      's.missionForDisplay(date)' in m and
+      'if (date >= today()) return day(date)' in detail and
+      'allDays().firstOrNull' in detail and 'logs.optJSONObject(date)' in detail and
+      'calendarUsesSavedMissionsAndLogsWithoutGeneratingDates' in calendar_test and
+      'historicalDetailsNeverCreateAPreviewOrReplaceSavedData' in calendar_test,
+      "La vista debe consultar el plan y los registros reales sin generar fechas del calendario")
 check('ProgressSummary(' in m and 'summary.percent?.let' in m,
       "El progreso de misión no procede del resumen de participación")
 check('s.toggleMission(date,index)' in m, "Ejercicios no vinculados a registro")
@@ -61,7 +72,9 @@ check('date==today()&&!readOnly&&hasWorkout' in m,
 # Retain the legacy profile field only as a fallback for existing plans.
 check('CategoryMapper.normalize(day.s("progressCategory"))' in m and
       'store.profile?.a("weekFocus")?.optString(weekday(date)' in m and
-      'val focus = assignedGroup ?: ' in m,
+      'assignedGroup ?: CategoryMapper.normalize(legacyGroup)' in m and
+      re.search(r'normalize\(source\?\.s\("progressCategory"\).*?normalize\(log\?\.s\("trainingGroup"\).*?normalize\(legacyFocus\?', month, re.S) is not None and
+      'calendarPrioritizesAssignedThenLoggedGroupAndKeepsLegacyWeekFallback' in calendar_test,
       "El grupo debe salir del plan asignado o, para perfiles antiguos, de la semana guardada")
 check('MissionHue.upper' in m and 'MissionHue.lower' in m and
       'MissionHue.cardio' in m and 'MissionHue.mobility' in m,
