@@ -277,16 +277,29 @@ class ProfileOnDeviceTest {
             get("PASO 3 DE 4")
             println("Hunter QA: $phase reached appearance")
             fun visible(selector:androidx.test.uiautomator.BySelector):androidx.test.uiautomator.UiObject2 {
-                repeat(14) {
-                    device.findObject(selector)?.takeIf { it.visibleBounds.height()>=18 }?.let{return it}
-                    val x=device.displayWidth/3
-                    device.swipe(x,device.displayHeight*3/4,x,device.displayHeight/2,35)
-                    device.waitForIdle(500)
+                val h=device.displayHeight
+                val w=device.displayWidth
+                repeat(24) { attempt ->
+                    device.findObject(selector)?.takeIf {
+                        val bounds=it.visibleBounds
+                        bounds.height()>=18 && bounds.centerY() in (h/9)..(h*9/10)
+                    }?.let{return it}
+                    val x=if(attempt%2==0) w*3/4 else w/2
+                    val forward=attempt<12
+                    device.swipe(x,if(forward) h*3/4 else h/3,x,if(forward) h/3 else h*3/4,36)
+                    device.waitForIdle(700)
                 }
-                return checkNotNull(device.wait(Until.findObject(selector),8_000)) {"Missing appearance control $selector"}
+                val output=java.io.File(instrumentation.targetContext.getExternalFilesDir(null),"hunter-qa").apply{mkdirs()}
+                val xml=java.io.File(output,"profile-appearance-missing.xml")
+                device.dumpWindowHierarchy(xml)
+                val labels=Regex("""(?:text|content-desc)="([^"]+)"""").findAll(xml.readText())
+                    .map{it.groupValues[1]}.distinct().take(60).joinToString(" | ")
+                error("Missing appearance control $selector; visible: $labels")
             }
-            visible(By.text("Oscuro")).click()
+            // The border color is a light-theme preference; choose it before switching to dark.
             visible(By.desc("Violeta")).click()
+            device.waitForIdle(700)
+            visible(By.text("Oscuro")).click()
             val reviewStart=SystemClock.elapsedRealtime()
             tap("SIGUIENTE")
             get("PASO 4 DE 4",35_000)
