@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.exp
@@ -91,7 +92,14 @@ internal fun Modifier.hunterWindowComets(
         if (accent != systemBlue) accent else if (light) Color(0xff0e57d0) else Color(0xff3d94e8)
     }
     // Compose distinguishes continuous decoration from layout work so UI tests can idle.
-    val phase = rememberInfiniteTransition(label = "hunter-window-comets").animateFloat(
+    val context = LocalContext.current
+    // The isolated emulator flavor can render the same comet shapes at a fixed
+    // phase without scheduling continuous draw. The distributed package cannot opt in.
+    val freezePhase = remember(context) {
+        context.packageName == "com.huntersystem.app.progressqa" &&
+            context.getSharedPreferences("hunter_frame_qa", 0).getBoolean("freeze_comets", false)
+    }
+    val phase = if (freezePhase) null else rememberInfiniteTransition(label = "hunter-window-comets").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(hunterCometLoopMillis.toInt(), easing = LinearEasing)),
@@ -160,7 +168,7 @@ internal fun Modifier.hunterWindowComets(
                 drawPath(shape,tint)
             }
             fun drawComet(offset: Float, share: Float, strength: Float, particles: List<CometParticle>) {
-                val animationPhase = phase.value
+                val animationPhase = phase?.value ?: 0f
                 val head = ((animationPhase + offset + .029f) % 1f) * length
                 val tail = length * share
                 var delta = Float.POSITIVE_INFINITY
