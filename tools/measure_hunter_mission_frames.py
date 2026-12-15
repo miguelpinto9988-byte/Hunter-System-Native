@@ -130,6 +130,8 @@ try:
             reset()
             time.sleep(10)
             results.append(sample("mission-idle-comets"))
+            (out / "mission.png").write_bytes(subprocess.check_output(
+                adb + ["exec-out", "screencap", "-p"], timeout=15))
         reset()
         print(f"close-{index}: adb back", flush=True)
         shell("input", "keyevent", "KEYCODE_BACK")
