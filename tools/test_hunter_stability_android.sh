@@ -1,6 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ ${QA_ROLLOVER:-false} == true ]]; then
+  # Never change clocks on a physical device. This case owns a disposable CI emulator.
+  test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+  adb root
+  adb wait-for-device
+  test "$(adb shell id -u | tr -d '\r')" = 0
+  adb shell settings put global auto_time 0
+  monday="$(date -u -d 'next Monday 12:00' +%s)"
+  if ! adb shell cmd alarm set-time "$((monday * 1000))"; then
+    adb shell date -u "$(date -u -d "@$monday" +%m%d%H%M%Y.%S)"
+  fi
+  adb shell date | tee android-rollover-clock.txt
+  test "$(adb shell date +%u | tr -d '\r')" = 1
+fi
+
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 if [[ "$QA_CASE" == *'#advancedUpperBodyWithoutEquipmentFitsTwentyMinutes' ]]; then
@@ -45,6 +60,10 @@ if [[ "$QA_CASE" == MissionCalendarOnDeviceTest || "$QA_CASE" == *'#opensRealCal
       fi
     done
     adb logcat -d -s HunterStartup:I > android-cold-phases.txt
+    if [[ ${QA_ROLLOVER:-false} == true ]]; then
+      grep -Fq "rollover +7 days" android-timings.txt
+      grep -Fq "weekday=MONDAY" android-timings.txt
+    fi
     # The saved route may be Misiones. Visit Panel explicitly while tracing.
     if [[ "$found" == true ]]; then
       panel_xy=$(python3 - android-cold-view.txt <<'PY' || true
