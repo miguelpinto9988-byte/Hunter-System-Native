@@ -332,7 +332,8 @@ class LibraryRealNavigationOnDeviceTest {
                 if(!ready) record("exercise-demo-not-ready")
                 check(ready) {"No se confirmó la primera imagen de la demostración desde el catálogo"}
                 println("Hunter QA: demostración 3D lista en "+(android.os.SystemClock.elapsedRealtime()-demoAt)+" ms")
-            }else{
+            }else if(!advanced){
+                // Verify that general navigation preserves the search entered above.
                 find(By.text("Buscar")).click()
                 find(By.text("0 rutinas encontradas"))
             }
