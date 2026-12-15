@@ -29,7 +29,7 @@
 ### Hallazgos de código, aún sin medición
 - La imagen local del arranque se decodifica en segundo plano; medir su lectura, decodificación y primer dibujo por separado del catálogo y la preparación de la semana. Panel ya usa caché de imágenes; el avatar personalizado convierte a bitmap en el hilo de interfaz, un candidato a medir con un perfil de prueba. No cambiar archivos, formato, dimensiones ni calidad de imágenes.
 - La fase de cometas se lee en la etapa de dibujo, no durante la composición. Queda medir el trabajo de dibujo y los fotogramas al abrir y mantener la misma ventana, sin cambiar su aspecto.
-- Se añadieron marcas de traza para el resumen y la gráfica semanal del Panel. Todavía no hay cifras ni un conteo de repeticiones.
+- Se añadieron marcas de traza para el resumen y la gráfica semanal del Panel. La primera traza arrancó en la ruta guardada de Misiones: no hubo marcas del Panel. La instantánea de esa ejecución registró 181.057 KiB PSS del proceso completo; no es memoria del Panel ni de las imágenes. Se ajustó la prueba para tocar Panel antes de cerrar la traza. Todavía no hay cifras ni un conteo del Panel.
 
 ## Inventario y pruebas
 | Apartado | Qué se comprueba | Estado inicial / evidencia |
