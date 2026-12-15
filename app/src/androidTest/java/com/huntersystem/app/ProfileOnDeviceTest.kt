@@ -334,7 +334,10 @@ class ProfileOnDeviceTest {
                 android.util.Log.i("HunterProfile", "QA tapping profile save bounds=$b")
                 val start=SystemClock.elapsedRealtime()
                 device.click(b.centerX(),b.centerY())
-                get("ENTRAR AL SISTEMA",55_000)
+                val responsive=device.wait(
+                    Until.hasObject(By.textMatches(Regex("GUARDANDO PERFIL.*|ENTRAR AL SISTEMA").toPattern())),8_000)
+                assertTrue("Saving must leave the profile screen responsive",responsive==true)
+                get("ENTRAR AL SISTEMA",150_000)
                 println("Hunter QA: $phase save UI_ms=${SystemClock.elapsedRealtime()-start}")
             } finally {
                 sampler.interrupt()

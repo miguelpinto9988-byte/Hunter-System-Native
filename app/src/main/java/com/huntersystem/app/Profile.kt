@@ -139,10 +139,18 @@ internal class ProfileRegistration(private val ui:NativeUi) {
  private fun value(key:String)=draft.getValue(key)
  fun submit(input:JSONObject){ buildProfile(input,preview=false) }
 
+ internal suspend fun submitWithoutBlocking(input:JSONObject) {
+  var update: ((NativeStore)->Unit)? = null
+  buildProfile(input,preview=false,defer={ update=it })
+  store.saveProfileWithoutBlocking(checkNotNull(update))
+  ui.pendingAvatar=null
+  HunterAlarms.sync(store)
+ }
+
  fun timedDraft(input:JSONObject):JSONObject? =
   runCatching { buildProfile(input,preview=true) }.getOrNull()
 
- private fun buildProfile(input:JSONObject,preview:Boolean):JSONObject? {
+ private fun buildProfile(input:JSONObject,preview:Boolean,defer:(((NativeStore)->Unit)->Unit)?=null):JSONObject? {
   if(!preview)require(input.b("confirmed")){"Confirma que revisaste tu información."}
   val incoming=input.o("fields")
   val week=input.a("week").let { values ->
@@ -165,7 +173,11 @@ internal class ProfileRegistration(private val ui:NativeUi) {
   val appearanceOnly=original!=null&&initialWeek==week&&initialGear==gear&&initialHealth==healthValues&&
    arr(injuries).toString()==original.a("injuries").toString()&&draft.all { (key,v)->key in artworkKeys||initial[key]==v }
   if(appearanceOnly&&!preview){
-   store.updateAppearanceOnly(value("theme"),appearance,ui.pendingAvatar,value("outlineColor"),value("companionCharacter"),value("lightAccent"))
+   val avatar=ui.pendingAvatar
+   val update:(NativeStore)->Unit={ target ->
+    target.updateAppearanceOnly(value("theme"),appearance,avatar,value("outlineColor"),value("companionCharacter"),value("lightAccent"))
+   }
+   if(defer==null)update(store) else defer(update)
    return null
   }
   val p=original?.copyJson()?:JSONObject()
@@ -220,9 +232,13 @@ internal class ProfileRegistration(private val ui:NativeUi) {
   p.put("dumbbellWeightsKg",arr(selectedWeights)).put("load",selectedWeights.firstOrNull()?:0)
   val forPlanning=p.copyJson().put("hunterXpRankIndex",RankXp.rankIndex(store.hunterXp()))
   if(preview)return forPlanning
-  store.saveProfile(p,appearance,ui.pendingAvatar)
-  ui.pendingAvatar=null
-  HunterAlarms.sync(store)
+  val avatar=ui.pendingAvatar
+  val update:(NativeStore)->Unit={ target -> target.saveProfile(p,appearance,avatar) }
+  if(defer!=null)defer(update) else {
+   update(store)
+   ui.pendingAvatar=null
+   HunterAlarms.sync(store)
+  }
   return null
  }
 }

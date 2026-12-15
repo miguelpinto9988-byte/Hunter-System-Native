@@ -13,10 +13,11 @@ import com.huntersystem.app.planning.PaceObservation
 import com.huntersystem.app.planning.WorkoutOutcome
 import kotlin.math.*
 
-class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
+class NativeStore private constructor(val context:Context,val catalog:Catalog,private val isolated:Boolean,initial:JSONObject?){
+ constructor(context:Context,catalog:Catalog=Catalog(context)):this(context,catalog,false,null)
  val rules=Rules(catalog);val planner=Planner(catalog,rules);val goals=Goals(catalog)
  private val file=AtomicFile(File(context.filesDir,"hunter-system-native.json"))
- var state:JSONObject=catalog.defaultState.copyJson();private set
+ var state:JSONObject=initial?:catalog.defaultState.copyJson();private set
  val revision=mutableIntStateOf(0)
  private val pendingRankPromotions=mutableListOf<HunterRankPromotion>()
  private val committedRankPromotions=mutableStateListOf<HunterRankPromotion>()
@@ -26,7 +27,7 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
  }
  var readError:String?=null;private set
  private val previews=mutableMapOf<String,JSONObject>()
- init{if(file.baseFile.exists())try{state=validateBackup(JSONObject(file.openRead().bufferedReader().use{it.readText()}))}catch(e:Exception){readError="No se pudo leer el guardado. Puedes restaurar una copia sin sobrescribir el archivo existente."};if(readError==null)ensureHunterXpLedger()}
+ init{if(!isolated && file.baseFile.exists())try{state=validateBackup(JSONObject(file.openRead().bufferedReader().use{it.readText()}))}catch(e:Exception){readError="No se pudo leer el guardado. Puedes restaurar una copia sin sobrescribir el archivo existente."};if(!isolated&&readError==null)ensureHunterXpLedger()}
  val profile:JSONObject? get()=state.optJSONObject("profile")
  val logs get()=state.o("logs")
  fun adjusted()=goals.forPlanner(profile?:JSONObject()).put("hunterXpRankIndex",RankXp.rankIndex(hunterXp()))
@@ -116,7 +117,25 @@ class NativeStore(val context:Context,val catalog:Catalog=Catalog(context)){
   val difficulty=if(recordedDifficulty.isEmpty())level(profile?:JSONObject()) else recordedDifficulty.average().roundToInt()
   return awardHunterXp("daily:$date",difficulty,primary.size)
  }
- @Synchronized fun save(){check(readError==null){readError?:"Error de lectura"};val stream=file.startWrite();try{stream.write(state.toString().toByteArray());file.finishWrite(stream)}catch(e:Exception){file.failWrite(stream);throw e};previews.clear();revision.intValue++
+ internal suspend fun saveProfileWithoutBlocking(update:(NativeStore)->Unit){
+  check(readError==null){readError?:"Error de lectura"}
+  val baseline=state.toString()
+  val baselineRevision=revision.intValue
+  val date=today()
+  val completed=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+   val sandbox=NativeStore(context,catalog,true,JSONObject(baseline))
+   update(sandbox)
+   sandbox.state
+  }
+  // Do not replace a newer session, alarm or restore with an older snapshot.
+  check(baselineRevision==revision.intValue&&baseline==state.toString()&&date==today()){
+   "Los datos cambiaron mientras se preparaba el plan. Vuelve a guardar el perfil."
+  }
+  val previous=state
+  state=completed
+  try { save() } catch(e:Exception) { state=previous; throw e }
+ }
+ @Synchronized fun save(){if(isolated){previews.clear();return};check(readError==null){readError?:"Error de lectura"};val stream=file.startWrite();try{stream.write(state.toString().toByteArray());file.finishWrite(stream)}catch(e:Exception){file.failWrite(stream);throw e};previews.clear();revision.intValue++
   if(pendingRankPromotions.isNotEmpty()){
    committedRankPromotions.addAll(pendingRankPromotions)
    pendingRankPromotions.clear()
