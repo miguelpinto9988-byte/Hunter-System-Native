@@ -101,10 +101,10 @@ internal object NativeNavigationSnapshot {
         }
     }.getOrNull()
 
-    fun opensPanelOnProcessColdLauncher(
-        intent: Intent?, hasSavedInstance: Boolean, firstActivity: Boolean, taskRoot: Boolean
-    ): Boolean = firstActivity && taskRoot && !hasSavedInstance &&
-        intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER) &&
+    fun opensPanelOnNewLauncherTask(
+        intent: Intent?, hasSavedInstance: Boolean, taskRoot: Boolean
+    ): Boolean = taskRoot && !hasSavedInstance && intent != null &&
+        intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER) &&
         intent.data == null
 
     fun restore(ui: NativeUi, stored: Bundle, restoreSavedRoute: Boolean = true) {
