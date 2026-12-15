@@ -41,6 +41,9 @@ jobs:
             selector: BackupAlarmOnDeviceTest#restoredBackupCancelsOnlyRemovedAlarms
           - case: Calendar
             selector: 'MissionCalendarOnDeviceTest#opensRealCalendarAndBrowsesMonths'
+          - case: MondayCold
+            selector: 'MissionCalendarOnDeviceTest#opensRealCalendarAndBrowsesMonths'
+            rollover: 'true'
           - case: Progress
             selector: 'MissionCalendarOnDeviceTest#rendersProgressAndSwitchesGraph'
           - case: AnalyticsHistory
@@ -102,6 +105,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           QA_CASE: ${{ matrix.selector }}
+          QA_ROLLOVER: ${{ matrix.rollover || 'false' }}
         with:
           api-level: 35
           arch: x86_64
