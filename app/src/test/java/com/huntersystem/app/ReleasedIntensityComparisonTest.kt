@@ -17,6 +17,7 @@ class ReleasedIntensityComparisonTest {
     @Test fun pairedCasesAcrossTheThreeEntryPoints() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val s = NativeStore(context)
+        val source = MonarchActivitySource(s)
         val materials = s.catalog.automaticExercises.filter { it.gym }
             .flatMap { it.gymRequirements + it.equipmentKeys }.distinct()
         val day = LocalDate.now()
@@ -90,14 +91,14 @@ class ReleasedIntensityComparisonTest {
                     assertTrue("Time band $flow ${scenario.name}",plan.i("coordinatedSeconds") in band)
                     if (decision==Adaptation.RECOVER_ONE){
                         assertEquals(1,work.size)
-                        val meta=s.catalog.classification(work.single().s("id"))!!
+                        val meta=source.byId(work.single().s("id"))!!
                         assertEquals(Intensity.LOW,meta.intensity)
                         assertEquals(1,meta.technicalLevel)
                     }
                     if (decision==Adaptation.REDUCE_TWO) assertTrue(work.size<=2)
                     val dose=work.joinToString(";") { row ->
                         val id=row.s("id")
-                        val meta=s.catalog.classification(id)
+                        val meta=source.byId(id)
                         val targets=(0 until row.i("sets")).map{s.planner.seriesTarget(row,it)}
                         "$id:${meta?.technicalLevel}/${meta?.intensity}:$targets:${row.s("unit")}:rest=${row.i("rest")}"
                     }
