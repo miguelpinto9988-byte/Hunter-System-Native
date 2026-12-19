@@ -303,19 +303,19 @@ jobs:
           python3 tools/monarca3d/check_apk.py "$APK" --minimum 1214 --retired-minimum 168
           python3 tools/monarca3d/check_no_up_next_art.py "$APK"
 
-      - name: Seleccionar entrega privada de Hunter 43.12.137
+      - name: Seleccionar entrega privada de Hunter 43.12.138
         id: distribution
         shell: bash
         run: |
           set -euo pipefail
-          if grep -Eq 'versionCode[[:space:]]*=[[:space:]]*269[[:space:]]*;' app/build.gradle.kts; then
+          if grep -Eq 'versionCode[[:space:]]*=[[:space:]]*270[[:space:]]*;' app/build.gradle.kts; then
             echo 'private_delivery=true' >> "$GITHUB_OUTPUT"
             apk="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
             sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/36.0.0"
             "$sdk/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/verified-signer.txt"
             grep -Fx 'Signer #1 certificate SHA-256 digest: 14d45b292461d22772fdf4953b9c2bb1c3cfc262e5f1498855aae1374fd08713' "$RUNNER_TEMP/verified-signer.txt"
             "$sdk/aapt" dump badging "$apk" > "$RUNNER_TEMP/verified-package.txt"
-            grep -F "package: name='com.huntersystem.app' versionCode='269' versionName='43.12.137-monarca-eclipse'" "$RUNNER_TEMP/verified-package.txt"
+            grep -F "package: name='com.huntersystem.app' versionCode='270' versionName='43.12.138-monarca-eclipse'" "$RUNNER_TEMP/verified-package.txt"
             sha256sum "$apk"
           fi
 
@@ -329,42 +329,42 @@ jobs:
           test -s "$apk"
           cat > "$RUNNER_TEMP/hunter-official-recipient.pem" <<'HUNTER_RECIPIENT'
           -----BEGIN CERTIFICATE-----
-          MIIEKTCCApGgAwIBAgIUOKV8c5vgwv9SpnLaW0y7UBjBN8YwDQYJKoZIhvcNAQEL
-          BQAwJDEiMCAGA1UEAwwZSHVudGVyIDQzLjEyLjEzNyBkZWxpdmVyeTAeFw0yNjEy
-          MTUyMjUyMjlaFw0yNjEyMjAyMjUyMjlaMCQxIjAgBgNVBAMMGUh1bnRlciA0My4x
-          Mi4xMzcgZGVsaXZlcnkwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQCw
-          2qktuW+fIOZrBPUb6/CO2DKaSbGLiyTSbQvjSjuDS42l8nz2L6ykExrCFhP8YdjM
-          CSapfap36YU6N9EDHwcCmjPWQvSgkocIgts1q1cZON1vM98uxD50tAKZQFM+D2jZ
-          JI2KdXXQUl8ygXRB4lYv/UBxfjimaQ84/bA8IKSZQCuL96H+IxwOUCk2vRgdEs2Y
-          xWft+u/eN/XMJEhuVuI7uW503JrRPYqGTz+SnOUUCepyd4ZsVzYzOesx2KNk+26J
-          ER1j+QTbz6mXZZVS/O8ySP1Wptyj69QW/fCxBVT7DvSJMe+NpQjxN5r1z+95bWaE
-          s/a/wAv9Y5Ghse5hkeDAEh5k8rCNc42d1m8wNraubDPODiKUwqxO5Vm9V2RRRXvG
-          VCHW+jK+NVfJIW9zznghc2bqoR8lBCuGo4maNMD2BvVxPf71wii0SMNA9FaQ3Owd
-          AvHbV5CJ/dqxn01nwbrVOR4RzR4QhZFUqqxcnxKO1c7bVm9TYBA1ZAtCfICALIUC
-          AwEAAaNTMFEwHQYDVR0OBBYEFD/42KPfCr/oQSyAc/EwOOxPhAmXMB8GA1UdIwQY
-          MBaAFD/42KPfCr/oQSyAc/EwOOxPhAmXMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZI
-          hvcNAQELBQADggGBAE3QQQ/4hllcRhsR52eSJfIBbYC8xS6hI5PThmc6n3haFSSs
-          YUD6j1aYHJjQperH8pmzdgQtZeBUMycGqbOnEBcxpWCpW5wx/yIKJp8puu151Vb/
-          qejx1jIK0H4PinJ4lDkKrYCpbTTk/JX4vGevP02RzIcqZ7Tsdn9XIrHeQoKOrscJ
-          eVkYI3ughCBpwwhvbfr4D0JTUzIQUFJEkJdD7jmuIxkXo6kNc2zeg09Dwz1LGUMU
-          dZyhs85485aqc7j3A1JI9GgkTVQYJfM6Ic4VfjPk6RoV1mC0tr6THPlvy7FL2242
-          GGIeDcv4zrtr1G/9musbAob+Nib4BCYhsNlelfnC8tkc96T6wIf/9Jnxbno5JrW8
-          bov/QoZghSMqyG9PfHC/mazm70K0bQ+vHsP5EvZI6LiUgleyszGLGsLHZAw6HnGy
-          Tferl42BeRY/W4m7LNrk32RvSJuXVlhFD19d0V6264VBSIYRjYac/WRGQq+45h6n
-          0M0S3Yc0P+k9m+uQ5Q==
-          -----END CERTIFICATE-----
+MIIESzCCArOgAwIBAgIUMjbHuXL7iNBJyzCFcnll0CkK6cIwDQYJKoZIhvcNAQEL
+BQAwNTEzMDEGA1UEAwwqSHVudGVyIDQzLjEyLjEzOCBwcml2YXRlIGFydGlmYWN0
+IGRlbGl2ZXJ5MB4XDTI2MTIxOTE2NDUyMVoXDTI2MTIyNjE2NDUyMVowNTEzMDEG
+A1UEAwwqSHVudGVyIDQzLjEyLjEzOCBwcml2YXRlIGFydGlmYWN0IGRlbGl2ZXJ5
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAvuSUhYvfFh+8ojXsbHTl
+vESWSwq+IIWRKAwr2cMxvvdrjUHZLF4PCcMLOoxCn3D30eEFkVHltTaojCfj3v52
+oQPyg6FkPVR2QWikMLxC9nsv9AUer3YD18XFZX0C1YJkpNNS4Pxi1mu1cocu92oH
+NV8BFN8zmBr3H2/uFUXFcufBGt+gttXI2vcriorS/rk9KXA4XoulfkJPkF854PA6
+Wjc1APHso6z8oKhgRjd1D7RJUa939zDXSnLgG0QmIYff25wwjqF+7bTxtJdzbYJ6
+sSNyiIKnuIfgw3c8V/hBMex99M6ryMvW5iQ+uZZqYBefIMjeugS7bYgUB6pvDwZK
+T2NnXxlNYX2V3walaBZ7AqL5DrGc/m/mkmXB7QS++rmLzOQVogJnYrS9GBKyWO2H
+jyNxL5WhHimHva477a+q7RvWEjvAFg0tqRC6ijTQ5oXNnspcr9WtPENjmzUHNbh3
+jOcVBQziCkKuDXwIGi5yh76nQs1cfA0R0o7FSVziL4vLAgMBAAGjUzBRMB0GA1Ud
+DgQWBBTPg7zhTvgrB4pY3h9GD4wI/F4MszAfBgNVHSMEGDAWgBTPg7zhTvgrB4pY
+3h9GD4wI/F4MszAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQAM
+eio5eYmQ4J7cK0VGrCYom5GONGgNj0LTqp/l7YwKdQUtpgN9Tf7ETTprUA7ezUo3
+lIbMIF/tEUOHNefQv5iQMxFTrrP5PqpxTt12MMlJR7lZo5QUpXHozFQX2H+7wWx6
+v5tScly8XRlmChQDtxg7vlz9pM4NzbVnkw0BzdjCmMjwh03SaaTeMvTYeV/goil2
+VsAAkqm4NEflTSAPuQmgRAcygVtHwH5oXTThI8gDF2iJ1wmQo0h9IMCjQ6gZRmwZ
+T1wzBj211z+hPMN1SAYgOsKp3n0A2Lzfzv7aiUqUTjeeEDHKrfr1IpEi9JrwrWmq
+UA6Qka0fO03D+yjouYvcpEQpaqip+zBDZ9FkIyqfDAZc7e8kRb8wFr8DYbEvp6Hj
+/AcbHZudPHAItS8udGtyF52+1n0s5CIhHeZj2yh4gFiD2yXvEN4ItF+2g4WMLNmC
+mYQ8BI9FqhAFTSduX2YwVevofIYXvL/IUjPWoXWXltU60LOurp3ymvl9jM8zbcQ=
+-----END CERTIFICATE-----
           HUNTER_RECIPIENT
           openssl cms -encrypt -binary -aes-256-gcm -outform DER \
-            -in "$apk" -out "$RUNNER_TEMP/Hunter-43.12.137-official.apk.cms" \
+            -in "$apk" -out "$RUNNER_TEMP/Hunter-43.12.138-official.apk.cms" \
             "$RUNNER_TEMP/hunter-official-recipient.pem"
-          test -s "$RUNNER_TEMP/Hunter-43.12.137-official.apk.cms"
+          test -s "$RUNNER_TEMP/Hunter-43.12.138-official.apk.cms"
 
       - name: Guardar solo el artefacto cifrado de la oficial
         if: steps.distribution.outputs.private_delivery == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: Hunter-43.12.137-encrypted-official
-          path: ${{ runner.temp }}/Hunter-43.12.137-official.apk.cms
+          name: Hunter-43.12.138-encrypted-official
+          path: ${{ runner.temp }}/Hunter-43.12.138-official.apk.cms
           if-no-files-found: error
           retention-days: 2
 

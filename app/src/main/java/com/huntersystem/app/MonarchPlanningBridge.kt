@@ -576,12 +576,16 @@ class MonarchProgressRepository(
         if(planned.i("coordinatorVersion")==1 && planned.s("kind")=="strength") {
             val trials=planned.a("items").objects().filter{it.o("coordinatedTrial").b("new")}
             if(trials.isEmpty())return
+            val review = TechnicalReviewCalendar.window(day, profile.experienceStart) ?: return
             val blocks=r.o("blocks")
             val handled=r.o("volumeMilestones")
             var changed=false
             for(trial in trials){
                 val id=trial.s("id").takeIf{it.isNotBlank()}?:continue
-                val marker="automatic|${category.code}|${profile.experienceStart}|${trial.o("coordinatedTrial").i("milestone")}|$id"
+                val milestone=trial.o("coordinatedTrial").i("milestone")
+                if(milestone!=review.milestone)continue
+                // The first block retains the marker used by existing installations.
+                val marker="automatic|${category.code}|${review.cycleStart}|$milestone|$id"
                 if(handled.b(marker))continue
                 blocks.put(id,VolumeResetPolicy.block(category,id,profile.experience,day))
                 handled.put(marker,true)

@@ -285,6 +285,24 @@ data class TechnicalPhase(val phase: Int = 0, val lastChange: LocalDate? = null)
     init { require(phase in 0..2) }
 }
 data class TechnicalCheckpoint(val decision: TechnicalDecision, val phase: TechnicalPhase, val day: Long)
+/** Independent 28-day blocks anchored to the current experience level. */
+internal object TechnicalReviewCalendar {
+    data class Window(val cycleStart: LocalDate, val milestone: Int) {
+        val startsAt: LocalDate get() = cycleStart.plusDays(milestone.toLong())
+        fun contains(date: LocalDate): Boolean =
+            !date.isBefore(startsAt) && date.isBefore(startsAt.plusDays(7))
+    }
+
+    fun window(date: LocalDate, since: LocalDate): Window? {
+        val elapsed = ChronoUnit.DAYS.between(since, date)
+        if (elapsed < 0L) return null
+        val withinCycle = (elapsed % 28L).toInt()
+        val milestone = withinCycle / 7 * 7
+        if (milestone == 0) return null
+        return Window(since.plusDays(elapsed - withinCycle), milestone)
+    }
+}
+
 object TechnicalCheckpointPolicy {
     fun review(profile: TrainingProfile, category: Category, date: LocalDate,
                history: List<EffortObservation>, state: TechnicalPhase,

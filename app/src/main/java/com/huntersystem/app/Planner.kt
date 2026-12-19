@@ -560,7 +560,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
     val stopped=log.b("interrupted")||log.b("pain")||log.b("fatigue")||
      item.b("interrupted")||item.b("archived")||item.s("progressStatus")=="SKIPPED"
     if(!finished&&!stopped)return@mapNotNull null
-    RecordedTrial(id,trial.s("replaces"),local,trial.i("milestone"),score,stopped)
+    RecordedTrial(id,trial.s("replaces"),local,trial.i("milestone"),score,stopped,
+     introduced=!trial.has("new")||trial.b("new"))
    }
   }
 

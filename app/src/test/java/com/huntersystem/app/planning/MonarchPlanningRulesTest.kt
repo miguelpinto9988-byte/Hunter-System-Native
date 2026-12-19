@@ -67,6 +67,18 @@ class MonarchPlanningRulesTest {
         assertTrue(afterUnrated.any{it.isNew})
         assertTrue(afterUnrated.none{it.id==accepted.id})
         assertTrue(at(28,listOf(accepted)).none{it.isNew})
+        assertTrue(at(34,listOf(accepted)).none{it.isNew})
+        assertTrue(at(35,listOf(accepted)).any{it.id==first.id&&!it.isNew})
+        assertEquals(1,at(35,listOf(accepted)).count{it.isNew})
+        assertTrue(at(35,interrupted=true).none{it.isNew})
+        assertEquals(2,at(42,listOf(accepted)).count{it.isNew})
+        assertEquals(3,at(49).count{it.isNew})
+        assertTrue(at(56).none{it.isNew})
+        assertEquals(1,at(63).count{it.isNew})
+        val current = at(35).single()
+        val attempted = RecordedTrial(current.id,current.slot,since.plusDays(35),7,5,false)
+        assertTrue(at(37,listOf(attempted)).none{it.isNew})
+        assertEquals(1,at(37,listOf(attempted.copy(introduced=false))).count{it.isNew})
     }
 
     @Test fun coordinatorLearnsFromRecentDecisionsWithoutTreatingPendingAsFailure() {
@@ -444,6 +456,21 @@ class MonarchPlanningRulesTest {
         assertEquals(60, MissionDifficultyMixPolicy.levelThreeTarget(Experience.INTERMEDIATE, 2))
         assertEquals(75, MissionDifficultyMixPolicy.levelThreeTarget(Experience.ADVANCED, 2))
     }
+    @Test fun recurringWindowKeepsAnAbsoluteStartWithoutOpeningInConsolidation() {
+        val start = date.minusDays(35)
+        val window = TechnicalReviewCalendar.window(date,start)!!
+        assertEquals(start.plusDays(28),window.cycleStart)
+        assertEquals(date,window.startsAt)
+        assertTrue(window.contains(date.plusDays(6)))
+        assertFalse(window.contains(date.plusDays(7)))
+        assertNull(TechnicalReviewCalendar.window(date.minusDays(1),start))
+        assertNull(TechnicalReviewCalendar.window(start.minusDays(1),start))
+        assertEquals(14,TechnicalReviewCalendar.window(date.plusDays(7),start)!!.milestone)
+        assertEquals(21,TechnicalReviewCalendar.window(date.plusDays(14),start)!!.milestone)
+        assertNull(TechnicalReviewCalendar.window(start.plusDays(56),start))
+        assertEquals(start.plusDays(56),TechnicalReviewCalendar.window(start.plusDays(63),start)!!.cycleStart)
+    }
+
     @Test fun milestoneRemainsAvailableThroughTheNextScheduledSessionOnlyOnce() {
         val p = profile().copy(experienceStart = date.minusDays(8))
         val evidence = listOf(effort(7, Category.UPPER, 2), effort(2, Category.UPPER, 2))

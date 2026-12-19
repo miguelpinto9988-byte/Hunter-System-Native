@@ -1,7 +1,6 @@
 package com.huntersystem.app.planning
 
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 
 /** Orquesta decisiones; los historiales y las fuentes se leen fuera del motor. */
 data class TrainingHistory(
@@ -19,7 +18,8 @@ data class CoordinatedTrainingPlan(
 
 internal data class CoordinatedRepetitions(val targets: List<Int>, val change: Int)
 internal data class RecordedTrial(val id: String, val slot: String, val day: LocalDate,
-                                  val milestone: Int, val effort: Int?, val interrupted: Boolean)
+                                  val milestone: Int, val effort: Int?, val interrupted: Boolean,
+                                  val introduced: Boolean = true)
 internal data class TechnicalTrial(val id: String, val slot: String, val milestone: Int,
                                    val isNew: Boolean)
 
@@ -209,10 +209,7 @@ object TrainingSessionCoordinator {
         allowUpshift: Boolean, scheduledDaysPerWeek: Int = 2
     ): List<TechnicalTrial> {
         if (!allowUpshift) return emptyList()
-        val reviewedDay = ChronoUnit.DAYS.between(since,date)
-        val window = listOf(7,14,21).lastOrNull {
-            reviewedDay >= it.toLong() && reviewedDay < it.toLong()+7
-        }
+        val window = TechnicalReviewCalendar.window(date,since)
         val adaptation = CategoryEffortPolicy.decide(history.efforts,date,category,history.interruptions)
         if (adaptation in setOf(Adaptation.RECOVER_ONE,Adaptation.REDUCE_TWO)) return emptyList()
         val recent = previous.filter { it.day < date && !it.day.isBefore(since) }
@@ -247,18 +244,20 @@ object TrainingSessionCoordinator {
             it.date >= since && it.date >= date.minusDays(evidenceDays) && it.date < date &&
                 it.category == category && it.completed && !it.interrupted && it.rpe in 1..3
         }.map{it.date}.distinct().count()
-        if (window == null || recent.any { it.milestone == window } || easyDates < 2 ||
+        if (window == null ||
+            recent.any { it.introduced && it.milestone == window.milestone && window.contains(it.day) } ||
+            easyDates < 2 ||
             lastCategoryEffort?.rpe !in listOf(1,2,3)) return additions
         // Without individual feedback, don't stack fresh trials on top of a pending one.
         if (latest.values.any { it.effort == null && !it.interrupted && it.day > date.minusDays(7) })
             return additions
-        val cap = when(window) { 7 -> 1; 14 -> 2; else -> 3 }
+        val cap = when(window.milestone) { 7 -> 1; 14 -> 2; else -> 3 }
         for (slot in selected.filterNot { s -> additions.any { it.slot == s.id } }) {
             if (additions.count { it.isNew } >= cap) break
             val row = candidates.filter { compatibleVariant(it,slot) && it.id !in latest && it.id !in practiced &&
                 it.technicalLevel == slot.technicalLevel + 1 }
-                .minByOrNull { ProfileSignature.stable("$since|$window|${category.code}",it.id) } ?: continue
-            insert(row,slot,window,true)
+                .minByOrNull { ProfileSignature.stable("${window.cycleStart}|${window.milestone}|${category.code}",it.id) } ?: continue
+            insert(row,slot,window.milestone,true)
         }
         return additions
     }
