@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 559,
-  "pendientes": 605,
+  "verificados": 576,
+  "pendientes": 588,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -562,7 +562,24 @@
     "gym-pressone30-hold30",
     "gym-pressone30-ecc30",
     "elite4120-tuck-planche",
-    "new46-spanishsquat"
+    "new46-spanishsquat",
+    "altcurl",
+    "new46-wristexte",
+    "new46-slidereverse",
+    "hammer",
+    "hammer_pause",
+    "hammer_slow",
+    "curl-control18",
+    "curl-pause19",
+    "hammer-control18",
+    "reversecurl",
+    "reversecurl_pause",
+    "reversecurl_slow",
+    "new46-wristcurl",
+    "gym-cable-overhead23",
+    "gym-cable-overhead23-pause23",
+    "gym-cable-overhead23-tempo23",
+    "elite4120-weighted-pullup"
   ]
 }
 
