@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 226,
-  "pendientes": 938,
+  "verificados": 241,
+  "pendientes": 923,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -229,7 +229,22 @@
     "mountain_short",
     "inclinebench",
     "inclinebench_pause",
-    "inclinebench_slow"
+    "inclinebench_slow",
+    "hipflex",
+    "hipflex_short",
+    "hipflex_easy",
+    "gym-pec-deck23-pause23",
+    "gym-pec-deck23-tempo23",
+    "gym-pec-deck23",
+    "fingers",
+    "fingers_pause",
+    "fingers_slow",
+    "press",
+    "press_pause",
+    "press_slow",
+    "elbowmob",
+    "elbowmob_pause",
+    "elbowmob_slow"
   ]
 }
 
