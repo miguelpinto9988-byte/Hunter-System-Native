@@ -6,6 +6,12 @@ import android.graphics.Color;
 import android.graphics.ImageDecoder;
 import android.graphics.drawable.AnimatedImageDrawable;
 import android.media.MediaMetadataRetriever;
+import android.media.MediaExtractor;
+import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
+import android.media.MediaFormat;
+import android.media.Image;
+import java.nio.ByteBuffer;
 import android.content.res.AssetFileDescriptor;
 import android.os.Build;
 import android.os.Bundle;
@@ -107,7 +113,7 @@ public final class OfflineProbe extends Activity {
         expect("CANVAS_SEEK_PROFILE_PLAY_PAUSE_RESET",js,()->{
             stage=4;
             new Thread(()->{
-                checkVideo("codec.mp4");checkVideo("codec.webm");
+                checkVideo("codec.mp4");checkWebm();
                 if(Build.VERSION.SDK_INT>=28){
                     try{Api28.webp(this);Log.i(TAG,"PASS SYNTHETIC_NATIVE_WEBP_ANIMATED_DECODER");}
                     catch(Throwable e){Log.e(TAG,"WEBP_EXCEPTION",e);miss("synthetic animated WebP "+e);}
@@ -130,6 +136,69 @@ public final class OfflineProbe extends Activity {
             Log.i(TAG,"PASS SYNTHETIC_NATIVE_TWO_COLOR_FRAMES "+asset);
         }catch(Throwable e){Log.e(TAG,"VIDEO_EXCEPTION",e);miss("synthetic "+asset+" "+e);}
         finally{try{r.release();}catch(Exception ignored){}}
+    }
+    void checkWebm(){
+        MediaExtractor demux=new MediaExtractor();
+        MediaCodec decoder=null;
+        try(AssetFileDescriptor fd=getAssets().openFd("codec.webm")){
+            demux.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
+            MediaFormat format=null;
+            for(int i=0;i<demux.getTrackCount();i++){
+                MediaFormat candidate=demux.getTrackFormat(i);
+                if("video/x-vnd.on2.vp9".equals(candidate.getString(MediaFormat.KEY_MIME))){
+                    format=candidate;demux.selectTrack(i);break;
+                }
+            }
+            if(format==null)throw new IllegalStateException("VP9 track missing");
+            format.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);
+            decoder=MediaCodec.createDecoderByType("video/x-vnd.on2.vp9");
+            decoder.configure(format,null,null,0);
+            decoder.start();
+            MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
+            boolean inputEnded=false, outputEnded=false, blue=false, red=false;
+            long deadline=android.os.SystemClock.elapsedRealtime()+6500;
+            int frames=0;
+            while(!outputEnded&&android.os.SystemClock.elapsedRealtime()<deadline){
+                if(!inputEnded){
+                    int a=decoder.dequeueInputBuffer(10000);
+                    if(a>=0){
+                        ByteBuffer in=decoder.getInputBuffer(a);
+                        int len=demux.readSampleData(in,0);
+                        if(len<0){
+                            decoder.queueInputBuffer(a,0,0,0,MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                            inputEnded=true;
+                        }else{
+                            decoder.queueInputBuffer(a,0,len,demux.getSampleTime(),0);
+                            demux.advance();
+                        }
+                    }
+                }
+                int b=decoder.dequeueOutputBuffer(info,10000);
+                if(b<0)continue;
+                outputEnded=(info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0;
+                if(info.size>0){
+                    try(Image image=decoder.getOutputImage(b)){
+                        if(image==null||image.getPlanes().length!=3)throw new IllegalStateException("no YUV output image");
+                        int u=colorPlane(image.getPlanes()[1]),v=colorPlane(image.getPlanes()[2]);
+                        if(info.presentationTimeUs<450000&&u>170&&v<145)blue=true;
+                        if(info.presentationTimeUs>550000&&v>170&&u<145)red=true;
+                        frames++;
+                        if(frames==1||frames==8)Log.i(TAG,"VP9_SAMPLE pts="+info.presentationTimeUs+" U="+u+" V="+v);
+                    }
+                }
+                decoder.releaseOutputBuffer(b,false);
+            }
+            if(!blue||!red||!outputEnded||frames<10)
+                throw new IllegalStateException("frames="+frames+" blue="+blue+" red="+red+" eos="+outputEnded);
+            Log.i(TAG,"PASS SYNTHETIC_NATIVE_CONTINUOUS_VP9_TWO_COLORS frames="+frames);
+        }catch(Throwable e){Log.e(TAG,"VP9_EXCEPTION",e);miss("synthetic VP9 "+e);}
+        finally{
+            if(decoder!=null)try{decoder.release();}catch(Exception ignored){}
+            demux.release();
+        }
+    }
+    static int colorPlane(Image.Plane plane){
+        return plane.getBuffer().get(10*plane.getRowStride()+10*plane.getPixelStride())&255;
     }
     void finishReport(){
         if(finished)return;

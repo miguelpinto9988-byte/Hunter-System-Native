@@ -2,8 +2,15 @@
 set -euo pipefail
 q="$RUNNER_TEMP/hunter-offline"
 trap 'adb logcat -d -s HunterOfflineQA:* > "$q/run.log"; cat "$q/run.log"' EXIT
-adb shell svc wifi disable
-adb shell svc data disable
+# Older system images may stop the svc process after changing radio state.
+# The APK also has no INTERNET permission and explicitly blocks network loading.
+adb shell cmd connectivity airplane-mode enable || true
+adb shell settings put global airplane_mode_on 1
+adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true || true
+adb shell svc wifi disable || true
+adb shell svc data disable || true
+test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = "1"
+echo 'Airplane mode flag verified; diagnostic APK does not request Internet'
 adb install "$q/offline.apk"
 adb logcat -c
 adb shell am start -W -n pe.hunter.offlineqa/.OfflineProbe
