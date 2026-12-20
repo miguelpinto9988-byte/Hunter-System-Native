@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 545,
-  "pendientes": 619,
+  "verificados": 550,
+  "pendientes": 614,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -548,7 +548,12 @@
     "home-spiderman23-pause23",
     "home-spiderman23-tempo23",
     "new46-lsit",
-    "new46-tke"
+    "new46-tke",
+    "new46-ankleevert",
+    "gym-lateralm30",
+    "gym-lateralm30-hold30",
+    "gym-lateralm30-ecc30",
+    "new46-ballsqueeze"
   ]
 }
 
