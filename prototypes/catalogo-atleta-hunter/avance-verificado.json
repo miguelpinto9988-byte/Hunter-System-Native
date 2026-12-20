@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 472,
-  "pendientes": 692,
+  "verificados": 477,
+  "pendientes": 687,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -475,7 +475,12 @@
     "home-reversebird30",
     "home-reversebird30-ecc30",
     "home-reversebird30-hold30",
-    "new46-monsterwalk"
+    "new46-monsterwalk",
+    "new46-nordic",
+    "new46-slidelateral",
+    "split",
+    "split_pause",
+    "split_slow"
   ]
 }
 
