@@ -15,8 +15,6 @@ jobs:
     if: github.ref == 'refs/heads/prototipo/flexion-cenital-svg'
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    env:
-      QA_OUTPUT: ${{ runner.temp }}/hunter-browser-qa
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,6 +32,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/hunter-browser" --no-audit --no-fund playwright@1.62.1
       - name: Test the two offline prototypes at 360 × 800
         run: |
+          export QA_OUTPUT="$RUNNER_TEMP/hunter-browser-qa"
           export NODE_PATH="$RUNNER_TEMP/hunter-browser/node_modules"
           node prototypes/flexion-cenital-svg/browser-check.cjs
       - name: Save reports and prototype screenshots
@@ -41,6 +40,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: hunter-prototipo-chromium
-          path: ${{ env.QA_OUTPUT }}
+          path: ${{ runner.temp }}/hunter-browser-qa
           if-no-files-found: ignore
           retention-days: 3
