@@ -64,4 +64,22 @@ assert.ok(elbowAngle[0]>150&&elbowAngle[0]<180,'model extended at top; not a pre
 assert.ok(elbowAngle[0]-elbowAngle[180]>70,'visible elbow bend at bottom');
 assert.ok(maxElbowStep<.5&&maxShoulderStep<.5,'no frame jumps');
 assert.deepEqual(rows[0].arm,rows.at(-1).arm);
-console.log(JSON.stringify({samples:rows.length,before:stats(before),after:stats(rows),arm:{wristTravel:0,maxLinkError,maxElbowStep,maxShoulderStep,topDegrees:elbowAngle[0],bottomDegrees:elbowAngle[180]}},null,2));
+const shadow=r=>{
+ const a=r.a; 
+ const v=a.cast.transform.match(/^translate\(([\d.e+-]+) ([\d.e+-]+)\)/);
+ assert.ok(v&&a.castTorso.d===a.shirt.d&&a.jerseyClip.d===a.shirt.d);
+ return {dx:Number(v[1]),dy:Number(v[2]),blur:Number(a.castSoftness.stdDeviation),
+     opacity:Number(a.cast.opacity),textile:Number(a.compressionSoft.opacity)};
+};
+const shadows=rows.map(shadow);
+assert.ok(shadows[0].dx>shadows[180].dx&&shadows[0].dy>shadows[180].dy&&shadows[0].blur>shadows[180].blur);
+assert.ok(shadows[0].opacity<shadows[180].opacity&&shadows[0].textile<shadows[180].textile);
+for (let i=1;i<=162;i++) {
+ assert.ok(shadows[i].dx<=shadows[i-1].dx+1e-8&&shadows[i].blur<=shadows[i-1].blur+1e-8,
+    'descending chest shadow offset and penumbra contract monotonically');
+}
+if(before.every(s=>s.arm))for(let i=0;i<rows.length;i++){
+ assert.equal(JSON.stringify(rows[i].arm),JSON.stringify(before[i].arm),'no kinematic change from lighting');
+ assert.equal(rows[i].a.heelLift.transform,before[i].a.heelLift.transform);
+}
+console.log(JSON.stringify({samples:rows.length,before:stats(before),after:stats(rows),readability:{top:shadows[0],middle:shadows[90],bottom:shadows[180]},arm:{wristTravel:0,maxLinkError,maxElbowStep,maxShoulderStep,topDegrees:elbowAngle[0],bottomDegrees:elbowAngle[180]}},null,2));
