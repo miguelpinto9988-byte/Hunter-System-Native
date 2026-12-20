@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 347,
-  "pendientes": 817,
+  "verificados": 348,
+  "pendientes": 816,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -350,7 +350,8 @@
     "new46-hipcarquad",
     "gym-hamstanding30",
     "gym-hamstanding30-ecc30",
-    "gym-hamstanding30-hold30"
+    "gym-hamstanding30-hold30",
+    "new46-frogrock"
   ]
 }
 
