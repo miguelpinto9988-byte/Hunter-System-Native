@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 282,
-  "pendientes": 882,
+  "verificados": 292,
+  "pendientes": 872,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -285,7 +285,17 @@
     "home-step-cross23-tempo23",
     "heeltoe",
     "heeltoe_pause",
-    "heeltoe_slow"
+    "heeltoe_slow",
+    "dbcalf",
+    "dbcalf_pause",
+    "dbcalf_slow",
+    "gym-calfdonkey30-ecc30",
+    "gym-calfdonkey30-hold30",
+    "gym-calfdonkey30",
+    "seatedside",
+    "seatedside_pause",
+    "seatedside_slow",
+    "new46-pelvictilt"
   ]
 }
 
