@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 512,
-  "pendientes": 652,
+  "verificados": 515,
+  "pendientes": 649,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -515,7 +515,10 @@
     "calf_slow",
     "gym-smith-squat23",
     "gym-smith-squat23-pause23",
-    "gym-smith-squat23-tempo23"
+    "gym-smith-squat23-tempo23",
+    "new46-walltibia",
+    "new46-airplanefree",
+    "new46-supineshoulderir"
   ]
 }
 
