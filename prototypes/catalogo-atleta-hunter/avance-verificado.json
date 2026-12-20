@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 634,
-  "pendientes": 530,
+  "verificados": 635,
+  "pendientes": 529,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -637,7 +637,8 @@
     "new46-balltuck",
     "new46-supinebandmarch",
     "lyingtricep_pause",
-    "lyingtricep_slow"
+    "lyingtricep_slow",
+    "toelift"
   ]
 }
 
