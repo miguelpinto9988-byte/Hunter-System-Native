@@ -13,7 +13,27 @@
     "pushup_pause",
     "lateralunge",
     "gym-cable-lateral23",
-    "closepush"
+    "closepush",
+    "gym-cable-lateral23-pause23",
+    "gym-cable-lateral23-tempo23",
+    "hinge",
+    "gym-cable-row23",
+    "bridge",
+    "plank",
+    "gym-cable-row23-pause23",
+    "gym-cable-row23-tempo23",
+    "singlecalf",
+    "sideplank",
+    "gym-lat-wide23",
+    "deadbug",
+    "mountain",
+    "gym-lat-wide23-pause23",
+    "gym-lat-wide23-tempo23",
+    "bird",
+    "skaterhop",
+    "gym-lat-neutral23",
+    "gym-lat-neutral23-pause23",
+    "gym-lat-neutral23-tempo23"
   ],
-  "format": "HTML WebGL 2 sin video; modelo provisto en privado"
+  "delivery": "animations first; one final viewer only; approved assets are private"
 }
