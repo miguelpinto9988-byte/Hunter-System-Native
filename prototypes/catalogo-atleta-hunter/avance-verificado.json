@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 600,
-  "pendientes": 564,
+  "verificados": 605,
+  "pendientes": 559,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -603,7 +603,12 @@
     "standingabduct",
     "new46-hangingwiper",
     "new46-reversenordic",
-    "new46-ringsrotation"
+    "new46-ringsrotation",
+    "clam",
+    "gym-highrow30",
+    "gym-highrow30-hold30",
+    "gym-highrow30-ecc30",
+    "pullover"
   ]
 }
 
