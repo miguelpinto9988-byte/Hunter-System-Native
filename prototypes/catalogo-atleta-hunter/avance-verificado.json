@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 446,
-  "pendientes": 718,
+  "verificados": 449,
+  "pendientes": 715,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -449,7 +449,10 @@
     "gym-landmine-press23",
     "home-staggered23",
     "home-staggered23-pause23",
-    "home-staggered23-tempo23"
+    "home-staggered23-tempo23",
+    "new46-foampec",
+    "new46-depthjump",
+    "new46-droplanding"
   ]
 }
 
