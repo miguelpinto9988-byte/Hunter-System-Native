@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 592,
-  "pendientes": 572,
+  "verificados": 595,
+  "pendientes": 569,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -595,7 +595,10 @@
     "standingcore",
     "towelrow_short",
     "towelrow_easy",
-    "wristmob"
+    "wristmob",
+    "standingextend",
+    "wristmob_pause",
+    "wristmob_slow"
   ]
 }
 
