@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 144,
-  "pendientes": 1020,
+  "verificados": 153,
+  "pendientes": 1011,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -147,7 +147,16 @@
     "deadbug_slow",
     "singlecalf_pause",
     "singlecalf_slow",
-    "singlecalf-pause19"
+    "singlecalf-pause19",
+    "jumpjack_short",
+    "skater-stick19",
+    "lateralunge_pause",
+    "lateralunge_slow",
+    "gym-pulloverm30",
+    "gym-pulloverm30-hold30",
+    "gym-pulloverm30-ecc30",
+    "ankledrive",
+    "new46-lungerotation"
   ]
 }
 
