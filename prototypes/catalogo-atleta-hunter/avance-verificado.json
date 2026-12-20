@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 276,
-  "pendientes": 888,
+  "verificados": 282,
+  "pendientes": 882,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -279,7 +279,13 @@
     "seatedreach_slow",
     "new46-crosshop",
     "home-step-lateral23-pause23",
-    "home-step-lateral23-tempo23"
+    "home-step-lateral23-tempo23",
+    "home-step-cross23",
+    "home-step-cross23-pause23",
+    "home-step-cross23-tempo23",
+    "heeltoe",
+    "heeltoe_pause",
+    "heeltoe_slow"
   ]
 }
 
