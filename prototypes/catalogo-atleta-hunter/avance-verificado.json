@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 576,
-  "pendientes": 588,
+  "verificados": 577,
+  "pendientes": 587,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -579,7 +579,8 @@
     "gym-cable-overhead23",
     "gym-cable-overhead23-pause23",
     "gym-cable-overhead23-tempo23",
-    "elite4120-weighted-pullup"
+    "elite4120-weighted-pullup",
+    "new46-sitthrough"
   ]
 }
 
