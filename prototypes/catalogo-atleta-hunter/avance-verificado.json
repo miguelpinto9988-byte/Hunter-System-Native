@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 70,
-  "pendientes": 1094,
+  "verificados": 90,
+  "pendientes": 1074,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -73,7 +73,27 @@
     "pau-overtriceps",
     "neck",
     "neck_short",
-    "neck_easy"
+    "neck_easy",
+    "wrist",
+    "wrist_short",
+    "wrist_easy",
+    "new46-chinretract",
+    "lateral",
+    "lateral_pause",
+    "lateral_slow",
+    "lateral-pause19",
+    "frontlift",
+    "frontlift_pause",
+    "frontlift_slow",
+    "home-bear-tap23",
+    "home-bear-tap23-pause23",
+    "home-bear-tap23-tempo23",
+    "ankle",
+    "ankle_short",
+    "ankle_easy",
+    "gym-leg-extension23",
+    "gym-leg-extension23-pause23",
+    "gym-leg-extension23-tempo23"
   ]
 }
 
