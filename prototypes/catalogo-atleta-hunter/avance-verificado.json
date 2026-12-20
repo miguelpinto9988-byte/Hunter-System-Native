@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 124,
-  "pendientes": 1040,
+  "verificados": 144,
+  "pendientes": 1020,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -127,7 +127,27 @@
     "gym-face-pull23-tempo23",
     "sideleg",
     "sideleg_pause",
-    "sideleg_slow"
+    "sideleg_slow",
+    "pushup_slow",
+    "closepush_pause",
+    "closepush_slow",
+    "bridge_pause",
+    "bridge_slow",
+    "hinge_pause",
+    "hinge_slow",
+    "stepup",
+    "stepup_pause",
+    "stepup_slow",
+    "home-hollow-rock23",
+    "home-hollow-rock23-pause23",
+    "home-hollow-rock23-tempo23",
+    "bird_pause",
+    "bird_slow",
+    "deadbug_pause",
+    "deadbug_slow",
+    "singlecalf_pause",
+    "singlecalf_slow",
+    "singlecalf-pause19"
   ]
 }
 
