@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 533,
-  "pendientes": 631,
+  "verificados": 543,
+  "pendientes": 621,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -536,7 +536,17 @@
     "pau-armcircle-f",
     "pau-armcircle-b",
     "pau-armworld",
-    "new46-copenhagendyn"
+    "new46-copenhagendyn",
+    "gym-decline-bb23",
+    "gym-decline-bb23-pause23",
+    "gym-decline-bb23-tempo23",
+    "new46-soleus",
+    "home-bridgesqueeze30",
+    "home-bridgesqueeze30-hold30",
+    "home-bridgesqueeze30-ecc30",
+    "home-spiderman23",
+    "home-spiderman23-pause23",
+    "home-spiderman23-tempo23"
   ]
 }
 
