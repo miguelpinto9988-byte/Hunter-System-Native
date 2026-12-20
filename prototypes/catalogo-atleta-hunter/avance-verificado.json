@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 477,
-  "pendientes": 687,
+  "verificados": 479,
+  "pendientes": 685,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -480,7 +480,9 @@
     "new46-slidelateral",
     "split",
     "split_pause",
-    "split_slow"
+    "split_slow",
+    "new46-deepshift",
+    "new46-pivotlunge"
   ]
 }
 
