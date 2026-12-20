@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 598,
-  "pendientes": 566,
+  "verificados": 600,
+  "pendientes": 564,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -601,7 +601,9 @@
     "wristmob_slow",
     "new46-hangingknee",
     "standingabduct",
-    "new46-hangingwiper"
+    "new46-hangingwiper",
+    "new46-reversenordic",
+    "new46-ringsrotation"
   ]
 }
 
