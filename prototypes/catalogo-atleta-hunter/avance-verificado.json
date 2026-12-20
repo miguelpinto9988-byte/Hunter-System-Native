@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 516,
-  "pendientes": 648,
+  "verificados": 517,
+  "pendientes": 647,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -519,7 +519,8 @@
     "new46-walltibia",
     "new46-airplanefree",
     "new46-supineshoulderir",
-    "new46-sideadduct"
+    "new46-sideadduct",
+    "new46-pallofwalk"
   ]
 }
 
