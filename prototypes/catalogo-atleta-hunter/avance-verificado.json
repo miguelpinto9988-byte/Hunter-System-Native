@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 357,
-  "pendientes": 807,
+  "verificados": 359,
+  "pendientes": 805,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -360,7 +360,9 @@
     "gym-tibialis30-hold30",
     "new46-hipcapsule",
     "new46-hip9090lift",
-    "new46-backrun"
+    "new46-backrun",
+    "new46-couchstretch",
+    "new46-trxtriceps"
   ]
 }
 
