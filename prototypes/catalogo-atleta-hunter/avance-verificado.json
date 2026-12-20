@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 482,
-  "pendientes": 682,
+  "verificados": 488,
+  "pendientes": 676,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -485,7 +485,13 @@
     "new46-pivotlunge",
     "gym-cable-one-tricep23-pause23",
     "gym-cable-one-tricep23-tempo23",
-    "gym-cable-one-tricep23"
+    "gym-cable-one-tricep23",
+    "prone",
+    "prone_pause",
+    "prone_slow",
+    "home-skater-squat23",
+    "home-skater-squat23-pause23",
+    "home-skater-squat23-tempo23"
   ]
 }
 
