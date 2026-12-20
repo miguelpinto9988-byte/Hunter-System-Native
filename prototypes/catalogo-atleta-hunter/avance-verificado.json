@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 407,
-  "pendientes": 757,
+  "verificados": 421,
+  "pendientes": 743,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -410,7 +410,21 @@
     "wallplank_short",
     "gym-row-erg23",
     "gym-row-erg23-pause23",
-    "gym-row-erg23-tempo23"
+    "gym-row-erg23-tempo23",
+    "new46-tricepsstretch",
+    "new46-sprintbrake",
+    "new46-kneelbandlat",
+    "home-bridge-long23-pause23",
+    "home-bridge-long23-tempo23",
+    "home-bridge-long23",
+    "home-frog23-pause23",
+    "home-frog23-tempo23",
+    "home-frog23",
+    "gym-kickmachine30-ecc30",
+    "gym-kickmachine30-hold30",
+    "gym-kickmachine30",
+    "new46-hiphike",
+    "new46-meadowsrow"
   ]
 }
 
