@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 250,
-  "pendientes": 914,
+  "verificados": 257,
+  "pendientes": 907,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -253,7 +253,14 @@
     "squeezepress_slow",
     "gym-hack23-pause23",
     "gym-hack23-tempo23",
-    "gym-hack23"
+    "gym-hack23",
+    "home-floor-fly23",
+    "home-floor-fly23-pause23",
+    "home-floor-fly23-tempo23",
+    "new46-splitjump",
+    "thoracic",
+    "thoracic_pause",
+    "thoracic_slow"
   ]
 }
 
