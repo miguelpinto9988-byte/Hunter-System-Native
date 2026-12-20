@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 488,
-  "pendientes": 676,
+  "verificados": 495,
+  "pendientes": 669,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -491,7 +491,14 @@
     "prone_slow",
     "home-skater-squat23",
     "home-skater-squat23-pause23",
-    "home-skater-squat23-tempo23"
+    "home-skater-squat23-tempo23",
+    "home-crab23",
+    "home-crab23-pause23",
+    "home-crab23-tempo23",
+    "wallslide",
+    "wallslide_pause",
+    "wallslide_slow",
+    "gym-smithrdl30"
   ]
 }
 
