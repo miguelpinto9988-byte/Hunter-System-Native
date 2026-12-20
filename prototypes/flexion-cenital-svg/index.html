@@ -228,7 +228,7 @@ function draw(t){
 function toggle(state){playing=state;last=0;$('play').textContent=playing?'Pausar':'Reproducir';cancelAnimationFrame(activity);if(playing){$('range').removeAttribute?.('aria-valuetext');activity=requestAnimationFrame(step);}else draw(t);}
 function step(now){if(last)t=(t+(now-last)/($('slow').checked?7200:3600))%1;last=now;draw(t);if(playing)activity=requestAnimationFrame(step);}
 $('play').onclick=()=>toggle(!playing);$('restart').onclick=()=>{toggle(false);draw(t=0);};
-$('range').oninput=e=>{toggle(false);draw(t=Number(e.target.value)/1000);};
+$('range').oninput=e=>{t=Number(e.target.value)/1000;toggle(false);};
 $('techProfile').ontoggle=()=>{if($('techProfile').open)drawTechnical(pose(t));};
 if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)$('slow').checked=true;
 draw(0);
