@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 616,
-  "pendientes": 548,
+  "verificados": 621,
+  "pendientes": 543,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -619,7 +619,12 @@
     "gym-cable-one-row23",
     "gym-cable-one-row23-pause23",
     "gym-cable-one-row23-tempo23",
-    "new46-ballhip"
+    "new46-ballhip",
+    "new46-ballham",
+    "standingcore_pause",
+    "standingcore_slow",
+    "seatedheel",
+    "new46-invertedrow"
   ]
 }
 
