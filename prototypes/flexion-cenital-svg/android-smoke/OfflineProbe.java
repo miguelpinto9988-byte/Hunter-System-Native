@@ -110,8 +110,9 @@ public final class OfflineProbe extends Activity {
         expect("CANVAS_SEEK_PROFILE_PLAY_PAUSE_RESET",js,()->{
             stage=4;
             new Thread(()->{
-                checkVideo("codec.mp4","video/avc","H264");
-                checkVideo("codec.webm","video/x-vnd.on2.vp9","VP9");
+                checkVideo("codec.mp4","video/avc","H264",true);
+                checkVideo("codec-alt.mp4","video/avc","H264_ALT",false);
+                checkVideo("codec.webm","video/x-vnd.on2.vp9","VP9",true);
                 if(Build.VERSION.SDK_INT>=28){
                     try{Api28.webp(this);Log.i(TAG,"PASS SYNTHETIC_NATIVE_WEBP_ANIMATED_DECODER");}
                     catch(Throwable e){Log.e(TAG,"WEBP_EXCEPTION",e);miss("synthetic animated WebP "+e);}
@@ -120,7 +121,7 @@ public final class OfflineProbe extends Activity {
             },"native-codecs").start();
         });
     }
-    void checkVideo(String asset,String mime,String codec){
+    void checkVideo(String asset,String mime,String codec,boolean required){
         MediaExtractor demux=new MediaExtractor();
         MediaCodec decoder=null;
         try(AssetFileDescriptor fd=getAssets().openFd(asset)){
@@ -135,12 +136,14 @@ public final class OfflineProbe extends Activity {
             if(format==null)throw new IllegalStateException(codec+" track missing");
             format.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);
             decoder=MediaCodec.createDecoderByType(mime);
+            Log.i(TAG,codec+"_DECODER "+decoder.getName()+" "+format);
             decoder.configure(format,null,null,0);
             decoder.start();
             MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
             boolean inputEnded=false, outputEnded=false, blue=false, red=false;
             long deadline=android.os.SystemClock.elapsedRealtime()+6500;
-            int frames=0;
+            int frames=0,inputs=0,nonEmpty=0;
+            long lastPts=-1;
             while(!outputEnded&&android.os.SystemClock.elapsedRealtime()<deadline){
                 if(!inputEnded){
                     int a=decoder.dequeueInputBuffer(10000);
@@ -151,7 +154,11 @@ public final class OfflineProbe extends Activity {
                             decoder.queueInputBuffer(a,0,0,0,MediaCodec.BUFFER_FLAG_END_OF_STREAM);
                             inputEnded=true;
                         }else{
-                            decoder.queueInputBuffer(a,0,len,demux.getSampleTime(),0);
+                            final long pts=demux.getSampleTime();
+                            if(pts<lastPts)Log.w(TAG,codec+"_NON_MONOTONIC_INPUT "+lastPts+"→"+pts);
+                            lastPts=pts;
+                            inputs++;
+                            decoder.queueInputBuffer(a,0,len,pts,0);
                             demux.advance();
                         }
                     }
@@ -160,6 +167,7 @@ public final class OfflineProbe extends Activity {
                 if(b<0)continue;
                 outputEnded=(info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0;
                 if(info.size>0){
+                    nonEmpty++;
                     try(Image image=decoder.getOutputImage(b)){
                         if(image==null||image.getPlanes().length!=3)throw new IllegalStateException("no YUV output image");
                         int u=colorPlane(image.getPlanes()[1]),v=colorPlane(image.getPlanes()[2]);
@@ -171,10 +179,12 @@ public final class OfflineProbe extends Activity {
                 }
                 decoder.releaseOutputBuffer(b,false);
             }
-            if(!blue||!red||!outputEnded||frames<10)
-                throw new IllegalStateException("frames="+frames+" blue="+blue+" red="+red+" eos="+outputEnded);
+            Log.i(TAG,codec+"_COUNTS inputs="+inputs+" lastInputPts="+lastPts+" nonEmptyOutputs="+nonEmpty+" colorFrames="+frames+" blue="+blue+" red="+red+" eos="+outputEnded);
+            if(!blue||!red||!outputEnded||frames<10||inputs!=15)
+                throw new IllegalStateException("inputs="+inputs+" frames="+frames+" blue="+blue+" red="+red+" eos="+outputEnded);
             Log.i(TAG,"PASS SYNTHETIC_NATIVE_CONTINUOUS_"+codec+"_TWO_COLORS frames="+frames);
-        }catch(Throwable e){Log.e(TAG,codec+"_EXCEPTION",e);miss("synthetic "+codec+" "+e);}
+        }catch(Throwable e){Log.e(TAG,codec+"_EXCEPTION",e);if(required)miss("synthetic "+codec+" "+e);
+            else Log.i(TAG,"DIAGNOSTIC_FAILURE "+codec+" "+e);}
         finally{
             if(decoder!=null)try{decoder.release();}catch(Exception ignored){}
             demux.release();
