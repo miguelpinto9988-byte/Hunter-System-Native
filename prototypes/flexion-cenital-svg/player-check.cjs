@@ -26,7 +26,8 @@ for(const m of [normal,reduced]){
  m.tick(1000);m.tick(1900);
 }
 assert.equal(normal.elem('range').value,'250');assert.equal(reduced.elem('range').value,'125');
-normal.elem('range').oninput({target:{value:'500'}});
+normal.elem('range').value='500';
+normal.elem('range').oninput({target:normal.elem('range')});
 assert.equal(normal.pending(),false);assert.equal(normal.elem('play').textContent,'Reproducir');
 assert.match(normal.attrs.range['aria-valuetext'],/^50 %, Punto más bajo$/);
 assert.equal(normal.attrs.techHead,undefined);
