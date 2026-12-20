@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 467,
-  "pendientes": 697,
+  "verificados": 471,
+  "pendientes": 693,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -470,7 +470,11 @@
     "elite4120-archer-pullup",
     "gym-presssingle30-ecc30",
     "gym-presssingle30-hold30",
-    "gym-presssingle30"
+    "gym-presssingle30",
+    "new46-pronequad",
+    "home-reversebird30",
+    "home-reversebird30-ecc30",
+    "home-reversebird30-hold30"
   ]
 }
 
