@@ -12,7 +12,6 @@ adb shell svc data disable || true
 test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = "1"
 echo 'Airplane mode flag verified; diagnostic APK does not request Internet'
 adb install "$q/offline.apk"
-adb logcat -c
 adb shell am start -W -n pe.hunter.offlineqa/.OfflineProbe
 for _ in $(seq 1 55); do
     line="$(adb logcat -d -s HunterOfflineQA:* | grep -E 'HUNTER_OFFLINE_QA_(PASS|FAIL) sdk=' | tail -1 || true)"
