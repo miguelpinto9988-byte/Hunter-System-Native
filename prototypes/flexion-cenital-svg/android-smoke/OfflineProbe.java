@@ -1,11 +1,8 @@
 package pe.hunter.offlineqa;
 
 import android.app.Activity;
-import android.graphics.Bitmap;
-import android.graphics.Color;
 import android.graphics.ImageDecoder;
 import android.graphics.drawable.AnimatedImageDrawable;
-import android.media.MediaMetadataRetriever;
 import android.media.MediaExtractor;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
@@ -113,7 +110,8 @@ public final class OfflineProbe extends Activity {
         expect("CANVAS_SEEK_PROFILE_PLAY_PAUSE_RESET",js,()->{
             stage=4;
             new Thread(()->{
-                checkVideo("codec.mp4");checkWebm();
+                checkVideo("codec.mp4","video/avc","H264");
+                checkVideo("codec.webm","video/x-vnd.on2.vp9","VP9");
                 if(Build.VERSION.SDK_INT>=28){
                     try{Api28.webp(this);Log.i(TAG,"PASS SYNTHETIC_NATIVE_WEBP_ANIMATED_DECODER");}
                     catch(Throwable e){Log.e(TAG,"WEBP_EXCEPTION",e);miss("synthetic animated WebP "+e);}
@@ -122,36 +120,21 @@ public final class OfflineProbe extends Activity {
             },"native-codecs").start();
         });
     }
-    void checkVideo(String asset){
-        MediaMetadataRetriever r=new MediaMetadataRetriever();
-        try(AssetFileDescriptor fd=getAssets().openFd(asset)){
-            r.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
-            Bitmap first=r.getFrameAtTime(150000,MediaMetadataRetriever.OPTION_CLOSEST);
-            Bitmap second=r.getFrameAtTime(850000,MediaMetadataRetriever.OPTION_CLOSEST);
-            if(first==null||second==null)throw new IllegalStateException("no decoded frames");
-            int blue=first.getPixel(20,20), red=second.getPixel(20,20);
-            if(Color.blue(blue)<100||Color.red(red)<100||Color.red(blue)>100||Color.blue(red)>100)
-                throw new IllegalStateException("two different timed colors not observed");
-            first.recycle();second.recycle();
-            Log.i(TAG,"PASS SYNTHETIC_NATIVE_TWO_COLOR_FRAMES "+asset);
-        }catch(Throwable e){Log.e(TAG,"VIDEO_EXCEPTION",e);miss("synthetic "+asset+" "+e);}
-        finally{try{r.release();}catch(Exception ignored){}}
-    }
-    void checkWebm(){
+    void checkVideo(String asset,String mime,String codec){
         MediaExtractor demux=new MediaExtractor();
         MediaCodec decoder=null;
-        try(AssetFileDescriptor fd=getAssets().openFd("codec.webm")){
+        try(AssetFileDescriptor fd=getAssets().openFd(asset)){
             demux.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
             MediaFormat format=null;
             for(int i=0;i<demux.getTrackCount();i++){
                 MediaFormat candidate=demux.getTrackFormat(i);
-                if("video/x-vnd.on2.vp9".equals(candidate.getString(MediaFormat.KEY_MIME))){
+                if(mime.equals(candidate.getString(MediaFormat.KEY_MIME))){
                     format=candidate;demux.selectTrack(i);break;
                 }
             }
-            if(format==null)throw new IllegalStateException("VP9 track missing");
+            if(format==null)throw new IllegalStateException(codec+" track missing");
             format.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);
-            decoder=MediaCodec.createDecoderByType("video/x-vnd.on2.vp9");
+            decoder=MediaCodec.createDecoderByType(mime);
             decoder.configure(format,null,null,0);
             decoder.start();
             MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
@@ -183,15 +166,15 @@ public final class OfflineProbe extends Activity {
                         if(info.presentationTimeUs<450000&&u>170&&v<145)blue=true;
                         if(info.presentationTimeUs>550000&&v>170&&u<145)red=true;
                         frames++;
-                        if(frames==1||frames==8)Log.i(TAG,"VP9_SAMPLE pts="+info.presentationTimeUs+" U="+u+" V="+v);
+                        if(frames==1||frames==8)Log.i(TAG,codec+"_SAMPLE pts="+info.presentationTimeUs+" U="+u+" V="+v);
                     }
                 }
                 decoder.releaseOutputBuffer(b,false);
             }
             if(!blue||!red||!outputEnded||frames<10)
                 throw new IllegalStateException("frames="+frames+" blue="+blue+" red="+red+" eos="+outputEnded);
-            Log.i(TAG,"PASS SYNTHETIC_NATIVE_CONTINUOUS_VP9_TWO_COLORS frames="+frames);
-        }catch(Throwable e){Log.e(TAG,"VP9_EXCEPTION",e);miss("synthetic VP9 "+e);}
+            Log.i(TAG,"PASS SYNTHETIC_NATIVE_CONTINUOUS_"+codec+"_TWO_COLORS frames="+frames);
+        }catch(Throwable e){Log.e(TAG,codec+"_EXCEPTION",e);miss("synthetic "+codec+" "+e);}
         finally{
             if(decoder!=null)try{decoder.release();}catch(Exception ignored){}
             demux.release();
