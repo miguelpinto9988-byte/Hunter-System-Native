@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 394,
-  "pendientes": 770,
+  "verificados": 407,
+  "pendientes": 757,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -397,7 +397,20 @@
     "new46-ladderinout",
     "gym-vsquat30-ecc30",
     "gym-vsquat30-hold30",
-    "gym-vsquat30"
+    "gym-vsquat30",
+    "gym-crunchc30",
+    "gym-crunchc30-ecc30",
+    "gym-crunchc30-hold30",
+    "sideplank-lift19",
+    "new46-crossshoulder",
+    "elite4120-ghr",
+    "new46-laddercarioca",
+    "wallplank",
+    "wallplank_easy",
+    "wallplank_short",
+    "gym-row-erg23",
+    "gym-row-erg23-pause23",
+    "gym-row-erg23-tempo23"
   ]
 }
 
