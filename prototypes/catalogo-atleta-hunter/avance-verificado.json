@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 104,
-  "pendientes": 1060,
+  "verificados": 115,
+  "pendientes": 1049,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -107,7 +107,18 @@
     "new46-turnjump",
     "home-bridgemarch30",
     "home-bridgemarch30-hold30",
-    "home-bridgemarch30-ecc30"
+    "home-bridgemarch30-ecc30",
+    "gym-leg-press23",
+    "gym-leg-press23-pause23",
+    "gym-leg-press23-tempo23",
+    "gym-pallof23",
+    "gym-pallof23-pause23",
+    "gym-pallof23-tempo23",
+    "gym-ham-seated23",
+    "gym-ham-seated23-pause23",
+    "gym-ham-seated23-tempo23",
+    "squatstep",
+    "squatstep_short"
   ]
 }
 
