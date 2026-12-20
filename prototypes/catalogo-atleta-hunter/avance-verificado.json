@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 363,
-  "pendientes": 801,
+  "verificados": 364,
+  "pendientes": 800,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -366,7 +366,8 @@
     "gym-tricepsm30",
     "gym-tricepsm30-ecc30",
     "gym-tricepsm30-hold30",
-    "new46-lateralbandwalk"
+    "new46-lateralbandwalk",
+    "new46-trxfly"
   ]
 }
 
