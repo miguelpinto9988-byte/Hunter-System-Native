@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 247,
-  "pendientes": 917,
+  "verificados": 250,
+  "pendientes": 914,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -250,7 +250,10 @@
     "chestopen_short",
     "squeezepress",
     "squeezepress_pause",
-    "squeezepress_slow"
+    "squeezepress_slow",
+    "gym-hack23-pause23",
+    "gym-hack23-tempo23",
+    "gym-hack23"
   ]
 }
 
