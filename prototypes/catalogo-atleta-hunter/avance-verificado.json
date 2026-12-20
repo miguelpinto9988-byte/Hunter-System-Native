@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 649,
-  "pendientes": 515,
+  "verificados": 655,
+  "pendientes": 509,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -652,7 +652,13 @@
     "home-handrelease23-pause23",
     "home-handrelease23-tempo23",
     "new46-scapdip",
-    "calf-control18"
+    "calf-control18",
+    "gym-rotary30",
+    "gym-rotary30-hold30",
+    "gym-rotary30-ecc30",
+    "singlehinge",
+    "new46-trxpress",
+    "standingabduct-control18"
   ]
 }
 
