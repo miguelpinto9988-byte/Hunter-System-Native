@@ -15,7 +15,7 @@
 <pattern id="rubber" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 1h1m1 2h1" stroke="#bacfd4" stroke-opacity=".12" stroke-width=".6"/></pattern>
 <pattern id="knit" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 .5h3M1.5 2h.7" stroke="#b1d7db" stroke-opacity=".14" stroke-width=".55"/></pattern>
 <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#809ba3" stroke-opacity=".15"/></pattern>
-<filter id="soft"><feGaussianBlur stdDeviation="9"/></filter>
+<filter id="soft"><feGaussianBlur stdDeviation="9"/></filter><filter id="castBlur" x="-.34" y="-.28" width="1.68" height="1.56"><feGaussianBlur id="castSoftness" stdDeviation="8"/></filter><clipPath id="jerseyMask"><path id="jerseyClip"/></clipPath><linearGradient id="fabricDark" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#0f2730"/><stop offset=".48" stop-color="#142735" stop-opacity=".23"/><stop offset="1" stop-color="#0c1c26" stop-opacity=".66"/></linearGradient>
 <g id="hand">
 <path d="M102 171q-4-6-2-17l-3-9q-2-5 1-7 3-1 5 4l4 6-3-20q-.5-4 3-5 3 0 4 5l3 13-1-22q0-5 4-5 4 0 4 5l1 21 2-18q1-5 4-4 4 1 3 6l-2 22 5-11q2-4 5-2 2 2 0 7l-6 16q0 10-5 16l-12 6z" fill="url(#skin)" stroke="#8e5446" stroke-width=".8"/>
 <path d="M105 143l4 1m4-5 5 .1m4 1 5 .6m3 4 4 .8m-23 5 5 16m2-20 1 17m6-15-3 15" fill="none" stroke="#7f4d43" opacity=".62" stroke-linecap="round" stroke-width=".8"/>
@@ -48,7 +48,10 @@
 <path id="sideFoot" fill="none" stroke="#c6dbd5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
 <circle cx="48" cy="44" r="2.5" fill="#a5e0d6"/>
 </g>
-<ellipse id="shadow" cx="204" cy="249" rx="47" ry="180" fill="#071116" opacity=".68" filter="url(#soft)"/>
+<ellipse id="shadow" cx="204" cy="277" rx="35" ry="166" fill="#071116" opacity=".52" filter="url(#soft)"/>
+<g id="cast" filter="url(#castBlur)" fill="#061014">
+<path id="castTorso"/><ellipse cx="200" cy="107" rx="35" ry="37" />
+</g>
 <ellipse cx="117" cy="164" rx="24" ry="16" fill="#0d2228" opacity=".6" filter="url(#soft)"/><ellipse cx="283" cy="164" rx="24" ry="16" fill="#0d2228" opacity=".6" filter="url(#soft)"/>
 <g id="legs">
 <path d="M152 246q10-21 48-19 39-3 48 19l-4 56-4 64-5 63q-12 10-24 0l-5-77-6-66-6 66-5 77q-10 10-25 1l-5-64-3-65z" fill="url(#pants)" stroke="#15212a" stroke-width="1.4"/>
@@ -62,6 +65,11 @@
 <g id="body">
 <path id="shirt" fill="url(#jersey)" stroke="#152a32" stroke-width="1.25"/>
 <path id="shirtWeave" fill="url(#knit)" opacity=".65"/>
+<g clip-path="url(#jerseyMask)">
+<path id="fabricShade" fill="url(#fabricDark)"/>
+<path id="compressionSoft" fill="none" stroke="#0b2731" stroke-width="5" stroke-linecap="round"/>
+<path id="compressionLight" fill="none" stroke="#80adab" stroke-width="1.5" stroke-linecap="round"/>
+</g>
 <path d="M163 156q13-9 30-9m44 9q-13-9-30-9m-54 95q48 11 94 0" fill="none" stroke="#437a81" stroke-width="1.3"/>
 <path id="fold" fill="none" stroke="#132f38" opacity=".75" stroke-width="2" stroke-linecap="round"/>
 <path d="M158 185q12-10 29-9m26 0q18 0 29 9" stroke="#6ea5a9" stroke-opacity=".27" stroke-width="4" fill="none" stroke-linecap="round"/>
@@ -135,10 +143,23 @@ function draw(t){
  $('sideFoot').setAttribute('d','M'+heelX+' '+heelY+' Q'+(heelX+9)+' 37 48 44 h-5');
  $('sideCalf').setAttribute('d','M10 '+(heelY-(8-4*q))+' L'+heelX+' '+heelY);
  $('head').setAttribute('transform','rotate('+(-3*q)+' 200 110)');
- $('shadow').setAttribute('rx',47+13*q);$('shadow').setAttribute('cx',205-5*q);
- $('shadow').setAttribute('opacity',.54+.25*q);
+ // Direction and penumbra follow modeled chest height. The base arm/foot supports do not move.
+ const rise=clip((p.shoulderZ-pose(.5).shoulderZ)/(pose(0).shoulderZ-pose(.5).shoulderZ));
+ const sx=3+23*rise, sy=2+15*rise;
+ $('cast').setAttribute('transform','translate('+sx+' '+sy+') '+rigid);
+ $('cast').setAttribute('opacity',.80-.17*rise);
+ $('castSoftness').setAttribute('stdDeviation',2.1+6.9*rise);
+ $('shadow').setAttribute('opacity',.48+.15*q);
  const shirt='M184 137 Q174 147 150 149 Q'+(139-4*q)+' 155 146 177 L151 197 Q'+(164+4*q)+' 219 152 245 Q198 '+(261-4*q)+' 248 245 Q'+(236-4*q)+' 219 249 197 L254 177 Q'+(261+4*q)+' 155 250 149 Q226 147 216 137 Z';
  $('shirt').setAttribute('d',shirt);$('shirtWeave').setAttribute('d',shirt);
+ $('castTorso').setAttribute('d',shirt);$('jerseyClip').setAttribute('d',shirt);$('fabricShade').setAttribute('d',shirt);
+ $('fabricShade').setAttribute('opacity',.12+.34*q);
+ $('shirtWeave').setAttribute('opacity',.65-.12*q);
+ const tuck=166+5*q, wrinkle=183+5*q;
+ $('compressionSoft').setAttribute('d','M148 '+tuck+' Q'+(161+8*q)+' '+(174+4*q)+' 177 '+wrinkle+' M252 '+tuck+' Q'+(239-8*q)+' '+(174+4*q)+' 223 '+wrinkle+' M151 '+(214+7*q)+' Q172 '+(239-8*q)+' 190 235 M249 '+(215+6*q)+' Q228 '+(240-8*q)+' 210 235');
+ $('compressionSoft').setAttribute('opacity',.10+.41*q);
+ $('compressionLight').setAttribute('d','M150 '+(tuck-2)+' Q'+(158+8*q)+' '+(171+4*q)+' 175 '+(wrinkle-3)+' M250 '+(tuck-2)+' Q'+(242-8*q)+' '+(171+4*q)+' 225 '+(wrinkle-3)+' M153 '+(217+6*q)+' Q172 '+(238-8*q)+' 189 232 M247 '+(218+5*q)+' Q229 '+(239-8*q)+' 211 232');
+ $('compressionLight').setAttribute('opacity',.14+.27*q);
  $('fold').setAttribute('d','M149 172 Q166 '+(179-3*q)+' 176 185 M251 172 Q234 '+(179-3*q)+' 224 185 M156 222 Q175 '+(235-6*q)+' 185 235 M244 224 Q227 '+(238-7*q)+' 214 236');
  drawArm(p);
  $('phase').textContent=t===0||t>=.995?'01 · Brazos extendidos':t<.43?'02 · Descenso':t<.57?'03 · Punto más bajo':'04 · Empuje';
