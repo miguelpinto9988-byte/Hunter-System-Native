@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 257,
-  "pendientes": 907,
+  "verificados": 266,
+  "pendientes": 898,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -260,7 +260,16 @@
     "new46-splitjump",
     "thoracic",
     "thoracic_pause",
-    "thoracic_slow"
+    "thoracic_slow",
+    "new46-askip",
+    "breathing",
+    "breathing_easy",
+    "breathing_short",
+    "new46-doublepogo",
+    "new46-singlepogo",
+    "gym-smith-calf23-pause23",
+    "gym-smith-calf23-tempo23",
+    "gym-smith-calf23"
   ]
 }
 
