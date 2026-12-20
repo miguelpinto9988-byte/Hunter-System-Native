@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 48,
-  "pendientes": 1116,
+  "verificados": 59,
+  "pendientes": 1105,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -51,7 +51,18 @@
     "shoulder_short",
     "shoulder_easy",
     "shuffle",
-    "shuffle-touch19"
+    "shuffle-touch19",
+    "gym-cable-fly23",
+    "gym-cable-fly23-pause23",
+    "gym-cable-fly23-tempo23",
+    "jog_short",
+    "hipcircle",
+    "reversecrunch",
+    "reversecrunch_pause",
+    "reversecrunch_slow",
+    "curl",
+    "curl_pause",
+    "curl_slow"
   ]
 }
 
