@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 184,
-  "pendientes": 980,
+  "verificados": 194,
+  "pendientes": 970,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -187,7 +187,17 @@
     "bentrow",
     "bentrow_pause",
     "bentrow_slow",
-    "new46-burpee"
+    "new46-burpee",
+    "overheadpress",
+    "overheadpress_pause",
+    "overheadpress_slow",
+    "reversefly",
+    "reversefly_pause",
+    "reversefly_slow",
+    "plankreach19",
+    "gym-supportrow30",
+    "gym-supportrow30-hold30",
+    "gym-supportrow30-ecc30"
   ]
 }
 
