@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 626,
-  "pendientes": 538,
+  "verificados": 632,
+  "pendientes": 532,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -629,7 +629,13 @@
     "gym-smithrdl30-ecc30",
     "standingextend_pause",
     "standingextend_slow",
-    "seatedheel_slow"
+    "seatedheel_slow",
+    "lyingtricep",
+    "gym-bench-bb23",
+    "gym-bench-bb23-pause23",
+    "gym-bench-bb23-tempo23",
+    "new46-balltuck",
+    "new46-supinebandmarch"
   ]
 }
 
