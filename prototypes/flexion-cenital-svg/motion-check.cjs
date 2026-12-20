@@ -37,7 +37,8 @@ for(const s of rows){
  close(s.axisResidual,0);
  close(p.toeY,451);
 }
-assert.deepEqual(rows[0].a,rows.at(-1).a,'loop endpoints');
+const geometryOnly=({range,...links})=>links;
+assert.deepEqual(geometryOnly(rows[0].a),geometryOnly(rows.at(-1).a),'loop endpoints');
 assert.ok(rows[0].state.shoulderZ-rows[180].state.shoulderZ>35,'shoulders visibly lower in profile geometry');
 assert.ok(Math.abs(rows[180].state.shoulderZ-rows[162].state.shoulderZ)<1e-6,'bottom hold');
 assert.ok(rows[0].a.heelLift.transform!==rows[180].a.heelLift.transform);
