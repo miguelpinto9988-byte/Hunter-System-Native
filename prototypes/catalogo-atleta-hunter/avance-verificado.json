@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 241,
-  "pendientes": 923,
+  "verificados": 247,
+  "pendientes": 917,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -244,7 +244,13 @@
     "press_slow",
     "elbowmob",
     "elbowmob_pause",
-    "elbowmob_slow"
+    "elbowmob_slow",
+    "chestopen",
+    "chestopen_easy",
+    "chestopen_short",
+    "squeezepress",
+    "squeezepress_pause",
+    "squeezepress_slow"
   ]
 }
 
