@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 351,
-  "pendientes": 813,
+  "verificados": 355,
+  "pendientes": 809,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -354,7 +354,11 @@
     "new46-frogrock",
     "gym-ham-lying23",
     "gym-ham-lying23-pause23",
-    "gym-ham-lying23-tempo23"
+    "gym-ham-lying23-tempo23",
+    "gym-tibialis30",
+    "gym-tibialis30-ecc30",
+    "gym-tibialis30-hold30",
+    "new46-hipcapsule"
   ]
 }
 
