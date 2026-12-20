@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 292,
-  "pendientes": 872,
+  "verificados": 295,
+  "pendientes": 869,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -295,7 +295,10 @@
     "seatedside",
     "seatedside_pause",
     "seatedside_slow",
-    "new46-pelvictilt"
+    "new46-pelvictilt",
+    "home-rdlstagger30",
+    "home-rdlstagger30-ecc30",
+    "home-rdlstagger30-hold30"
   ]
 }
 
