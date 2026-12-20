@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 338,
-  "pendientes": 826,
+  "verificados": 343,
+  "pendientes": 821,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -341,7 +341,12 @@
     "gym-pullassist30-ecc30",
     "gym-pullassist30-hold30",
     "gym-pullassist30",
-    "new46-doorpec"
+    "new46-doorpec",
+    "fastfeet",
+    "home-hip909030-ecc30",
+    "home-hip909030",
+    "home-hip909030-hold30",
+    "new46-wristrock"
   ]
 }
 
