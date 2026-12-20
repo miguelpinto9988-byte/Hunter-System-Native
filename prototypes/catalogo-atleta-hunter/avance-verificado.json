@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 90,
-  "pendientes": 1074,
+  "verificados": 104,
+  "pendientes": 1060,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -93,7 +93,21 @@
     "ankle_easy",
     "gym-leg-extension23",
     "gym-leg-extension23-pause23",
-    "gym-leg-extension23-tempo23"
+    "gym-leg-extension23-tempo23",
+    "forearmmob",
+    "forearmmob_pause",
+    "forearmmob_slow",
+    "reverselunge",
+    "reverselunge_pause",
+    "reverselunge_slow",
+    "new46-seatedhipir",
+    "home-scissors23",
+    "home-scissors23-pause23",
+    "home-scissors23-tempo23",
+    "new46-turnjump",
+    "home-bridgemarch30",
+    "home-bridgemarch30-hold30",
+    "home-bridgemarch30-ecc30"
   ]
 }
 
