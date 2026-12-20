@@ -41,12 +41,11 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
           sdk="$ANDROID_HOME/build-tools/35.0.0"
           jar="$ANDROID_HOME/platforms/android-35/android.jar"
-          command -v ffmpeg
           printf '%s\n' '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="pe.hunter.offlineqa"><uses-sdk android:minSdkVersion="26" android:targetSdkVersion="32"/><application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="Offline prototype QA"><activity android:name=".OfflineProbe" android:exported="true"/></application></manifest>' > "$q/AndroidManifest.xml"
-          source='color=c=blue:s=64x64:r=12:d=1.25,drawbox=x=0:y=0:w=64:h=64:color=red:t=fill:enable=gte(t\,0.5)'
-          ffmpeg -v error -f lavfi -i "$source" -an -c:v libx264 -g 1 -profile:v baseline -pix_fmt yuv420p -movflags +faststart "$q/assets/codec.mp4"
-          ffmpeg -v error -f lavfi -i "$source" -an -c:v libvpx-vp9 -g 1 -pix_fmt yuv420p -b:v 0 -crf 22 "$q/assets/codec.webm"
-          ffmpeg -v error -f lavfi -i "$source" -an -c:v libwebp_anim -lossless 1 -loop 0 "$q/assets/codec.webp"
+          for name in codec.mp4 codec.webm codec.webp; do
+            base64 -d "$p/android-smoke/$name.b64" > "$q/assets/$name"
+          done
+          (cd "$q/assets" && sha256sum -c "$GITHUB_WORKSPACE/$p/android-smoke/codecs.sha256")
           javac --release 8 -encoding UTF-8 -cp "$jar" -d "$q/objects" "$p/android-smoke/OfflineProbe.java"
           mapfile -t compiled < <(find "$q/objects" -type f -name '*.class' | sort)
           "$sdk/d8" --lib "$jar" --min-api 26 --output "$q/dex" "${compiled[@]}"
@@ -57,7 +56,7 @@ jobs:
           "$sdk/apksigner" sign --ks "$q/ephemeral.jks" --ks-pass pass:android --out "$q/offline.apk" "$q/aligned.apk"
           "$sdk/apksigner" verify "$q/offline.apk"
           if "$sdk/aapt" dump permissions "$q/offline.apk" | grep -q 'android.permission.INTERNET'; then exit 1; fi
-          test -e /dev/kvm && sudo chmod 666 /dev/kvm
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
       - name: Ejecutar el APK sin red en el emulador
         uses: reactivecircus/android-emulator-runner@v2
         with:
