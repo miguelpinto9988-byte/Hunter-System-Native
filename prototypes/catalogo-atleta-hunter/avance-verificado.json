@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 632,
-  "pendientes": 532,
+  "verificados": 634,
+  "pendientes": 530,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -635,7 +635,9 @@
     "gym-bench-bb23-pause23",
     "gym-bench-bb23-tempo23",
     "new46-balltuck",
-    "new46-supinebandmarch"
+    "new46-supinebandmarch",
+    "lyingtricep_pause",
+    "lyingtricep_slow"
   ]
 }
 
