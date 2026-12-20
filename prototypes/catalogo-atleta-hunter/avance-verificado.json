@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 479,
-  "pendientes": 685,
+  "verificados": 482,
+  "pendientes": 682,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -482,7 +482,10 @@
     "split_pause",
     "split_slow",
     "new46-deepshift",
-    "new46-pivotlunge"
+    "new46-pivotlunge",
+    "gym-cable-one-tricep23-pause23",
+    "gym-cable-one-tricep23-tempo23",
+    "gym-cable-one-tricep23"
   ]
 }
 
