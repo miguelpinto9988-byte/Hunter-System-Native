@@ -21,10 +21,15 @@
 <path d="M105 143l4 1m4-5 5 .1m4 1 5 .6m3 4 4 .8m-23 5 5 16m2-20 1 17m6-15-3 15" fill="none" stroke="#7f4d43" opacity=".62" stroke-linecap="round" stroke-width=".8"/>
 <path d="M107 127h2m6-9h4m7 3h3m6 14 2 1m-24 16 3 11m4-13 1 10m6-9-2 9" stroke="#ffdbbf" opacity=".6" stroke-width="1.6" stroke-linecap="round"/></g>
 <g id="boot">
-<path d="M164 425q6-5 15-3l10 8 1 13q0 15-15 16-14-2-14-14z" fill="#d1dfd9" opacity=".85"/>
-<path d="M164 425q7-6 15-3l10 8v12q-1 12-14 12-13-2-13-13z" fill="url(#shoe)" stroke="#0c1a20"/>
-<path d="M168 427l14 3m-14 2 15 3m-14 2 15 2m-15 6 13 1" stroke="#adc0ba" stroke-width="1" opacity=".77"/>
-<path d="M167 443q7-3 17 1m-18 4q7 5 17 1" fill="none" stroke="#6b8a88"/>
+<ellipse id="heelShade" cx="179" cy="442" rx="13" ry="10" fill="#091319" opacity=".58"/>
+<g id="heelLift">
+<path d="M167 429q7-6 15-3l6 6-1 11q-12 8-23 0l-1-8z" fill="url(#shoe)" stroke="#112026"/>
+<path d="M167 434q8-5 17 0m-18 5q8-4 19 0m-18 4 15 1" stroke="#a2c2bd" fill="none" stroke-width="1" opacity=".82"/>
+<path d="M166 428q6-4 15-1l5 4" fill="none" stroke="#89a8a7" stroke-width="1.1" opacity=".9"/>
+</g>
+<path d="M164 447q8-5 20-5l6 7q1 8-13 9-13 .2-15-6z" fill="#77928e" stroke="#112027" stroke-width="1.1"/>
+<path d="M163 451q13 5 26-.5l-.5 3q-10 7-24 .5z" fill="#bfcec4"/>
+<path d="M166 449q9-2 19-1" stroke="#d1e6d7" opacity=".7" fill="none" stroke-linecap="round"/>
 </g>
 </defs>
 <path fill="url(#floor)" d="M0 0H400V500H0z"/><path fill="url(#grid)" d="M0 0H400V500H0z"/><ellipse fill="url(#light)" cx="167" cy="133" rx="237" ry="231"/>
@@ -34,6 +39,15 @@
 <path d="M200 42v413" stroke="#94bac0" stroke-dasharray="2 6" opacity=".23"/>
 <text x="80" y="60" fill="#9cc2c5" font-size="7" font-family="system-ui" letter-spacing="2.1">VISTA CENITAL</text>
 <text x="321" y="449" fill="#9cc2c5" font-size="7" text-anchor="end" font-family="system-ui" letter-spacing="2.1">FLEXIÓN / 01</text>
+<circle cx="175" cy="451" r="9" fill="#091e22" opacity=".44"/><circle cx="225" cy="451" r="9" fill="#091e22" opacity=".44"/>
+<g transform="translate(257 355)" aria-label="Esquema de perfil del apoyo del pie">
+<rect width="61" height="57" rx="6" fill="#172a33" stroke="#638184" stroke-opacity=".5"/>
+<text x="7" y="10" fill="#a0bdbe" font-size="5.1" font-family="system-ui" letter-spacing=".4">APOYO · PERFIL</text>
+<path d="M7 44H53" stroke="#829d9f" opacity=".6"/>
+<path id="sideCalf" fill="none" stroke="#809aab" stroke-width="5" stroke-linecap="round"/>
+<path id="sideFoot" fill="none" stroke="#c6dbd5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="48" cy="44" r="2.5" fill="#a5e0d6"/>
+</g>
 <ellipse id="shadow" cx="204" cy="249" rx="47" ry="180" fill="#071116" opacity=".68" filter="url(#soft)"/>
 <ellipse cx="117" cy="164" rx="24" ry="16" fill="#0d2228" opacity=".6" filter="url(#soft)"/><ellipse cx="283" cy="164" rx="24" ry="16" fill="#0d2228" opacity=".6" filter="url(#soft)"/>
 <g id="legs">
@@ -64,25 +78,40 @@
 <path d="M177 103q5-18 21-25m-16 29q8-18 22-25m-11 34q3-17 16-28m3-7q16 8 13 25m-8-13q12 14 4 26m-8-22q-8 13-13 24m17-13q-4 12-14 17m-21-15q1 11 8 16" fill="none" stroke="#b18b6a" stroke-opacity=".48" stroke-width="1.05" stroke-linecap="round"/>
 <path d="M180 108q-2 10 5 18m34-20q4 12-5 21m-28 4q15 6 28 0" fill="none" stroke="#71463f" stroke-opacity=".6" stroke-width="1.2" stroke-linecap="round"/>
 </g></g></svg>
-<div class="panel"><p class="phase" aria-live="off" id="phase">01 · Brazos extendidos</p><button id="play" type="button">Reproducir</button><button id="restart" type="button">Volver al inicio</button><label for="range">Recorrer el movimiento</label><input id="range" type="range" min="0" max="1000" step="1" value="0"><label><input id="slow" style="width:auto" type="checkbox"> Velocidad lenta</label><figcaption>La cabeza mira al suelo, por eso la cámara muestra la coronilla y solo parte del rostro. El descenso se lee por los codos, la caída del pecho y la sombra.</figcaption></div></figure></main>
+<div class="panel"><p class="phase" aria-live="off" id="phase">01 · Brazos extendidos</p><button id="play" type="button">Reproducir</button><button id="restart" type="button">Volver al inicio</button><label for="range">Recorrer el movimiento</label><input id="range" type="range" min="0" max="1000" step="1" value="0"><label><input id="slow" style="width:auto" type="checkbox"> Velocidad lenta</label><figcaption>La cabeza mira al suelo, por eso la cámara muestra la coronilla y solo parte del rostro. El descenso se lee en los codos y la sombra. El esquema de perfil muestra cómo bascula el talón sin arrastrar los dedos.</figcaption></div></figure></main>
 <script>
 "use strict";
 const $=id=>document.getElementById(id), clip=x=>Math.min(1,Math.max(0,x)), ease=x=>.5-.5*Math.cos(Math.PI*clip(x));
 let t=0, playing=false, last=0, activity=0;
-function draw(t){
+function pose(t){
  const q=t<.45?ease(t/.45):t<.55?1:1-ease((t-.55)/.45);
- const x=124-34*q, y=171+24*q;
- $('body').setAttribute('transform','translate(0 '+(24*q)+') scale(1 '+(1-.092*q)+')');
+ const rad=Math.PI/180, pitch=(17-10*q)*rad, ankleAngle=(42+12*q)*rad;
+ const toeY=451, foot=31, ankleY=toeY-foot*Math.cos(ankleAngle), ankleZ=foot*Math.sin(ankleAngle);
+ const ankle0=toeY-foot*Math.cos(42*rad), scale=Math.cos(pitch)/Math.cos(17*rad);
+ const offset=ankleY-ankle0*scale;
+ return {q,pitch,ankleAngle,toeY,foot,ankleY,ankleZ,offset,scale,shoulderY:155*scale+offset,
+     shoulderZ:ankleZ+(ankle0-155)*Math.sin(pitch)/Math.cos(17*rad)};
+}
+function draw(t){
+ const p=pose(t), {q}=p;
+ const x=124-34*q, y=171+24*q, shift=p.shoulderY-155;
+ const rigid='translate(0 '+p.offset+') scale(1 '+p.scale+')';
+ $('body').setAttribute('transform',rigid);$('legs').setAttribute('transform',rigid);
+ $('heelLift').setAttribute('transform','translate(0 '+(p.ankleY-pose(0).ankleY)+') translate(0 431) scale(1 '+(1-.21*q)+') translate(0 -431)');
+ $('heelShade').setAttribute('ry',9+2*q);$('heelShade').setAttribute('opacity',.59-.09*q);
+ const heelX=48-(p.toeY-p.ankleY)*.68,heelY=44-p.ankleZ*.68;
+ $('sideFoot').setAttribute('d','M'+heelX+' '+heelY+' Q'+(heelX+9)+' 37 48 44 h-5');
+ $('sideCalf').setAttribute('d','M10 '+(heelY-(8-4*q))+' L'+heelX+' '+heelY);
  $('head').setAttribute('transform','rotate('+(-3*q)+' 200 110)');
  $('shadow').setAttribute('rx',47+13*q);$('shadow').setAttribute('cx',205-5*q);
  $('shadow').setAttribute('opacity',.54+.25*q);
  const shirt='M184 137 Q174 147 150 149 Q'+(139-4*q)+' 155 146 177 L151 197 Q'+(164+4*q)+' 219 152 245 Q198 '+(261-4*q)+' 248 245 Q'+(236-4*q)+' 219 249 197 L254 177 Q'+(261+4*q)+' 155 250 149 Q226 147 216 137 Z';
  $('shirt').setAttribute('d',shirt);$('shirtWeave').setAttribute('d',shirt);
  $('fold').setAttribute('d','M149 172 Q166 '+(179-3*q)+' 176 185 M251 172 Q234 '+(179-3*q)+' 224 185 M156 222 Q175 '+(235-6*q)+' 185 235 M244 224 Q227 '+(238-7*q)+' 214 236');
- $('arm').setAttribute('d','M149 '+(155+19*q)+' Q'+(x+11)+' '+(155+13*q)+' '+(x-8)+' '+(y-10)+' Q'+(x-17)+' '+(y-2)+' '+(x-14)+' '+(y+11)+' Q'+(x-9)+' '+(y+18)+' '+(x+1)+' '+(y+16)+' Q'+(x+16)+' '+(y+13)+' 130 169 L121 161 110 165 Q'+(x-4)+' '+(y+8)+' '+(x+4)+' '+(y+3)+' Q'+(x+23)+' '+(y+3)+' 156 '+(179+18*q)+' Z');
- $('vein').setAttribute('d','M114 172 Q'+(x-5)+' '+(y+7)+' '+(x-3)+' '+(y+11)+' Q'+(x+10)+' '+(y+10)+' '+(144-5*q)+' '+(168+21*q));
- $('sleeve').setAttribute('d','M151 '+(149+19*q)+' Q142 '+(151+20*q)+' '+(132-9*q)+' '+(157+21*q)+' L'+(137-9*q)+' '+(180+22*q)+' Q148 '+(182+18*q)+' 158 '+(178+19*q)+' Z');
- $('seam').setAttribute('d','M'+(134-9*q)+' '+(159+21*q)+' L'+(139-9*q)+' '+(178+22*q));
+ $('arm').setAttribute('d','M149 '+(155+shift)+' Q'+(x+11)+' '+(155+shift*.65)+' '+(x-8)+' '+(y-10)+' Q'+(x-17)+' '+(y-2)+' '+(x-14)+' '+(y+11)+' Q'+(x-9)+' '+(y+18)+' '+(x+1)+' '+(y+16)+' Q'+(x+16)+' '+(y+13)+' 130 169 L121 161 110 165 Q'+(x-4)+' '+(y+8)+' '+(x+4)+' '+(y+3)+' Q'+(x+23)+' '+(y+3)+' 156 '+(179+shift)+' Z');
+ $('vein').setAttribute('d','M114 172 Q'+(x-5)+' '+(y+7)+' '+(x-3)+' '+(y+11)+' Q'+(x+10)+' '+(y+10)+' '+(144-5*q)+' '+(168+shift));
+ $('sleeve').setAttribute('d','M151 '+(149+shift)+' Q142 '+(151+shift)+' '+(132-9*q)+' '+(157+shift+6*q)+' L'+(137-9*q)+' '+(180+shift+6*q)+' Q148 '+(182+shift)+' 158 '+(178+shift)+' Z');
+ $('seam').setAttribute('d','M'+(134-9*q)+' '+(159+shift+6*q)+' L'+(139-9*q)+' '+(178+shift+6*q));
  $('phase').textContent=t===0||t>=.995?'01 · Brazos extendidos':t<.43?'02 · Descenso':t<.57?'03 · Punto más bajo':'04 · Empuje';
  $('range').value=Math.round(t*1000);
 }
