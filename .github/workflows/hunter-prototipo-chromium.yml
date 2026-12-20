@@ -1,0 +1,46 @@
+name: Hunter prototype Chromium QA
+on:
+  push:
+    branches: ['prototipo/flexion-cenital-svg']
+    paths:
+      - 'prototypes/flexion-cenital-svg/**'
+      - '.github/workflows/hunter-prototipo-chromium.yml'
+permissions:
+  contents: read
+concurrency:
+  group: hunter-prototype-chromium-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  chromium:
+    if: github.ref == 'refs/heads/prototipo/flexion-cenital-svg'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      QA_OUTPUT: ${{ runner.temp }}/hunter-browser-qa
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify motion and player regressions
+        run: |
+          node prototypes/flexion-cenital-svg/motion-check.cjs
+          node prototypes/flexion-cenital-svg/player-check.cjs
+      - name: Prepare the pinned browser test harness
+        run: |
+          google-chrome --version
+          npm install --prefix "$RUNNER_TEMP/hunter-browser" --no-audit --no-fund playwright@1.62.1
+      - name: Test the two offline prototypes at 360 × 800
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/hunter-browser/node_modules"
+          node prototypes/flexion-cenital-svg/browser-check.cjs
+      - name: Save reports and prototype screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hunter-prototipo-chromium
+          path: ${{ env.QA_OUTPUT }}
+          if-no-files-found: ignore
+          retention-days: 3
