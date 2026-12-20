@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 295,
-  "pendientes": 869,
+  "verificados": 311,
+  "pendientes": 853,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -298,7 +298,23 @@
     "new46-pelvictilt",
     "home-rdlstagger30",
     "home-rdlstagger30-ecc30",
-    "home-rdlstagger30-hold30"
+    "home-rdlstagger30-hold30",
+    "dbsplit",
+    "dbsplit_pause",
+    "dbsplit_slow",
+    "hamstretch",
+    "hamstretch_short",
+    "hamstretch_easy",
+    "wallcalf",
+    "wallcalf_pause",
+    "wallcalf_slow",
+    "calfstretch",
+    "calfstretch_easy",
+    "calfstretch_short",
+    "gym-press4530-ecc30",
+    "gym-press4530-hold30",
+    "gym-press4530",
+    "bulgarian"
   ]
 }
 
