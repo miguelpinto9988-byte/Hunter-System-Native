@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 377,
-  "pendientes": 787,
+  "verificados": 380,
+  "pendientes": 784,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -380,7 +380,10 @@
     "gym-pendlay23",
     "gym-pendlay23-pause23",
     "gym-pendlay23-tempo23",
-    "new46-tdrill"
+    "new46-tdrill",
+    "gym-row-under-bb23",
+    "gym-row-under-bb23-pause23",
+    "gym-row-under-bb23-tempo23"
   ]
 }
 
