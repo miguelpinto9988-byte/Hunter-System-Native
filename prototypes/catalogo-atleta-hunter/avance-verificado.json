@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 194,
-  "pendientes": 970,
+  "verificados": 220,
+  "pendientes": 944,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -197,7 +197,33 @@
     "plankreach19",
     "gym-supportrow30",
     "gym-supportrow30-hold30",
-    "gym-supportrow30-ecc30"
+    "gym-supportrow30-ecc30",
+    "home-hollow-tuck23-pause23",
+    "home-hollow-tuck23-tempo23",
+    "home-hollow-tuck23",
+    "cat_pause",
+    "cat_slow",
+    "gym-cable-curl23-pause23",
+    "gym-cable-curl23-tempo23",
+    "home-hammer-cross23-pause23",
+    "home-hammer-cross23-tempo23",
+    "heel",
+    "heel_pause",
+    "heel_slow",
+    "heelcontrolled",
+    "benchpress",
+    "benchpress-control18",
+    "benchpress_pause",
+    "benchpress_slow",
+    "gym-rope-tricep23-pause23",
+    "gym-rope-tricep23-tempo23",
+    "gym-rope-tricep23",
+    "row-15-19",
+    "row",
+    "row-control18",
+    "row_pause",
+    "row_slow",
+    "rowhold"
   ]
 }
 
