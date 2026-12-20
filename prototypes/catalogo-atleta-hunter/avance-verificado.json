@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 330,
-  "pendientes": 834,
+  "verificados": 338,
+  "pendientes": 826,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -333,7 +333,15 @@
     "new46-lateralhurdle",
     "new46-bandrow",
     "childpose",
-    "new46-scapcar"
+    "new46-scapcar",
+    "new46-trxhighrow",
+    "linewalk_easy",
+    "linewalk_short",
+    "linewalk",
+    "gym-pullassist30-ecc30",
+    "gym-pullassist30-hold30",
+    "gym-pullassist30",
+    "new46-doorpec"
   ]
 }
 
