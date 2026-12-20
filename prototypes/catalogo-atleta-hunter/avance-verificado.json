@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 605,
-  "pendientes": 559,
+  "verificados": 612,
+  "pendientes": 552,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -608,7 +608,14 @@
     "gym-highrow30",
     "gym-highrow30-hold30",
     "gym-highrow30-ecc30",
-    "pullover"
+    "pullover",
+    "clam_slow",
+    "standingabduct_pause",
+    "standingabduct_slow",
+    "shouldertap_pause",
+    "shouldertap_slow",
+    "pullover_pause",
+    "pullover_slow"
   ]
 }
 
