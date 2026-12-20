@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 621,
-  "pendientes": 543,
+  "verificados": 626,
+  "pendientes": 538,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -624,7 +624,12 @@
     "standingcore_pause",
     "standingcore_slow",
     "seatedheel",
-    "new46-invertedrow"
+    "new46-invertedrow",
+    "gym-smithrdl30-hold30",
+    "gym-smithrdl30-ecc30",
+    "standingextend_pause",
+    "standingextend_slow",
+    "seatedheel_slow"
   ]
 }
 
