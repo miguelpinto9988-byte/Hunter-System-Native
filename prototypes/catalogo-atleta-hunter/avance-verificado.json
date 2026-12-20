@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 638,
-  "pendientes": 526,
+  "verificados": 649,
+  "pendientes": 515,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -641,7 +641,18 @@
     "toelift",
     "toelift_slow",
     "new46-ballpike",
-    "new46-bandd1"
+    "new46-bandd1",
+    "home-handrelease23",
+    "seatedcalf",
+    "singlelateral",
+    "gym-backmachine30",
+    "gym-backmachine30-hold30",
+    "gym-backmachine30-ecc30",
+    "seatedcalf_slow",
+    "home-handrelease23-pause23",
+    "home-handrelease23-tempo23",
+    "new46-scapdip",
+    "calf-control18"
   ]
 }
 
