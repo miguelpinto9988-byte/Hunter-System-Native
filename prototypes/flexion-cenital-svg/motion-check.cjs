@@ -3,7 +3,7 @@ const path=require('node:path');
 const reader=f=>{
  const html=fs.readFileSync(f,'utf8'), source=html.split('<script>')[1].split('</script>')[0], attrs={}, elements={};
  const dom={getElementById(id){return elements[id]??=( {setAttribute(k,v){(attrs[id]??={})[k]=String(v);}} );}};
- const run=vm.runInNewContext(source+';({draw, pose:typeof pose==="function"?pose:null, armPose:typeof armPose==="function"?armPose:null})',{document:dom});
+ const run=vm.runInNewContext(source+';({draw, pose:typeof pose==="function"?pose:null, armPose:typeof armPose==="function"?armPose:null,technicalPose:typeof technicalPose==="function"?technicalPose:null,drawTechnical:typeof drawTechnical==="function"?drawTechnical:null})',{document:dom});
  const mv=(id,p,v)=>{const m=v?.match(/translate\(0 ([\d.e+-]+)\) scale\(1 ([\d.e+-]+)\)/); return m?+m[1]+p*+m[2]:p;};
  return {html,run,attrs,mv};
 };
@@ -12,10 +12,10 @@ function sample(r) {
  const s=[];
  for(let k=0;k<=360;k++){
    const t=k/360; r.run.draw(t);
-   const a=structuredClone(r.attrs), state=r.run.pose?.(t), arm=r.run.armPose?.(state);
+   const state=r.run.pose?.(t), arm=r.run.armPose?.(state), profile=r.run.technicalPose?.(state); if (r.run.drawTechnical) r.run.drawTechnical(state); const a=structuredClone(r.attrs);
    const shoulder=r.mv('body',155,a.body.transform), hips=r.mv('body',245,a.body.transform), ankle=r.mv('legs',428,a.legs?.transform);
    const middle=(ankle-shoulder)*(245-155)/(428-155)+shoulder;
-   s.push({t,a,state,arm,shoulder,hips,ankle,axisResidual:Math.abs(middle-hips)});
+   s.push({t,a,state,arm,profile,shoulder,hips,ankle,axisResidual:Math.abs(middle-hips)});
  }
  return s;
 }
@@ -82,4 +82,25 @@ if(before.every(s=>s.arm))for(let i=0;i<rows.length;i++){
  assert.equal(JSON.stringify(rows[i].arm),JSON.stringify(before[i].arm),'no kinematic change from lighting');
  assert.equal(rows[i].a.heelLift.transform,before[i].a.heelLift.transform);
 }
-console.log(JSON.stringify({samples:rows.length,before:stats(before),after:stats(rows),readability:{top:shadows[0],middle:shadows[90],bottom:shadows[180]},arm:{wristTravel:0,maxLinkError,maxElbowStep,maxShoulderStep,topDegrees:elbowAngle[0],bottomDegrees:elbowAngle[180]}},null,2));
+const joints=['head','shoulder','hip','ankle','elbow','wrist','toe','palm'];
+let minClearance=Infinity,maxProfileStep=0,maxAxisError=0;
+for(let i=0;i<rows.length;i++){
+ const s=rows[i],p=s.profile;
+ assert.ok(p&&p.bodyClearance>0,'modeled head, torso and hips clear the floor');
+ minClearance=Math.min(minClearance,p.bodyClearance);
+ for(const j of joints){
+   const key='tech'+j[0].toUpperCase()+j.slice(1);
+   const m=s.a[key+(j==='palm'?'Dot':'')], label=s.a[key+'Label'];
+   assert.ok(m&&label&&p[j].every(Number.isFinite));
+   close(Number(m.cx),28+(p[j][0]-69)*1.02);close(Number(m.cy),155-p[j][1]*1.05);
+   assert.ok(Number(m.cx)>12&&Number(m.cx)<448&&Number(m.cy)>12&&Number(m.cy)<=155);
+   if(i) maxProfileStep=Math.max(maxProfileStep,dist(rows[i-1].profile[j],p[j]));
+ }
+ for(const j of ['shoulder','elbow','wrist']) assert.equal(JSON.stringify(p[j]),JSON.stringify(s.arm[j].slice(1)));
+ for(const j of ['toe','palm']) assert.deepEqual(p[j],rows[0].profile[j],'support anchored');
+ const axisZ=p.head[1]+(p.ankle[1]-p.head[1])*(p.shoulder[0]-p.head[0])/(p.ankle[0]-p.head[0]);
+ maxAxisError=Math.max(maxAxisError,Math.abs(axisZ-p.shoulder[1]));
+}
+assert.ok(maxAxisError<.4&&maxProfileStep<.55);
+assert.deepEqual(rows[0].profile,rows.at(-1).profile);
+console.log(JSON.stringify({profile:{minClearance,maxProfileStep,maxAxisError},samples:rows.length,before:stats(before),after:stats(rows),readability:{top:shadows[0],middle:shadows[90],bottom:shadows[180]},arm:{wristTravel:0,maxLinkError,maxElbowStep,maxShoulderStep,topDegrees:elbowAngle[0],bottomDegrees:elbowAngle[180]}},null,2));
