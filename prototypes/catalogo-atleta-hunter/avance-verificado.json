@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 449,
-  "pendientes": 715,
+  "verificados": 458,
+  "pendientes": 706,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -452,7 +452,16 @@
     "home-staggered23-tempo23",
     "new46-foampec",
     "new46-depthjump",
-    "new46-droplanding"
+    "new46-droplanding",
+    "home-plankstep30",
+    "home-plankstep30-ecc30",
+    "home-plankstep30-hold30",
+    "gym-curl-bb23-pause23",
+    "gym-curl-bb23-tempo23",
+    "gym-curl-bb23",
+    "new46-heelwalk",
+    "new46-toewalk",
+    "new46-thoracicroller"
   ]
 }
 
