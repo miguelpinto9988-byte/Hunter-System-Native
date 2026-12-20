@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 389,
-  "pendientes": 775,
+  "verificados": 394,
+  "pendientes": 770,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -392,7 +392,12 @@
     "home-plank-toe23-tempo23",
     "home-plank-toe23",
     "new46-boxjump",
-    "new46-pelvicclock"
+    "new46-pelvicclock",
+    "new46-firehydrant",
+    "new46-ladderinout",
+    "gym-vsquat30-ecc30",
+    "gym-vsquat30-hold30",
+    "gym-vsquat30"
   ]
 }
 
