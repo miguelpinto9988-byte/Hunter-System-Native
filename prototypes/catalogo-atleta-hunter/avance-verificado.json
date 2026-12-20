@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 528,
-  "pendientes": 636,
+  "verificados": 529,
+  "pendientes": 635,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -531,7 +531,8 @@
     "home-legraise23",
     "home-legraise23-pause23",
     "home-legraise23-tempo23",
-    "new46-banddeadbug"
+    "new46-banddeadbug",
+    "new46-wristdeviation"
   ]
 }
 
