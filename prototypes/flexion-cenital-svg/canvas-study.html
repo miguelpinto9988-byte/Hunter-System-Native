@@ -82,7 +82,7 @@ function render(time,profile){
    label("PALMAS",29,142);label("PUNTAS",29,453);
  }
 }
-function updateSeekText(){const phase=t<.015||t>.985?"Brazos extendidos":t<.45?"Descenso":t<.55?"Punto más bajo":"Empuje";const percent=Math.round(t*100);const text=phase+" · "+percent+" %";if(get("phase").textContent!==text)get("phase").textContent=text;if(!playing)get("seek").setAttribute("aria-valuetext",percent+" %, "+phase);}
+function updateSeekText(){const phase=t<=.005||t>=.995?"Brazos extendidos":t<.45?"Descenso":t<.55?"Punto más bajo":"Empuje";const percent=Math.round(t*100);const text=phase+" · "+percent+" %";if(get("phase").textContent!==text)get("phase").textContent=text;if(!playing)get("seek").setAttribute("aria-valuetext",percent+" %, "+phase);}
 function redraw(){render(t,side);get("seek").value=Math.round(t*1000);updateSeekText();}
 function loop(now){if(!playing)return;if(last!==null)t=(t+(now-last)/(get("slow").checked?7200:3600))%1;last=now;redraw();rf=requestAnimationFrame(loop);}
 function toggle(v){playing=v;last=null;cancelAnimationFrame(rf);get("play").textContent=v?"Pausar":"Reproducir";if(v){get('seek').removeAttribute('aria-valuetext');rf=requestAnimationFrame(loop);}else updateSeekText();}

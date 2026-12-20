@@ -215,7 +215,7 @@ function draw(t){
  drawArm(p);
  if($('techProfile').open)drawTechnical(p);
  }
- const phase=t===0||t>=.995?'01 · Brazos extendidos':t<.43?'02 · Descenso':t<.57?'03 · Punto más bajo':'04 · Empuje';
+ const phase=t<=.005||t>=.995?'01 · Brazos extendidos':t<.45?'02 · Descenso':t<.55?'03 · Punto más bajo':'04 · Empuje';
  if($('phase').textContent!==phase)$('phase').textContent=phase;
  const progress=String(Math.round(t*1000));
  if($('range').value!==progress)$('range').value=progress;
