@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 326,
-  "pendientes": 838,
+  "verificados": 330,
+  "pendientes": 834,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -329,7 +329,11 @@
     "gym-dipassist30",
     "new46-bandpullapart",
     "new46-banddiagonal",
-    "new46-shouldercar"
+    "new46-shouldercar",
+    "new46-lateralhurdle",
+    "new46-bandrow",
+    "childpose",
+    "new46-scapcar"
   ]
 }
 
