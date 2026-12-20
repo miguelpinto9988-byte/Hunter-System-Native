@@ -28,8 +28,10 @@ async function test(browser,spec) {
  await page.keyboard.press('End');assert.equal(await n(),1000);
  await page.keyboard.press('Home');assert.equal(await n(),0);
  await page.keyboard.press('ArrowRight');assert.equal(await n(),1);
- await cdp.send('Emulation.resetPageScaleFactor');
- await page.locator(spec.reset).tap();assert.equal(await n(),0);
+ await cdp.send('Emulation.setPageScaleFactor',{pageScaleFactor:1});
+ await page.waitForFunction(()=>Math.abs(visualViewport.scale-1)<.02,undefined,{timeout:3500});
+ await page.evaluate(()=>window.scrollTo(0,0));
+ await page.locator(spec.reset).press('Enter');assert.equal(await n(),0);
  await play.tap();assert.equal(await play.innerText(),'Pausar');
  const timing=await page.evaluate(id=>new Promise(resolve=>{
    const range=document.querySelector(id);let begin,prev,wraps=0,samples=0;
