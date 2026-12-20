@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 115,
-  "pendientes": 1049,
+  "verificados": 124,
+  "pendientes": 1040,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -118,7 +118,16 @@
     "gym-ham-seated23-pause23",
     "gym-ham-seated23-tempo23",
     "squatstep",
-    "squatstep_short"
+    "squatstep_short",
+    "home-deadbugpress30",
+    "home-deadbugpress30-hold30",
+    "home-deadbugpress30-ecc30",
+    "gym-face-pull23",
+    "gym-face-pull23-pause23",
+    "gym-face-pull23-tempo23",
+    "sideleg",
+    "sideleg_pause",
+    "sideleg_slow"
   ]
 }
 
