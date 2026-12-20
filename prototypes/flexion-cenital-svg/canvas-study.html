@@ -5,7 +5,7 @@
 <div class="frame"><canvas id="cv" width="400" height="500" aria-label="Figura articulada que baja y sube sobre manos y puntas de los pies">Mapa de apoyos de la flexión.</canvas></div>
 <div class="key"><i class="dot"></i>Apoyo fijo</div><div class="key"><i class="dash"></i>Eje de la figura</div>
 <div class="actions"><button id="play">Reproducir</button><button id="reset">Reiniciar</button><label><input type="checkbox" id="slow"> Cámara lenta</label></div>
-<label for="seek">Recorrer la repetición</label><input type="range" id="seek" min="0" max="1000" value="0"><output id="phase" for="seek">Brazos extendidos · 0 %</output>
+<label for="seek">Recorrer la repetición</label><input type="range" id="seek" min="0" max="1000" value="0"><output id="phase" for="seek" aria-live="off">Brazos extendidos · 0 %</output>
 <p><small>Representación geométrica del prototipo. El perfil muestra la elevación del talón; no son datos de una persona.</small></p></main><script>
 "use strict";
 const cv=document.getElementById("cv"),g=cv.getContext("2d"),get=id=>document.getElementById(id);
@@ -82,9 +82,10 @@ function render(time,profile){
    label("PALMAS",29,142);label("PUNTAS",29,453);
  }
 }
-function redraw(){render(t,side);get("seek").value=Math.round(t*1000);const phase=t<.015||t>.985?"Brazos extendidos":t<.45?"Descenso":t<.55?"Punto más bajo":"Empuje";get("phase").textContent=phase+" · "+Math.round(t*100)+" %";}
+function updateSeekText(){const phase=t<.015||t>.985?"Brazos extendidos":t<.45?"Descenso":t<.55?"Punto más bajo":"Empuje";const percent=Math.round(t*100);const text=phase+" · "+percent+" %";if(get("phase").textContent!==text)get("phase").textContent=text;if(!playing)get("seek").setAttribute("aria-valuetext",percent+" %, "+phase);}
+function redraw(){render(t,side);get("seek").value=Math.round(t*1000);updateSeekText();}
 function loop(now){if(!playing)return;if(last!==null)t=(t+(now-last)/(get("slow").checked?7200:3600))%1;last=now;redraw();rf=requestAnimationFrame(loop);}
-function toggle(v){playing=v;last=null;cancelAnimationFrame(rf);get("play").textContent=v?"Pausar":"Reproducir";if(v)rf=requestAnimationFrame(loop);}
+function toggle(v){playing=v;last=null;cancelAnimationFrame(rf);get("play").textContent=v?"Pausar":"Reproducir";if(v){get('seek').removeAttribute('aria-valuetext');rf=requestAnimationFrame(loop);}else updateSeekText();}
 function select(v){side=v;get("top").setAttribute("aria-pressed",String(!v));get("side").setAttribute("aria-pressed",String(v));redraw();}
-get("top").onclick=()=>select(false);get("side").onclick=()=>select(true);get("play").onclick=()=>toggle(!playing);get("reset").onclick=()=>{toggle(false);t=0;redraw();};get("seek").oninput=e=>{toggle(false);t=Number(e.target.value)/1000;redraw();};redraw();
+get("top").onclick=()=>select(false);get("side").onclick=()=>select(true);get("play").onclick=()=>toggle(!playing);get("reset").onclick=()=>{toggle(false);t=0;redraw();};get("seek").oninput=e=>{toggle(false);t=Number(e.target.value)/1000;redraw();};if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)get('slow').checked=true;redraw();
 </script></html>
