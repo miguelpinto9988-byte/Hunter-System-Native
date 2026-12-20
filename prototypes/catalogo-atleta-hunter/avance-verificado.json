@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 220,
-  "pendientes": 944,
+  "verificados": 226,
+  "pendientes": 938,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -223,7 +223,13 @@
     "row-control18",
     "row_pause",
     "row_slow",
-    "rowhold"
+    "rowhold",
+    "hipcircle_easy",
+    "hipcircle_short",
+    "mountain_short",
+    "inclinebench",
+    "inclinebench_pause",
+    "inclinebench_slow"
   ]
 }
 
