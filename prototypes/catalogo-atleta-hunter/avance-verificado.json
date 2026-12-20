@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 311,
-  "pendientes": 853,
+  "verificados": 314,
+  "pendientes": 850,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -314,7 +314,10 @@
     "gym-press4530-ecc30",
     "gym-press4530-hold30",
     "gym-press4530",
-    "bulgarian"
+    "bulgarian",
+    "balance",
+    "balance_easy",
+    "balance_short"
   ]
 }
 
