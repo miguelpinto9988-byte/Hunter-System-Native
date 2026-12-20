@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 266,
-  "pendientes": 898,
+  "verificados": 276,
+  "pendientes": 888,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -269,7 +269,17 @@
     "new46-singlepogo",
     "gym-smith-calf23-pause23",
     "gym-smith-calf23-tempo23",
-    "gym-smith-calf23"
+    "gym-smith-calf23",
+    "home-step-lateral23",
+    "seatedturn",
+    "seatedturn_pause",
+    "seatedturn_slow",
+    "seatedreach",
+    "seatedreach_pause",
+    "seatedreach_slow",
+    "new46-crosshop",
+    "home-step-lateral23-pause23",
+    "home-step-lateral23-tempo23"
   ]
 }
 
