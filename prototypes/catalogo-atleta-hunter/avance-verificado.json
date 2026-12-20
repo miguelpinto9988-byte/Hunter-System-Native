@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 464,
-  "pendientes": 700,
+  "verificados": 467,
+  "pendientes": 697,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -467,7 +467,10 @@
     "home-plankjack30",
     "home-plankjack30-hold30",
     "home-plankjack30-ecc30",
-    "elite4120-archer-pullup"
+    "elite4120-archer-pullup",
+    "gym-presssingle30-ecc30",
+    "gym-presssingle30-hold30",
+    "gym-presssingle30"
   ]
 }
 
