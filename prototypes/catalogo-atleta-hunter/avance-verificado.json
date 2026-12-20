@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 380,
-  "pendientes": 784,
+  "verificados": 389,
+  "pendientes": 775,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -383,7 +383,16 @@
     "new46-tdrill",
     "gym-row-under-bb23",
     "gym-row-under-bb23-pause23",
-    "gym-row-under-bb23-tempo23"
+    "gym-row-under-bb23-tempo23",
+    "new46-sleeper",
+    "gym-row-bb23",
+    "gym-row-bb23-pause23",
+    "gym-row-bb23-tempo23",
+    "home-plank-toe23-pause23",
+    "home-plank-toe23-tempo23",
+    "home-plank-toe23",
+    "new46-boxjump",
+    "new46-pelvicclock"
   ]
 }
 
