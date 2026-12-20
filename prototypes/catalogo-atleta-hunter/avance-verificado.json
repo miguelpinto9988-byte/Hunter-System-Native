@@ -1,0 +1,19 @@
+{
+  "totalVisible": 1164,
+  "verified": [
+    "squat",
+    "squat_pause",
+    "squat_slow",
+    "pushup",
+    "jumpjack",
+    "althammer",
+    "squatjump",
+    "home-hammer-cross23"
+  ],
+  "batch": 2,
+  "checks": {
+    "squatjump": "Salto recreado según ficha, 127 claves, 2.1 s, peor contacto interpolado −0.759 mm",
+    "crossHammer": "Origen exacto, 130 claves, 8.6 s, cero cruces mancuerna-camisa en 87 poses"
+  },
+  "format": "HTML WebGL 2 sin video; modelo provisto en privado"
+}
