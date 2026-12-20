@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 550,
-  "pendientes": 614,
+  "verificados": 552,
+  "pendientes": 612,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -553,7 +553,9 @@
     "gym-lateralm30",
     "gym-lateralm30-hold30",
     "gym-lateralm30-ecc30",
-    "new46-ballsqueeze"
+    "new46-ballsqueeze",
+    "new46-ankleinvert",
+    "elite4120-vsit"
   ]
 }
 
