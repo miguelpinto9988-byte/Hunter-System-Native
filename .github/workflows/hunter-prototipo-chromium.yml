@@ -35,6 +35,7 @@ jobs:
           export QA_OUTPUT="$RUNNER_TEMP/hunter-browser-qa"
           export NODE_PATH="$RUNNER_TEMP/hunter-browser/node_modules"
           node prototypes/flexion-cenital-svg/browser-check.cjs
+          node prototypes/flexion-cenital-svg/landscape-check.cjs
       - name: Save reports and prototype screenshots
         if: always()
         uses: actions/upload-artifact@v4
