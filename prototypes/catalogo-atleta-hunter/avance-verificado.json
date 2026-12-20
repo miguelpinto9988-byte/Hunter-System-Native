@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 163,
-  "pendientes": 1001,
+  "verificados": 174,
+  "pendientes": 990,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -166,7 +166,18 @@
     "new46-stepdown",
     "gym-reversedeck30",
     "gym-reversedeck30-hold30",
-    "gym-reversedeck30-ecc30"
+    "gym-reversedeck30-ecc30",
+    "goblet",
+    "goblet_pause",
+    "goblet_slow",
+    "new46-reverseclam",
+    "highknees",
+    "gym-hip-machine23",
+    "gym-hip-machine23-pause23",
+    "gym-hip-machine23-tempo23",
+    "gym-adduct30",
+    "gym-adduct30-hold30",
+    "gym-adduct30-ecc30"
   ]
 }
 
