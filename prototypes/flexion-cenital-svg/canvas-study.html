@@ -88,4 +88,7 @@ function loop(now){if(!playing)return;if(last!==null)t=(t+(now-last)/(get("slow"
 function toggle(v){playing=v;last=null;cancelAnimationFrame(rf);get("play").textContent=v?"Pausar":"Reproducir";if(v){get('seek').removeAttribute('aria-valuetext');rf=requestAnimationFrame(loop);}else updateSeekText();}
 function select(v){side=v;get("top").setAttribute("aria-pressed",String(!v));get("side").setAttribute("aria-pressed",String(v));redraw();}
 get("top").onclick=()=>select(false);get("side").onclick=()=>select(true);get("play").onclick=()=>toggle(!playing);get("reset").onclick=()=>{toggle(false);t=0;redraw();};get("seek").oninput=e=>{toggle(false);t=Number(e.target.value)/1000;redraw();};if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)get('slow').checked=true;redraw();
+function pauseForLifecycle(){if(playing)toggle(false);}
+if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseForLifecycle();});
+if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('pagehide',pauseForLifecycle);
 </script></html>

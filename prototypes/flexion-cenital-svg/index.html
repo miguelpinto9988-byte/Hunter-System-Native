@@ -232,4 +232,7 @@ $('range').oninput=e=>{t=Number(e.target.value)/1000;toggle(false);};
 $('techProfile').ontoggle=()=>{if($('techProfile').open)drawTechnical(pose(t));};
 if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)$('slow').checked=true;
 draw(0);
+function pauseForLifecycle(){if(playing)toggle(false);}
+if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseForLifecycle();});
+if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('pagehide',pauseForLifecycle);
 </script></html>

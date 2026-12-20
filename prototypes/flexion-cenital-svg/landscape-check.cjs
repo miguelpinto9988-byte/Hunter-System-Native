@@ -55,6 +55,16 @@ async function test(browser,spec) {
  // Give the scheduled animation a chance to reveal a missed cancellation.
  const still=await n(); await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
  const stableAfterPagehide=(await n())===still;
+ if(await play.innerText()==='Pausar')await play.tap();
+ await play.tap(); assert.equal(await play.innerText(),'Pausar');
+ await page.evaluate(()=>{
+   // Headless may not make background tabs hidden. This validates the native event handler separately.
+   Object.defineProperty(document,'hidden',{value:true,configurable:true});
+   try{document.dispatchEvent(new Event('visibilitychange'));}finally{delete document.hidden;}
+ });
+ const pausedAfterVisibilityEvent=await play.innerText()==='Reproducir';
+ const held=await n();await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ const stableAfterVisibilityEvent=(await n())===held;
  await seek.scrollIntoViewIfNeeded();const rect=await seek.boundingBox();
  await page.touchscreen.tap(rect.x+rect.width/2,rect.y+rect.height/2);
  assert.equal(await n(),500);assert.match(await phase.innerText(),/Punto más bajo/);
@@ -64,7 +74,7 @@ async function test(browser,spec) {
  assert.deepEqual(navErrors,[]);assert.deepEqual(forbidden,[]);
  return {name:spec.name,viewport:[800,360],zoomScale:1.5,nativeKeyboardTabStops:tabCount,timing,
    actualTabHidden:background.state==='hidden'||background.count>0,actualTabPaused,
-   lifecycleEvent:'synthetic pagehide, native DOM dispatch',pausedAfterPagehide,stableAfterPagehide,nativeTouchScrub:500,restart:0};
+   lifecycleEvent:'synthetic pagehide, native DOM dispatch',pausedAfterPagehide,stableAfterPagehide,pausedAfterVisibilityEvent,stableAfterVisibilityEvent,nativeTouchScrub:500,restart:0};
  }finally{await context.close();}
 }
 (async()=>{
@@ -73,6 +83,6 @@ async function test(browser,spec) {
   for(const spec of cases)results.tests.push(await test(browser,spec));
   await fs.writeFile(path.join(process.env.QA_OUTPUT,'landscape-results.json'),JSON.stringify(results,null,2));
   console.log(JSON.stringify(results,null,2));
-  if(results.tests.some(t=>!t.pausedAfterPagehide||!t.stableAfterPagehide||t.actualTabPaused===false))throw Error('Playback was not paused after pagehide');
+  if(results.tests.some(t=>!t.pausedAfterPagehide||!t.stableAfterPagehide||!t.pausedAfterVisibilityEvent||!t.stableAfterVisibilityEvent||t.actualTabPaused===false))throw Error('Playback was not paused after pagehide');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
