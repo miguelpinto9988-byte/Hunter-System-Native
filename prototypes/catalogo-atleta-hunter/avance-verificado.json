@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 532,
-  "pendientes": 632,
+  "verificados": 533,
+  "pendientes": 631,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -535,7 +535,8 @@
     "new46-wristdeviation",
     "pau-armcircle-f",
     "pau-armcircle-b",
-    "pau-armworld"
+    "pau-armworld",
+    "new46-copenhagendyn"
   ]
 }
 
