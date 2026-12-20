@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 370,
-  "pendientes": 794,
+  "verificados": 377,
+  "pendientes": 787,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -373,7 +373,14 @@
     "home-hopforward30-ecc30",
     "home-hopforward30-hold30",
     "home-hopforward30",
-    "new46-stickextension"
+    "new46-stickextension",
+    "gym-smithsplit30-ecc30",
+    "gym-smithsplit30-hold30",
+    "gym-smithsplit30",
+    "gym-pendlay23",
+    "gym-pendlay23-pause23",
+    "gym-pendlay23-tempo23",
+    "new46-tdrill"
   ]
 }
 
