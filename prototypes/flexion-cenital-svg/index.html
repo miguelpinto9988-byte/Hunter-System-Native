@@ -57,7 +57,7 @@
 <path d="M172 277l1 84 7 45m44-129-1 84-6 45" fill="none" stroke="#8796a0" stroke-width="8" opacity=".14" stroke-linecap="round"/>
 <path d="M152 246q10-21 48-19 39-3 48 19l-4 56-4 64-5 63q-12 10-24 0l-5-77-6-66-6 66-5 77q-10 10-25 1l-5-64-3-65z" fill="url(#knit)" opacity=".39"/>
 </g><use href="#boot"/><use href="#boot" transform="translate(400 0)scale(-1 1)"/>
-<g id="larm"><path id="arm" d="" fill="url(#skin)" stroke="#774b40" stroke-width="1.1"/><path id="vein" fill="none" stroke="#f9cbae" opacity=".51" stroke-width="1.6" stroke-linecap="round"/><path id="sleeve" fill="url(#jersey)" stroke="#20454d" stroke-width="1.2"/><path id="seam" fill="none" stroke="#94c5bf" opacity=".67" stroke-width="1.1"/></g>
+<g id="larm"><path id="arm" d="" fill="url(#skin)" stroke="#774b40" stroke-width="1.1"/><path id="forearm" d="" fill="url(#skin)" stroke="#774b40" stroke-width="1.1"/><path id="crease" d="" fill="none" stroke="#765147" stroke-width=".85" opacity=".62" stroke-linecap="round"/><path id="vein" fill="none" stroke="#f9cbae" opacity=".51" stroke-width="1.6" stroke-linecap="round"/><path id="sleeve" fill="url(#jersey)" stroke="#20454d" stroke-width="1.2"/><path id="seam" fill="none" stroke="#94c5bf" opacity=".67" stroke-width="1.1"/></g>
 <use href="#larm" transform="translate(400 0)scale(-1 1)"/><use href="#hand"/><use href="#hand" transform="translate(400 0)scale(-1 1)"/>
 <g id="body">
 <path id="shirt" fill="url(#jersey)" stroke="#152a32" stroke-width="1.25"/>
@@ -92,9 +92,41 @@ function pose(t){
  return {q,pitch,ankleAngle,toeY,foot,ankleY,ankleZ,offset,scale,shoulderY:155*scale+offset,
      shoulderZ:ankleZ+(ankle0-155)*Math.sin(pitch)/Math.cos(17*rad)};
 }
+const norm=v=>Math.hypot(...v), mul=(v,k)=>v.map(x=>x*k), add=(a,b)=>a.map((x,i)=>x+b[i]), sub=(a,b)=>a.map((x,i)=>x-b[i]), dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+const unit=v=>mul(v,1/norm(v));
+function armPose(p){
+ const shoulder=[150,p.shoulderY+1,p.shoulderZ], wrist=[118,168,7];
+ const upper=54, fore=50, axis=sub(wrist,shoulder), reach=norm(axis), axisUnit=unit(axis);
+ if(reach>upper+fore||reach<Math.abs(upper-fore))throw new Error('Unreachable arm');
+ const pole=[-.75,.66,0];
+ const aim=unit(sub(pole,mul(axisUnit,dot(pole,axisUnit))));
+ const forward=(upper*upper-fore*fore+reach*reach)/(2*reach);
+ const radius=Math.sqrt(Math.max(0,upper*upper-forward*forward));
+ const elbow=add(add(shoulder,mul(axisUnit,forward)),mul(aim,radius));
+ return {shoulder,elbow,wrist,upper,fore};
+}
+function drawArm(p) {
+ const {shoulder:S,elbow:E,wrist:W}=armPose(p);
+ const s=S.slice(0,2), e=E.slice(0,2), w=W.slice(0,2);
+ const away=unit(sub(e,s)), down=unit(sub(w,e));
+ const normal=v=>[-v[1],v[0]], ns=normal(away), nw=normal(down);
+ // Smooth only the contour; the centerline stays on the two analytically solved links.
+ const pt=(v,n,k)=>add(v,mul(n,k)), lerp=(a,b,t)=>add(a,mul(sub(b,a),t)), xy=v=>v.join(' ');
+ const capsule=(a,b,dir,n,w0,w1)=>{
+    const a0=pt(a,n,w0),a1=pt(a,n,-w0),b0=pt(b,n,w1),b1=pt(b,n,-w1);
+    const c0=lerp(a0,b0,.56),c1=lerp(a1,b1,.56), ca=add(a,mul(dir,-w0*.83)),cb=add(b,mul(dir,w1*.88));
+    return 'M'+xy(a0)+' Q'+xy(c0)+' '+xy(b0)+' Q'+xy(cb)+' '+xy(b1)+' Q'+xy(c1)+' '+xy(a1)+' Q'+xy(ca)+' '+xy(a0)+' Z';
+ };
+ $('arm').setAttribute('d',capsule(s,e,away,ns,14,11.4));
+ $('forearm').setAttribute('d',capsule(e,w,down,nw,10.7,8.1));
+ $('crease').setAttribute('d','M'+xy(pt(e,nw,4))+' Q'+xy(add(e,mul(down,4)))+' '+xy(pt(e,nw,-4)));
+ $('vein').setAttribute('d','M'+xy(pt(lerp(e,w,.22),nw,2.1))+' Q'+xy(pt(lerp(e,w,.55),nw,3.8))+' '+xy(pt(lerp(e,w,.81),nw,2.2)));
+ const c=lerp(s,e,.55), capA=pt(c,ns,14), capB=pt(c,ns,-14), bump=add(c,mul(away,3.1));
+ $('sleeve').setAttribute('d','M'+xy(pt(s,ns,16))+' Q'+xy(pt(lerp(s,c,.5),ns,17))+' '+xy(capA)+' Q'+xy(bump)+' '+xy(capB)+' Q'+xy(pt(lerp(s,c,.5),ns,-17))+' '+xy(pt(s,ns,-16))+' Z');
+ $('seam').setAttribute('d','M'+xy(capA)+' Q'+xy(bump)+' '+xy(capB));
+}
 function draw(t){
  const p=pose(t), {q}=p;
- const x=124-34*q, y=171+24*q, shift=p.shoulderY-155;
  const rigid='translate(0 '+p.offset+') scale(1 '+p.scale+')';
  $('body').setAttribute('transform',rigid);$('legs').setAttribute('transform',rigid);
  $('heelLift').setAttribute('transform','translate(0 '+(p.ankleY-pose(0).ankleY)+') translate(0 431) scale(1 '+(1-.21*q)+') translate(0 -431)');
@@ -108,10 +140,7 @@ function draw(t){
  const shirt='M184 137 Q174 147 150 149 Q'+(139-4*q)+' 155 146 177 L151 197 Q'+(164+4*q)+' 219 152 245 Q198 '+(261-4*q)+' 248 245 Q'+(236-4*q)+' 219 249 197 L254 177 Q'+(261+4*q)+' 155 250 149 Q226 147 216 137 Z';
  $('shirt').setAttribute('d',shirt);$('shirtWeave').setAttribute('d',shirt);
  $('fold').setAttribute('d','M149 172 Q166 '+(179-3*q)+' 176 185 M251 172 Q234 '+(179-3*q)+' 224 185 M156 222 Q175 '+(235-6*q)+' 185 235 M244 224 Q227 '+(238-7*q)+' 214 236');
- $('arm').setAttribute('d','M149 '+(155+shift)+' Q'+(x+11)+' '+(155+shift*.65)+' '+(x-8)+' '+(y-10)+' Q'+(x-17)+' '+(y-2)+' '+(x-14)+' '+(y+11)+' Q'+(x-9)+' '+(y+18)+' '+(x+1)+' '+(y+16)+' Q'+(x+16)+' '+(y+13)+' 130 169 L121 161 110 165 Q'+(x-4)+' '+(y+8)+' '+(x+4)+' '+(y+3)+' Q'+(x+23)+' '+(y+3)+' 156 '+(179+shift)+' Z');
- $('vein').setAttribute('d','M114 172 Q'+(x-5)+' '+(y+7)+' '+(x-3)+' '+(y+11)+' Q'+(x+10)+' '+(y+10)+' '+(144-5*q)+' '+(168+shift));
- $('sleeve').setAttribute('d','M151 '+(149+shift)+' Q142 '+(151+shift)+' '+(132-9*q)+' '+(157+shift+6*q)+' L'+(137-9*q)+' '+(180+shift+6*q)+' Q148 '+(182+shift)+' 158 '+(178+shift)+' Z');
- $('seam').setAttribute('d','M'+(134-9*q)+' '+(159+shift+6*q)+' L'+(139-9*q)+' '+(178+shift+6*q));
+ drawArm(p);
  $('phase').textContent=t===0||t>=.995?'01 · Brazos extendidos':t<.43?'02 · Descenso':t<.57?'03 · Punto más bajo':'04 · Empuje';
  $('range').value=Math.round(t*1000);
 }
