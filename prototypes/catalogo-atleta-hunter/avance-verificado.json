@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 174,
-  "pendientes": 990,
+  "verificados": 184,
+  "pendientes": 980,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -177,7 +177,17 @@
     "gym-hip-machine23-tempo23",
     "gym-adduct30",
     "gym-adduct30-hold30",
-    "gym-adduct30-ecc30"
+    "gym-adduct30-ecc30",
+    "new46-jumpropealt",
+    "new46-jumpropeside",
+    "bentrow-control18",
+    "gym-calfseat30",
+    "gym-calfseat30-hold30",
+    "gym-calfseat30-ecc30",
+    "bentrow",
+    "bentrow_pause",
+    "bentrow_slow",
+    "new46-burpee"
   ]
 }
 
