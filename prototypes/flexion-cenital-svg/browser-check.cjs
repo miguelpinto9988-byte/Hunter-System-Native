@@ -52,6 +52,7 @@ async function session(browser,spec,out,viewport){
  await page.locator(spec.side).tap();
  if(spec.name==='svg'){
   assert.equal(await page.locator(spec.view).evaluate(el=>el.open),true);
+  await page.locator('#techToe[cx]').waitFor({state:'attached',timeout:3000});
   assert.ok(await page.locator('#techToe').getAttribute('cx'));
   assert.ok(await page.locator('#techPalmDot').getAttribute('cx'));
  } else assert.equal(await page.locator(spec.view).getAttribute('aria-pressed'),'true');
