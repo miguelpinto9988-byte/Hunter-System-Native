@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 582,
-  "pendientes": 582,
+  "verificados": 583,
+  "pendientes": 581,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -585,7 +585,8 @@
     "gym-straight-pull23",
     "gym-straight-pull23-pause23",
     "gym-straight-pull23-tempo23",
-    "new46-forearmlever"
+    "new46-forearmlever",
+    "supinearms"
   ]
 }
 
