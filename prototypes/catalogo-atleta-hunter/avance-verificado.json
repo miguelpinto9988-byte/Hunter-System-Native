@@ -1,6 +1,9 @@
 {
-  "totalVisible": 1164,
-  "verified": [
+  "total_visible": 1164,
+  "verificados": 48,
+  "pendientes": 1116,
+  "modo_entrega": "html_unico_al_final",
+  "ids_verificados": [
     "squat",
     "squat_pause",
     "squat_slow",
@@ -33,7 +36,22 @@
     "skaterhop",
     "gym-lat-neutral23",
     "gym-lat-neutral23-pause23",
-    "gym-lat-neutral23-tempo23"
-  ],
-  "delivery": "animations first; one final viewer only; approved assets are private"
+    "gym-lat-neutral23-tempo23",
+    "jog",
+    "new46-quadthoracic",
+    "cat",
+    "cardio-heel-flick-run",
+    "gym-lat-under23",
+    "gym-lat-under23-pause23",
+    "gym-lat-under23-tempo23",
+    "gym-chest-machine23",
+    "gym-chest-machine23-pause23",
+    "gym-chest-machine23-tempo23",
+    "shoulder",
+    "shoulder_short",
+    "shoulder_easy",
+    "shuffle",
+    "shuffle-touch19"
+  ]
 }
+
