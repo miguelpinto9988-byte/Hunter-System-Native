@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 458,
-  "pendientes": 706,
+  "verificados": 464,
+  "pendientes": 700,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -461,7 +461,13 @@
     "gym-curl-bb23",
     "new46-heelwalk",
     "new46-toewalk",
-    "new46-thoracicroller"
+    "new46-thoracicroller",
+    "new46-commandopull",
+    "new46-thumbopposition",
+    "home-plankjack30",
+    "home-plankjack30-hold30",
+    "home-plankjack30-ecc30",
+    "elite4120-archer-pullup"
   ]
 }
 
