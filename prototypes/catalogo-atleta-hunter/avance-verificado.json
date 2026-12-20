@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 440,
-  "pendientes": 724,
+  "verificados": 446,
+  "pendientes": 718,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -443,7 +443,13 @@
     "home-pike-bench23-tempo23",
     "new46-forwardhop",
     "new46-seatedhinge",
-    "new46-benchprayer"
+    "new46-benchprayer",
+    "gym-landmine-press23-pause23",
+    "gym-landmine-press23-tempo23",
+    "gym-landmine-press23",
+    "home-staggered23",
+    "home-staggered23-pause23",
+    "home-staggered23-tempo23"
   ]
 }
 
