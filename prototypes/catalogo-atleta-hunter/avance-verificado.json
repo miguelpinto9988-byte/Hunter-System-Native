@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 421,
-  "pendientes": 743,
+  "verificados": 438,
+  "pendientes": 726,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -424,7 +424,24 @@
     "gym-kickmachine30-hold30",
     "gym-kickmachine30",
     "new46-hiphike",
-    "new46-meadowsrow"
+    "new46-meadowsrow",
+    "new46-shuttle",
+    "gym-landmine-row23",
+    "gym-landmine-row23-pause23",
+    "gym-landmine-row23-tempo23",
+    "new46-bentcalfstretch",
+    "new46-chairthoracic",
+    "new46-hexagon",
+    "gym-belt30-ecc30",
+    "gym-belt30-hold30",
+    "gym-belt30",
+    "home-bridge-walk23-pause23",
+    "home-bridge-walk23-tempo23",
+    "home-bridge-walk23",
+    "home-pike-bench23",
+    "home-pike-bench23-pause23",
+    "home-pike-bench23-tempo23",
+    "new46-forwardhop"
   ]
 }
 
