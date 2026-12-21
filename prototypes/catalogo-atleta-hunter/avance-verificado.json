@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 788,
-  "pendientes": 376,
+  "verificados": 791,
+  "pendientes": 373,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -791,7 +791,10 @@
     "home-splithigh30-ecc30",
     "gym-bike30",
     "gym-bike30-hold30",
-    "gym-bike30-ecc30"
+    "gym-bike30-ecc30",
+    "home-pistol-box23",
+    "home-pistol-box23-pause23",
+    "home-pistol-box23-tempo23"
   ]
 }
 
