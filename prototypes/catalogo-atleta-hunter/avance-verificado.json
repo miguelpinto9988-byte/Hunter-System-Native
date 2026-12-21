@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 908,
-  "pendientes": 256,
+  "verificados": 909,
+  "pendientes": 255,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -911,7 +911,8 @@
     "new46-bandkick",
     "new46-abwheelstand",
     "new46-tucklever",
-    "new46-kbswing"
+    "new46-kbswing",
+    "new46-goodmorning"
   ]
 }
 
