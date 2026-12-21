@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1087,
-  "pendientes": 77,
+  "verificados": 1092,
+  "pendientes": 72,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1090,7 +1090,12 @@
     "squat-15-19",
     "sumo",
     "sumo_pause",
-    "sumo_slow"
+    "sumo_slow",
+    "plank_short",
+    "plank_easy",
+    "full-sideplank19",
+    "new46-trxsplit",
+    "pau-standingfly"
   ]
 }
 
