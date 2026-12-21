@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 680,
-  "pendientes": 484,
+  "verificados": 686,
+  "pendientes": 478,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -683,7 +683,13 @@
     "gym-kickc30-hold30",
     "gym-kickc30-ecc30",
     "home-plankdrag30-hold30",
-    "home-plankdrag30-ecc30"
+    "home-plankdrag30-ecc30",
+    "gym-pullthrough30",
+    "gym-pullthrough30-hold30",
+    "gym-pullthrough30-ecc30",
+    "home-body-saw23",
+    "home-body-saw23-pause23",
+    "home-body-saw23-tempo23"
   ]
 }
 
