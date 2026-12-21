@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1058,
-  "pendientes": 106,
+  "verificados": 1066,
+  "pendientes": 98,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1061,7 +1061,15 @@
     "dblunge_slow",
     "singlepress",
     "front-seated-reference",
-    "pau-raisecombo"
+    "pau-raisecombo",
+    "dbsumo",
+    "dbsumo_pause",
+    "dbsumo_slow",
+    "singlefront",
+    "diagonalraise",
+    "doublefront",
+    "doublefront_pause",
+    "doublefront_slow"
   ]
 }
 
