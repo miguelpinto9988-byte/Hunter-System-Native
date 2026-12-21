@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 956,
-  "pendientes": 208,
+  "verificados": 957,
+  "pendientes": 207,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -959,7 +959,8 @@
     "new46-bandbird",
     "new46-ringturnout",
     "boxinterval",
-    "new46-mbchest"
+    "new46-mbchest",
+    "new46-mountainfast"
   ]
 }
 
