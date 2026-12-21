@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 883,
-  "pendientes": 281,
+  "verificados": 884,
+  "pendientes": 280,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -886,7 +886,8 @@
     "new46-trxtuck",
     "seatedcurl",
     "seatedcurl_pause",
-    "seatedcurl_slow"
+    "seatedcurl_slow",
+    "new46-trxcurl"
   ]
 }
 
