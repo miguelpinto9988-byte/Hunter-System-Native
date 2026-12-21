@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1157,
-  "pendientes": 7,
+  "verificados": 1158,
+  "pendientes": 6,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1160,6 +1160,7 @@
     "new46-shortfoot",
     "new46-toetowel",
     "new46-bigtoestretch",
-    "dbmarch"
+    "dbmarch",
+    "new46-wallhspu"
   ]
 }
