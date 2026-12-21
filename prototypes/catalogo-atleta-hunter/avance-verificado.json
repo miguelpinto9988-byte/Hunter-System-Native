@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1115,
-  "pendientes": 49,
+  "verificados": 1122,
+  "pendientes": 42,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1118,7 +1118,14 @@
     "gym-back-bb23",
     "gym-back-bb23-pause23",
     "gym-back-bb23-tempo23",
-    "clam_pause"
+    "clam_pause",
+    "home-lunge-front23",
+    "home-lunge-front23-pause23",
+    "home-lunge-front23-tempo23",
+    "home-lungefront30",
+    "home-lungefront30-hold30",
+    "home-lungefront30-ecc30",
+    "cardio-cross-body-climber"
   ]
 }
 
