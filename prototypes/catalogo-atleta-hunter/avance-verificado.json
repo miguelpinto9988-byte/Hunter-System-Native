@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1041,
-  "pendientes": 123,
+  "verificados": 1048,
+  "pendientes": 116,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1044,7 +1044,14 @@
     "neutral_pause",
     "neutral_slow",
     "neutral-control18",
-    "press-control18"
+    "press-control18",
+    "new46-halfkneellandmine",
+    "pushup-control19",
+    "new46-zpress",
+    "goblet-control18",
+    "goblethold",
+    "goblet-15-19",
+    "archer19"
   ]
 }
 
