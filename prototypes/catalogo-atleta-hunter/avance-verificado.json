@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 946,
-  "pendientes": 218,
+  "verificados": 947,
+  "pendientes": 217,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -949,7 +949,8 @@
     "dbbridge_pause",
     "dbbridge_slow",
     "bridge-control18",
-    "bridgehold"
+    "bridgehold",
+    "elite4120-trap-deadlift"
   ]
 }
 
