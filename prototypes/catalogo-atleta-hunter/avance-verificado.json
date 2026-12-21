@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1126,
-  "pendientes": 38,
+  "verificados": 1127,
+  "pendientes": 37,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1129,7 +1129,7 @@
     "sideplank_short",
     "sideplank_easy",
     "cardio-squat-front-punch",
-    "cardio-box-jab-upper"
+    "cardio-box-jab-upper",
+    "cardio-stepback-thrust"
   ]
 }
-
