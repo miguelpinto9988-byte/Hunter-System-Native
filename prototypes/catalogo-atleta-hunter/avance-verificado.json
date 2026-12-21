@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 755,
-  "pendientes": 409,
+  "verificados": 761,
+  "pendientes": 403,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -758,7 +758,13 @@
     "gym-box-bb23-tempo23",
     "home-zottman23",
     "home-zottman23-pause23",
-    "home-zottman23-tempo23"
+    "home-zottman23-tempo23",
+    "home-airplane23",
+    "home-airplane23-pause23",
+    "home-airplane23-tempo23",
+    "gym-front-bb23",
+    "gym-front-bb23-pause23",
+    "gym-front-bb23-tempo23"
   ]
 }
 
