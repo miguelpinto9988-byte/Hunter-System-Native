@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 701,
-  "pendientes": 463,
+  "verificados": 704,
+  "pendientes": 460,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -704,7 +704,10 @@
     "home-ham-slide-one23-tempo23",
     "home-reverse-plank-lift23",
     "home-reverse-plank-lift23-pause23",
-    "home-reverse-plank-lift23-tempo23"
+    "home-reverse-plank-lift23-tempo23",
+    "gym-preacher-bb23",
+    "gym-preacher-bb23-pause23",
+    "gym-preacher-bb23-tempo23"
   ]
 }
 
