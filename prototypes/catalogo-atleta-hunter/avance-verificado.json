@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 973,
-  "pendientes": 191,
+  "verificados": 975,
+  "pendientes": 189,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -976,7 +976,9 @@
     "scapular",
     "scapular_pause",
     "scapular_slow",
-    "deadbug-control18"
+    "deadbug-control18",
+    "new46-rotationalrow",
+    "bird-control18"
   ]
 }
 
