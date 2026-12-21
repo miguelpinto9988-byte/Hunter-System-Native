@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1132,
-  "pendientes": 32,
+  "verificados": 1134,
+  "pendientes": 30,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1135,6 +1135,8 @@
     "home-walking-lunge23-pause23",
     "home-walking-lunge23-tempo23",
     "bearcrawl",
-    "new46-mbscoop"
+    "new46-mbscoop",
+    "new46-mbcatch",
+    "new46-mbslam"
   ]
 }
