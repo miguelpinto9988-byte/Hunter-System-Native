@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1144,
-  "pendientes": 20,
+  "verificados": 1146,
+  "pendientes": 18,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1147,6 +1147,8 @@
     "new46-waitercarry",
     "new46-resistedsprint",
     "new46-sledback",
-    "new46-sledlateral"
+    "new46-sledlateral",
+    "new46-doublerack",
+    "new46-rackcarry"
   ]
 }
