@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 895,
-  "pendientes": 269,
+  "verificados": 897,
+  "pendientes": 267,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -898,7 +898,9 @@
     "new46-sidepallof",
     "tricep",
     "tricep_pause",
-    "tricep_slow"
+    "tricep_slow",
+    "new46-kneelchop",
+    "singletricep"
   ]
 }
 
