@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1122,
-  "pendientes": 42,
+  "verificados": 1124,
+  "pendientes": 40,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1125,7 +1125,9 @@
     "home-lungefront30",
     "home-lungefront30-hold30",
     "home-lungefront30-ecc30",
-    "cardio-cross-body-climber"
+    "cardio-cross-body-climber",
+    "sideplank_short",
+    "sideplank_easy"
   ]
 }
 
