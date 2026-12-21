@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 704,
-  "pendientes": 460,
+  "verificados": 710,
+  "pendientes": 454,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -707,7 +707,13 @@
     "home-reverse-plank-lift23-tempo23",
     "gym-preacher-bb23",
     "gym-preacher-bb23-pause23",
-    "gym-preacher-bb23-tempo23"
+    "gym-preacher-bb23-tempo23",
+    "gym-press-seated-bb23",
+    "gym-press-seated-bb23-pause23",
+    "gym-press-seated-bb23-tempo23",
+    "home-thrustsingle30",
+    "home-thrustsingle30-hold30",
+    "home-thrustsingle30-ecc30"
   ]
 }
 
