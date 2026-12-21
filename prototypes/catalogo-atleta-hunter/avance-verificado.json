@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 972,
-  "pendientes": 192,
+  "verificados": 973,
+  "pendientes": 191,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -975,7 +975,8 @@
     "hs379-scapular",
     "scapular",
     "scapular_pause",
-    "scapular_slow"
+    "scapular_slow",
+    "deadbug-control18"
   ]
 }
 
