@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 981,
-  "pendientes": 183,
+  "verificados": 987,
+  "pendientes": 177,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -984,7 +984,13 @@
     "rope_short",
     "new46-faceer",
     "lowhop",
-    "linehop"
+    "linehop",
+    "curlup",
+    "curlup_pause",
+    "curlup_slow",
+    "reverse",
+    "reverse_pause",
+    "reverse_slow"
   ]
 }
 
