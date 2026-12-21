@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 912,
-  "pendientes": 252,
+  "verificados": 913,
+  "pendientes": 251,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -915,7 +915,8 @@
     "new46-goodmorning",
     "new46-hanginglegs",
     "singlehinge-free19",
-    "new46-romanknee"
+    "new46-romanknee",
+    "abductcontrolled"
   ]
 }
 
