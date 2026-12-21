@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1111,
-  "pendientes": 53,
+  "verificados": 1115,
+  "pendientes": 49,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1114,7 +1114,11 @@
     "cardio-star-jump",
     "cardio-cross-jack",
     "lungeknee",
-    "cardio-knee-hop"
+    "cardio-knee-hop",
+    "gym-back-bb23",
+    "gym-back-bb23-pause23",
+    "gym-back-bb23-tempo23",
+    "clam_pause"
   ]
 }
 
