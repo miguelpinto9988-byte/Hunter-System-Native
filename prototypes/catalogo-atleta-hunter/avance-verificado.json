@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 998,
-  "pendientes": 166,
+  "verificados": 1005,
+  "pendientes": 159,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1001,7 +1001,14 @@
     "kneelingplank_easy",
     "new46-ringlat",
     "w-t19",
-    "y-t-w19"
+    "y-t-w19",
+    "contralateral",
+    "pau-armraise",
+    "pau-armsback",
+    "pau-armpulses",
+    "seatedfly",
+    "seatedfly_pause",
+    "seatedfly_slow"
   ]
 }
 
