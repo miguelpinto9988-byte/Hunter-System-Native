@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark"><title>Hunter V4 · Cuatro ejercicios</title>
+<style>
+:root{font:16px system-ui,sans-serif;color:#f3f8fa;background:#070e14;--mint:#88e8d4;--edge:#28404c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 35%,#132832,transparent 79%);min-height:100svh}
+main{width:min(100%,910px);padding:clamp(12px,2.7vw,26px);margin:auto}
+header,.bar,.angles,.controls,.pick{display:flex;align-items:center;gap:8px}
+header{justify-content:space-between;font-size:11px;letter-spacing:1.8px;font-weight:720;color:var(--mint);margin:4px 0 10px}
+header b{color:#a7bac7;letter-spacing:1.2px;font-variant-numeric:tabular-nums}
+header i{display:inline-block;background:var(--mint);width:5px;height:12px;transform:skew(-23deg);margin:0 12px 0 3px;box-shadow:7px 0 #438881;vertical-align:-1px}
+button,select{font:inherit;font-size:14px;background:#142731;border:1px solid var(--edge);border-radius:10px;color:#e0ecf1;cursor:pointer;padding:0 13px;min-height:42px;touch-action:manipulation}
+button[aria-pressed=true]{border-color:#589d98;background:#1b4547;color:#baffee}
+button:hover,select:hover{border-color:#8fbbb8}button:active{background:#214850}
+button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visible,.title:focus-within{outline:2px solid var(--mint);outline-offset:2px}
+.pick{margin:0 0 10px;min-height:56px}
+.pick button,.zoom button{font-size:23px;min-width:42px;padding:0}
+.title{display:flex;position:relative;flex:1;min-width:0;align-items:center;gap:12px;justify-content:space-between}
+h1{font-size:clamp(17px,3vw,25px);margin:0;line-height:1.17;font-weight:650;letter-spacing:-.025em;text-wrap:balance}
+.title:after{content:"";min-width:7px;height:7px;transform:rotate(45deg);border:solid var(--mint);border-width:0 2px 2px 0;margin-right:6px}
+#movement{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.panel{isolation:isolate;position:relative;border:1px solid var(--edge);border-radius:18px;background:radial-gradient(ellipse at 50% 43%,#25424e 0%,#112731 62%,#0d1c25);overflow:hidden}
+canvas{display:block;width:100%;height:clamp(300px,58svh,615px);touch-action:none}
+#status{position:absolute;top:12px;left:12px;max-width:90%;border-radius:9px;background:#081722ea;padding:10px 13px;color:#c1f7ea;font-size:14px}
+.zoom{display:flex;position:absolute;right:10px;bottom:10px;gap:4px}
+.zoom button{background:#0c1d26cd;color:#bed6dc;min-height:38px;min-width:38px}
+.controls{margin:12px 0;flex-wrap:wrap}
+#play{background:var(--mint);color:#0a2b2b;font-weight:680;min-width:112px}
+#seek{accent-color:var(--mint);flex:1;min-width:104px;margin:0;cursor:pointer;height:28px}
+#clock{color:#c9dce3;font-variant-numeric:tabular-nums;font-size:13px}
+.angles{flex-wrap:wrap;border-top:1px solid #253741;padding-top:12px;gap:6px}
+.angles button{flex:1;white-space:nowrap;padding:0 10px}
+p{margin:12px 2px 0;color:#c4d6dc;font-size:14px;line-height:1.43}
+footer{font-size:12px;color:#89a8b5;margin:7px 2px 0}
+[hidden]{display:none!important}
+@media(max-width:525px){.controls{display:grid;grid-template-columns:auto 1fr auto;gap:6px 12px}#seek{grid-column:1/4;grid-row:1;width:100%}#clock{text-align:center}#play{min-width:94px}button,select{font-size:13px;padding:0 9px}header{margin:0 0 7px}.angles button{padding:0 7px}canvas{height:clamp(292px,52svh,550px)}.pick{margin-bottom:8px}.controls{margin:6px 0 10px}.angles{padding-top:9px}h1{font-size:16px}.pick button{min-width:36px}}
+@media(max-height:510px) and (min-width:620px){main{display:grid;grid-template-columns:56% 1fr;gap:8px 15px;padding:10px}.panel{grid-column:1;grid-row:1/8}canvas{height:92svh}header,.pick,.angles,.controls,p,footer{grid-column:2;margin:0}.controls{display:grid;grid-template-columns:auto 1fr auto;gap:5px}#seek{grid-column:1/4;grid-row:1;width:100%}.angles{padding-top:6px}h1{font-size:16px}.angles button,button,select{min-height:35px;font-size:12px;padding:0 7px}#play{min-width:82px}#clock{font-size:11px;text-align:center}p{font-size:12px}footer{display:none}}
+</style></head>
+<body><main>
+<header><span><i></i>HUNTER SYSTEM &nbsp;·&nbsp; V4</span><b id="count">01 / 04</b></header>
+<div class="pick"><button id="prev" aria-label="Ejercicio anterior">‹</button><div class="title"><h1 id="name" aria-live="polite">Paso de kettlebell en figura de ocho</h1><select id="movement" aria-label="Elegir ejercicio" disabled></select></div><button id="next" aria-label="Ejercicio siguiente">›</button></div>
+<div class="panel"><canvas id="stage" tabindex="0" aria-label="Atleta en 3D. Arrastra o usa las flechas para girar."></canvas><div id="status" role="status">Preparando el visor 3D…</div><div class="zoom"><button id="zoomout" aria-label="Alejar">−</button><button id="zoomin" aria-label="Acercar">+</button></div></div>
+<div class="controls"><button id="play">Pausar</button><input id="seek" type="range" min="0" step="1" value="0" aria-label="Posición del movimiento"><span id="clock">0,00 s</span>
+<select id="speed" aria-label="Velocidad"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option></select></div>
+<div class="angles"><button data-camera="front">Frente</button><button data-camera="diag" aria-pressed="true">Diagonal</button><button data-camera="side">Perfil</button><button data-camera="top">Desde arriba</button>
+<button id="closeup" aria-pressed="false">Enfocar brazos</button><button id="reset">Reiniciar</button><button id="switchSide" hidden></button></div>
+<p id="source"></p><footer>Arrastra para girar la vista. Toca el nombre para elegir un ejercicio.</footer>
+<noscript>Activa JavaScript en un navegador con WebGL 2.</noscript></main>

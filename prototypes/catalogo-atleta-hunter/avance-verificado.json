@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1160,
-  "pendientes": 4,
+  "verificados": 1164,
+  "pendientes": 0,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1163,6 +1163,10 @@
     "dbmarch",
     "new46-wallhspu",
     "new46-dbsnatch",
-    "new46-ulnarnerve"
+    "new46-ulnarnerve",
+    "new46-figureeight",
+    "new46-sledrope",
+    "new46-hangclean",
+    "new46-halo"
   ]
 }

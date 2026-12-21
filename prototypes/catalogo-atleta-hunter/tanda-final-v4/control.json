@@ -1,0 +1,58 @@
+[
+  {
+    "id": "new46-figureeight",
+    "nombre": "Paso de kettlebell en figura de ocho",
+    "descriptor": "piloto-714-abcf43010afe.json",
+    "sha256_origen": "abcf43010afed2417cce16ec41294790f4120db9a7c468da9274b8bd32c8dd24",
+    "duracion_s": 4.1,
+    "instantes": 124,
+    "pistas": 55,
+    "mallas_equipo": 7,
+    "bucle": true,
+    "deriva_max_pie_mm": 0.3184,
+    "desvio_max_agarre_punto_medio_mm": 4.6396,
+    "sha256_clip": "67d75bdc061c7d109e5b8ff212093334c81ac59c3cab44465b4bacefa0677687"
+  },
+  {
+    "id": "new46-sledrope",
+    "nombre": "Tracción de trineo con cuerda sentado",
+    "descriptor": "piloto-691-cc2368c8f706.json",
+    "sha256_origen": "cc2368c8f70683998432e5bb78bf395b23f6c96f8b1aa666f35e8c25e52cba46",
+    "duracion_s": 4.233333,
+    "instantes": 128,
+    "pistas": 40,
+    "mallas_equipo": 12,
+    "bucle": false,
+    "deriva_max_pie_mm": 0.0003,
+    "desvio_max_agarre_punto_medio_mm": 0.5479,
+    "sha256_clip": "8b5b5f232ce0a5171bea70a00fecb00a8a153bbf113c59be4cd6d123d494edd1"
+  },
+  {
+    "id": "new46-hangclean",
+    "nombre": "Cargada de potencia con barra desde suspensión",
+    "descriptor": "piloto-706-42b6f292022b.json",
+    "sha256_origen": "42b6f292022b06792c272d898a38c7dbb8b23d4a9384ba1bed109e13d89c4bba",
+    "duracion_s": 3.633333,
+    "instantes": 110,
+    "pistas": 56,
+    "mallas_equipo": 9,
+    "bucle": true,
+    "deriva_max_pie_mm": 0.6494,
+    "desvio_max_agarre_punto_medio_mm": 3.9259,
+    "sha256_clip": "037ade6e45a285685435a456c68df48446bf1135445f0b12981b7f441da95504"
+  },
+  {
+    "id": "new46-halo",
+    "nombre": "Halo con kettlebell alrededor de la cabeza",
+    "descriptor": "piloto-501-6187ce004bb6.json",
+    "sha256_origen": "6187ce004bb69560bd762fbd8e16e8fd4df768cec3e375b65da587199d5cb9eb",
+    "duracion_s": 5.633333,
+    "instantes": 170,
+    "pistas": 12,
+    "mallas_equipo": 3,
+    "bucle": true,
+    "deriva_max_pie_mm": 0.0,
+    "desvio_max_agarre_punto_medio_mm": 0.1175,
+    "sha256_clip": "ec2ea72159397a293b474d8206906805edf97af7a1b01b0d242a6ab580b58068"
+  }
+]
