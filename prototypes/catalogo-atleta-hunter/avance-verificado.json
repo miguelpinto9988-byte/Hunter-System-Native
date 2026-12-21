@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1130,
-  "pendientes": 34,
+  "verificados": 1131,
+  "pendientes": 33,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1133,6 +1133,7 @@
     "cardio-stepback-thrust",
     "home-walking-lunge23",
     "home-walking-lunge23-pause23",
-    "home-walking-lunge23-tempo23"
+    "home-walking-lunge23-tempo23",
+    "bearcrawl"
   ]
 }
