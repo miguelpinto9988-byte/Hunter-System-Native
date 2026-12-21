@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 665,
-  "pendientes": 499,
+  "verificados": 668,
+  "pendientes": 496,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -668,7 +668,10 @@
     "home-renegade23",
     "gym-thrustmachine30",
     "gym-thrustmachine30-hold30",
-    "gym-thrustmachine30-ecc30"
+    "gym-thrustmachine30-ecc30",
+    "home-renegade-knee23",
+    "home-renegade-knee23-pause23",
+    "home-renegade-knee23-tempo23"
   ]
 }
 
