@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1136,
-  "pendientes": 28,
+  "verificados": 1137,
+  "pendientes": 27,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1139,6 +1139,7 @@
     "new46-mbcatch",
     "new46-mbslam",
     "new46-mbrotation",
-    "new46-mboverback"
+    "new46-mboverback",
+    "shadowcombo"
   ]
 }
