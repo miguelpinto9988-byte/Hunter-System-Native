@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 728,
-  "pendientes": 436,
+  "verificados": 734,
+  "pendientes": 430,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -731,7 +731,13 @@
     "gym-incline-bb23-tempo23",
     "home-side-knee23",
     "home-side-knee23-pause23",
-    "home-side-knee23-tempo23"
+    "home-side-knee23-tempo23",
+    "home-sidehip30",
+    "home-sidehip30-hold30",
+    "home-sidehip30-ecc30",
+    "gym-rdl-bb23",
+    "gym-rdl-bb23-pause23",
+    "gym-rdl-bb23-tempo23"
   ]
 }
 
