@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 836,
-  "pendientes": 328,
+  "verificados": 839,
+  "pendientes": 325,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -839,7 +839,10 @@
     "home-curtsy23-tempo23",
     "gym-pressincline30",
     "gym-pressincline30-hold30",
-    "gym-pressincline30-ecc30"
+    "gym-pressincline30-ecc30",
+    "home-pikepause30",
+    "home-pikepause30-hold30",
+    "home-pikepause30-ecc30"
   ]
 }
 
