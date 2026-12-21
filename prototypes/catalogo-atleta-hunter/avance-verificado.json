@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1018,
-  "pendientes": 146,
+  "verificados": 1024,
+  "pendientes": 140,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1021,7 +1021,13 @@
     "new46-trxy",
     "seatedlateral",
     "seatedlateral_pause",
-    "seatedlateral_slow"
+    "seatedlateral_slow",
+    "pau-plankup",
+    "new46-cubanrotation",
+    "incline",
+    "incline_pause",
+    "incline_slow",
+    "incline-control18"
   ]
 }
 
