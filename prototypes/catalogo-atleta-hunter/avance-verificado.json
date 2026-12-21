@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1106,
-  "pendientes": 58,
+  "verificados": 1109,
+  "pendientes": 55,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1109,7 +1109,10 @@
     "new46-peronealnerve",
     "new46-overheadsquat",
     "hs379-palms",
-    "toelift_pause"
+    "toelift_pause",
+    "new46-zercher",
+    "cardio-star-jump",
+    "cardio-cross-jack"
   ]
 }
 
