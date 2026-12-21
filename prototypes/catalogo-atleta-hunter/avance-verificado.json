@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1048,
-  "pendientes": 116,
+  "verificados": 1055,
+  "pendientes": 109,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1051,7 +1051,14 @@
     "goblet-control18",
     "goblethold",
     "goblet-15-19",
-    "archer19"
+    "archer19",
+    "new46-dbpushpress",
+    "pau-pushchild",
+    "seatedpress",
+    "altseatedpress",
+    "dblunge",
+    "dblunge_pause",
+    "dblunge_slow"
   ]
 }
 
