@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1109,
-  "pendientes": 55,
+  "verificados": 1111,
+  "pendientes": 53,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1112,7 +1112,9 @@
     "toelift_pause",
     "new46-zercher",
     "cardio-star-jump",
-    "cardio-cross-jack"
+    "cardio-cross-jack",
+    "lungeknee",
+    "cardio-knee-hop"
   ]
 }
 
