@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 761,
-  "pendientes": 403,
+  "verificados": 764,
+  "pendientes": 400,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -764,7 +764,10 @@
     "home-airplane23-tempo23",
     "gym-front-bb23",
     "gym-front-bb23-pause23",
-    "gym-front-bb23-tempo23"
+    "gym-front-bb23-tempo23",
+    "home-squatnarrow30",
+    "home-squatnarrow30-hold30",
+    "home-squatnarrow30-ecc30"
   ]
 }
 
