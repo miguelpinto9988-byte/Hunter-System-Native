@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 692,
-  "pendientes": 472,
+  "verificados": 698,
+  "pendientes": 466,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -695,7 +695,13 @@
     "gym-hipflexc30-ecc30",
     "home-ham-slide23",
     "home-ham-slide23-pause23",
-    "home-ham-slide23-tempo23"
+    "home-ham-slide23-tempo23",
+    "gym-wood-chop23",
+    "gym-wood-chop23-pause23",
+    "gym-wood-chop23-tempo23",
+    "home-ham-slide-one23",
+    "home-ham-slide-one23-pause23",
+    "home-ham-slide-one23-tempo23"
   ]
 }
 
