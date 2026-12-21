@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1027,
-  "pendientes": 137,
+  "verificados": 1035,
+  "pendientes": 129,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1030,7 +1030,15 @@
     "incline-control18",
     "seatedcalf_pause",
     "seatedheel_pause",
-    "new46-cubanpress"
+    "new46-cubanpress",
+    "pau-arnold",
+    "pau-altpress",
+    "pau-presscombo",
+    "new46-serratusband",
+    "kneepush",
+    "kneepush_pause",
+    "kneepush_slow",
+    "kneepush-control18"
   ]
 }
 
