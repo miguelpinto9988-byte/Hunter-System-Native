@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 976,
-  "pendientes": 188,
+  "verificados": 979,
+  "pendientes": 185,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -979,7 +979,10 @@
     "deadbug-control18",
     "new46-rotationalrow",
     "bird-control18",
-    "birdcontrolled"
+    "birdcontrolled",
+    "rope",
+    "rope_short",
+    "new46-faceer"
   ]
 }
 
