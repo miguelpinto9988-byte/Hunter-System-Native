@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 734,
-  "pendientes": 430,
+  "verificados": 740,
+  "pendientes": 424,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -737,7 +737,13 @@
     "home-sidehip30-ecc30",
     "gym-rdl-bb23",
     "gym-rdl-bb23-pause23",
-    "gym-rdl-bb23-tempo23"
+    "gym-rdl-bb23-tempo23",
+    "home-vup23",
+    "home-vup23-pause23",
+    "home-vup23-tempo23",
+    "gym-dead-bb23",
+    "gym-dead-bb23-pause23",
+    "gym-dead-bb23-tempo23"
   ]
 }
 
