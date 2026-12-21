@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 902,
-  "pendientes": 262,
+  "verificados": 903,
+  "pendientes": 261,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -905,7 +905,8 @@
     "curlhold_short",
     "curlhold_easy",
     "new46-landminetwist",
-    "hs379-isobiceps"
+    "hs379-isobiceps",
+    "new46-windmill"
   ]
 }
 
