@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 969,
-  "pendientes": 195,
+  "verificados": 972,
+  "pendientes": 192,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -972,7 +972,10 @@
     "new46-chinup",
     "new46-sidecrow",
     "new46-scapularhang",
-    "hs379-scapular"
+    "hs379-scapular",
+    "scapular",
+    "scapular_pause",
+    "scapular_slow"
   ]
 }
 
