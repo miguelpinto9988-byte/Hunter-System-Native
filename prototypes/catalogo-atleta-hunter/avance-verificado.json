@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 904,
-  "pendientes": 260,
+  "verificados": 905,
+  "pendientes": 259,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -907,7 +907,8 @@
     "new46-landminetwist",
     "hs379-isobiceps",
     "new46-windmill",
-    "new46-abwheel"
+    "new46-abwheel",
+    "new46-bandkick"
   ]
 }
 
