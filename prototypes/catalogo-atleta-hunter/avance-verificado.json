@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 944,
-  "pendientes": 220,
+  "verificados": 946,
+  "pendientes": 218,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -947,7 +947,9 @@
     "elite4120-ring-pushup",
     "dbbridge",
     "dbbridge_pause",
-    "dbbridge_slow"
+    "dbbridge_slow",
+    "bridge-control18",
+    "bridgehold"
   ]
 }
 
