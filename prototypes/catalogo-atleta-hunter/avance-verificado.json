@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 963,
-  "pendientes": 201,
+  "verificados": 964,
+  "pendientes": 200,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -966,7 +966,8 @@
     "new46-ropealternating",
     "new46-ropedouble",
     "new46-ropeslam",
-    "boxupper"
+    "boxupper",
+    "shadowcombo_short"
   ]
 }
 
