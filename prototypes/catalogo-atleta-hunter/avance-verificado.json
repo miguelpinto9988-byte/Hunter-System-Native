@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 794,
-  "pendientes": 370,
+  "verificados": 797,
+  "pendientes": 367,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -797,7 +797,10 @@
     "home-pistol-box23-tempo23",
     "home-pistol-db23",
     "home-pistol-db23-pause23",
-    "home-pistol-db23-tempo23"
+    "home-pistol-db23-tempo23",
+    "gym-recumbent30",
+    "gym-recumbent30-hold30",
+    "gym-recumbent30-ecc30"
   ]
 }
 
