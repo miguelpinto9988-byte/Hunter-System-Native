@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1013,
-  "pendientes": 151,
+  "verificados": 1014,
+  "pendientes": 150,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1016,7 +1016,8 @@
     "legextend",
     "legextend_pause",
     "legextend_slow",
-    "legextend-control18"
+    "legextend-control18",
+    "overheadpress-control18"
   ]
 }
 
