@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 928,
-  "pendientes": 236,
+  "verificados": 929,
+  "pendientes": 235,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -931,7 +931,8 @@
     "new46-stirpot",
     "sumodead",
     "sumodead_pause",
-    "sumodead_slow"
+    "sumodead_slow",
+    "new46-dragonflag"
   ]
 }
 
