@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 869,
-  "pendientes": 295,
+  "verificados": 873,
+  "pendientes": 291,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -872,7 +872,11 @@
     "gym-pendulum30-ecc30",
     "home-push-power23",
     "home-push-power23-pause23",
-    "home-push-power23-tempo23"
+    "home-push-power23-tempo23",
+    "new46-crosscabletri",
+    "home-hindu23",
+    "home-hindu23-pause23",
+    "home-hindu23-tempo23"
   ]
 }
 
