@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 934,
-  "pendientes": 230,
+  "verificados": 935,
+  "pendientes": 229,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -937,7 +937,8 @@
     "rdl-control18",
     "rdl",
     "rdl_pause",
-    "rdl_slow"
+    "rdl_slow",
+    "elite4120-dragonflag-full"
   ]
 }
 
