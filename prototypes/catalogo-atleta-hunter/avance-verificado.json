@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 880,
-  "pendientes": 284,
+  "verificados": 883,
+  "pendientes": 281,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -883,7 +883,10 @@
     "new46-cableer90",
     "new46-trxsquat",
     "new46-trxpike",
-    "new46-trxtuck"
+    "new46-trxtuck",
+    "seatedcurl",
+    "seatedcurl_pause",
+    "seatedcurl_slow"
   ]
 }
 
