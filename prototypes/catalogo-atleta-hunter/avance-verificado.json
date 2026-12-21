@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 655,
-  "pendientes": 509,
+  "verificados": 661,
+  "pendientes": 503,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -658,7 +658,13 @@
     "gym-rotary30-ecc30",
     "singlehinge",
     "new46-trxpress",
-    "standingabduct-control18"
+    "standingabduct-control18",
+    "gym-abmachine30",
+    "gym-abmachine30-hold30",
+    "gym-abmachine30-ecc30",
+    "singlehinge_pause",
+    "singlehinge_slow",
+    "bearhold"
   ]
 }
 
