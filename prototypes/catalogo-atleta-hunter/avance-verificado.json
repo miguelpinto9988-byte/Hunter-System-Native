@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 686,
-  "pendientes": 478,
+  "verificados": 689,
+  "pendientes": 475,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -689,7 +689,10 @@
     "gym-pullthrough30-ecc30",
     "home-body-saw23",
     "home-body-saw23-pause23",
-    "home-body-saw23-tempo23"
+    "home-body-saw23-tempo23",
+    "gym-hipflexc30",
+    "gym-hipflexc30-hold30",
+    "gym-hipflexc30-ecc30"
   ]
 }
 
