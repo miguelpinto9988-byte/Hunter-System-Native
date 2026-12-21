@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 746,
-  "pendientes": 418,
+  "verificados": 749,
+  "pendientes": 415,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -749,7 +749,10 @@
     "home-flutter23-tempo23",
     "gym-sumo-bb23",
     "gym-sumo-bb23-pause23",
-    "gym-sumo-bb23-tempo23"
+    "gym-sumo-bb23-tempo23",
+    "home-knee-tuck23",
+    "home-knee-tuck23-pause23",
+    "home-knee-tuck23-tempo23"
   ]
 }
 
