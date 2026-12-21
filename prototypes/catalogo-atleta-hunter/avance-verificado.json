@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1009,
-  "pendientes": 155,
+  "verificados": 1013,
+  "pendientes": 151,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1012,7 +1012,11 @@
     "pike19",
     "inclinefly",
     "decline19",
-    "altfloorpress"
+    "altfloorpress",
+    "legextend",
+    "legextend_pause",
+    "legextend_slow",
+    "legextend-control18"
   ]
 }
 
