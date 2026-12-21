@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1066,
-  "pendientes": 98,
+  "verificados": 1071,
+  "pendientes": 93,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1069,7 +1069,12 @@
     "diagonalraise",
     "doublefront",
     "doublefront_pause",
-    "doublefront_slow"
+    "doublefront_slow",
+    "home-renegade23-pause23",
+    "home-renegade23-tempo23",
+    "singleoverhead",
+    "overhead-15-19",
+    "dbsidelunge"
   ]
 }
 
