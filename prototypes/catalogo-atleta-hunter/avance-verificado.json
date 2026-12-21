@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1099,
-  "pendientes": 65,
+  "verificados": 1100,
+  "pendientes": 64,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1102,7 +1102,8 @@
     "wall",
     "wall_pause",
     "wall_slow",
-    "new46-mediannerve"
+    "new46-mediannerve",
+    "new46-jefferson"
   ]
 }
 
