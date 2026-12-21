@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 815,
-  "pendientes": 349,
+  "verificados": 818,
+  "pendientes": 346,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -818,7 +818,10 @@
     "gym-elliptical30-ecc30",
     "home-rdlsuit30",
     "home-rdlsuit30-hold30",
-    "home-rdlsuit30-ecc30"
+    "home-rdlsuit30-ecc30",
+    "home-squat-lunge23",
+    "home-squat-lunge23-pause23",
+    "home-squat-lunge23-tempo23"
   ]
 }
 
