@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1079,
-  "pendientes": 85,
+  "verificados": 1081,
+  "pendientes": 83,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1082,7 +1082,9 @@
     "seatedpress_slow",
     "split-control18",
     "splitpause",
-    "split-15-19"
+    "split-15-19",
+    "new46-pushjerk",
+    "single-squat19"
   ]
 }
 
