@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 949,
-  "pendientes": 215,
+  "verificados": 950,
+  "pendientes": 214,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -952,7 +952,8 @@
     "bridgehold",
     "elite4120-trap-deadlift",
     "new46-copenhagen",
-    "elite4120-pistol"
+    "elite4120-pistol",
+    "new46-sliderfly"
   ]
 }
 
