@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 842,
-  "pendientes": 322,
+  "verificados": 848,
+  "pendientes": 316,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -845,7 +845,13 @@
     "home-pikepause30-ecc30",
     "home-pushcloseknee30",
     "home-pushcloseknee30-hold30",
-    "home-pushcloseknee30-ecc30"
+    "home-pushcloseknee30-ecc30",
+    "gym-cable-high-row23",
+    "gym-cable-high-row23-pause23",
+    "gym-cable-high-row23-tempo23",
+    "home-pushwide30",
+    "home-pushwide30-hold30",
+    "home-pushwide30-ecc30"
   ]
 }
 
