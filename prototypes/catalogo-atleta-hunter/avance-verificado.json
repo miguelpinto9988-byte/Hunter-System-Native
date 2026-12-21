@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 719,
-  "pendientes": 445,
+  "verificados": 722,
+  "pendientes": 442,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -722,7 +722,10 @@
     "home-sideabduct30-ecc30",
     "gym-close-bb23",
     "gym-close-bb23-pause23",
-    "gym-close-bb23-tempo23"
+    "gym-close-bb23-tempo23",
+    "home-side-thread23",
+    "home-side-thread23-pause23",
+    "home-side-thread23-tempo23"
   ]
 }
 
