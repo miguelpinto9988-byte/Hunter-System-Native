@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 992,
-  "pendientes": 172,
+  "verificados": 995,
+  "pendientes": 169,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -995,7 +995,10 @@
     "new46-bandd2",
     "pau-armfly",
     "pau-armupdown",
-    "pau-armcurl"
+    "pau-armcurl",
+    "kneelingplank",
+    "kneelingplank_short",
+    "kneelingplank_easy"
   ]
 }
 
