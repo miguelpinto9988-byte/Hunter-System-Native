@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1035,
-  "pendientes": 129,
+  "verificados": 1041,
+  "pendientes": 123,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1038,7 +1038,13 @@
     "kneepush",
     "kneepush_pause",
     "kneepush_slow",
-    "kneepush-control18"
+    "kneepush-control18",
+    "new46-bottompress",
+    "neutral",
+    "neutral_pause",
+    "neutral_slow",
+    "neutral-control18",
+    "press-control18"
   ]
 }
 
