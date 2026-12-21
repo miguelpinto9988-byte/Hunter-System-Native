@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 854,
-  "pendientes": 310,
+  "verificados": 860,
+  "pendientes": 304,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -857,7 +857,13 @@
     "home-diamond23-tempo23",
     "gym-cable-low-fly23",
     "gym-cable-low-fly23-pause23",
-    "gym-cable-low-fly23-tempo23"
+    "gym-cable-low-fly23-tempo23",
+    "home-scappush30",
+    "home-scappush30-hold30",
+    "home-scappush30-ecc30",
+    "gym-cable-high-fly23",
+    "gym-cable-high-fly23-pause23",
+    "gym-cable-high-fly23-tempo23"
   ]
 }
 
