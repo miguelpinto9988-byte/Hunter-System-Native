@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 920,
-  "pendientes": 244,
+  "verificados": 921,
+  "pendientes": 243,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -923,7 +923,8 @@
     "new46-turkish",
     "kickback",
     "kickback_pause",
-    "kickback_slow"
+    "kickback_slow",
+    "new46-bottomclean"
   ]
 }
 
