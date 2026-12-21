@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 954,
-  "pendientes": 210,
+  "verificados": 955,
+  "pendientes": 209,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -957,7 +957,8 @@
     "elite4120-muscle-up",
     "new46-paralleldip",
     "new46-bandbird",
-    "new46-ringturnout"
+    "new46-ringturnout",
+    "boxinterval"
   ]
 }
 
