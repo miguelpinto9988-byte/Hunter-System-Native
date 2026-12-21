@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1005,
-  "pendientes": 159,
+  "verificados": 1007,
+  "pendientes": 157,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1008,7 +1008,9 @@
     "pau-armpulses",
     "seatedfly",
     "seatedfly_pause",
-    "seatedfly_slow"
+    "seatedfly_slow",
+    "pike19",
+    "inclinefly"
   ]
 }
 
