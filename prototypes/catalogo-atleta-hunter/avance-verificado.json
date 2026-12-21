@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 812,
-  "pendientes": 352,
+  "verificados": 815,
+  "pendientes": 349,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -815,7 +815,10 @@
     "home-clean-db23-tempo23",
     "gym-elliptical30",
     "gym-elliptical30-hold30",
-    "gym-elliptical30-ecc30"
+    "gym-elliptical30-ecc30",
+    "home-rdlsuit30",
+    "home-rdlsuit30-hold30",
+    "home-rdlsuit30-ecc30"
   ]
 }
 
