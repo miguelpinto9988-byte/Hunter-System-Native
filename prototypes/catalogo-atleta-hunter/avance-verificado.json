@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1103,
-  "pendientes": 61,
+  "verificados": 1106,
+  "pendientes": 58,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1106,7 +1106,10 @@
     "new46-jefferson",
     "calfhold",
     "new46-sciaticnerve",
-    "new46-peronealnerve"
+    "new46-peronealnerve",
+    "new46-overheadsquat",
+    "hs379-palms",
+    "toelift_pause"
   ]
 }
 
