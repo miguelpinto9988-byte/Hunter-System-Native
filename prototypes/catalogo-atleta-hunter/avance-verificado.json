@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 873,
-  "pendientes": 291,
+  "verificados": 867,
+  "pendientes": 297,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -403,7 +403,6 @@
     "gym-crunchc30-hold30",
     "sideplank-lift19",
     "new46-crossshoulder",
-    "elite4120-ghr",
     "new46-laddercarioca",
     "wallplank",
     "wallplank_easy",
@@ -444,9 +443,6 @@
     "new46-forwardhop",
     "new46-seatedhinge",
     "new46-benchprayer",
-    "gym-landmine-press23-pause23",
-    "gym-landmine-press23-tempo23",
-    "gym-landmine-press23",
     "home-staggered23",
     "home-staggered23-pause23",
     "home-staggered23-tempo23",
@@ -483,9 +479,6 @@
     "split_slow",
     "new46-deepshift",
     "new46-pivotlunge",
-    "gym-cable-one-tricep23-pause23",
-    "gym-cable-one-tricep23-tempo23",
-    "gym-cable-one-tricep23",
     "prone",
     "prone_pause",
     "prone_slow",
@@ -616,9 +609,6 @@
     "shouldertap_slow",
     "pullover_pause",
     "pullover_slow",
-    "gym-cable-one-row23",
-    "gym-cable-one-row23-pause23",
-    "gym-cable-one-row23-tempo23",
     "new46-ballhip",
     "new46-ballham",
     "standingcore_pause",
@@ -876,7 +866,11 @@
     "new46-crosscabletri",
     "home-hindu23",
     "home-hindu23-pause23",
-    "home-hindu23-tempo23"
+    "home-hindu23-tempo23",
+    "home-push-one23",
+    "home-push-one23-pause23",
+    "home-push-one23-tempo23",
+    "new46-cableer90"
   ]
 }
 
