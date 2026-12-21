@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1100,
-  "pendientes": 64,
+  "verificados": 1103,
+  "pendientes": 61,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1103,7 +1103,10 @@
     "wall_pause",
     "wall_slow",
     "new46-mediannerve",
-    "new46-jefferson"
+    "new46-jefferson",
+    "calfhold",
+    "new46-sciaticnerve",
+    "new46-peronealnerve"
   ]
 }
 
