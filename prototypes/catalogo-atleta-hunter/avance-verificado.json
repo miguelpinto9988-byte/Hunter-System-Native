@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 987,
-  "pendientes": 177,
+  "verificados": 992,
+  "pendientes": 172,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -990,7 +990,12 @@
     "curlup_slow",
     "reverse",
     "reverse_pause",
-    "reverse_slow"
+    "reverse_slow",
+    "hs379-shoulderset",
+    "new46-bandd2",
+    "pau-armfly",
+    "pau-armupdown",
+    "pau-armcurl"
   ]
 }
 
