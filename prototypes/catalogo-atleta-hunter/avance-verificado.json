@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1152,
-  "pendientes": 12,
+  "verificados": 1156,
+  "pendientes": 8,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1155,6 +1155,10 @@
     "farmerhold_easy",
     "suitcase",
     "suitcase_short",
-    "suitcase_easy"
+    "suitcase_easy",
+    "new46-toeyoga",
+    "new46-shortfoot",
+    "new46-toetowel",
+    "new46-bigtoestretch"
   ]
 }
