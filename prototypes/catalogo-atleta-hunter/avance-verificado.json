@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 782,
-  "pendientes": 382,
+  "verificados": 788,
+  "pendientes": 376,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -785,7 +785,13 @@
     "home-shrimp23-tempo23",
     "home-cossack23",
     "home-cossack23-pause23",
-    "home-cossack23-tempo23"
+    "home-cossack23-tempo23",
+    "home-splithigh30",
+    "home-splithigh30-hold30",
+    "home-splithigh30-ecc30",
+    "gym-bike30",
+    "gym-bike30-hold30",
+    "gym-bike30-ecc30"
   ]
 }
 
