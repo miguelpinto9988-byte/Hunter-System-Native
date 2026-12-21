@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 806,
-  "pendientes": 358,
+  "verificados": 812,
+  "pendientes": 352,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -809,7 +809,13 @@
     "gym-airbike30-ecc30",
     "home-thruster-db23",
     "home-thruster-db23-pause23",
-    "home-thruster-db23-tempo23"
+    "home-thruster-db23-tempo23",
+    "home-clean-db23",
+    "home-clean-db23-pause23",
+    "home-clean-db23-tempo23",
+    "gym-elliptical30",
+    "gym-elliptical30-hold30",
+    "gym-elliptical30-ecc30"
   ]
 }
 
