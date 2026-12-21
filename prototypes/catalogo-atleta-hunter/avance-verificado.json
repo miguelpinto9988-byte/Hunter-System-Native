@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 939,
-  "pendientes": 225,
+  "verificados": 940,
+  "pendientes": 224,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -942,7 +942,8 @@
     "singlebridge",
     "singlebridge_pause",
     "singlebridge_slow",
-    "singlebridge-pause19"
+    "singlebridge-pause19",
+    "elite4120-reverse-hyper"
   ]
 }
 
