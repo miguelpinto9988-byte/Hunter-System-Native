@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 716,
-  "pendientes": 448,
+  "verificados": 719,
+  "pendientes": 445,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -719,7 +719,10 @@
     "gym-press-bb23-tempo23",
     "home-sideabduct30",
     "home-sideabduct30-hold30",
-    "home-sideabduct30-ecc30"
+    "home-sideabduct30-ecc30",
+    "gym-close-bb23",
+    "gym-close-bb23-pause23",
+    "gym-close-bb23-tempo23"
   ]
 }
 
