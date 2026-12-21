@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 698,
-  "pendientes": 466,
+  "verificados": 701,
+  "pendientes": 463,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -701,7 +701,10 @@
     "gym-wood-chop23-tempo23",
     "home-ham-slide-one23",
     "home-ham-slide-one23-pause23",
-    "home-ham-slide-one23-tempo23"
+    "home-ham-slide-one23-tempo23",
+    "home-reverse-plank-lift23",
+    "home-reverse-plank-lift23-pause23",
+    "home-reverse-plank-lift23-tempo23"
   ]
 }
 
