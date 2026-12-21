@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 818,
-  "pendientes": 346,
+  "verificados": 824,
+  "pendientes": 340,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -821,7 +821,13 @@
     "home-rdlsuit30-ecc30",
     "home-squat-lunge23",
     "home-squat-lunge23-pause23",
-    "home-squat-lunge23-tempo23"
+    "home-squat-lunge23-tempo23",
+    "home-lungeoffset30",
+    "home-lungeoffset30-hold30",
+    "home-lungeoffset30-ecc30",
+    "gym-stepmill30",
+    "gym-stepmill30-hold30",
+    "gym-stepmill30-ecc30"
   ]
 }
 
