@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 830,
-  "pendientes": 334,
+  "verificados": 833,
+  "pendientes": 331,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -833,7 +833,10 @@
     "home-rack-lunge23-tempo23",
     "gym-skierg30",
     "gym-skierg30-hold30",
-    "gym-skierg30-ecc30"
+    "gym-skierg30-ecc30",
+    "home-curtsy23",
+    "home-curtsy23-pause23",
+    "home-curtsy23-tempo23"
   ]
 }
 
