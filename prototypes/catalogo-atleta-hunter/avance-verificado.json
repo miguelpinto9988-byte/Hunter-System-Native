@@ -1,7 +1,7 @@
 {
   "total_visible": 1164,
-  "verificados": 1092,
-  "pendientes": 72,
+  "verificados": 1099,
+  "pendientes": 65,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
     "squat",
@@ -1095,7 +1095,14 @@
     "plank_easy",
     "full-sideplank19",
     "new46-trxsplit",
-    "pau-standingfly"
+    "pau-standingfly",
+    "wallsit",
+    "wallsit_short",
+    "wallsit_easy",
+    "wall",
+    "wall_pause",
+    "wall_slow",
+    "new46-mediannerve"
   ]
 }
 
