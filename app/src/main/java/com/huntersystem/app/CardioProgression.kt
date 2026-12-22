@@ -35,9 +35,11 @@ internal object CardioProgression {
         "new46-jumpropeside", "new46-sprintbrake", "cardio-squat-front-punch", "cardio-stepback-thrust")
     val continuousIds = listOf("jog", "gym-bike30", "gym-recumbent30", "gym-elliptical30")
 
-    fun visible(exercise: Exercise): Boolean = isReactivated(exercise) ||
+    // Retired by the owner; keep original records readable, not selectable.
+    val retiredToeIds = setOf("new46-bigtoestretch", "new46-shortfoot", "new46-toeyoga", "new46-toetowel")
+    fun visible(exercise: Exercise): Boolean = exercise.id !in retiredToeIds && (isReactivated(exercise) ||
         (exercise.oldFamily !in gentleOnlyFamilies &&
-            (exercise.type != "cardio" || exercise.raw.s("variant") != "easy"))
+            (exercise.type != "cardio" || exercise.raw.s("variant") != "easy")))
 
     fun tier(exercise: Exercise): Int? = when {
         !visible(exercise) -> null
