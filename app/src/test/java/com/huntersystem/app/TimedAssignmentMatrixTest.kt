@@ -402,6 +402,26 @@ class TimedAssignmentMatrixTest {
         assertEquals(3, profileTrainingItemLimit(mission.copyJson().put("routineExerciseCount",10)))
     }
 
+    @Test fun profileCoordinatorAcceptsCustomTimeWithoutChangingMissionCount() {
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val store=NativeStore(context)
+        val minutes=37
+        val p=settings(fixtures[2],false,emptyList(),minutes,1,Category.UPPER)
+            .put("automaticRoutineCount",true).put("dailyMissions",3)
+            .put("weekPlan",arr(List(7){"train"})).put("weekFocus",arr(List(7){"upper"}))
+        store.state.put("profile",p.copyJson())
+        val xp=(0..100000 step 10).first{RankXp.rankIndex(it)==4}
+        store.state.put("hunterXpV1",obj("baseline" to xp,"awards" to obj()))
+        val plan=store.makeDay(day.toString(),reuseTodayPin=false)
+        assertTrue("No se generó rutina para tiempo personalizado: ${plan.s("blocked381")}",
+            plan.a("items").length()>0)
+        val count=plan.a("items").objects().count{!it.b("cardioExtra")}
+        assertTrue(count in 1..10)
+        validate(store.planner,p,plan,2068..2220,count,Category.UPPER,"perfil/37")
+        assertEquals(0,store.logs.length())
+        assertEquals(3,profileTrainingItemLimit(p.copyJson().put("trainingMode","challenges")))
+    }
+
     @Test fun freshCompatibleTrainingDoesNotRepeatTheWholeCombination() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val planner = NativeStore(context).planner

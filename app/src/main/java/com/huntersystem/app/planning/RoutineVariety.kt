@@ -1,0 +1,87 @@
+package com.huntersystem.app.planning
+
+import java.math.BigInteger
+
+/**
+ * Exploration memory is about proposals shown, not training performed. It never
+ * changes the eligibility, technical ceiling, workload or recovery decision.
+ */
+internal object RoutineVariety {
+    const val MAX_RECENT = 48
+    const val MAX_SCOPES = 12
+
+    fun signature(ids: Iterable<String>): String =
+        ids.filter { it.isNotBlank() }.sorted().joinToString("|")
+
+    fun recent(signatures: Iterable<String>): List<String> =
+        signatures.filter { it.isNotBlank() && it.length <= 4096 }
+            .toList().asReversed().distinct().take(MAX_RECENT).asReversed()
+
+    fun record(previous: List<String>, shown: List<String>): List<String> =
+        recent(previous + shown)
+
+    /** Soft preference for underrepresented eligible variants. */
+    fun penalties(previous: List<String>): Map<String, Int> {
+        val counts = mutableMapOf<String, Int>()
+        for (combination in recent(previous)) for (id in combination.split('|').distinct()) {
+            counts[id] = (counts[id] ?: 0) + 1
+        }
+        return counts.mapValues { (_, count) -> minOf(96, count * 12) }
+    }
+
+    /** Never hide every valid offer when no fresh one is found in the budget. */
+    fun <T> preferFresh(offers: List<T>, previous: List<String>, signature: (T) -> String): List<T> {
+        val seen = recent(previous).toSet()
+        val fresh = offers.filter { signature(it) !in seen }
+        return fresh.ifEmpty { offers }
+    }
+
+    /**
+     * Uniform traversal of group combinations without materializing a
+     * combinatorial catalogue. BigInteger avoids overflow with large libraries.
+     * A coprime stride visits distinct ranks even when the space is small.
+     */
+    fun <T> explore(groups: List<List<T>>, size: Int, seed: String, limit: Int): Sequence<List<List<T>>> {
+        if (size !in 1..groups.size || limit <= 0) return emptySequence()
+        val total = choose(groups.size, size)
+        val base = BigInteger(ProfileSignature.stable(seed, "combination"), 16).mod(total)
+        var stride = if (total == BigInteger.ONE) BigInteger.ONE else
+            BigInteger(ProfileSignature.stable(seed, "stride"), 16).mod(total).max(BigInteger.ONE)
+        repeat(64) {
+            if (stride.gcd(total) != BigInteger.ONE) stride = stride.add(BigInteger.ONE).mod(total).max(BigInteger.ONE)
+        }
+        if (stride.gcd(total) != BigInteger.ONE) stride = BigInteger.ONE
+        val count = total.min(BigInteger.valueOf(limit.toLong())).toInt()
+        return (0 until count).asSequence().map { index ->
+            val rank = base.add(stride.multiply(BigInteger.valueOf(index.toLong()))).mod(total)
+            unrank(groups, size, rank)
+        }
+    }
+
+    internal fun choose(n: Int, k: Int): BigInteger {
+        if (k < 0 || k > n) return BigInteger.ZERO
+        var result = BigInteger.ONE
+        for (i in 1..minOf(k, n - k))
+            result = result.multiply(BigInteger.valueOf((n - i + 1).toLong()))
+                .divide(BigInteger.valueOf(i.toLong()))
+        return result
+    }
+
+    private fun <T> unrank(groups: List<List<T>>, size: Int, initial: BigInteger): List<List<T>> {
+        var rank = initial
+        var start = 0
+        val chosen = ArrayList<List<T>>(size)
+        for (remaining in size downTo 1) {
+            for (index in start..groups.size - remaining) {
+                val block = choose(groups.size - index - 1, remaining - 1)
+                if (rank < block) {
+                    chosen += groups[index]
+                    start = index + 1
+                    break
+                }
+                rank = rank.subtract(block)
+            }
+        }
+        return chosen
+    }
+}

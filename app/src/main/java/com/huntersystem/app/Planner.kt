@@ -890,7 +890,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   pace:Map<String,Double>, seed:String, maxTechnicalThree:Int,
   choices:(Exercise)->List<JSONObject>, elapsed:(List<JSONObject>)->Long,
   opening:(List<JSONObject>)->Int, trace:((String)->Unit)?,
-  affinity:(ActivityMetadata,JSONObject)->Int
+  checkpoint:()->Unit={}, affinity:(ActivityMetadata,JSONObject)->Int
  ):List<JSONObject>? {
   if(p.s("blockMode22")=="rounds")return null
   val families=timedFamilyDoses(pool,p,pace,seed,affinity,choices)
@@ -900,8 +900,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
    return time in band || time<band.first&&opening(rows)>0
   }
   // A second deterministic order keeps different ties in the five-second bins.
-  return (TrainingSessionCoordinator.fitFamilies(families,count,band,maxTechnicalThree,::fits)
-   ?: TrainingSessionCoordinator.fitFamilies(families.asReversed(),count,band,maxTechnicalThree,::fits))
+  return (TrainingSessionCoordinator.fitFamilies(families,count,band,maxTechnicalThree,checkpoint,::fits)
+   ?: TrainingSessionCoordinator.fitFamilies(families.asReversed(),count,band,maxTechnicalThree,checkpoint,::fits))
    .also { if(it==null)trace?.invoke("BUSQUEDA_SIN_AJUSTE") }
  }
  private fun goalWork(row:JSONObject,e:Exercise,meta:ActivityMetadata,goal:String,tags:Set<String>):Long {
@@ -964,9 +964,9 @@ class Planner(val catalog:Catalog,val rules:Rules){
   history: TrainingHistory? = null, requestedCount: Int? = null,
   learnedPace:Map<String,Double> = emptyMap(),learnedPriorities:Map<String,Int> = emptyMap(),
   timedSearchTrace:((String)->Unit)?=null,availability:((Set<TimedStrengthOption>)->Unit)?=null,
-  automaticStrengthCount:Boolean=false, checkpoint:()->Unit={}): List<JSONObject> {
+  automaticStrengthCount:Boolean=false, recentCombinations:List<String> = emptyList(), checkpoint:()->Unit={}): List<JSONObject> {
   checkpoint()
-  if (duration !in setOf(10,15,20,30,45,60) || (mode == "gym" && onlyBody)) return emptyList()
+  if (duration !in RoutineDurationPolicy.supported || (mode == "gym" && onlyBody)) return emptyList()
   val category = CategoryMapper.normalize(type) ?: return emptyList()
   val specializedCardio = (cardioIntervals || cardioContinuous) && category == Category.CARDIO
   val effective = optionalRoutineProfile(p,onlyBody,specializedCardio,avoidImpact)
@@ -981,9 +981,13 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val efforts = history?.efforts ?: MonarchLegacyHistory.efforts(logs,catalog)
   val interruptions = history?.interruptions ?: MonarchLegacyHistory.interruptions(logs,catalog)
   val adaptation = CategoryEffortPolicy.decide(efforts,date,category,interruptions)
-  if (specializedCardio)
-   return guidedCardioRoutines(this, mode, effectiveLevel, duration, doseProfile, date,
+  if (specializedCardio) {
+   val plans=guidedCardioRoutines(this, mode, effectiveLevel, duration, doseProfile, date,
     avoidImpact, onlyBody, cardioContinuous, adaptation)
+   // Specialized sessions keep their approved interval/continuous dosage;
+   // only the eligible movement order can vary between requests.
+   return RoutineVariety.preferFresh(plans,recentCombinations,::generatedExerciseSignature)
+  }
   val metadata=routineEligibleMetadata(mode,effective,avoidImpact,onlyBody)
   val source = object : ActivityRepositoryInterface {
    override val revision = "routine"
@@ -1008,7 +1012,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     checkpoint()
     val offers=generateRoutineOptions(mode,type,requestedLevel,duration,variation,p,logs,date,avoidImpact,
      onlyBody,cardioIntervals,cardioContinuous,history,size,learnedPace,learnedPriorities,
-     timedSearchTrace=timedSearchTrace,automaticStrengthCount=true,checkpoint=checkpoint)
+     timedSearchTrace=timedSearchTrace,automaticStrengthCount=true,recentCombinations=recentCombinations,checkpoint=checkpoint)
     val valid=offers.filter { it.i("coordinatedSeconds").toLong() in band }
     if(valid.isNotEmpty())return valid
     if(nominalFallbackAllowed&&!triedNominalFallback&&offers.isNotEmpty()){
@@ -1017,7 +1021,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
      timedSearchTrace?.invoke("RITMO_APRENDIDO_SIN_GUIA_COMPATIBLE")
      val nominal=generateRoutineOptions(mode,type,requestedLevel,duration,variation,p,logs,date,avoidImpact,
       onlyBody,cardioIntervals,cardioContinuous,history,size,emptyMap(),learnedPriorities,
-      timedSearchTrace=timedSearchTrace,automaticStrengthCount=true,checkpoint=checkpoint)
+      timedSearchTrace=timedSearchTrace,automaticStrengthCount=true,recentCombinations=recentCombinations,checkpoint=checkpoint)
       .filter{it.i("coordinatedSeconds").toLong() in band}
      if(nominal.isNotEmpty())return nominal
     }
@@ -1168,7 +1172,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
    quality={plan->offers[plan.ids]?.let {
     val seconds=it.i("learnedEstimatedSeconds",it.i("coordinatedSeconds")).toLong()
     (if(seconds in band)10_000L else 0L)+seconds+plan.ids.sumOf{id->(learnedPriorities[id]?:0).coerceIn(-12,12)}
-   }?:0L}, preferences=preferences,timedVariantCounting=true, accept={ accept(it) })
+   }?:0L}, preferences=preferences,timedVariantCounting=true,
+   recentCombinations=recentCombinations,checkpoint=checkpoint,accept={ accept(it) })
   val ordinary=search(evidencePriorities)
   val needsDurationSearch=duration>=45 || category==Category.CENTRAL&&duration>=20
   val ranked=if(ordinary.isEmpty()&&kind=="strength"&&needsDurationSearch&&!conservative){
@@ -1200,13 +1205,14 @@ class Planner(val catalog:Catalog,val rules:Rules){
    checkpoint()
    return renderCandidate(shape.put("items",arr(rows)))
   }
+  val recentPenalty=RoutineVariety.penalties(recentCombinations)
   val extra=timedFamilyFit(pool,count,band,effective,duration,category,learnedPace,"$date|$variation",count,{checkpoint();choicesFor(it,expanded=true)},
    { predictedSeconds(guide(it),learnedPace) },{ rows ->
     val steps=guide(rows)
     timedWarmupSeconds(steps,effective,duration,rows.size,band.first-predictedSeconds(steps,learnedPace))
-   },timedSearchTrace) { meta,row ->
+   },timedSearchTrace,checkpoint=checkpoint) { meta,row ->
     (goalWork(row,catalog.byId.getValue(meta.id),meta,profile.primaryGoal,tags)/100L+100L).toInt()+
-     (evidencePriority[meta.id]?:0)
+     (evidencePriority[meta.id]?:0)-(recentPenalty[meta.id]?:0)
    } ?: return emptyList()
   val ids=extra.map{it.s("id")}
   val proposal=RoutineProposal(ids,duration,"Propuesta compatible con el tiempo, nivel y materiales elegidos.")

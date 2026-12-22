@@ -1,0 +1,39 @@
+name: Monarca - generación continua (rama experimental)
+on:
+  push:
+    branches: [feature/coordinador-generacion-continua]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Preparar SDK Android
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verificar reglas, memoria local y tres generadores
+        run: |
+          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest \
+            --tests 'com.huntersystem.app.planning.*' \
+            --tests 'com.huntersystem.app.RoutineGenerationMemoryTest' \
+            --tests 'com.huntersystem.app.RoutineTimeMatrixTest.customTimeAndRecentProposalsInBothOptionalGenerators' \
+            --tests 'com.huntersystem.app.TimedAssignmentMatrixTest.profileCoordinatorAcceptsCustomTimeWithoutChangingMissionCount' \
+            --tests 'com.huntersystem.app.TimedAssignmentMatrixTest.freshCompatibleTrainingDoesNotRepeatTheWholeCombination'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coordinator-qa-results
+          path: app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: ignore

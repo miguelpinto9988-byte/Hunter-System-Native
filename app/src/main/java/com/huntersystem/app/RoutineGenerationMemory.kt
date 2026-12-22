@@ -1,0 +1,47 @@
+package com.huntersystem.app
+
+import android.content.Context
+import com.huntersystem.app.planning.ProfileSignature
+import com.huntersystem.app.planning.RoutineVariety
+import org.json.JSONArray
+import org.json.JSONObject
+
+internal fun generatedExerciseSignature(plan: JSONObject): String =
+    RoutineVariety.signature(plan.a("items").objects().filterNot { it.b("cardioExtra") }.map { it.s("id") })
+
+/** Local preview history only. No logs, XP, pinned plans, or progression data. */
+internal object RoutineGenerationMemory {
+    private const val PREFS = "hunter-coordinator-variety-v1"
+    private const val STATE = "scopes"
+
+    fun scope(profileKey: String, mode: String, category: String, level: Int, minutes: Int,
+              count: Int?, impact: Boolean, body: Boolean, format: String): String =
+        ProfileSignature.stable("routine-preview-v1", listOf(
+            profileKey,mode,category,level,minutes,count ?: "auto",impact,body,format
+        ).joinToString("|"))
+
+    internal fun recent(raw: String?, scope: String): List<String> = runCatching {
+        val rows = JSONArray(raw ?: "[]")
+        val match = (0 until rows.length()).mapNotNull(rows::optJSONObject)
+            .lastOrNull { it.optString("scope") == scope }
+        val entries = match?.optJSONArray("recent") ?: JSONArray()
+        RoutineVariety.recent((0 until entries.length()).map(entries::optString))
+    }.getOrDefault(emptyList())
+
+    internal fun updated(raw: String?, scope: String, shown: List<String>): String {
+        val rows = runCatching { JSONArray(raw ?: "[]") }.getOrDefault(JSONArray())
+        val retained = (0 until rows.length()).mapNotNull(rows::optJSONObject)
+            .filter { it.optString("scope") != scope }.takeLast(RoutineVariety.MAX_SCOPES - 1)
+        val entries = RoutineVariety.record(recent(raw, scope), shown)
+        return JSONArray(retained + JSONObject().put("scope", scope).put("recent", JSONArray(entries))).toString()
+    }
+
+    @Synchronized fun read(context: Context, scope: String): List<String> =
+        recent(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(STATE, null), scope)
+
+    @Synchronized fun record(context: Context, scope: String, shown: List<String>) {
+        if (shown.isEmpty()) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit().putString(STATE, updated(prefs.getString(STATE, null), scope, shown)).apply()
+    }
+}

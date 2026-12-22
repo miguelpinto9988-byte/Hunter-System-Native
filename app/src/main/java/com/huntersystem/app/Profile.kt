@@ -10,6 +10,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.json.JSONObject
 import com.huntersystem.app.planning.AutomaticTimedCount
+import com.huntersystem.app.planning.RoutineDurationPolicy
 import java.time.LocalDate
 
 internal val objectives = mapOf("general" to "Mejorar mi bienestar general", "strength" to "Desarrollar fuerza funcional",
@@ -34,7 +35,7 @@ private val profileChoiceIds=mapOf(
  "routineExerciseCount" to (1..AutomaticTimedCount.MAX).map(Int::toString).toSet(),
  "restSeconds" to setOf("30","60","90"),
  "blockMode22" to setOf("rounds","exercise"),
- "minutes" to setOf("10","15","20","30","45","60"),
+ "minutes" to RoutineDurationPolicy.supported.map(Int::toString).toSet(),
  "theme" to setOf("light","dark"),
  "outlineColor" to HunterAppearanceV43.profileOutlines.map { it.id }.toSet(),
  "companionCharacter" to MonarchCompanions.profileChoices.map { it.id }.toSet(),

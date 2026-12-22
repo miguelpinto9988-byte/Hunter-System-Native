@@ -528,7 +528,7 @@ object DailyMissionPlanner {
 }
 data class RoutineRequest(val category: Category, val duration: Int, val level: RoutineLevel,
                           val date: LocalDate, val variation: String, val requestedCount: Int? = null) {
-    init { require(duration in setOf(10, 15, 20, 30, 45, 60)); require(requestedCount == null || requestedCount in 1..AutomaticTimedCount.MAX) }
+    init { require(duration in RoutineDurationPolicy.supported); require(requestedCount == null || requestedCount in 1..AutomaticTimedCount.MAX) }
 }
 data class RoutineProposal(val ids: List<String>, val duration: Int, val explanation: String)
 object RoutineGenerator {
@@ -539,6 +539,8 @@ object RoutineGenerator {
                  quality: ((RoutineProposal)->Long)? = null,
                  preferences: Map<String,Int> = emptyMap(),
                  timedVariantCounting:Boolean = true,
+                 recentCombinations: List<String> = emptyList(),
+                 checkpoint: () -> Unit = {},
                  accept: (RoutineProposal) -> Boolean = { true }): List<RoutineProposal> {
         require(maxProposals in 0..6)
         val adaptation = CategoryEffortPolicy.decide(efforts, request.date, request.category, interruptions)
@@ -570,27 +572,63 @@ object RoutineGenerator {
         val selectionKey:(ActivityMetadata)->String = {
             if(timedVariantCounting)it.id else it.familyId
         }
-        val compatibleCount = pool.map(selectionKey).distinct().size
+        val byKey = pool.groupBy(selectionKey).toSortedMap()
+        val compatibleCount = byKey.size
         val minimumCount = if (request.requestedCount == null) 1 else count
+        val recent = RoutineVariety.recent(recentCombinations)
+        val seen = recent.toSet()
+        val penalties = RoutineVariety.penalties(recent)
+        val noveltyPreferences = preferences.toMutableMap().apply {
+            penalties.forEach { (id, penalty) -> put(id, (get(id) ?: 0) - penalty) }
+        }
+        val target = if (quality == null) maxProposals else min(maxProposals * 2, 12)
+        if (target == 0) return emptyList()
         for (size in min(count, compatibleCount) downTo minimumCount) {
             val tested = mutableSetOf<List<String>>()
-            for (index in 0 until 36) {
-                if (distinct.size >= if(quality==null) maxProposals else min(maxProposals*2,12)) break
-                val picked = DeterministicSelection.select(pool, size,
-                    "$seed|$index",
-                    goal, profile.experience, 0, preferences, baseLevel = technicalLimit,
-                    primaryGoal = profile.primaryGoal,selectionKey=selectionKey)
-                if (picked.size != size) break
+            val explorer = if (recent.isEmpty()) null else RoutineVariety.explore(
+                byKey.values.toList(), size, "$seed|explore|$size", 12).iterator()
+            var freshCount = 0
+            fun select(rows: List<ActivityMetadata>, index: Int, priorities: Map<String, Int>) =
+                DeterministicSelection.select(rows, size, "$seed|$index",
+                    goal, profile.experience, 0, priorities, baseLevel = technicalLimit,
+                    primaryGoal = profile.primaryGoal, selectionKey = selectionKey)
+            fun consider(picked: List<ActivityMetadata>) {
+                if (picked.size != size) return
                 val ids = picked.map { it.id }
                 val combination = ids.sorted()
-                if (!tested.add(combination)) continue
+                if (!tested.add(combination)) return
                 val proposal = RoutineProposal(ids, request.duration, "Propuesta opcional con filtros técnicos y materiales.")
-                if (accept(proposal)) distinct[combination] = proposal
+                if (accept(proposal)) {
+                    distinct[combination] = proposal
+                    if (RoutineVariety.signature(ids) !in seen) freshCount++
+                }
+            }
+            for (index in 0 until 36) {
+                checkpoint()
+                if (freshCount >= target) break
+                // Keep the legacy ranked search, add bounded novelty and
+                // sample distinct combinations after the eligibility filter.
+                consider(when {
+                    explorer == null || index % 3 == 0 -> select(pool, index, preferences)
+                    index % 3 == 1 -> select(pool, index, noveltyPreferences)
+                    explorer.hasNext() -> select(explorer.next().flatten(), index, noveltyPreferences)
+                    else -> select(pool, index, noveltyPreferences)
+                })
+            }
+            // Novelty must not turn an existing feasible routine into a
+            // false negative. If none fits, finish the original ranked search.
+            if (explorer != null && distinct.isEmpty()) for (index in 0 until 36) {
+                checkpoint()
+                if (index % 3 == 0) continue
+                consider(select(pool, index, preferences))
+                if (freshCount >= target) break
             }
             if (distinct.isNotEmpty()) break
         }
-        val offers=distinct.values.toList()
-        return (quality?.let{offers.sortedByDescending(it)}?:offers).take(maxProposals)
+        val offers = RoutineVariety.preferFresh(distinct.values.toList(), recent) {
+            RoutineVariety.signature(it.ids)
+        }
+        return (quality?.let { offers.sortedByDescending(it) } ?: offers).take(maxProposals)
     }
 }
 data class MonarchPlan(val start: LocalDate, val accepted: Boolean, val days: List<DailyMission>)

@@ -69,13 +69,7 @@ object TrainingSessionCoordinator {
         val substantialGap get() = seconds>0 && shortfall>=maxOf(300L,budget/4)
     }
 
-    internal fun durationBand(minutes: Int): LongRange {
-        val minimum = when (minutes) {
-            10 -> 8; 15 -> 13; 20 -> 18; 30 -> 27; 45 -> 43; 60 -> 55
-            else -> minutes
-        }
-        return minimum * 60L..minutes * 60L
-    }
+    internal fun durationBand(minutes: Int): LongRange = RoutineDurationPolicy.band(minutes)
 
     /** One compatible dose per exercise. Keep several durations in play so
      * an early accessory does not consume the budget for a later priority. */
@@ -114,7 +108,7 @@ object TrainingSessionCoordinator {
      * Five-second bins keep UI latency bounded. The guide decides exact feasibility. */
     internal fun <T> fitFamilies(
         families:List<List<TimedFamilyChoice<T>>>, count:Int, band:LongRange, maxTechnical:Int,
-        accept:(List<T>)->Boolean
+        checkpoint:()->Unit = {}, accept:(List<T>)->Boolean
     ):List<T>? {
         data class Node<T>(val total:Int,val score:Int,val choice:TimedFamilyChoice<T>?,val prev:Node<T>?)
         val maxTime=(band.last+90).toInt()
@@ -123,8 +117,10 @@ object TrainingSessionCoordinator {
         val states=Array(count+1){ arrayOfNulls<Node<T>>(bins*levels) }
         states[0][0]=Node(0,0,null,null)
         for((index,family) in families.withIndex()) {
+            checkpoint()
             for(size in minOf(count-1,index) downTo 0) {
                 for(key in states[size].indices) {
+                    if(key % 256 == 0) checkpoint()
                     val node=states[size][key]?:continue
                     val technical=key/bins
                     for(next in family) {
@@ -141,6 +137,7 @@ object TrainingSessionCoordinator {
         }
         val target=(band.first+band.last)/2
         for(node in states[count].filterNotNull().sortedBy{ kotlin.math.abs(it.total-60+45-target) }) {
+            checkpoint()
             val chosen=generateSequence(node){it.prev}.mapNotNull{it.choice}.toList()
             // Rest after the last movement isn't included; try each distinct ending.
             for(last in chosen.distinctBy{it.rest}) {

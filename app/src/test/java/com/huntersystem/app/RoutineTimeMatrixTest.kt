@@ -69,6 +69,40 @@ class RoutineTimeMatrixTest {
     @Test fun gymUpper() { for(minutes in windows.keys)checkCell("gym","upper",minutes) }
     @Test fun gymCentral() { for(minutes in windows.keys)checkCell("gym","core",minutes) }
     @Test fun gymLower() { for(minutes in windows.keys)checkCell("gym","lower",minutes) }
+    @Test fun customTimeAndRecentProposalsInBothOptionalGenerators() {
+        val minutes=37
+        val window=2068..2220
+        for(mode in listOf("offline","gym")){
+            val p=settings(mode,Category.UPPER,minutes)
+            val logs=JSONObject()
+            val original=p.toString()
+            var recent=emptyList<String>()
+            val all=mutableSetOf<String>()
+            repeat(3){ index ->
+                val start=System.nanoTime()
+                val offers=planner.generateRoutineOptions(mode,"upper",2,minutes,"continuous-$index",p,logs,day,
+                    automaticStrengthCount=true,recentCombinations=recent,
+                    checkpoint={check(System.nanoTime()-start < 60_000_000_000L){"$mode custom time exceeded 60 seconds"}})
+                assertTrue("$mode generation $index",offers.isNotEmpty())
+                for(plan in offers){
+                    val rows=plan.a("items").objects().filterNot{it.b("cardioExtra")}
+                    assertTrue(rows.size in 1..10)
+                    assertEquals(rows.size,rows.map{it.s("id")}.distinct().size)
+                    assertTrue(rows.all{catalog.classification(it.s("id"))?.category==Category.UPPER})
+                    assertTrue(rows.all{catalog.byId.getValue(it.s("id")).gym==(mode=="gym")})
+                    val actual=planner.steps(plan,p).sumOf{it.i("seconds")}
+                    assertTrue("$mode guide: $actual",actual in window)
+                    assertEquals(actual,plan.i("coordinatedSeconds"))
+                }
+                val signatures=offers.map(::generatedExerciseSignature)
+                all.addAll(signatures)
+                recent=com.huntersystem.app.planning.RoutineVariety.record(recent,signatures)
+            }
+            assertTrue("$mode: no new combinations",all.size>1)
+            assertEquals(original,p.toString())
+            assertEquals(0,logs.length())
+        }
+    }
     @Test fun learnedCentral45GuideStillFits() {
         val pace=catalog.automaticExercises.associate{it.id to 1.6}
         checkCell("offline","core",45,pace)

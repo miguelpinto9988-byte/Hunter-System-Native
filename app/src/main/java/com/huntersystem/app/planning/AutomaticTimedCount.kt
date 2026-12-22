@@ -5,15 +5,7 @@ internal object AutomaticTimedCount {
     const val MAX = 10
 
     fun order(minutes: Int, adaptation: Adaptation, previousCount: Int? = null): List<Int> {
-        val preferred = when (minutes) {
-            10 -> 3
-            15 -> 3
-            20 -> 4
-            30 -> 5
-            45 -> 6
-            60 -> 7
-            else -> return emptyList()
-        }
+        val preferred = RoutineDurationPolicy.preferredCount(minutes) ?: return emptyList()
         val cap = when (adaptation) {
             Adaptation.RECOVER_ONE -> 1
             Adaptation.REDUCE_TWO -> 2

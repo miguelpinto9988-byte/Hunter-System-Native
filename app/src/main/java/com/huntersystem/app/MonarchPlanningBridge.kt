@@ -92,7 +92,7 @@ class MonarchActivitySource(
     override fun signature(): String = cachedHash
 }
 
-internal val timedStrengthDurations = listOf(10,15,20,30,45,60)
+internal val timedStrengthDurations = RoutineDurationPolicy.presets
 internal data class TimedStrengthOption(val minutes:Int,val count:Int) {
     fun text() = "$minutes min · $count " + if(count==1)"ejercicio" else "ejercicios"
 }
@@ -108,7 +108,7 @@ internal fun nearestTimedStrengthOptions(
     )
 
 internal fun timedStrengthCounts(minutes: Int): IntRange =
-    when (minutes) { 45 -> 5..AutomaticTimedCount.MAX; 60 -> 6..AutomaticTimedCount.MAX; else -> 1..AutomaticTimedCount.MAX }
+    when (minutes) { in 45..59 -> 5..AutomaticTimedCount.MAX; 60 -> 6..AutomaticTimedCount.MAX; else -> 1..AutomaticTimedCount.MAX }
 
 internal fun timedStrengthCount(minutes: Int, requested: Int): Int =
     requested.coerceIn(timedStrengthCounts(minutes))

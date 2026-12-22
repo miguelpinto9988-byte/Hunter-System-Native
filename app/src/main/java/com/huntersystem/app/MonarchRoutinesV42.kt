@@ -21,6 +21,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.huntersystem.app.planning.TrainingHistory
 import com.huntersystem.app.planning.AutomaticTimedCount
+import com.huntersystem.app.planning.RoutineDurationPolicy
+import com.huntersystem.app.planning.ProfileSignature
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineStart
@@ -268,19 +270,15 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
     }
     }
 }
-internal fun generatedExerciseSignature(plan:JSONObject):String =
-    plan.a("items").objects().filterNot{it.b("cardioExtra")}
-        .map{it.s("id")}.sorted().joinToString("|")
-
 @Composable
 internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScope,
     busyState:MutableState<Boolean>,infoState:MutableState<String>,jobState:MutableState<Job?>){
     val s=ui.store
     val c=LocalHunter.current
     var selected by rememberSaveable(mode){mutableStateOf("")}
-    var generationAttempt by rememberSaveable(mode){mutableStateOf(0)}
-    var lastLeadSignature by rememberSaveable(mode){mutableStateOf("")}
-    var duration by rememberSaveable(mode){mutableStateOf((s.profile?.i("minutes",30)?.takeIf { it in listOf(10,15,20,30,45,60) }?:30).toString())}
+    var duration by rememberSaveable(mode){mutableStateOf((s.profile?.i("minutes",30)?.takeIf { it in RoutineDurationPolicy.supported }?:30).toString())}
+    var customTimeOpen by rememberSaveable(mode){mutableStateOf(false)}
+    var customTime by rememberSaveable(mode){mutableStateOf(duration)}
     var level by rememberSaveable(mode){mutableStateOf(level(s.profile?:JSONObject()).toString())}
     val defaultCount=s.profile?.let{it.i("routineExerciseCount",it.i("dailyMissions",3))}?.coerceIn(1,AutomaticTimedCount.MAX)?:3
     var exerciseCount by rememberSaveable(mode,defaultCount){mutableStateOf(defaultCount.toString())}
@@ -346,9 +344,20 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
         }
 
  })
-        HSelect("Tiempo disponible",duration,timedStrengthDurations.map{it.toString() to "$it min"},Modifier.fillMaxWidth()){
-            duration=it
-            info=""
+        val timeOptions=(timedStrengthDurations+listOfNotNull(duration.toIntOrNull())).distinct().sorted()
+        HSelect("Tiempo disponible",duration,timeOptions.map{it.toString() to "$it min"},Modifier.fillMaxWidth()){
+            if(!busy){ duration=it; info=""; customTime=it; customTimeOpen=false }
+        }
+        HButton(if(customTimeOpen)"Ocultar tiempo personalizado" else "Tiempo personalizado",Modifier.fillMaxWidth(),enabled=!busy){
+            customTime=duration
+            customTimeOpen=!customTimeOpen
+        }
+        if(customTimeOpen){
+            HInput(customTime,{customTime=it.filter(Char::isDigit).take(2)},"Minutos (10 a 60)",number=true)
+            val valid=customTime.toIntOrNull()?.let{it in RoutineDurationPolicy.supported}==true
+            HButton("Aplicar tiempo",Modifier.fillMaxWidth(),enabled=valid&&!busy){
+                duration=customTime.toInt().toString(); customTimeOpen=false; info=""
+            }
         }
         if(strengthGroup)HText("El coordinador ajusta la cantidad. Cardio y movilidad cuentan solo para el tiempo.",
             size=14,color=c.muted)
@@ -366,10 +375,6 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                     val requestedLevel=level.toInt()
                     val requestedMinutes=duration.toInt()
                     val requestedCount=displayedCount.takeUnless{strengthGroup}
-                    val variation=if(generationAttempt==0)"default" else "generation-$generationAttempt"
-                    generationAttempt++
-                    val earlierLead=lastLeadSignature
-                    val alreadyShown=ui.generated[mode].orEmpty().map{generatedExerciseSignature(it)}.toSet()
                     val requestedRevision=s.revision.intValue
                     val logs=s.logs.copyJson()
                     val now=java.time.LocalDate.now()
@@ -383,6 +388,12 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                     val onlyBody=noGear
                     val intervals=cardioFormat=="intervals" && category=="cardio"
                     val continuous=cardioFormat=="continuous" && category=="cardio"
+                    val profileKey=ProfileSignature.stable(s.planner.profileKey(p),p.i("hunterXpRankIndex").toString())
+                    val memoryScope=RoutineGenerationMemory.scope(profileKey,mode,category,requestedLevel,
+                        requestedMinutes,requestedCount,avoidImpact,onlyBody,
+                        if(intervals)"intervals" else if(continuous)"continuous" else "general")
+                    val recentlyShown=RoutineGenerationMemory.read(s.context,memoryScope)
+                    val variation=if(recentlyShown.isEmpty())"default" else java.util.UUID.randomUUID().toString()
                     busy=true
                     info="Construyendo sesiones compatibles con tu perfil…"
                     jobState.value=scope.launch(start=CoroutineStart.UNDISPATCHED) {
@@ -393,7 +404,7 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                                     requestedMinutes,variation,p,logs,avoidImpact=avoidImpact,onlyBody=onlyBody,
                                     cardioIntervals=intervals,cardioContinuous=continuous,history=history,
                                     requestedCount=requestedCount,learnedPace=learnedPace,learnedPriorities=learnedPriorities,
-                                    automaticStrengthCount=strengthGroup,checkpoint={generationContext.ensureActive()})
+                                    automaticStrengthCount=strengthGroup,recentCombinations=recentlyShown,checkpoint={generationContext.ensureActive()})
                             } }
                             if(s.revision.intValue!=requestedRevision){
                                 info="El perfil cambió mientras se generaban las rutinas. Vuelve a generar para usar la configuración actual."
@@ -403,15 +414,10 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                                     "No hay combinaciones compatibles para este formato, material y duración."
                                 else "No se encontró una rutina compatible en el rango de $requestedMinutes min. Cambia el tiempo o revisa los filtros."
                             }else{
-                                val ranked=if(category in strengthGroups)result.sortedBy{plan->
-                                    when(val signature=generatedExerciseSignature(plan)){
-                                        earlierLead->2
-                                        in alreadyShown->1
-                                        else->0
-                                    }
-                                }else result
+                                val seen=recentlyShown.toSet()
+                                val ranked=result.sortedBy{generatedExerciseSignature(it) in seen}
                                 ui.generated[mode]=ranked
-                                lastLeadSignature=generatedExerciseSignature(ranked.first())
+                                RoutineGenerationMemory.record(s.context,memoryScope,ranked.map(::generatedExerciseSignature))
                                 val actual=ranked.first().a("items").length()
                                 info=if(!intervals&&!continuous&&requestedCount!=null&&actual<requestedCount)
                                     "Por recuperación se incluyeron $actual de $requestedCount ejercicios principales."
@@ -419,6 +425,8 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
                                     "No se alcanzó el tiempo elegido. Estas son alternativas compatibles más cortas."
                                 else if(intervals||continuous) "${result.size} rutinas generadas."
                                 else "${result.size} rutinas generadas con $actual ejercicios principales."
+                                if(seen.isNotEmpty() && ranked.all{generatedExerciseSignature(it) in seen})
+                                    info+=" No se encontró una combinación nueva en esta búsqueda; se muestran opciones válidas ya vistas."
                             }
                         }catch(e:TimeoutCancellationException){
                             info="La búsqueda tardó más de lo previsto. Puedes volver a intentarlo o cambiar los ajustes."

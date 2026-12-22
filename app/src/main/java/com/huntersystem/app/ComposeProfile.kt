@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
+import com.huntersystem.app.planning.RoutineDurationPolicy
 
 private const val profileArt = "profile-monarca/"
 private val profileHeaderGlyphs = listOf(HunterApprovedGlyph.PROFILE, HunterApprovedGlyph.EXERCISES, HunterApprovedGlyph.VIEW, HunterApprovedGlyph.MISSIONS)
@@ -77,7 +78,7 @@ private val modes = listOf("challenges" to "Misiones diarias", "routines" to "Ru
 private val formats = listOf("rounds" to "Por rondas", "exercise" to "Por ejercicios")
 private val themes = listOf("light" to "Blanco", "dark" to "Negro")
 private val rests = listOf(30, 60, 90).map { "$it" to "$it segundos" }
-private val times = listOf(10, 15, 20, 30, 45, 60).map { "$it" to "$it minutos" }
+private val times = RoutineDurationPolicy.supported.map { "$it" to "$it minutos" }
 private val missions = (1..7).map { "$it" to if (it == 1) "1 misión" else "$it misiones" }
 
 private class ProfilePalette(val dark:Boolean, accent:String?=null) {
@@ -607,8 +608,27 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
         ProfileChoices(modes, fields.s("trainingMode"),
             listOf("step2:checklist","step2:habit")) { set("trainingMode", it) }
         if (fields.s("trainingMode") == "routines") {
-            ProfileCompactPicker("Tiempo disponible", times, fields.s("minutes"), "clock",
-                optionFamily="minutes") { set("minutes",it) }
+            val currentMinutes=fields.s("minutes")
+            val quickTimes=(RoutineDurationPolicy.presets+listOfNotNull(currentMinutes.toIntOrNull()))
+                .distinct().sorted().map { "$it" to "$it minutos" }
+            var customOpen by rememberSaveable { mutableStateOf(false) }
+            var customMinutes by rememberSaveable { mutableStateOf(currentMinutes) }
+            ProfileCompactPicker("Tiempo disponible", quickTimes, currentMinutes, "clock",
+                optionFamily="minutes") { set("minutes",it); customOpen=false }
+            ProfileChoice(if(customOpen)"Ocultar tiempo personalizado" else "Tiempo personalizado",Modifier.fillMaxWidth()){
+                customMinutes=currentMinutes
+                customOpen=!customOpen
+            }
+            if(customOpen){
+                ProfileInput("Minutos (10 a 60)","Ej. 37",customMinutes,KeyboardType.Number) {
+                    customMinutes=it.filter(Char::isDigit).take(2)
+                }
+                val valid=customMinutes.toIntOrNull()?.let{it in RoutineDurationPolicy.supported}==true
+                if(valid)ProfileChoice("Aplicar tiempo",Modifier.fillMaxWidth()){
+                    set("minutes",customMinutes.toInt().toString())
+                    customOpen=false
+                } else ProfileNote("Elige un número entero entre 10 y 60.")
+            }
             ProfileColumns(cells = listOf({
                 ProfileCompactPicker("Descanso", rests, fields.s("restSeconds"), "clock", optionFamily="rest") { set("restSeconds", it) }
             }, {
