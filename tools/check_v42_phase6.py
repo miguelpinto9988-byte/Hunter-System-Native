@@ -41,7 +41,7 @@ check(not (assets / "exercise_thumbnails").exists()
 
 check(len(library) >= 400, "Biblioteca original inesperadamente reducida")
 for name in ("MonarchRoutinesScreen", "MonarchRoutinesLibrary",
-             "MonarchRoutineGenerator", "MonarchRoutineCard",
+             "automaticRoutineControls", "MonarchRoutineCard",
              "MonarchRoutineModeCard", "durationOk", "equipmentOk",
              "impactOk", "routineReasons"):
     check("fun " + name + "(" in routines, "Componente ausente: " + name)
@@ -50,7 +50,9 @@ check("MonarchRoutinesScreen(ui)" in screens
       and "MonarchRoutinesLibrary(ui,mode)" in screens,
       "No se enlazó la pantalla original a rutinas Monarca.")
 check("fun RoutineGenerator(ui:NativeUi,mode:String){MonarchRoutinesLibrary(ui,mode)}" in screens
-      and "MonarchRoutineGenerator(ui,mode,generationScope,generationBusy,generationInfo,generationJob)" in routines,
+      and 'val controls=automaticRoutineControls(ui,mode,tab=="generate" && ui.stack.isEmpty())' in routines
+      and "controls()" in routines and "LaunchedEffect(active,key)" in routines
+      and "GENERAR RUTINAS COMPATIBLES" not in routines,
       "El acceso anterior debe delegar en la biblioteca y su generador compartido.")
 check('ui.open("routine",obj("id" to r.s("id")))' in routines,
       "Se perdió la ruta a detalle de rutina.")
@@ -82,7 +84,8 @@ check('s.planner.generateRoutineOptions(mode,category,requestedLevel' in routine
       "La generación debe reutilizar Planner con la categoría y el nivel solicitados.")
 check('val requestedLevel=level.toInt()' in routines and 'val category=selected' in routines,
       "Falta respetar las selecciones del usuario.")
-check('val ranked=if(category in strengthGroups)result.sortedBy' in routines and
+check('val ranked=result.sortedBy{generatedExerciseSignature(it) in seen}' in routines and
+      'RoutineGenerationMemory.record(s.context,memoryScope,ranked.map(::generatedExerciseSignature))' in routines and
       'ui.generated[mode]=ranked' in routines and 'ui.generated.remove(mode)' in routines,
       "Los resultados deben ser reversibles y de sesión, no persistidos.")
 check('s.revision.intValue!=requestedRevision' in routines,
