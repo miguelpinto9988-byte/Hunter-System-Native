@@ -69,8 +69,8 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null,
  val sportExercises=emptyList<Exercise>()
  internal fun technicalOnly(e:Exercise)=e.raw.s("catalogAssignmentV4120")=="technical"
  internal fun archivedInUpdate(id:String)=id !in originalById && byId[id]?.id !in originalById
- internal fun isWithdrawn(id:String)=archivedInUpdate(id)
- internal fun blockedNewSelection(e:Exercise)=e.id !in originalById || technicalOnly(e) ||
+ internal fun isWithdrawn(id:String)=archivedInUpdate(id) || (byId[id]?.id ?: id) in CardioProgression.retiredToeIds
+ internal fun blockedNewSelection(e:Exercise)=isWithdrawn(e.id) || technicalOnly(e) ||
   e.raw.a("sequenceParts").strings().any { isWithdrawn(it)||byId[it]?.let(::technicalOnly)==true }
  // Search is optional; keep name normalization out of app startup and reuse
  // it across keystrokes. Match semantics remain identical for custom entries.
