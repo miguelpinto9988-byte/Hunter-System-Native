@@ -774,7 +774,7 @@ hamstretch_easy	sí	hamstretch	easy	Movilidad	estiramiento-muslo-sentado-fe46c37
 new46-sleeper	sí	new46-sleeper	base	Movilidad	new46-sleeper-e50259d6b90e.json	Estiramiento sleeper de hombro	Estiramiento sleeper de hombro
 new46-pronehipcontrol	sí	new46-pronehipcontrol	base	Movilidad	control-cadera-prona-2099ceb9b88c.json	Extensión corta de cadera boca abajo con rodilla flexionada	Extensión corta de cadera boca abajo con rodilla flexionada
 new46-stickextension	sí	new46-stickextension	base	Movilidad	hombros-baston-detras-cf9f1e8c6ce4.json	Extensión de hombros con bastón detrás	Extensión de hombros con bastón detrás
-new46-bigtoestretch	sí	new46-bigtoestretch	base	Movilidad	piloto-705-b01bae2a1377.json	Extensión del dedo gordo en media rodilla	Extensión del dedo gordo en media rodilla
+new46-bigtoestretch	no	new46-bigtoestretch	base	Movilidad	piloto-705-b01bae2a1377.json	Extensión del dedo gordo en media rodilla	Extensión del dedo gordo en media rodilla
 new46-chairthoracic	sí	new46-chairthoracic	base	Movilidad	extension-toracica-respaldo-2d91895ccb38.json	Extensión torácica sobre respaldo	Extensión torácica sobre respaldo
 new46-thoracicroller	sí	new46-thoracicroller	base	Movilidad	piloto-352-3fe8a311f241.json	Extensión torácica sobre rodillo	Extensión torácica sobre rodillo
 elbowmob	sí	elbowmob	base	Movilidad	flexion-codos-sentado-fb8dc568cecf.json	Flexión de codos sin carga	Flexión de codos sin carga
@@ -934,7 +934,7 @@ gym-pressincline30	sí	gym-pressincline30	base	Pecho	gym-pressincline30-096b5b0e
 gym-pressincline30-hold30	sí	gym-pressincline30	pause	Pecho	gym-pressincline30-096b5b0e7e2f.json	Press inclinado de pecho en máquina · pausa de dos segundos	Press inclinado de pecho en máquina · pausa de dos segundos
 gym-pressincline30-ecc30	sí	gym-pressincline30	controlled	Pecho	gym-pressincline30-096b5b0e7e2f.json	Press inclinado de pecho en máquina · retorno de tres segundos	Press inclinado de pecho en máquina · retorno de tres segundos
 neutral-control18	sí	neutral-control18	base	Pecho	neutral-control18-97b6df3a4991.json	Press neutro con retorno controlado	Press neutro con retorno controlado
-new46-shortfoot	sí	new46-shortfoot	base	Piernas	piloto-703-b154cf4dda02.json	Acortamiento activo del arco plantar	Acortamiento activo del arco plantar
+new46-shortfoot	no	new46-shortfoot	base	Piernas	piloto-703-b154cf4dda02.json	Acortamiento activo del arco plantar	Acortamiento activo del arco plantar
 new46-sledback	sí	new46-sledback	base	Piernas	piloto-597-d3089b98d624.json	Arrastre de trineo hacia atrás	Arrastre de trineo hacia atrás
 new46-toewalk	sí	new46-toewalk	base	Piernas	caminata-puntas-096377ebbf03.json	Caminata sobre puntas	Caminata sobre puntas
 new46-heelwalk	sí	new46-heelwalk	base	Piernas	caminata-talones-170958dce45d.json	Caminata sobre talones	Caminata sobre talones
@@ -982,7 +982,7 @@ singlecalf	sí	singlecalf	base	Piernas	talon-unilateral-355185f5dcba.json	Elevac
 singlecalf-pause19	sí	singlecalf-pause19	base	Piernas	talon-unilateral-355185f5dcba.json	Elevación de talón a una pierna con pausa	Elevación de talón a una pierna con pausa
 singlecalf_pause	sí	singlecalf	pause	Piernas	talon-unilateral-355185f5dcba.json	Elevación de talón a una pierna · pausa de control	Elevación de talón a una pierna · pausa de control
 singlecalf_slow	sí	singlecalf	slow	Piernas	talon-unilateral-355185f5dcba.json	Elevación de talón a una pierna · retorno lento	Elevación de talón a una pierna · retorno lento
-new46-toeyoga	sí	new46-toeyoga	base	Piernas	piloto-702-e10dac7af531.json	Elevación disociada del dedo gordo	Elevación disociada del dedo gordo
+new46-toeyoga	no	new46-toeyoga	base	Piernas	piloto-702-e10dac7af531.json	Elevación disociada del dedo gordo	Elevación disociada del dedo gordo
 new46-sledpush	sí	new46-sledpush	base	Piernas	piloto-678-facca327e0be.json	Empuje de trineo lastrado	Empuje de trineo lastrado
 new46-ankleevert	sí	new46-ankleevert	base	Piernas	eversion-tobillo-banda-5f01ec1c13b1.json	Eversión de tobillo contra banda	Eversión de tobillo contra banda
 legextend-control18	sí	legextend-control18	base	Piernas	extension-rodilla-dos-segundos-60b1cfc0e08d.json	Extensión de rodilla sentada con pausa	Extensión de rodilla sentada con pausa
@@ -1024,7 +1024,7 @@ gym-leg-press23-tempo23	sí	gym-leg-press23	controlled	Piernas	piloto-648-d78ec8
 gym-presssingle30	sí	gym-presssingle30	base	Piernas	piloto-652-047f317ef08d.json	Prensa de piernas unilateral	Prensa de piernas unilateral
 gym-presssingle30-hold30	sí	gym-presssingle30	pause	Piernas	piloto-653-193a1296a82a.json	Prensa de piernas unilateral · pausa de dos segundos	Prensa de piernas unilateral · pausa de dos segundos
 gym-presssingle30-ecc30	sí	gym-presssingle30	controlled	Piernas	piloto-654-bdfb4e045320.json	Prensa de piernas unilateral · retorno de tres segundos	Prensa de piernas unilateral · retorno de tres segundos
-new46-toetowel	sí	new46-toetowel	base	Piernas	piloto-704-8552a86e6ac3.json	Recogida de toalla con los dedos del pie	Recogida de toalla con los dedos del pie
+new46-toetowel	no	new46-toetowel	base	Piernas	piloto-704-8552a86e6ac3.json	Recogida de toalla con los dedos del pie	Recogida de toalla con los dedos del pie
 chair	sí	chair	base	Piernas	sentadilla-a-silla-5a71fdfef371.json	Sentadilla a silla	Sentadilla a silla
 chair_pause	sí	chair	pause	Piernas	sentadilla-a-silla-5a71fdfef371.json	Sentadilla a silla · pausa de control	Sentadilla a silla · pausa de control
 chair_slow	sí	chair	slow	Piernas	sentadilla-a-silla-5a71fdfef371.json	Sentadilla a silla · retorno lento	Sentadilla a silla · retorno lento
