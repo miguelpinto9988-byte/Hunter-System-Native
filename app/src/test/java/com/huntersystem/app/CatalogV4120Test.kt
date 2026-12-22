@@ -21,6 +21,20 @@ class CatalogV4120Test {
         assertTrue(restored.all { catalog.originalExercise(it.id) === it })
     }
 
+    @Test fun retiredToeExercisesRemainReadableButAreNotSelectable() {
+        val retired = setOf("new46-bigtoestretch", "new46-shortfoot", "new46-toeyoga", "new46-toetowel")
+        assertEquals(retired, CardioProgression.retiredToeIds)
+        assertTrue(catalog.activeExercises.none { it.id in retired })
+        assertTrue(catalog.automaticExercises.none { it.id in retired })
+        assertEquals(1160, catalog.activeExercises.size)
+        retired.forEach { id ->
+            val old = catalog.byId.getValue(id)
+            assertNotNull(catalog.originalExercise(id))
+            assertTrue(catalog.isWithdrawn(id))
+            assertTrue(catalog.blockedNewSelection(old))
+        }
+    }
+
     @Test fun consultationOnlyAndLegacyExercisesAreNotAutoSelected() {
         assertEquals(28, catalog.exercises.count(catalog::technicalOnly))
         assertEquals(6, catalog.exercises.count { it.raw.s("catalogAssignmentV4120") == "conditional" })
