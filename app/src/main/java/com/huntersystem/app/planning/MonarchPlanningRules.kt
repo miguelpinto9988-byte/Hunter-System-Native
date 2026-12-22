@@ -528,7 +528,7 @@ object DailyMissionPlanner {
 }
 data class RoutineRequest(val category: Category, val duration: Int, val level: RoutineLevel,
                           val date: LocalDate, val variation: String, val requestedCount: Int? = null) {
-    init { require(duration in setOf(10, 15, 20, 30, 45, 60)); require(requestedCount == null || requestedCount in 1..(if(category in setOf(Category.UPPER,Category.CENTRAL,Category.LOWER))AutomaticTimedCount.MAX else 7)) }
+    init { require(duration in setOf(10, 15, 20, 30, 45, 60)); require(requestedCount == null || requestedCount in 1..AutomaticTimedCount.MAX) }
 }
 data class RoutineProposal(val ids: List<String>, val duration: Int, val explanation: String)
 object RoutineGenerator {
@@ -538,7 +538,7 @@ object RoutineGenerator {
                  interruptions: List<SessionInterruption> = emptyList(),
                  quality: ((RoutineProposal)->Long)? = null,
                  preferences: Map<String,Int> = emptyMap(),
-                 timedVariantCounting:Boolean = false,
+                 timedVariantCounting:Boolean = true,
                  accept: (RoutineProposal) -> Boolean = { true }): List<RoutineProposal> {
         require(maxProposals in 0..6)
         val adaptation = CategoryEffortPolicy.decide(efforts, request.date, request.category, interruptions)

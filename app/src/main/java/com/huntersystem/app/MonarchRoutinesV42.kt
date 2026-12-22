@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.huntersystem.app.planning.TrainingHistory
+import com.huntersystem.app.planning.AutomaticTimedCount
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineStart
@@ -281,7 +282,7 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
     var lastLeadSignature by rememberSaveable(mode){mutableStateOf("")}
     var duration by rememberSaveable(mode){mutableStateOf((s.profile?.i("minutes",30)?.takeIf { it in listOf(10,15,20,30,45,60) }?:30).toString())}
     var level by rememberSaveable(mode){mutableStateOf(level(s.profile?:JSONObject()).toString())}
-    val defaultCount=s.profile?.let{it.i("routineExerciseCount",it.i("dailyMissions",3))}?.coerceIn(1,7)?:3
+    val defaultCount=s.profile?.let{it.i("routineExerciseCount",it.i("dailyMissions",3))}?.coerceIn(1,AutomaticTimedCount.MAX)?:3
     var exerciseCount by rememberSaveable(mode,defaultCount){mutableStateOf(defaultCount.toString())}
     val strengthGroups=setOf("upper","lower","core")
     var separateOptions by rememberSaveable(mode){mutableStateOf(false)}
@@ -319,7 +320,7 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
         }
         if(extras && separateOptions && (selected!="cardio" || cardioFormat.isBlank())){
             HSelect("Cantidad de ejercicios",displayedCount.toString(),
-                (1..7).map{it.toString() to if(it==1)"1 ejercicio" else "$it ejercicios"}){
+                (1..AutomaticTimedCount.MAX).map{it.toString() to if(it==1)"1 ejercicio" else "$it ejercicios"}){
                 exerciseCount=it
                 info=""
             }

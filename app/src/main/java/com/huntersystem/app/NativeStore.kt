@@ -8,6 +8,7 @@ import org.json.JSONObject
 import org.json.JSONArray
 import java.io.File
 import java.time.LocalDate
+import com.huntersystem.app.planning.AutomaticTimedCount
 import com.huntersystem.app.planning.CoordinatorLocalLearning
 import com.huntersystem.app.planning.PaceObservation
 import com.huntersystem.app.planning.WorkoutOutcome
@@ -173,7 +174,7 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
   val q=p.copyJson()
   validateProfileMeasures(q)
   require(q.s("name").isNotBlank()){"Escribe tu nombre de cazador"}
-  q.put("name",q.s("name").take(40));q.put("finalGoal",q.s("finalGoal",q.s("custom_goal")));q.put("minutes",q.i("minutes",20));q.put("dailyMissions",q.i("dailyMissions",3).coerceIn(1,7));q.put("routineExerciseCount",q.i("routineExerciseCount",q.i("dailyMissions",3)).coerceIn(1,7));q.put("frequency",q.i("frequency",2));q.put("experience",if(level(q)==0)"beginner" else "regular");q.put("load",q.n("load").coerceIn(0.0,200.0));q.put("trainingScale",q.n("trainingScale",1.0).coerceIn(.4,1.0))
+  q.put("name",q.s("name").take(40));q.put("finalGoal",q.s("finalGoal",q.s("custom_goal")));q.put("minutes",q.i("minutes",20));q.put("dailyMissions",q.i("dailyMissions",3).coerceIn(1,7));q.put("routineExerciseCount",q.i("routineExerciseCount",q.i("dailyMissions",3)).coerceIn(1,AutomaticTimedCount.MAX));q.put("frequency",q.i("frequency",2));q.put("experience",if(level(q)==0)"beginner" else "regular");q.put("load",q.n("load").coerceIn(0.0,200.0));q.put("trainingScale",q.n("trainingScale",1.0).coerceIn(.4,1.0))
   if(q.s("trainingMode") in listOf("routines","rutinas"))
    q.put("routineExerciseCount",profileTrainingItemLimit(q))
   if(q.a("weekPlan").length()!=7)q.put("weekPlan",arr(listOf("rest","train","rest","train","rest","rest","rest")));if(q.a("weekFocus").length()!=7)q.put("weekFocus",arr(List(7){"upper"}))

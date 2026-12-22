@@ -560,7 +560,7 @@ class MonarchPlanningRulesTest {
             profile(), repo).first().ids.size)
         assertEquals(a.size, a.map { it.ids }.distinct().size)
     }
-    @Test fun onlyTimedGeneratorsCanUseDifferentVariantsFromTheSameFamily() {
+    @Test fun routineGeneratorsUseDifferentVariantsFromTheSameFamily() {
         for (category in Category.values()) {
             val rows=listOf(activity("variant-a",category=category,family="same-family"),
                 activity("variant-b",category=category,family="same-family"),
@@ -572,7 +572,10 @@ class MonarchPlanningRulesTest {
             val guided=RoutineGenerator.generate(request,p,repo,timedVariantCounting=true)
             assertTrue(guided.isNotEmpty())
             assertTrue(guided.all{it.ids.toSet()==setOf("variant-a","variant-b")})
-            assertTrue(RoutineGenerator.generate(request,p,repo).isEmpty())
+            val default=RoutineGenerator.generate(request,p,repo)
+            assertTrue(default.isNotEmpty())
+            assertTrue(default.all{it.ids.toSet()==setOf("variant-a","variant-b")})
+            assertTrue(RoutineGenerator.generate(request,p,repo,timedVariantCounting=false).isEmpty())
             assertEquals(setOf("variant-a","variant-b"),DailyMissionPlanner.plan(date,p,repo,emptyList()).ids.toSet())
             assertEquals(1,DailyMissionPlanner.plan(date,p.copy(mode="misiones"),repo,emptyList()).ids.size)
         }
@@ -580,7 +583,7 @@ class MonarchPlanningRulesTest {
 
     @Test fun explicitRoutineQuantityIsExactOrHasNoOffer() {
         val repo = FakeRepo((1..12).map { activity("synthetic-$it") })
-        for (count in 5..7) {
+        for (count in 5..10) {
             val request = RoutineRequest(Category.UPPER, 30, RoutineLevel.BASIC, date, "exact", count)
             val result = RoutineGenerator.generate(request, profile(), repo)
             assertTrue(result.isNotEmpty())
@@ -588,6 +591,24 @@ class MonarchPlanningRulesTest {
             assertTrue(RoutineGenerator.generate(request, profile(), repo) { it.ids.size < count }.isEmpty())
         }
     }
+    @Test fun everyRoutineCategoryAcceptsTenDistinctIdsButRecoveryStillLimitsCount() {
+        for(category in Category.values()){
+            val repo=FakeRepo((1..12).map{activity("same-$it",category=category,family="same-family")})
+            val p=profile(week=List(7){category.ordinal}).copy(mode="rutinas",dailyLimit=10)
+            val req=RoutineRequest(category,60,RoutineLevel.BASIC,date,"ten-variants",10)
+            val offers=RoutineGenerator.generate(req,p,repo)
+            assertTrue(category.code,offers.isNotEmpty())
+            assertTrue(category.code,offers.all{it.ids.size==10&&it.ids.distinct().size==10})
+            val recovery=RoutineGenerator.generate(req,p,repo,efforts=listOf(effort(1,category,9)))
+            assertTrue(category.code,recovery.isNotEmpty())
+            assertTrue(category.code,recovery.all{it.ids.size==1})
+            val reduced=RoutineGenerator.generate(req,p,repo,efforts=listOf(effort(1,category,8)))
+            assertTrue(category.code,reduced.isNotEmpty())
+            assertTrue(category.code,reduced.all{it.ids.size==2})
+            assertTrue(runCatching{req.copy(requestedCount=11)}.isFailure)
+        }
+    }
+
     @Test fun optionalRoutineDoesNotGiveUpWhenOnlyShorterListsFit() {
         val repo = FakeRepo((1..12).map { activity("synthetic-$it") })
         val request = RoutineRequest(Category.UPPER, 30, RoutineLevel.BASIC, date, "budget")

@@ -997,6 +997,13 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
   if(automaticStrengthCount && requestedCount==null && kind=="strength" && availability==null) {
    val band=TrainingSessionCoordinator.durationBand(duration)
+   // The learned clock may fit while the guide displayed to the user does not.
+   // Try the approved nominal clock at most once, only after such a mismatch.
+   // Never relax the recovery, technical, equipment, dose or duration rules.
+   val nominalFallbackAllowed = learnedPace.isNotEmpty() &&
+    adaptation !in setOf(Adaptation.RECOVER_ONE,Adaptation.REDUCE_TWO) &&
+    !rules.active(effective) && !rules.gate(effective).reduced && !feedback(logs,date.toString()).strain
+   var triedNominalFallback=false
    for (size in AutomaticTimedCount.order(duration,adaptation)) {
     checkpoint()
     val offers=generateRoutineOptions(mode,type,requestedLevel,duration,variation,p,logs,date,avoidImpact,
@@ -1004,6 +1011,16 @@ class Planner(val catalog:Catalog,val rules:Rules){
      timedSearchTrace=timedSearchTrace,automaticStrengthCount=true,checkpoint=checkpoint)
     val valid=offers.filter { it.i("coordinatedSeconds").toLong() in band }
     if(valid.isNotEmpty())return valid
+    if(nominalFallbackAllowed&&!triedNominalFallback&&offers.isNotEmpty()){
+     triedNominalFallback=true
+     checkpoint()
+     timedSearchTrace?.invoke("RITMO_APRENDIDO_SIN_GUIA_COMPATIBLE")
+     val nominal=generateRoutineOptions(mode,type,requestedLevel,duration,variation,p,logs,date,avoidImpact,
+      onlyBody,cardioIntervals,cardioContinuous,history,size,emptyMap(),learnedPriorities,
+      timedSearchTrace=timedSearchTrace,automaticStrengthCount=true,checkpoint=checkpoint)
+      .filter{it.i("coordinatedSeconds").toLong() in band}
+     if(nominal.isNotEmpty())return nominal
+    }
    }
    return emptyList()
   }
@@ -1027,7 +1044,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val offers = linkedMapOf<List<String>, JSONObject>()
   val count=if(kind=="strength") {
    requestedCount?.let{if(automaticStrengthCount)it.coerceIn(1,AutomaticTimedCount.MAX) else timedStrengthCount(duration,it)} ?: timedStrengthCounts(duration).first.takeIf{it>1}
-  } else requestedCount?.coerceIn(1,7)
+  } else requestedCount?.coerceIn(1,AutomaticTimedCount.MAX)
   val request = RoutineRequest(category, duration, routineLevel, date, "$mode|$variation", count)
   val band=TrainingSessionCoordinator.durationBand(duration)
   val budgetSeconds=band.last
@@ -1225,14 +1242,14 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val adaptedCount=when(adaptation){
    Adaptation.RECOVER_ONE->1
    Adaptation.REDUCE_TWO->2
-   else->if(range=="short")5 else 7
+   else->AutomaticTimedCount.MAX
   }
   val minimumCount=if(adaptation==Adaptation.RECOVER_ONE)1 else 2
   val minimumMinutes=if(adaptation in setOf(Adaptation.RECOVER_ONE,Adaptation.REDUCE_TWO))0 else low
-  for(count in minimumCount..min(candidates.size,adaptedCount)){val picked=mutableListOf<Exercise>();val used=mutableSetOf<String>();val groups=mutableMapOf<String,Int>();while(picked.size<count){val possible=candidates.filter{it.family !in used};val allowed=rules.selection(possible,picked,count,adjusted,kind,type,ready);if(allowed.isEmpty())break;val selectedMetadata=picked.mapNotNull{safeMetadata[it.id]};val e=allowed.maxWithOrNull(compareBy<Exercise>{
+  for(count in minimumCount..min(candidates.size,adaptedCount)){val picked=mutableListOf<Exercise>();val used=mutableSetOf<String>();val groups=mutableMapOf<String,Int>();while(picked.size<count){val possible=candidates.filter{it.id !in used};val allowed=rules.selection(possible,picked,count,adjusted,kind,type,ready);if(allowed.isEmpty())break;val selectedMetadata=picked.mapNotNull{safeMetadata[it.id]};val e=allowed.maxWithOrNull(compareBy<Exercise>{
       DeterministicSelection.rankScore(safeMetadata.getValue(it.id),selectedMetadata,seed,maxTechnical,
        rules.score(it,adjusted,kind,picked)-(groups[it.group]?:0)*14, nativeProfile.primaryGoal, goalTags)
-     }.thenBy{it.id})?:break;picked+=e;used+=e.family;groups[e.group]=(groups[e.group]?:0)+1};if(picked.size<count)break;if(mode=="gym"&&picked.none{it.gym})continue
+     }.thenBy{it.id})?:break;picked+=e;used+=e.id;groups[e.group]=(groups[e.group]?:0)+1};if(picked.size<count)break;if(mode=="gym"&&picked.none{it.gym})continue
    for(sets in 1..if(adaptation==Adaptation.RECOVER_ONE)1 else 3){val items=picked.map{e->val base=libraryDose(e,adjusted,kind);val x=obj("id" to e.id,"unit" to base.s("unit",e.unit),"sets" to min(sets,base.i("sets",1)).coerceAtLeast(1),"target" to base.i("target",8).coerceIn(1,if(base.s("unit",e.unit)=="sec")50 else 15),"rest" to max(30,base.i("rest",60)),"libraryGen3845" to true);GroupEvolution.apply(e,cap(e,adjusted,rules.groupDose(e,adjusted,kind,x,logs,date,status,fb.strain),logs,date,status,fb),evolution)};val mins=minutes(obj("items" to arr(items),"autoRoutineExtras" to (kind=="strength")),adjusted);if(mins !in minimumMinutes..high)continue;val aim=if(range=="short")8 else if(range=="medium")15 else 25;val score=abs(aim-mins)*10.0+abs(count-if(range=="short")3 else 5)*2;if(score<winScore){winner=items;winMinutes=mins;winScore=score}}
   }
   val result=winner?:return null;return obj("id" to "hlib3845-$mode-$epoch-$type-$n-$variant","name" to "${groupLabels[type]} · ${listOf("Básico","Intermedio","Avanzado")[n]} · ${if(mode=="gym")"Gimnasio" else "Sin conexión"} ${variant+1}","category" to kindLabel(kind),"focus3845" to type,"mode3845" to mode,"level" to effectiveLevel,"requestedLevel" to n,"items" to arr(result),"autoRoutineExtras" to (kind=="strength"),"gymOnly23" to (mode=="gym"),"gymRequirements23" to arr(result.flatMap{catalog.byId[it.s("id")]!!.gymRequirements}.distinct()),"minutes" to winMinutes,"impact" to if(result.any{catalog.byId[it.s("id")]!!.impact})"Con saltos" else "Sin saltos","family" to "dynamic","safe381" to true,"description" to "Secuencia generada por categoría, equipo y restricciones del perfil. Estimación de tiempo con descansos. No altera las misiones del día.")

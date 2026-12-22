@@ -386,9 +386,10 @@ class TimedAssignmentMatrixTest {
     }
 
     @Test fun strengthCountSelectorBoundsDoNotChangeDailyMissions() {
-        for ((minutes, allowed) in counts) {
+        for ((minutes, previousBounds) in counts) {
+            val allowed=previousBounds.first..10
             assertEquals(allowed, timedStrengthCounts(minutes))
-            for (requested in 1..7)
+            for (requested in 1..12)
                 assertEquals(requested.coerceIn(allowed), timedStrengthCount(minutes, requested))
         }
         assertEquals(6, timedStrengthCount(60, 5))
@@ -397,6 +398,8 @@ class TimedAssignmentMatrixTest {
             "routineExerciseCount" to 7, "dailyMissions" to 3)
         assertEquals(3, profileTrainingItemLimit(mission))
         assertEquals(7, profileTrainingItemLimit(mission.copyJson().put("trainingMode", "routines")))
+        assertEquals(10, profileTrainingItemLimit(mission.copyJson().put("trainingMode", "routines").put("routineExerciseCount",10)))
+        assertEquals(3, profileTrainingItemLimit(mission.copyJson().put("routineExerciseCount",10)))
     }
 
     @Test fun freshCompatibleTrainingDoesNotRepeatTheWholeCombination() {

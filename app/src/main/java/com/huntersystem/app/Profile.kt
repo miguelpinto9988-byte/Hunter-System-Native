@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.json.JSONObject
+import com.huntersystem.app.planning.AutomaticTimedCount
 import java.time.LocalDate
 
 internal val objectives = mapOf("general" to "Mejorar mi bienestar general", "strength" to "Desarrollar fuerza funcional",
@@ -30,7 +31,7 @@ private val profileChoiceIds=mapOf(
  "objective" to objectives.keys,
  "trainingMode" to setOf("challenges","routines"),
  "dailyMissions" to (1..7).map(Int::toString).toSet(),
- "routineExerciseCount" to (1..7).map(Int::toString).toSet(),
+ "routineExerciseCount" to (1..AutomaticTimedCount.MAX).map(Int::toString).toSet(),
  "restSeconds" to setOf("30","60","90"),
  "blockMode22" to setOf("rounds","exercise"),
  "minutes" to setOf("10","15","20","30","45","60"),
@@ -69,7 +70,7 @@ internal class ProfileRegistration(private val ui:NativeUi) {
    "finalGoal" to original?.s("custom_goal",original.s("finalGoal")).orEmpty(),
    "trainingMode" to (original?.s("trainingMode","challenges")?:"challenges"),
    "dailyMissions" to (original?.i("dailyMissions",3)?:3).toString(),
-   "routineExerciseCount" to (original?.i("routineExerciseCount", original.i("dailyMissions",3))?:3).coerceIn(1,7).toString(),
+   "routineExerciseCount" to (original?.i("routineExerciseCount", original.i("dailyMissions",3))?:3).coerceIn(1,AutomaticTimedCount.MAX).toString(),
    "minutes" to (original?.i("minutes",30)?:30).toString(),
    "restSeconds" to (original?.i("restSeconds",60)?:60).toString(),
    "blockMode22" to (original?.s("blockMode22","rounds")?:"rounds"),

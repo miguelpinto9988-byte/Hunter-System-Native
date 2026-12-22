@@ -108,7 +108,7 @@ internal fun nearestTimedStrengthOptions(
     )
 
 internal fun timedStrengthCounts(minutes: Int): IntRange =
-    when (minutes) { 45 -> 5..7; 60 -> 6..7; else -> 1..7 }
+    when (minutes) { 45 -> 5..AutomaticTimedCount.MAX; 60 -> 6..AutomaticTimedCount.MAX; else -> 1..AutomaticTimedCount.MAX }
 
 internal fun timedStrengthCount(minutes: Int, requested: Int): Int =
     requested.coerceIn(timedStrengthCounts(minutes))
