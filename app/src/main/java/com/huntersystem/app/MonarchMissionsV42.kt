@@ -27,6 +27,7 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * Hunter System V42.4 — Fase 05: Misiones Monarca.
@@ -346,6 +347,9 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
                     ui.open("history",obj("date" to date))
                 }
             }
+            if(!notificationStyle && date==today() && log==null && s.canExploreDay(day)) {
+                DailyCombinationPicker(ui,date)
+            }
             if(canCustomize) {
                 HButton("✎  PERSONALIZAR MISIÓN",Modifier.fillMaxWidth()) {
                     ui.open("custom",obj("date" to date))
@@ -358,6 +362,68 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
             }
         }
     }
+}
+
+@Composable
+private fun DailyCombinationPicker(ui:NativeUi,date:String) {
+    val store=ui.store
+    val scope=rememberCoroutineScope()
+    var alternative by remember { mutableStateOf<NativeStore.DailyOption?>(null) }
+    var pending by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf("") }
+    fun request() {
+        if(pending!=null || saving)return
+        note=""
+        val job=scope.launch(start=kotlinx.coroutines.CoroutineStart.LAZY) {
+            try {
+                val result=kotlinx.coroutines.withTimeout(45_000L){store.exploreDay(date)}
+                if(result==null)note="No se encontró otra combinación compatible. Tu plan sigue igual."
+                else {
+                    alternative=result
+                    if(result.repeated)note="Ya viste esta opción. Es distinta de tu plan actual."
+                }
+            } catch(_:kotlinx.coroutines.TimeoutCancellationException){
+                note="La búsqueda tardó demasiado. Puedes volver a intentarlo."
+            } catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
+            catch(_:Exception){note="No se pudo generar la propuesta. Se conserva el plan actual."}
+            finally { pending=null }
+        }
+        pending=job
+        job.start()
+    }
+    alternative?.let { option ->
+        val plan=remember(option){option.plan()}
+        val minutes=(maxOf(plan.i("learnedEstimatedSeconds"),plan.i("coordinatedSeconds"))+59)/60
+        HPanel(padding=14) {
+            Eyebrow("VISTA PREVIA · $minutes MIN APROX.")
+            for(row in plan.a("items").objects()){
+                val exercise=store.catalog.byId[row.s("id")]?:continue
+                val dose=hunterMissionDoseLabel(List(row.i("sets")){store.planner.seriesTarget(row,it)},
+                    row.s("unit",exercise.unit)=="sec",exercise.sides)
+                HText(exercise.name+(dose?.let{" · $it"}?:""),size=15)
+            }
+            HButton(if(saving)"GUARDANDO…" else "USAR ESTA COMBINACIÓN HOY",Modifier.fillMaxWidth(),
+                primary=true,enabled=pending==null&&!saving){
+                saving=true
+                scope.launch {
+                    try {
+                        store.applyDayOption(option)
+                        ui.message("Se actualizó el entrenamiento de hoy.")
+                    } catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
+                    catch(_:Exception){note="No se pudo aplicar la propuesta. Vuelve a abrir la misión."}
+                    finally {saving=false}
+                }
+            }
+            HButton("CONSERVAR MI PLAN",Modifier.fillMaxWidth(),enabled=pending==null&&!saving){
+                alternative=null
+                note=""
+            }
+        }
+    }
+    if(note.isNotBlank())HNotice(note)
+    if(pending!=null) HButton("CANCELAR BÚSQUEDA",Modifier.fillMaxWidth()){pending?.cancel()}
+    else HButton("OTRA COMBINACIÓN",Modifier.fillMaxWidth(),enabled=!saving){request()}
 }
 
 @Composable

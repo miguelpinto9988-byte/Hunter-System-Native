@@ -487,10 +487,14 @@ object DailyMissionPlanner {
         var technical = 0
         repeat(limit) {
             val preferThree = levelThreeSlots - technical >= limit - selected.size
-            val next = rows.asSequence().filter { row ->
-                selected.none { selectionKey(it)==selectionKey(row) } &&
+            // Spread work across families first. If they run out, distinct
+            // variants can fill the remaining slots under the same level cap.
+            val available = rows.filter { row ->
+                selected.none { it.id == row.id } &&
                     (row.technicalLevel < 3 || technical < levelThreeSlots)
-            }.maxWithOrNull(compareBy<ActivityMetadata> { item ->
+            }
+            val unused = available.filter { row -> selected.none { selectionKey(it)==selectionKey(row) } }
+            val next = unused.ifEmpty { available }.maxWithOrNull(compareBy<ActivityMetadata> { item ->
                 val desired = if ((item.technicalLevel == 3) == preferThree) 180 else 0
                 val simple = if (!preferSimple) 0 else
                     (if (item.technicalLevel == 1) 200 else 0) + (if (item.intensity == Intensity.LOW) 100 else 0)

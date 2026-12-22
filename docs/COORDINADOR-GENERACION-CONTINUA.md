@@ -13,3 +13,9 @@
 
 ## Pruebas
 El núcleo Kotlin se ejecutó localmente con JUnit: 74 pruebas de planificación y 1 prueba del registro de memoria (75 en total), incluida una tanda de 50 regeneraciones de un catálogo sintético con 299 combinaciones distintas. Se comprobaron límites de tiempo, 51 duraciones enteras, selección compatible, límites de recuperación, memoria acotada y fallback. Las pruebas con el catálogo real y la compilación de UI se ejecutan aparte mediante el workflow de QA de esta rama. No se genera un APK de distribución ni se cambia main.
+
+## Nuevas combinaciones sobre la versión 43.12.139
+
+En Misiones, abre el día actual y pulsa «Otra combinación». La vista previa muestra la duración, los ejercicios y las dosis. Puedes repetir la búsqueda, conservar tu plan o aplicar la propuesta. La búsqueda parte de una copia aislada y la confirmación comprueba la fecha, la revisión y el plan vigente antes de guardar. Se conservan las tareas. Se excluyen descansos, sesiones iniciadas, días personalizados y pruebas técnicas. La selección diaria sigue fijada hasta que se acepte un cambio o corresponda recalcular el plan.
+
+Las misiones buscan familias diferentes primero y pueden completar las plazas con variantes compatibles de una misma familia. Un identificador no ocupa dos plazas. El límite de misiones sigue siendo 7 y el de ejercicios principales de rutina sigue siendo 10. En Biblioteca y Gimnasio, si la primera cantidad automática solo recupera ejercicios en combinaciones ya vistas, se exploran hasta dos cantidades más permitidas por el coordinador. Cada solicitud tiene búsqueda acotada y se puede repetir. Una combinación nueva requiere que cambie algún ejercicio principal, no basta cambiar el orden.

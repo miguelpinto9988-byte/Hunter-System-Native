@@ -33,7 +33,9 @@ internal object RoutineVariety {
     fun <T> preferFresh(offers: List<T>, previous: List<String>, signature: (T) -> String): List<T> {
         val seen = recent(previous).toSet()
         val fresh = offers.filter { signature(it) !in seen }
-        return fresh.ifEmpty { offers }
+        if (fresh.isNotEmpty() || offers.isEmpty()) return fresh
+        val age = seen.withIndex().associate { it.value to it.index }
+        return offers.sortedBy { age[signature(it)] ?: -1 }
     }
 
     /**

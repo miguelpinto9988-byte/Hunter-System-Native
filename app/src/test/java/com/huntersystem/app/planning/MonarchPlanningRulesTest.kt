@@ -577,7 +577,8 @@ class MonarchPlanningRulesTest {
             assertTrue(default.all{it.ids.toSet()==setOf("variant-a","variant-b")})
             assertTrue(RoutineGenerator.generate(request,p,repo,timedVariantCounting=false).isEmpty())
             assertEquals(setOf("variant-a","variant-b"),DailyMissionPlanner.plan(date,p,repo,emptyList()).ids.toSet())
-            assertEquals(1,DailyMissionPlanner.plan(date,p.copy(mode="misiones"),repo,emptyList()).ids.size)
+            assertEquals(setOf("variant-a","variant-b"),
+                DailyMissionPlanner.plan(date,p.copy(mode="misiones"),repo,emptyList()).ids.toSet())
         }
     }
 

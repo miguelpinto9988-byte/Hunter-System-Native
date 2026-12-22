@@ -64,7 +64,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
             interruptions:List<SessionInterruption> = MonarchLegacyHistory.interruptions(logs,catalog),
             learnedPace:Map<String,Double> = emptyMap(), learnedPriorities:Map<String,Int> = emptyMap(),
             timedSearchTrace:((String)->Unit)?=null,
-            timingAvailability:((Set<Pair<Int,Int>>)->Unit)?=null):JSONObject{
+            timingAvailability:((Set<Pair<Int,Int>>)->Unit)?=null,
+            previewPenalties:Map<String,Int> = emptyMap()):JSONObject{
   val gate=rules.gate(p)
   if(!gate.ok)return obj("items" to JSONArray(),"blocked" to gate.reason,"requested" to kind)
   if(kind=="rest")return obj("items" to JSONArray(),"effective" to "rest","requested" to "rest",
@@ -138,6 +139,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     -(lastUse[e.family]?.let{(30-distance(it,date).toInt()).coerceAtLeast(0)}?:0)
     -min(20,planned.filter{distance(it.date,date)<=6&&it.group==e.group}.sumOf{it.sets}*2)
     +((if(challenges)null else learnedPriorities[e.id])?:preferences[e.id]?:0)
+    -(previewPenalties[item.id]?:0)
     +supportScore(e,p)
     +(rules.score(e,p,kind,emptyList())/5.0).coerceIn(-25.0,25.0).roundToInt()
    ).coerceIn(-90,65) + (evidencePriority[item.id]?:0) + if(item.id in anchorIds) 155 else 0
@@ -1008,14 +1010,25 @@ class Planner(val catalog:Catalog,val rules:Rules){
     adaptation !in setOf(Adaptation.RECOVER_ONE,Adaptation.REDUCE_TWO) &&
     !rules.active(effective) && !rules.gate(effective).reduced && !feedback(logs,date.toString()).strain
    var triedNominalFallback=false
+   val seen=RoutineVariety.recent(recentCombinations).toSet()
+   var fallback=emptyList<JSONObject>()
+   var additionalSizes=0
+   fun unseen(valid:List<JSONObject>):List<JSONObject> {
+    if(seen.isEmpty())return valid
+    val fresh=valid.filterNot{generatedExerciseSignature(it) in seen}
+    if(fresh.isEmpty() && fallback.isEmpty())fallback=valid
+    return fresh
+   }
    for (size in AutomaticTimedCount.order(duration,adaptation)) {
+    // Retain a fitting answer while checking nearby counts for a fresh one.
+    if(fallback.isNotEmpty() && additionalSizes++>=2)break
     checkpoint()
     val offers=generateRoutineOptions(mode,type,requestedLevel,duration,variation,p,logs,date,avoidImpact,
      onlyBody,cardioIntervals,cardioContinuous,history,size,learnedPace,learnedPriorities,
      timedSearchTrace=timedSearchTrace,automaticStrengthCount=true,recentCombinations=recentCombinations,checkpoint=checkpoint)
     val valid=offers.filter { it.i("coordinatedSeconds").toLong() in band }
-    if(valid.isNotEmpty())return valid
-    if(nominalFallbackAllowed&&!triedNominalFallback&&offers.isNotEmpty()){
+    unseen(valid).takeIf{it.isNotEmpty()}?.let{return it}
+    if(valid.isEmpty()&&nominalFallbackAllowed&&!triedNominalFallback&&offers.isNotEmpty()){
      triedNominalFallback=true
      checkpoint()
      timedSearchTrace?.invoke("RITMO_APRENDIDO_SIN_GUIA_COMPATIBLE")
@@ -1023,10 +1036,10 @@ class Planner(val catalog:Catalog,val rules:Rules){
       onlyBody,cardioIntervals,cardioContinuous,history,size,emptyMap(),learnedPriorities,
       timedSearchTrace=timedSearchTrace,automaticStrengthCount=true,recentCombinations=recentCombinations,checkpoint=checkpoint)
       .filter{it.i("coordinatedSeconds").toLong() in band}
-     if(nominal.isNotEmpty())return nominal
+     unseen(nominal).takeIf{it.isNotEmpty()}?.let{return it}
     }
    }
-   return emptyList()
+   return fallback
   }
   val evidence=if(kind=="strength"&&automaticStrengthCount)
    routineEvidence.forRoutine(effective.i("age"),profile.primaryGoal,profile.rounds) else emptyList()
