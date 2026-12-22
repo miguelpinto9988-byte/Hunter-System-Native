@@ -23,14 +23,10 @@ import com.huntersystem.app.planning.TrainingHistory
 import com.huntersystem.app.planning.AutomaticTimedCount
 import com.huntersystem.app.planning.RoutineDurationPolicy
 import com.huntersystem.app.planning.ProfileSignature
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -175,10 +171,7 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
     var query by rememberSaveable(mode){mutableStateOf("")}
     var safeOnly by rememberSaveable(mode){mutableStateOf(false)}
     var moreFilters by rememberSaveable(mode){mutableStateOf(false)}
-    val generationBusy=remember(mode){mutableStateOf(false)}
-    val generationJob=remember(mode){mutableStateOf<Job?>(null)}
-    val generationInfo=rememberSaveable(mode){mutableStateOf("")}
-    val generationScope=rememberCoroutineScope()
+    val controls=automaticRoutineControls(ui,mode,tab=="generate" && ui.stack.isEmpty())
     val generatedScroll=rememberLazyListState()
     val searchScroll=rememberLazyListState()
     val p=remember(revision){s.adjusted()}
@@ -219,7 +212,7 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
             contentPadding=PaddingValues(top=8.dp,bottom=35.dp)){
             if(tab=="generate"){
                 item(key="generator"){
-                    MonarchRoutineGenerator(ui,mode,generationScope,generationBusy,generationInfo,generationJob)
+                    controls()
                 }
                 if(generated!=null){
                     items(generated,key={ "generated-${it.s("id")}" }){r->
@@ -271,11 +264,13 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count
     }
 }
 @Composable
-internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScope,
-    busyState:MutableState<Boolean>,infoState:MutableState<String>,jobState:MutableState<Job?>){
+private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @Composable () -> Unit {
     val s=ui.store
     val c=LocalHunter.current
-    var selected by rememberSaveable(mode){mutableStateOf("")}
+    val revision=s.revision.intValue
+    val date=java.time.LocalDate.now()
+    val preferred=remember(s,revision,date){automaticRoutineGroup(s.coordinatedTrainingProfile(date),date)}
+    var selected by rememberSaveable(mode,preferred){mutableStateOf(preferred)}
     var duration by rememberSaveable(mode){mutableStateOf((s.profile?.i("minutes",30)?.takeIf { it in RoutineDurationPolicy.supported }?:30).toString())}
     var customTimeOpen by rememberSaveable(mode){mutableStateOf(false)}
     var customTime by rememberSaveable(mode){mutableStateOf(duration)}
@@ -283,31 +278,117 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
     val defaultCount=s.profile?.let{it.i("routineExerciseCount",it.i("dailyMissions",3))}?.coerceIn(1,AutomaticTimedCount.MAX)?:3
     var exerciseCount by rememberSaveable(mode,defaultCount){mutableStateOf(defaultCount.toString())}
     val strengthGroups=setOf("upper","lower","core")
-    var separateOptions by rememberSaveable(mode){mutableStateOf(false)}
+    var separateOptions by rememberSaveable(mode,preferred){mutableStateOf(preferred !in strengthGroups)}
     val strengthGroup=selected in strengthGroups
     val displayedCount=exerciseCount.toInt()
     var noImpact by rememberSaveable(mode){mutableStateOf(false)}
     var noGear by rememberSaveable(mode){mutableStateOf(false)}
     var cardioFormat by rememberSaveable(mode){mutableStateOf("")}
     var extras by rememberSaveable(mode){mutableStateOf(false)}
-    var busy by busyState
-    var info by infoState
-    val revision=s.revision.intValue
+    var info by remember(mode){mutableStateOf("")}
+    // Keep the effect outside LazyColumn. Scrolling past the controls must
+    // neither cancel a request nor produce another set on the way back.
+    val key=listOf(mode,date,revision,selected,level,duration,
+        displayedCount.takeUnless{strengthGroup},noImpact,noGear,cardioFormat.takeIf{selected=="cardio"})
+    var completed by remember(mode){mutableStateOf<List<Any?>?>(null)}
+    LaunchedEffect(active,key) {
+        if(!active || completed==key && !ui.generated[mode].isNullOrEmpty())return@LaunchedEffect
+        completed=null
+        ui.generated.remove(mode)
+        info="Preparando sesiones compatibles con tu perfil…"
+        kotlinx.coroutines.delay(300)
+        val gate=s.rules.gate(s.adjusted())
+        when {
+            selected.isEmpty()->info="Selecciona una categoría."
+            !gate.ok->info=gate.reason
+            mode=="gym"&&s.profile?.s("equipment")!="gym" ->
+                info="Configura el equipamiento de gimnasio en Perfil para continuar."
+            else -> {
+                val p=s.adjusted().copyJson()
+                val category=selected
+                val requestedLevel=level.toInt()
+                val requestedMinutes=duration.toInt()
+                val requestedCount=displayedCount.takeUnless{strengthGroup}
+                val requestedRevision=s.revision.intValue
+                val logs=s.logs.copyJson()
+                val now=java.time.LocalDate.now()
+                val learned=s.coordinatorLearning()
+                val learnedPace=learned.paceFactors(now)
+                val learnedPriorities=com.huntersystem.app.planning.CategoryMapper.normalize(category)
+                    ?.let{learned.priorities(now,it,requestedMinutes)}.orEmpty()
+                val progress=MonarchProgressRepository(s)
+                val history=TrainingHistory(efforts=progress.efforts(), interruptions=progress.interruptions())
+                val avoidImpact=noImpact
+                val onlyBody=noGear
+                val intervals=cardioFormat=="intervals" && category=="cardio"
+                val continuous=cardioFormat=="continuous" && category=="cardio"
+                val profileKey=ProfileSignature.stable(s.planner.profileKey(p),p.i("hunterXpRankIndex").toString())
+                val memoryScope=RoutineGenerationMemory.scope(profileKey,mode,category,requestedLevel,
+                    requestedMinutes,requestedCount,avoidImpact,onlyBody,
+                    if(intervals)"intervals" else if(continuous)"continuous" else "general")
+                val recentlyShown=RoutineGenerationMemory.read(s.context,memoryScope)
+                val variation=if(recentlyShown.isEmpty())"default" else java.util.UUID.randomUUID().toString()
+                info="Construyendo sesiones compatibles con tu perfil…"
+                try {
+                    val result=withTimeout(60_000L) { withContext(Dispatchers.Default){
+                        val generationContext=coroutineContext
+                        s.planner.generateRoutineOptions(mode,category,requestedLevel,
+                            requestedMinutes,variation,p,logs,avoidImpact=avoidImpact,onlyBody=onlyBody,
+                            cardioIntervals=intervals,cardioContinuous=continuous,history=history,
+                            requestedCount=requestedCount,learnedPace=learnedPace,learnedPriorities=learnedPriorities,
+                            automaticStrengthCount=strengthGroup,recentCombinations=recentlyShown,checkpoint={generationContext.ensureActive()})
+                    } }
+                    coroutineContext.ensureActive()
+                    if(s.revision.intValue!=requestedRevision){
+                        info="Actualizando las propuestas según tu perfil."
+                    }else if(result.isEmpty()){
+                        ui.generated[mode]=emptyList()
+                        info=if(intervals||continuous)
+                            "No hay combinaciones compatibles para este formato, material y duración."
+                        else "No se encontró una rutina compatible en el rango de $requestedMinutes min. Cambia el tiempo o revisa los filtros."
+                    }else{
+                        val seen=recentlyShown.toSet()
+                        val ranked=result.sortedBy{generatedExerciseSignature(it) in seen}
+                        ui.generated[mode]=ranked
+                        completed=key
+                        RoutineGenerationMemory.record(s.context,memoryScope,ranked.map(::generatedExerciseSignature))
+                        val actual=ranked.first().a("items").length()
+                        info=if(!intervals&&!continuous&&requestedCount!=null&&actual<requestedCount)
+                            "Por recuperación se incluyeron $actual de $requestedCount ejercicios principales."
+                        else if(result.all{it.b("coordinatedTimeLimitedByDose")})
+                            "No se alcanzó el tiempo elegido. Estas son alternativas compatibles más cortas."
+                        else if(intervals||continuous) "${result.size} rutinas generadas."
+                        else "${result.size} rutinas generadas con $actual ejercicios principales."
+                        if(seen.isNotEmpty() && ranked.all{generatedExerciseSignature(it) in seen})
+                            info+=" No se encontró una combinación nueva en esta búsqueda; se muestran opciones válidas ya vistas."
+                    }
+                }catch(e:TimeoutCancellationException){
+                    info="Se agotó el tiempo de búsqueda con estos ajustes."
+                }catch(e:kotlinx.coroutines.CancellationException){
+                    throw e
+                }catch(e:Exception){
+                    info=e.message?:"No fue posible generar la sesión."
+                }
+            }
+        }
+
+}
+    return {
     HPanel(padding=17){
         Eyebrow("GENERADOR MONARCA  /  100 % LOCAL")
         Heading("Genera una rutina",size=29)
-        HText("Elige una categoría, el tiempo disponible y el nivel técnico.",
+        HText("Las propuestas se actualizan al cambiar el grupo, el tiempo o el nivel.",
             size=15,color=c.muted)
         HunterWindowSections(minimumWidth=512, spacing=10, first = {
         val label=if(separateOptions) "Actividad independiente" else "Grupo de trabajo"
         val options=groupLabels.toList().filter { (it.first in strengthGroups)!=separateOptions }
-        HSelect(label,selected,listOf("" to if(separateOptions)"Elige una actividad" else "Elige un grupo")+options){
+        HSelect(label,selected,options){
             selected=it
         }
         HButton(if(separateOptions) "VOLVER A LOS TRES GRUPOS" else "CARDIO O MOVILIDAD POR SEPARADO",
-            Modifier.fillMaxWidth(),enabled=!busy) {
+            Modifier.fillMaxWidth()) {
             separateOptions=!separateOptions
-            selected=""
+            selected=if(separateOptions)"cardio" else preferred.takeIf{it in strengthGroups}?:"upper"
             info=""
         }
 
@@ -346,111 +427,26 @@ internal fun MonarchRoutineGenerator(ui:NativeUi,mode:String,scope:CoroutineScop
  })
         val timeOptions=(timedStrengthDurations+listOfNotNull(duration.toIntOrNull())).distinct().sorted()
         HSelect("Tiempo disponible",duration,timeOptions.map{it.toString() to "$it min"},Modifier.fillMaxWidth()){
-            if(!busy){ duration=it; info=""; customTime=it; customTimeOpen=false }
+            duration=it; info=""; customTime=it; customTimeOpen=false
         }
-        HButton(if(customTimeOpen)"Ocultar tiempo personalizado" else "Tiempo personalizado",Modifier.fillMaxWidth(),enabled=!busy){
+        HButton(if(customTimeOpen)"Ocultar tiempo personalizado" else "Tiempo personalizado",Modifier.fillMaxWidth()){
             customTime=duration
             customTimeOpen=!customTimeOpen
         }
         if(customTimeOpen){
             HInput(customTime,{customTime=it.filter(Char::isDigit).take(2)},"Minutos (10 a 60)",number=true)
             val valid=customTime.toIntOrNull()?.let{it in RoutineDurationPolicy.supported}==true
-            HButton("Aplicar tiempo",Modifier.fillMaxWidth(),enabled=valid&&!busy){
+            HButton("Aplicar tiempo",Modifier.fillMaxWidth(),enabled=valid){
                 duration=customTime.toInt().toString(); customTimeOpen=false; info=""
             }
         }
         if(strengthGroup)HText("El coordinador ajusta la cantidad. Cardio y movilidad cuentan solo para el tiempo.",
             size=14,color=c.muted)
- HButton(if(busy)"GENERANDO…" else "✦  GENERAR RUTINAS COMPATIBLES",
-            Modifier.fillMaxWidth(),primary=true,enabled=!busy) {
-            val gate=s.rules.gate(s.adjusted())
-            when {
-                selected.isEmpty()->info="Selecciona una categoría."
-                !gate.ok->info=gate.reason
-                mode=="gym"&&s.profile?.s("equipment")!="gym" ->
-                    info="Configura el equipamiento de gimnasio en Perfil para continuar."
-                else -> {
-                    val p=s.adjusted().copyJson()
-                    val category=selected
-                    val requestedLevel=level.toInt()
-                    val requestedMinutes=duration.toInt()
-                    val requestedCount=displayedCount.takeUnless{strengthGroup}
-                    val requestedRevision=s.revision.intValue
-                    val logs=s.logs.copyJson()
-                    val now=java.time.LocalDate.now()
-                    val learned=s.coordinatorLearning()
-                    val learnedPace=learned.paceFactors(now)
-                    val learnedPriorities=com.huntersystem.app.planning.CategoryMapper.normalize(category)
-                        ?.let{learned.priorities(now,it,requestedMinutes)}.orEmpty()
-                    val progress=MonarchProgressRepository(s)
-                    val history=TrainingHistory(efforts=progress.efforts(), interruptions=progress.interruptions())
-                    val avoidImpact=noImpact
-                    val onlyBody=noGear
-                    val intervals=cardioFormat=="intervals" && category=="cardio"
-                    val continuous=cardioFormat=="continuous" && category=="cardio"
-                    val profileKey=ProfileSignature.stable(s.planner.profileKey(p),p.i("hunterXpRankIndex").toString())
-                    val memoryScope=RoutineGenerationMemory.scope(profileKey,mode,category,requestedLevel,
-                        requestedMinutes,requestedCount,avoidImpact,onlyBody,
-                        if(intervals)"intervals" else if(continuous)"continuous" else "general")
-                    val recentlyShown=RoutineGenerationMemory.read(s.context,memoryScope)
-                    val variation=if(recentlyShown.isEmpty())"default" else java.util.UUID.randomUUID().toString()
-                    busy=true
-                    info="Construyendo sesiones compatibles con tu perfil…"
-                    jobState.value=scope.launch(start=CoroutineStart.UNDISPATCHED) {
-                        try {
-                            val result=withTimeout(60_000L) { withContext(Dispatchers.Default){
-                                val generationContext=coroutineContext
-                                s.planner.generateRoutineOptions(mode,category,requestedLevel,
-                                    requestedMinutes,variation,p,logs,avoidImpact=avoidImpact,onlyBody=onlyBody,
-                                    cardioIntervals=intervals,cardioContinuous=continuous,history=history,
-                                    requestedCount=requestedCount,learnedPace=learnedPace,learnedPriorities=learnedPriorities,
-                                    automaticStrengthCount=strengthGroup,recentCombinations=recentlyShown,checkpoint={generationContext.ensureActive()})
-                            } }
-                            if(s.revision.intValue!=requestedRevision){
-                                info="El perfil cambió mientras se generaban las rutinas. Vuelve a generar para usar la configuración actual."
-                            }else if(result.isEmpty()){
-                                ui.generated[mode]=emptyList()
-                                info=if(intervals||continuous)
-                                    "No hay combinaciones compatibles para este formato, material y duración."
-                                else "No se encontró una rutina compatible en el rango de $requestedMinutes min. Cambia el tiempo o revisa los filtros."
-                            }else{
-                                val seen=recentlyShown.toSet()
-                                val ranked=result.sortedBy{generatedExerciseSignature(it) in seen}
-                                ui.generated[mode]=ranked
-                                RoutineGenerationMemory.record(s.context,memoryScope,ranked.map(::generatedExerciseSignature))
-                                val actual=ranked.first().a("items").length()
-                                info=if(!intervals&&!continuous&&requestedCount!=null&&actual<requestedCount)
-                                    "Por recuperación se incluyeron $actual de $requestedCount ejercicios principales."
-                                else if(result.all{it.b("coordinatedTimeLimitedByDose")})
-                                    "No se alcanzó el tiempo elegido. Estas son alternativas compatibles más cortas."
-                                else if(intervals||continuous) "${result.size} rutinas generadas."
-                                else "${result.size} rutinas generadas con $actual ejercicios principales."
-                                if(seen.isNotEmpty() && ranked.all{generatedExerciseSignature(it) in seen})
-                                    info+=" No se encontró una combinación nueva en esta búsqueda; se muestran opciones válidas ya vistas."
-                            }
-                        }catch(e:TimeoutCancellationException){
-                            info="La búsqueda tardó más de lo previsto. Puedes volver a intentarlo o cambiar los ajustes."
-                        }catch(e:kotlinx.coroutines.CancellationException){
-                            throw e
-                        }catch(e:Exception){
-                            info=e.message?:"No fue posible generar la sesión."
-                        }finally{busy=false}
-                    }
-                }
-            }
-        }
-        if(busy)HButton("CANCELAR GENERACIÓN",Modifier.fillMaxWidth()){
-            jobState.value?.cancel()
-            info="Generación cancelada. Puedes cambiar los ajustes o volver a generar."
-        }
         if(info.isNotBlank())HNotice(info)
-        if(ui.generated[mode]!=null)HButton("REINICIAR GENERACIÓN",Modifier.fillMaxWidth(),enabled=!busy){
-            ui.generated.remove(mode)
-            info=""
-        }
         HText("La intensidad se adapta al nivel, historial y restricciones del perfil. Esta función no modifica las misiones diarias.",
             size=13,color=c.muted)
     }
+}
 }
 @Composable
 fun MonarchRoutineCard(ui:NativeUi,r:JSONObject,p:JSONObject){

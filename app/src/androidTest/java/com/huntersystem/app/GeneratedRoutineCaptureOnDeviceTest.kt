@@ -40,7 +40,7 @@ class GeneratedRoutineCaptureOnDeviceTest {
             "goalGroup" to "build", "profileObjective" to "strength", "finalTarget" to "strength",
             "minutes" to minutes, "restSeconds" to 90, "trainingScale" to 1,
             "blockMode22" to "exercise", "automaticRoutineCount" to wantsProfileDay, "routineExerciseCount" to count, "dailyMissions" to 3,
-            "weeklyCategories" to arr(List(7) { if (wantsProfileDay && it == todayIndex) groupIndex else 5 })))
+            "weeklyCategories" to arr(List(7) { if (it == (todayIndex + if(wantsProfileDay) 0 else 1)%7) groupIndex else 5 })))
         return s
     }
 
@@ -70,21 +70,10 @@ class GeneratedRoutineCaptureOnDeviceTest {
         val tag = if (gym) "gimnasio" else "biblioteca"
         lateinit var ui: NativeUi
         try {
-            // Capture the output of the actual generator even on a slow emulator.
-            // This checks the native result view, not the Generate button's latency.
             val minutes = 10
-            val count = 2
-            val store = initStore(f, gym, minutes, group, level = "basic", count = count)
-            val result = store.planner.generateRoutineOptions(key, group, 0, minutes, "capture-baseline",
-                store.adjusted(), org.json.JSONObject(), java.time.LocalDate.of(2026,12,7), automaticStrengthCount=true)
-            val plan = result.first()
-            val actual=plan.a("items").length()
-            assertTrue(actual in 1..10)
-            assertFalse(plan.has("evidenceRefs"))
-            verify(store, plan, minutes, tag, actual)
+            val store = initStore(f, gym, minutes, group, level = "basic", count = 2)
             compose.activityRule.scenario.onActivity { activity ->
                 ui = NativeUi(store)
-                ui.generated[key] = result
                 ui.go("routines")
                 activity.setContent { HunterTheme(store) { HunterRoot(ui) } }
             }
@@ -94,6 +83,12 @@ class GeneratedRoutineCaptureOnDeviceTest {
             fun expose(label: String) {
                 scroll.performScrollToNode(hasText(label))
             }
+            compose.waitUntil(60000){compose.runOnIdle{ui.generated[key]?.isNotEmpty()==true}}
+            val plan=compose.runOnIdle{ui.generated.getValue(key).first()}
+            val actual=plan.a("items").length()
+            assertTrue(actual in 1..10)
+            assertFalse(plan.has("evidenceRefs"))
+            verify(store,plan,minutes,tag,actual)
             expose(plan.s("name"))
             compose.onAllNodesWithText(plan.s("name")).onFirst().assertIsDisplayed()
             saveScreenshot("$tag-$minutes")
@@ -115,12 +110,8 @@ class GeneratedRoutineCaptureOnDeviceTest {
             compose.onNodeWithText("Biblioteca Hunter").performClick()
             compose.onNodeWithText("Generar").performClick()
             val scroll=compose.onNodeWithTag("routineLibrary")
-            scroll.performScrollToNode(hasText("Elige un grupo",substring=true))
-            compose.onNodeWithText("Elige un grupo",substring=true).performClick()
-            compose.onNodeWithText(groupLabels.getValue("upper")).performClick()
-            val generate=hasText("GENERAR RUTINAS COMPATIBLES",substring=true)
-            scroll.performScrollToNode(generate)
-            compose.onNode(generate).assertIsEnabled()
+            scroll.performScrollToNode(hasText("Tiempo disponible"))
+            compose.onNodeWithText("GENERAR RUTINAS COMPATIBLES",substring=true).assertDoesNotExist()
             compose.onNodeWithText("Tiempo disponible").assertExists()
             compose.onNodeWithText("Cantidad de ejercicios").assertDoesNotExist()
             compose.onNodeWithText("El coordinador ajusta la cantidad",substring=true).assertExists()

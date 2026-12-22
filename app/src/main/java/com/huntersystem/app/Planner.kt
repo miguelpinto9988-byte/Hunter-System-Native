@@ -65,7 +65,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
             learnedPace:Map<String,Double> = emptyMap(), learnedPriorities:Map<String,Int> = emptyMap(),
             timedSearchTrace:((String)->Unit)?=null,
             timingAvailability:((Set<Pair<Int,Int>>)->Unit)?=null,
-            previewPenalties:Map<String,Int> = emptyMap()):JSONObject{
+            varietyPenalties:Map<String,Int> = emptyMap()):JSONObject{
   val gate=rules.gate(p)
   if(!gate.ok)return obj("items" to JSONArray(),"blocked" to gate.reason,"requested" to kind)
   if(kind=="rest")return obj("items" to JSONArray(),"effective" to "rest","requested" to "rest",
@@ -139,7 +139,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     -(lastUse[e.family]?.let{(30-distance(it,date).toInt()).coerceAtLeast(0)}?:0)
     -min(20,planned.filter{distance(it.date,date)<=6&&it.group==e.group}.sumOf{it.sets}*2)
     +((if(challenges)null else learnedPriorities[e.id])?:preferences[e.id]?:0)
-    -(previewPenalties[item.id]?:0)
+    -(varietyPenalties[item.id]?:0)
     +supportScore(e,p)
     +(rules.score(e,p,kind,emptyList())/5.0).coerceIn(-25.0,25.0).roundToInt()
    ).coerceIn(-90,65) + (evidencePriority[item.id]?:0) + if(item.id in anchorIds) 155 else 0

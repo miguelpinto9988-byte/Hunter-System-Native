@@ -45,3 +45,16 @@ internal object RoutineGenerationMemory {
         prefs.edit().putString(STATE, updated(prefs.getString(STATE, null), scope, shown)).apply()
     }
 }
+
+/** Rest days remain unchanged. The optional library can preview the next training group. */
+internal fun automaticRoutineGroup(profile:com.huntersystem.app.planning.TrainingProfile?,
+                                  today:java.time.LocalDate):String {
+    val group=(0L..6L).firstNotNullOfOrNull { profile?.category(today.plusDays(it)) }
+    return when(group) {
+        com.huntersystem.app.planning.Category.CENTRAL -> "core"
+        com.huntersystem.app.planning.Category.LOWER -> "lower"
+        com.huntersystem.app.planning.Category.CARDIO -> "cardio"
+        com.huntersystem.app.planning.Category.MOBILITY -> "mobility"
+        else -> "upper"
+    }
+}

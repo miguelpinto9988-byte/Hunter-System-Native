@@ -495,43 +495,34 @@ class TimedAssignmentMatrixTest {
     @Test fun variants45Minutes() = matrix(45)
     @Test fun variants60Minutes() = matrix(60)
 
-    @Test fun dailyAlternativesPreserveHistoryAndRequireAcceptance() = kotlinx.coroutines.runBlocking {
+    @Test fun coordinatorAutomaticallyRotatesRecentDaysWithoutChangingAPin() {
         val base=ApplicationProvider.getApplicationContext<Context>()
         for(mode in listOf("challenges","routines")){
-            val dir=File(base.cacheDir,"daily-"+UUID.randomUUID()).apply{mkdirs()}
-            val store=NativeStore(object:ContextWrapper(base){override fun getFilesDir()=dir})
+            val store=NativeStore(base)
             val p=settings(fixtures[2],false,emptyList(),37,1,Category.UPPER)
                 .put("trainingMode",mode).put("automaticRoutineCount",true).put("dailyMissions",3)
                 .put("weekPlan",arr(List(7){"train"})).put("weekFocus",arr(List(7){"upper"}))
-            store.state.put("profile",p).put("logs",obj())
+            store.state.put("profile",p).put("logs",obj()).put("cycles",arr(emptyList<String>()))
             val xp=(0..100000 step 10).first{RankXp.rankIndex(it)==4}
             store.state.put("hunterXpV1",obj("baseline" to xp,"awards" to obj()))
             val now=today()
             val original=store.makeDay(now,reuseTodayPin=false)
             assertTrue("$mode: ${original.s("blocked381")}",original.a("items").length()>0)
-            original.put("tasks",arr(listOf(obj("text" to "Mi tarea"))))
-            store.state.put("cycles",arr(listOf(obj("start" to now,"days" to arr(listOf(original))))))
+            val prior=original.copyJson().put("date",plus(now,-7))
+            val days=arr(listOf(prior))
+            store.state.put("cycles",arr(listOf(obj("days" to days))))
             val before=store.state.toString()
-            val first=checkNotNull(store.exploreDay(now,"test-1")){"$mode: falta alternativa"}
-            val second=checkNotNull(store.exploreDay(now,"test-2")){"$mode: falta segunda alternativa"}
+            val next=store.makeDay(now)
             assertEquals(before,store.state.toString())
-            val plan=second.plan()
-            val main=plan.a("items").objects().filterNot{it.b("cardioExtra")}
-            assertNotEquals(generatedExerciseSignature(original),generatedExerciseSignature(plan))
+            val main=next.a("items").objects().filterNot{it.b("cardioExtra")}
+            assertNotEquals(mode,generatedExerciseSignature(prior),generatedExerciseSignature(next))
             assertEquals(main.size,main.distinctBy{it.s("id")}.size)
             if(mode=="challenges")assertEquals(3,main.size)
-            else validate(store.planner,p,plan,2068..2220,main.size,Category.UPPER,"alternativa")
-            store.applyDayOption(second)
-            assertEquals(generatedExerciseSignature(plan),generatedExerciseSignature(store.day(now)))
-            assertEquals("Mi tarea",store.day(now).a("tasks").getJSONObject(0).s("text"))
-            assertEquals(main.map{it.s("id")},MonarchProgressRepository(store).pinned(LocalDate.now())?.ids)
+            else validate(store.planner,p,next,2068..2220,main.size,Category.UPPER,"automática")
+            days.put(original)
+            assertEquals(generatedExerciseSignature(original),generatedExerciseSignature(store.makeDay(now)))
             assertEquals(0,store.logs.length())
             assertEquals(xp,store.hunterXp())
-            assertTrue(runCatching{store.applyDayOption(first)}.isFailure)
-            store.state.o("logs").put(now,obj("complete" to true))
-            assertFalse(store.canExploreDay(store.day(now)))
-            assertTrue(runCatching{store.exploreDay(now)}.isFailure)
-            dir.deleteRecursively()
         }
     }
 }

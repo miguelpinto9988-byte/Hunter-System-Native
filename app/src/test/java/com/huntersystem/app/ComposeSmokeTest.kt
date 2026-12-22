@@ -214,20 +214,13 @@ class ComposeSmokeTest {
  }
  @Test(timeout=120000) fun generatedRoutineShowsAllAutomaticallyChosenRowsAndMeasuredTime() {
   compose.runOnIdle {
-   store.saveProfile(store.profile!!.copyJson().put("minutes",10).put("routineExerciseCount",1))
+   store.saveProfile(store.profile!!.copyJson().put("minutes",10).put("routineExerciseCount",1).put("weeklyCategories",arr(List(7){0})))
    ui.go("routines")
    ui.library="offline"
   }
   val scroll=compose.onNodeWithTag("routineLibrary")
-  fun click(text: String, substring: Boolean = false) {
-   val matcher=hasText(text,substring=substring)
-   scroll.performScrollToNode(matcher)
-   compose.onNode(matcher).performScrollTo().performClick()
-  }
-  click("Elige un grupo",substring=true)
-  compose.onNodeWithText("Tren superior").performClick()
   compose.onNodeWithText("Cantidad de ejercicios").assertDoesNotExist()
-  click("✦  GENERAR RUTINAS COMPATIBLES")
+  compose.onNodeWithText("GENERAR RUTINAS COMPATIBLES",substring=true).assertDoesNotExist()
   compose.waitUntil(35000) {
    compose.onAllNodesWithText("ejercicios principales.",substring=true).fetchSemanticsNodes().isNotEmpty() &&
      ui.generated["offline"]?.isNotEmpty()==true
@@ -243,7 +236,10 @@ class ComposeSmokeTest {
   compose.onAllNodesWithText("$position. $name").onFirst().assertExists()
  }
  @Test(timeout=90000) fun searchingAndGeneratingKeepIndependentFiltersAndResults(){
-  compose.runOnIdle{ui.go("routines");ui.library="offline"}
+  compose.runOnIdle{
+   store.saveProfile(store.profile!!.copyJson().put("weeklyCategories",arr(List(7){0})).put("minutes",10))
+   ui.go("routines");ui.library="offline"
+  }
   val scroll=compose.onNodeWithTag("routineLibrary")
   fun expose(label:String,substring:Boolean=false){
    scroll.performScrollToNode(hasText(label,substring=substring))
@@ -254,11 +250,7 @@ class ComposeSmokeTest {
   compose.onNodeWithText("0 rutinas encontradas").assertExists()
   compose.onNodeWithText("Generar").performClick()
   compose.onNodeWithText("Encuentra tu sesión").assertDoesNotExist()
-  expose("Elige un grupo",substring=true)
-  compose.onNodeWithText("Elige un grupo",substring=true).performClick()
-  compose.onNodeWithText("Tren superior").performClick()
-  expose("✦  GENERAR RUTINAS COMPATIBLES")
-  compose.onNodeWithText("✦  GENERAR RUTINAS COMPATIBLES").performScrollTo().performClick()
+  compose.onNodeWithText("GENERAR RUTINAS COMPATIBLES",substring=true).assertDoesNotExist()
   compose.waitUntil(15000){compose.runOnIdle{ui.generated["offline"]?.isNotEmpty()==true}}
   val generated=compose.runOnIdle{ui.generated.getValue("offline").first().s("name")}
   expose(generated)

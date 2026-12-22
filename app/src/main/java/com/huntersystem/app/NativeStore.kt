@@ -9,11 +9,11 @@ import org.json.JSONArray
 import java.io.File
 import java.time.LocalDate
 import com.huntersystem.app.planning.AutomaticTimedCount
+import com.huntersystem.app.planning.RoutineVariety
 import com.huntersystem.app.planning.CoordinatorLocalLearning
 import com.huntersystem.app.planning.PaceObservation
 import com.huntersystem.app.planning.WorkoutOutcome
 import kotlin.math.*
-import kotlinx.coroutines.ensureActive
 
 class NativeStore private constructor(val context:Context,val catalog:Catalog,private val isolated:Boolean,initial:JSONObject?){
  constructor(context:Context,catalog:Catalog=Catalog(context)):this(context,catalog,false,null)
@@ -277,6 +277,16 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
  fun locked(day:JSONObject)=day.b("customized")||day.b("reviewReducedNative")||day.has("routineId")||day.b("creatorAssigned")||day.b("manual")||activeLog(logs.optJSONObject(day.s("date")))||(state.o("guidedSessions").optJSONObject(day.s("date"))?.length()?:0)>0||day.a("tasks").objects().any{it.b("done")}
  fun allDays()=state.a("cycles").objects().flatMap{it.a("days").objects()}
  private inner class WeekHistory {
+  // Keep the current planning pass in memory so tomorrow sees today's
+  // selection before the entire week has been persisted.
+  private val plans by lazy {
+   allDays().associateByTo(mutableMapOf()){it.s("date")}
+  }
+  fun rememberDay(day:JSONObject){plans[day.s("date")]=day}
+  fun recent(date:String,category:String):List<String> = RoutineVariety.recent(
+   plans.asSequence().filter{(key,day)->key<date && day.s("progressCategory")==category}
+    .sortedByDescending{it.key}.take(RoutineVariety.MAX_RECENT)
+    .map{generatedExerciseSignature(it.value)}.toList().asReversed())
   val progress=MonarchProgressRepository(this@NativeStore)
   val learning by lazy { coordinatorLearning() }
   val efforts by lazy { progress.efforts() }
@@ -287,8 +297,7 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
  fun makeDay(date:String,planned:MutableList<PlanRow> = mutableListOf(),used:Set<String> = emptySet(),reuseTodayPin:Boolean=true):JSONObject =
   makeDayWithHistory(date,planned,used,reuseTodayPin,WeekHistory())
  private fun makeDayWithHistory(date:String,planned:MutableList<PlanRow>,used:Set<String>,
-  reuseTodayPin:Boolean,history:WeekHistory,variation:String="unificado",
-  previewPenalties:Map<String,Int> = emptyMap(),previewCount:Int?=null):JSONObject{
+  reuseTodayPin:Boolean,history:WeekHistory):JSONObject{
   val p=profile?:return obj("date" to date,"kind" to "rest","items" to JSONArray(),"tasks" to JSONArray(),"title" to "Completa tu perfil")
   val localDate=LocalDate.parse(date)
   val adapted=coordinatedTrainingProfile(localDate)
@@ -320,10 +329,46 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
   val participation=history.participation
   val pace=learning.paceFactors(localDate)
   val priorities=category?.let{learning.priorities(localDate,it,adapted.minutes)}.orEmpty()
-  fun generate(profile:com.huntersystem.app.planning.TrainingProfile, rows:MutableList<PlanRow>) =
-   planner.choose(q,kind,"$date|$variation",logs,date,used,rows,trainingProfile=profile,
-    observations=efforts,phases=phases,pinned=pinned,participation=participation,interruptions=interrupts,
-    learnedPace=pace,learnedPriorities=priorities,previewPenalties=previewPenalties)
+  val recent by lazy { history.recent(date,category?.code.orEmpty()) }
+  val penalties by lazy { RoutineVariety.penalties(recent) }
+  fun generate(profile:com.huntersystem.app.planning.TrainingProfile, rows:MutableList<PlanRow>):JSONObject {
+   fun attempt(seed:String,output:MutableList<PlanRow>,avoid:Map<String,Int>) =
+    planner.choose(q,kind,seed,logs,date,used,output,trainingProfile=profile,
+     observations=efforts,phases=phases,pinned=pinned,participation=participation,interruptions=interrupts,
+     learnedPace=pace,learnedPriorities=priorities,varietyPenalties=avoid)
+   val initialSize=rows.size
+   val original=attempt("$date|unificado",rows,emptyMap())
+   if(category==null || pinned!=null || original.a("items").length()==0 || recent.isEmpty() ||
+    generatedExerciseSignature(original) !in recent || original.o("progressEquivalentFrom").length()>0 ||
+    original.a("items").objects().any{it.has("coordinatedTrial")} ||
+    com.huntersystem.app.planning.CategoryEffortPolicy.decide(efforts,localDate,category,interrupts)!=
+     com.huntersystem.app.planning.Adaptation.MAINTAIN) return original
+   val base=rows.take(initialSize)
+   val band=com.huntersystem.app.planning.TrainingSessionCoordinator.durationBand(profile.minutes)
+   val oldCount=original.a("items").objects().count{!it.b("cardioExtra")}
+   val tried=mutableSetOf(generatedExerciseSignature(original))
+   var best=original
+   var bestRows=rows.toList()
+   var oldest=recent.indexOf(generatedExerciseSignature(original))
+   for(index in 1..(if(profile.mode=="rutinas")2 else 5)){
+    val draft=base.toMutableList()
+    val candidate=attempt("$date|variedad|$index",draft,penalties)
+    val signature=generatedExerciseSignature(candidate)
+    val items=candidate.a("items").objects()
+    if(signature.isBlank() || !tried.add(signature) || candidate.s("blocked").isNotEmpty() ||
+     items.any{it.has("coordinatedTrial")} || items.count{!it.b("cardioExtra")}!=oldCount ||
+     (profile.mode=="rutinas" && candidate.i("coordinatedSeconds").toLong() !in band))continue
+    val age=recent.indexOf(signature)
+    if(age<oldest){
+     best=candidate
+     bestRows=draft
+     oldest=age
+     if(age<0)break
+    }
+   }
+   if(best!==original){rows.clear();rows.addAll(bestRows)}
+   return best
+  }
   val auto = kind=="strength" && adapted.mode=="rutinas" && usesAutomaticRoutineCount(p)
   val result=if(!auto || category==null)generate(adapted,planned) else {
    val policy=com.huntersystem.app.planning.CategoryEffortPolicy.decide(efforts,localDate,category,interrupts)
@@ -334,8 +379,7 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
    val previousCount=reviewedDay?.a("items")?.objects()?.count{!it.b("cardioExtra")}?.takeIf{it>0}
    val preferred=if(reviewed?.rpe==7 && previousCount!=null)(previousCount-1).coerceAtLeast(1) else previousCount
    val previous=pinned?.ids?.size?.takeIf{it>0} ?: preferred
-   val counts=AutomaticTimedCount.order(adapted.minutes,policy,previous)
-   for(size in counts.filter{previewCount==null || it==previewCount}) {
+   for(size in com.huntersystem.app.planning.AutomaticTimedCount.order(adapted.minutes,policy,previous)) {
     val rows=mutableListOf<PlanRow>()
     val candidate=generate(adapted.copy(dailyLimit=size),rows)
     if(candidate.a("items").length()>0 && candidate.i("coordinatedSeconds").toLong() in band) {
@@ -386,104 +430,6 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
    "coordinatedAvailableMinutes" to result.i("coordinatedAvailableMinutes"),
    "coordinatedTimeLimitedByDose" to result.b("coordinatedTimeLimitedByDose"),"coordinatedTimeline" to result.o("coordinatedTimeline"))
  }
- internal class DailyOption(val revision:Int,val original:String,val encoded:String,val repeated:Boolean) {
-  fun plan()=JSONObject(encoded)
- }
- internal fun canExploreDay(day:JSONObject):Boolean =
-  readError==null && profile!=null && day.s("date")==today() && day.b("unifiedPlanning") &&
-   day.s("kind")!="rest" && !locked(day) && !logs.has(day.s("date")) &&
-   day.a("items").objects().none{it.has("coordinatedTrial")} &&
-   state.a("cycles").objects().none{cycle->cycle.a("days").objects().any{it.s("date")==day.s("date")} &&
-    cycle.a("reviews").objects().lastOrNull()?.s("action")=="pausar"}
-
- /** Explore on a snapshot. Only the preview history can change before acceptance. */
- internal suspend fun exploreDay(date:String,seed:String=java.util.UUID.randomUUID().toString()):DailyOption? {
-  val original=allDays().firstOrNull{it.s("date")==date}?:return null
-  check(canExploreDay(original)){"Esta sesión ya no se puede cambiar."}
-  val revisionAtStart=revision.intValue
-  val snapshot=state.toString()
-  val scope=com.huntersystem.app.planning.ProfileSignature.stable("daily-preview-v1",
-   listOf(planner.profileKey(adjusted()),original.s("progressCategory"),original.s("progressSettingsHash")).joinToString("|"))
-  val current=generatedExerciseSignature(original)
-  val recent=com.huntersystem.app.planning.RoutineVariety.record(
-   RoutineGenerationMemory.read(context,scope),listOf(current))
-  val preview=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-   val copy=NativeStore(context,catalog,true,JSONObject(snapshot))
-   copy.findAlternative(date,seed,recent) { coroutineContext.ensureActive() }
-  }
-  check(date==today() && revisionAtStart==revision.intValue && snapshot==state.toString()){
-   "El plan cambió durante la búsqueda. Vuelve a intentarlo."
-  }
-  if(preview==null)return null
-  val signature=generatedExerciseSignature(preview)
-  RoutineGenerationMemory.record(context,scope,listOf(current,signature))
-  return DailyOption(revisionAtStart,original.toString(),preview.toString(),signature in recent)
- }
-
- private fun findAlternative(date:String,seed:String,recent:List<String>,checkpoint:()->Unit):JSONObject? {
-  val old=day(date)
-  val current=generatedExerciseSignature(old)
-  val history=WeekHistory()
-  val monday=plus(date,1L-LocalDate.parse(date).dayOfWeek.value)
-  val used=allDays().filter{it.s("date")>=monday && it.s("date")<date}
-   .flatMap{it.a("items").objects()}.mapNotNull{catalog.byId[it.s("id")]?.family}.toSet()
-  val fixed=allDays().filter{it.s("date")>date && locked(it)}.flatMap{d->
-   d.a("items").objects().mapNotNull{x->catalog.byId[x.s("id")]?.let{
-    PlanRow(d.s("date"),it.oldFamily,it.group,it.pattern,x.i("sets").coerceAtMost(6))
-   }}
-  }
-  val count=old.a("items").objects().count{!it.b("cardioExtra")}
-  val penalties=com.huntersystem.app.planning.RoutineVariety.penalties(recent)
-  val timed=profile?.s("trainingMode")=="routines"
-  var oldest=Int.MAX_VALUE
-  var fallback:JSONObject?=null
-  val tried=mutableSetOf(current)
-  repeat(if(timed)4 else 10){index->
-   checkpoint()
-   val candidate=makeDayWithHistory(date,fixed.toMutableList(),used,false,history,
-    "preview|$seed|$index",if(index%3==2)emptyMap() else penalties,count.takeIf{it>0})
-   val rows=candidate.a("items").objects()
-   val main=rows.filterNot{it.b("cardioExtra")}
-   val signature=generatedExerciseSignature(candidate)
-   if(main.isEmpty() || main.size<count || !tried.add(signature) ||
-      rows.any{it.has("coordinatedTrial")} || main.distinctBy{it.s("id")}.size!=main.size ||
-      candidate.s("progressCategory")!=old.s("progressCategory") || candidate.s("blocked381").isNotBlank())
-    return@repeat
-   if(timed && candidate.i("coordinatedSeconds").toLong() !in
-     com.huntersystem.app.planning.TrainingSessionCoordinator.durationBand(profile!!.i("minutes",30)))return@repeat
-   val age=recent.indexOf(signature)
-   if(age<0)return candidate
-   if(age<oldest){oldest=age;fallback=candidate}
-  }
-  return fallback
- }
-
- internal suspend fun applyDayOption(option:DailyOption) {
-  val date=today()
-  check(option.revision==revision.intValue){"La propuesta caducó. Solicita otra combinación."}
-  saveProfileWithoutBlocking { copy->
-   val original=copy.allDays().firstOrNull{it.s("date")==date}
-   val next=option.plan()
-   check(original!=null && copy.canExploreDay(original) && original.toString()==option.original &&
-    next.s("date")==date && next.s("progressCategory")==original.s("progressCategory")){
-    "La sesión cambió. Se conservó el plan actual."
-   }
-   val category=com.huntersystem.app.planning.CategoryMapper.normalize(next.s("progressCategory"))
-   val ids=next.a("items").objects().filterNot{it.b("cardioExtra")}.map{it.s("id")}
-   check(category!=null && ids.isNotEmpty() && ids.distinct()==ids &&
-    ids.all{copy.catalog.classification(it)?.category==category})
-   next.put("tasks",original.a("tasks"))
-   val cycle=copy.state.a("cycles").objects().first{c->c.a("days").objects().any{it===original}}
-   val days=cycle.a("days")
-   days.put((0 until days.length()).first{days.optJSONObject(it)===original},next)
-   val progress=MonarchProgressRepository(copy)
-   progress.pin(com.huntersystem.app.planning.DailyMission(LocalDate.parse(date),category,
-    next.s("progressSettingsHash"),next.s("progressCatalogHash"),ids,next.s("planningNote"),
-    next.o("progressEquivalentFrom").entries().mapNotNull{(id,v)->(v as? String)?.let{id to it}}.toMap()))
-   progress.syncVolumeBlocks(LocalDate.parse(date),next)
-   cycle.remove("nativeKey")
-  }
- }
  private fun removeRetiredItems(day:JSONObject):JSONObject {
   if(activeLog(logs.optJSONObject(day.s("date"))))return day
   val items=day.a("items").objects()
@@ -491,7 +437,7 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
   if(available.size==items.size)return day
   return day.copyJson().put("items",arr(available)).apply{remove("sourceSequence")}
  }
- fun refreshWeek(replanToday:Boolean=false){if(profile==null||readError!=null)return;val monday=LocalDate.now().minusDays((LocalDate.now().dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var c=cycles.objects().firstOrNull{it.s("start")==monday};if(c==null){c=obj("index" to cycles.length()+1,"start" to monday,"days" to JSONArray(),"reviews" to JSONArray());cycles.put(c);state.put("cycles",cycles)};val q=adjusted();val key="monarca-planner-v2|hunter-performance-intervals|main-count-v1|coordinator-time-v2-local-v1|"+(if(q.s("trainingMode")=="routines")"timed-complements-v5-auto|" else "")+ExerciseUnitRevision.REVISION+"|"+planner.profileKey(q)+"|goals="+hash(coordinatorGoalText(today()).joinToString())+"|rank="+q.i("hunterXpRankIndex")+"|"+today()+"|"+hash(logs.toString()).toString(36)+"|"+MonarchProgressRepository(this).planningRevisionKey();if(c.s("nativeKey")==key&&!replanToday)return
+ fun refreshWeek(replanToday:Boolean=false){if(profile==null||readError!=null)return;val monday=LocalDate.now().minusDays((LocalDate.now().dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var c=cycles.objects().firstOrNull{it.s("start")==monday};if(c==null){c=obj("index" to cycles.length()+1,"start" to monday,"days" to JSONArray(),"reviews" to JSONArray());cycles.put(c);state.put("cycles",cycles)};val q=adjusted();val key="monarca-planner-v2|hunter-performance-intervals|main-count-v1|coordinator-time-v2-local-v1|auto-variety-v1|"+(if(q.s("trainingMode")=="routines")"timed-complements-v5-auto|" else "")+ExerciseUnitRevision.REVISION+"|"+planner.profileKey(q)+"|goals="+hash(coordinatorGoalText(today()).joinToString())+"|rank="+q.i("hunterXpRankIndex")+"|"+today()+"|"+hash(logs.toString()).toString(36)+"|"+MonarchProgressRepository(this).planningRevisionKey();if(c.s("nativeKey")==key&&!replanToday)return
   if(c.a("reviews").objects().lastOrNull()?.s("action")=="pausar")return
   val days=c.a("days").objects().associateBy{it.s("date")};val planned=allDays().filter{it.s("date")>=today()&&locked(it)&&!(replanToday&&it.s("date")==today())}.flatMap{d->d.a("items").objects().mapNotNull{x->catalog.byId[x.s("id")]?.let{PlanRow(d.s("date"),it.oldFamily,it.group,it.pattern,x.i("sets").coerceAtMost(6))}}}.toMutableList();val used=mutableSetOf<String>();val history=WeekHistory();val newDays=(0L..6L).mapNotNull{offset->val date=plus(monday,offset);val old=days[date];val d=when{
    // A missing past date has no plan to display. Do not create one during startup.
@@ -500,7 +446,7 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
    replanToday&&date==today()->makeDayWithHistory(date,planned,used,false,history).also{archiveReplacedToday(date,old,it)}
    locked(old)->removeRetiredItems(old)
    else->makeDayWithHistory(date,planned,used,true,history)
-  };used+=d.a("items").objects().mapNotNull{catalog.byId[it.s("id")]?.family};d};c.put("days",arr(newDays));newDays.firstOrNull{it.s("date")==today()}?.let{
+  };history.rememberDay(d);used+=d.a("items").objects().mapNotNull{catalog.byId[it.s("id")]?.family};d};c.put("days",arr(newDays));newDays.firstOrNull{it.s("date")==today()}?.let{
    MonarchProgressRepository(this).syncVolumeBlocks(LocalDate.parse(today()),it)
   };c.put("nativeKey",key);c.put("profile",profile!!.copyJson());c.put("dynamicVersion381","38.49");c.put("decision","Generación dinámica de sesiones: calendario, objetivo, historial y restricciones. Se conservan sesiones registradas.");save()
  }

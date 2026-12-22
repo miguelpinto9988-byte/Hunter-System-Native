@@ -66,11 +66,7 @@ class RoutineLibraryTabsOnDeviceTest {
                 compose.onNode(hasSetTextAction()).performTextInput("zz-rutina-inexistente-zz")
                 compose.onNodeWithText("0 rutinas encontradas").assertExists()
                 compose.onNodeWithText("Generar").performClick()
-                expose("Elige un grupo",true)
-                compose.onNodeWithText("Elige un grupo",substring=true).performClick()
-                compose.onNodeWithText("Tren superior").performClick()
-                expose("GENERAR RUTINAS COMPATIBLES",true)
-                compose.onNodeWithText("GENERAR RUTINAS COMPATIBLES",substring=true).performClick()
+                compose.onNodeWithText("GENERAR RUTINAS COMPATIBLES",substring=true).assertDoesNotExist()
                 compose.waitUntil(45000){compose.runOnIdle{ui.generated["offline"]?.isNotEmpty()==true}}
                 val result=compose.runOnIdle{ui.generated.getValue("offline").first().s("name")}
                 expose(result)

@@ -30,7 +30,9 @@ jobs:
             --tests 'com.huntersystem.app.RoutineGenerationMemoryTest' \
             --tests 'com.huntersystem.app.RoutineTimeMatrixTest.customTimeAndRecentProposalsInBothOptionalGenerators' \
             --tests 'com.huntersystem.app.TimedAssignmentMatrixTest.profileCoordinatorAcceptsCustomTimeWithoutChangingMissionCount' \
-            --tests 'com.huntersystem.app.TimedAssignmentMatrixTest.dailyAlternativesPreserveHistoryAndRequireAcceptance' \
+            --tests 'com.huntersystem.app.TimedAssignmentMatrixTest.coordinatorAutomaticallyRotatesRecentDaysWithoutChangingAPin' \
+            --tests 'com.huntersystem.app.ComposeSmokeTest.generatedRoutineShowsAllAutomaticallyChosenRowsAndMeasuredTime' \
+            --tests 'com.huntersystem.app.ComposeSmokeTest.searchingAndGeneratingKeepIndependentFiltersAndResults' \
             --tests 'com.huntersystem.app.TimedAssignmentMatrixTest.freshCompatibleTrainingDoesNotRepeatTheWholeCombination'
       - uses: actions/upload-artifact@v4
         if: always()
