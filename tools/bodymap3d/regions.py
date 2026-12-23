@@ -1,5 +1,6 @@
 """Bake stable region indices in triangle order into an embedded GLB buffer."""
 import itertools
+from math import radians, sin, cos, exp
 import json
 import struct
 
@@ -50,7 +51,13 @@ def region(group,x,y,z):
             return surface('forearm',(1140-y)*.16)
         return pair('wrist')
     if group in ['arm','thumb'] or group.startswith('finger'):
+        angle=radians(137)
+        base=435-max(0,y-825)*.25+12*exp(-((y-756)/54)**2)
+        z=43+(z-43)*cos(angle)-(x-base)*sin(angle)
         mid=40+.09*(860-y) if group!='thumb' else 46+.27*(856-y)
+        if group.startswith('finger'):
+            length=(77,85,79,61)[int(group[-1])]
+            mid=44+21*((814-y)/length)**2
         return pair('hand' if group=='arm' else group)+('_palm' if z>mid else '_dorsal')
     if group=='leg':
         if y>560:

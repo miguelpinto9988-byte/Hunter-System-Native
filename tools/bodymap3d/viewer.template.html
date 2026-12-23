@@ -9,8 +9,7 @@
 header,.row,nav,.stack,main{display:flex;align-items:center}header{padding:0 4vw;height:68px;border-bottom:1px solid var(--line);flex:none;gap:14px}
 header svg{width:34px;color:var(--cyan)}header b{font-size:16px;letter-spacing:2px;font-style:italic}header span{font-size:11px;letter-spacing:2px;color:var(--muted);border-left:1px solid #385069;padding-left:15px}
 small{color:var(--muted);font-size:12px}.status{margin-left:auto;display:flex;align-items:center;gap:8px}.status:before{content:"";width:6px;height:6px;background:#53efc8;box-shadow:0 0 10px #50ffd5;border-radius:50%}
-main{flex:1;min-height:0;align-items:stretch}section{position:relative;flex:1;min-height:0;overflow:hidden;background:radial-gradient(ellipse at center,#103459 0,#091c34 47%,#040c18 88%)}
-section:before{content:"";position:absolute;inset:0;background:linear-gradient(#5bacff0a 1px,transparent 1px),linear-gradient(90deg,#5bacff0a 1px,transparent 1px);background-size:44px 44px}
+main{flex:1;min-height:0;align-items:stretch}section{position:relative;flex:1;min-height:0;overflow:hidden;background:radial-gradient(ellipse at center,#041d38 0,#02152b 45%,#010e21 88%)}
 canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px}canvas:active{cursor:grabbing}
 aside{width:clamp(296px,28vw,410px);padding:32px 26px;background:#091322;border-left:1px solid var(--line);display:flex;flex-direction:column}
 h1{font-size:27px;letter-spacing:-1px;margin:0}p{color:var(--muted);line-height:1.6;margin:8px 0 24px}h2{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;margin:0}
@@ -59,7 +58,7 @@ const P=read(mesh.attributes.POSITION),N=read(mesh.attributes.NORMAL),UV=read(me
  I=read(mesh.indices,Uint16Array), R=view(mesh.extras.triangleRegionsView,Uint8Array),
  regions=mesh.extras.regionIds.map(id=>registry.regions.find(r=>r.id===id));
 const X=new Float32Array(P.length/3),Y=X.slice(),Z=X.slice(),L=X.slice();
-let yaw=0,pitch=0,zoom=1,dx=0,dy=0,pan=false,spin=false,frame=0,previous=0;
+let yaw=.43,pitch=.035,zoom=1,dx=0,dy=0,pan=false,spin=false,frame=0,previous=0;
 let W,H,ratio,cx,cy,S,depth,hit,img,ca,sa,cb,sb;
 const marks=[], fingers=new Map();
 function project([x,y,z]){
@@ -74,7 +73,7 @@ function unproject(x,y,z){
 function allocate(){
  const w=canvas.clientWidth,h=canvas.clientHeight;
  const moving=fingers.size||spin;
- ratio=Math.min(moving?1:2,devicePixelRatio,Math.sqrt((moving?650000:2200000)/(w*h)));
+ ratio=Math.min(moving?1:2,Math.max(2,devicePixelRatio),Math.sqrt((moving?650000:2200000)/(w*h)));
  const a=Math.round(w*ratio),b=Math.round(h*ratio);
  if(W!==a||H!==b){
    W=canvas.width=a;H=canvas.height=b;
@@ -94,7 +93,7 @@ function raster(){
    const nq=N[k+2]*ca-N[k]*sa;
    const nz=Math.abs(nq*cb+N[k+1]*sb);
    const light=Math.max(0,.55*nz+.6*(N[k+1]*cb-nq*sb)-.45*(N[k]*ca+N[k+2]*sa));
-   L[i]=.64*light+.83*Math.pow(1-nz,2);
+   L[i]=.055*light+1.3*Math.pow(1-nz,3.2);
  }
  for(let i=0;i<I.length;i+=3){
    const a=I[i],b=I[i+1],c=I[i+2], ax=X[a],ay=Y[a];
@@ -106,7 +105,7 @@ function raster(){
    const ux=ey/det,uy=-ex/det,vx=-by/det,vy=bx/det;
    const u=UV[a*2],v=UV[a*2+1],du=UV[b*2]-u,dv=UV[b*2+1]-v,eu=UV[c*2]-u,ev=UV[c*2+1]-v;
    const fu=Math.hypot(du*ux+eu*vx,du*uy+eu*vy),fv=Math.hypot(dv*ux+ev*vx,dv*uy+ev*vy);
-   const wu=1/Math.max(.021,fu*.78),wv=1/Math.max(.021,fv*.78);
+   const wu=1/Math.max(.017,fu*.76),wv=1/Math.max(.017,fv*.76);
    const au=Math.min(1,.135/fu),av=Math.min(1,.135/fv);
    for(let y=y0;y<=y1;y++){
      let m=ux*(x0+.5-ax)+uy*(y+.5-ay),n=vx*(x0+.5-ax)+vy*(y+.5-ay);
@@ -119,22 +118,42 @@ function raster(){
        const r=Math.min(f,1-f)*wu,t=Math.min(g,1-g)*wv;
        const edge=Math.max(au/(1+r*r*2.1),av/(1+t*t*2.1));
        const lum=l*L[a]+m*L[b]+n*L[c],k=4*index;
-       buf[k]=3+lum*15+edge*73;
-       buf[k+1]=16+lum*71+edge*179;
-       buf[k+2]=45+lum*116+edge*176;buf[k+3]=255;
+       buf[k]=1+lum*16+edge*74;
+       buf[k+1]=8+lum*175+edge*205;
+       buf[k+2]=24+lum*288+edge*228;buf[k+3]=255;
      }
    }
  }
+ // The rim follows the depth discontinuity, including limbs that overlap the torso.
+ for(let y=1;y<H-1;y++)for(let j=y*W+1,end=j+W-2;j<end;j++){
+   if(hit[j]<0)continue;
+   const z=depth[j];
+   if(z-Math.min(depth[j-1],depth[j+1],depth[j-W],depth[j+W])>.029){
+     const k=4*j;
+     buf[k]=126;buf[k+1]=239;buf[k+2]=255;
+   }
+ }
  ctx.putImageData(img,0,0);
+ ctx.save();
+ ctx.globalCompositeOperation='lighter';
+ ctx.filter='blur('+ratio*1.3+'px)';
+ ctx.globalAlpha=.53;
+ ctx.drawImage(canvas,0,0);
+ if(!spin&&!fingers.size){
+   ctx.filter='blur('+ratio*6+'px)';
+   ctx.globalAlpha=.34;
+   ctx.drawImage(canvas,0,0);
+ }
+ ctx.restore();
 }
 function drawMark(p){
  const [x,y,z]=project(p.xyz);
  if(x<0||y<0||x>=W||y>=H)return;
  const idx=Math.floor(y)*W+Math.floor(x);
  if(hit[idx]<0||depth[idx]-z>Math.min(.004,1.5/S))return;
- const r=ratio*16;
+ const r=ratio*24;
  const glow=ctx.createRadialGradient(x,y,0,x,y,r);
- for(const [stop,color] of [[0,'#fff0eb'],[.14,'#ff5850'],[.3,'#ff132b'],[.34,'#ff14299a'],[1,'#ff001000']])glow.addColorStop(stop,color);
+ for(const [stop,color] of [[0,'white'],[.106,'#fff5eb'],[.128,'#ff3d35'],[.29,'#ff202bbb'],[.302,'white'],[.348,'#fffbeb'],[.37,'#ff0c1fea'],[.52,'#ff142970'],[1,'#ff001000']])glow.addColorStop(stop,color);
  ctx.fillStyle=glow;ctx.fillRect(x-r,y-r,r*2,r*2);
 }
 function draw(time){
@@ -144,12 +163,11 @@ function draw(time){
  allocate();raster();
  if(zoom<=1.1&&Math.abs(pitch)<.18){
    ctx.save();ctx.globalCompositeOperation='destination-over';
-   ctx.translate(cx,cy+.903*S);ctx.scale(S*.29,S*.038);
+   ctx.translate(cx,cy+.906*S);ctx.scale(S*.52,S*.073);
    const light=ctx.createRadialGradient(0,0,0,0,0,1.18);
-   light.addColorStop(0,'#009fff44');light.addColorStop(1,'#00baff00');
+   light.addColorStop(0,'#0786ff58');light.addColorStop(.55,'#007fff23');light.addColorStop(1,'#00baff00');
    ctx.fillStyle=light;ctx.fillRect(-1.2,-1.2,2.4,2.4);
-   ctx.strokeStyle='#53cdff70';ctx.lineWidth=.024;
-   ctx.beginPath();ctx.arc(0,0,1,0,Math.PI*2);ctx.stroke();ctx.restore();
+   ctx.restore();
  }
  marks.forEach(drawMark);
  $('fallback').hidden=true;

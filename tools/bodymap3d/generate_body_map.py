@@ -14,6 +14,20 @@ group = 'body'
 
 
 def pt(x, y, z):
+    # Turn the palms towards the thighs and relax the fingers.
+    if (group=='arm' and y<899) or group=='thumb' or group.startswith('finger'):
+        theta=radians(137)
+        base=435-max(0,y-825)*.25+12*bump(y,756,54)
+        rest=394-max(0,y-825)*.17
+        dx,dz=abs(x)-rest,z-43
+        x=(1 if x>0 else -1)*(base+dx*cos(theta)-dz*sin(theta))
+        z=43+dx*sin(theta)+dz*cos(theta)
+    if group=='leg' or group.startswith('toe'):
+        # Gentle external rotation at the ankle.
+        theta=radians(19)*min(1,max(0,(280-y)/170))
+        dx=abs(x)-180
+        x=(1 if x>0 else -1)*(180+dx*cos(theta)+z*sin(theta))
+        z=z*cos(theta)-dx*sin(theta)
     verts.append((x*.001, -z*.001, y*.001))
     return len(verts)-1
 
@@ -51,13 +65,14 @@ def bump(v, c, w):
 
 
 def crown(row):
-    # Relax an 8 x 8 square patch onto the rim instead of gathering strips at a pole.
-    rim = ([(8,j) for j in range(8)]+[(8-i,8) for i in range(8)]
-           +[(0,8-j) for j in range(8)]+[(i,0) for i in range(8)])
-    grid = dict(zip(rim,row[-4:]+row[:-4]))
+    # Relax a square patch onto the rim instead of gathering strips at a pole.
+    n = len(row)//4
+    rim = ([(n,j) for j in range(n)]+[(n-i,n) for i in range(n)]
+           +[(0,n-j) for j in range(n)]+[(i,0) for i in range(n)])
+    grid = dict(zip(rim,row[-n//2:]+row[:-n//2]))
     coords = {k:complex(1000*verts[v][0]/64,(-1000*verts[v][1]+12)/81)
               for k,v in grid.items()}
-    inner = [(i,j) for i in range(1,8) for j in range(1,8)]
+    inner = [(i,j) for i in range(1,n) for j in range(1,n)]
     coords.update(dict.fromkeys(inner,0j))
     for _ in range(90):
         for i,j in inner:
@@ -65,8 +80,8 @@ def crown(row):
     for k in inner:
         c=coords[k]
         grid[k]=pt(64*c.real,1800-28*abs(c)**2,-12+81*c.imag)
-    for i in range(8):
-        for j in range(8):
+    for i in range(n):
+        for j in range(n):
             face(grid[i,j],grid[i+1,j],grid[i+1,j+1],grid[i,j+1])
 
 
@@ -74,48 +89,44 @@ def torso(t):
     x = rx*cos(t)
     z = offset+rz*sin(t)
     a = abs(x)
+    y = h
     if h > 1550:
-        if sin(t) > 0:
-            z += (24*bump(h,1647,20)*bump(x,0,13)
-                  + 7*bump(h,1672,28)*bump(x,0,11)
-                  - 14*bump(h,1683,12)*bump(a,32,19)
-                  + 6*bump(h,1699,9)*bump(a,30,26)
-                  + 5*bump(h,1650,21)*bump(a,44,18)
-                  + 5*bump(h,1621,7)*bump(x,0,28)
-                  - 4*bump(h,1615,4)*bump(x,0,23)
-                  + 6*bump(h,1595,13)*bump(x,0,27))
-        x *= 1+.145*bump(z,-18,12)*bump(h,1660,28)
-    elif sin(t) > 0:
-        z += sin(t)**2*(19*bump(h,1358,57)*bump(a,86,65)
-                          + 5*bump(a,42,29)*sum(bump(h,v,25) for v in [1270,1210,1150])
-                          - 5*bump(x,0,13)*bump(h,1330,175))
+        # Smooth visor-like face with a chin and an uninterrupted lattice.
+        y += (1-sin(t))*11*bump(h,1595,35)
+        z += sin(t)**3*3*bump(h,1595,29)
     else:
-        z += sin(t)**2*(10*bump(x,0,25)*bump(h,1240,300)
-                          - 18*bump(a,85,58)*bump(h,943,78)
-                          + 12*bump(x,0,15)*bump(h,925,66))
-    return x,h,z
+        # Sweep the transverse lines around the pectorals and iliac crests.
+        y += (7*bump(h,1360,110)-26*bump(h,966,86))*sin(t)**2
+        y += 14*bump(h,1465,55)*bump(a,94,56) - 9*bump(h,1320,40)*bump(a,88,49)
+        if sin(t)>0:
+            z += sin(t)**2*(32*bump(h,1370,64)*bump(a,83,70)
+                             + 4*bump(a,40,28)*bump(h,1190,120)
+                             - 6*bump(x,0,14)*bump(h,1360,140))
+        else:
+            z += sin(t)**2*(11*bump(x,0,26)*bump(h,1290,300)
+                             - 12*bump(a,86,60)*bump(h,1395,98)
+                             - 15*bump(a,75,58)*bump(h,943,78)
+                             + 10*bump(x,0,15)*bump(h,925,66))
+    return x,y,z
 
 
 # Height, half width, sagittal radius and offset in millimetres.
 profiles = [
-    (1772,64,81,-12),(1756,74,94,-12),
-    (1738,79,101,-12),(1719,82,103,-12),(1701,82,104,-11),(1683,81,102,-10),
-    (1666,81,100,-9),(1648,79,98,-7),(1635,75,93,-4),(1622,71,88,0),
-    (1615,68,84,2),(1606,64,81,6),(1594,57,76,10),(1583,49,70,13),
-    (1575,45,57,8),(1565,49,53,-4),(1547,54,57,-9),(1526,61,62,-10),
-    (1508,90,68,-10),(1492,132,76,-10),(1478,171,84,-9),
-    (1445,182,98,-8),(1410,179,111,-7),(1375,177,118,-6),(1340,179,119,-4),
-    (1309,181,118,-2),(1280,176,114,-1),(1251,169,108,1),(1221,160,104,1),
-    (1191,152,100,2),(1161,146,98,3),(1131,143,98,4),(1101,144,101,4),
-    (1071,150,104,2),(1041,161,108,-1),(1011,172,112,-4),(980,179,115,-6),
-    (950,181,113,-7),(920,179,105,-8),(897,171,91,-7)]
+    (1772,64,81,-12),(1750,78,95,-12),(1721,84,102,-10),(1690,84,103,-8),
+    (1659,81,100,-6),(1632,75,92,2),(1609,64,82,12),(1587,52,66,21),
+    (1576,50,56,19),(1565,57,62,1),(1533,60,63,-7),
+    (1506,84,72,-8),(1478,150,89,-7),
+    (1445,182,105,-6),(1410,180,119,-4),(1375,177,124,-3),(1340,176,121,-3),
+    (1300,174,109,-2),(1257,158,102,0),(1210,134,95,2),(1163,124,90,4),
+    (1116,121,90,5),(1069,129,96,3),(1026,145,104,-1),(984,154,108,-6),
+    (939,162,109,-7),(897,162,94,-7)]
 trunk = []
 for h,rx,rz,offset in profiles:
-    row = ring(32, torso)
+    row = ring(24, torso)
     if not trunk:
         crown(row)
     else:
-        omit = [31,0,1,2,15,16,17,18] if 1340 <= h < 1478 else []
+        omit = [23,0,1,2,11,12,13,14] if 1340 <= h < 1478 else []
         link(trunk[-1],row,omit)
     trunk.append(row)
 
@@ -139,7 +150,7 @@ def digits(row, count, x0, y0, z0, width, lengths, radii, foot=False):
             radius = radii[j]*r
             x = x0+width*(1-(i+1)/count)*(1+f*(.08 if foot else .16))
             y = y0-(2 if foot else lengths[j])*f
-            z = z0+(lengths[j] if foot else 7)*f
+            z = z0+(lengths[j]*f if foot else 21*f**2)
             start = 2*pi/len(base) if j else 0
             nxt = ring(len(base),lambda t:(s*(x+radius*cos(t+start)),
                        y+radius*sin(t+start) if foot else y,
@@ -158,70 +169,72 @@ def web(n,x,y,z,w,d,foot=False):
         point(i if i<=n//2 else i-n) for i in range(n)]
 
 
-seam = [pt(0,883,41),pt(0,876,-5),pt(0,883,-52)]
+seam = [pt(0,862+12*(i/4)**2,-7+23*i) for i in range(3,-4,-1)]
 for s in (1,-1):
     def mirror(row,i):
-        return row[(i if s==1 else 16-i)%32]
+        return row[(i if s==1 else 12-i)%24]
     group = 'arm'
     shoulder = [row for row,profile in zip(trunk,profiles) if 1340<=profile[0]<=1478]
-    hole = opening([[mirror(r,i) for i in range(32)] for r in shoulder],2)
+    hole = opening([[mirror(r,i) for i in range(24)] for r in shoulder],2)
     prev = hole[2:]+hole[:2]
     palm = []
     for x,y,z,w,d,tilt in [
-        (208,1402,-6,21,64,70),(231,1384,-6,42,70,61),
-        (243,1356,-6,51,68,43),(250,1326,-5,51,60,24),
-        (256,1296,-3,48,55,16),(265,1265,-1,47,55,13),
-        (274,1235,1,46,53,12),(282,1204,1,41,47,10),
-        (290,1174,-2,37,41,9),(298,1146,-4,36,39,8),
-        (306,1120,-1,39,42,9),(314,1093,4,42,45,10),
-        (322,1064,10,42,43,10),(330,1036,16,39,40,9),
-        (338,1008,21,36,35,8),(345,980,26,32,30,6),
-        (351,952,30,29,25,5),(356,928,34,28,22,4),
-        (359,909,36,29,20,3),(362,892,38,33,21,2),
-        (365,872,40,39,22,1),(367,851,42,42,21,0),
-        (368,832,43,42,18,0)]:
-        row = ring(16,lambda t:(s*(x+w*cos(t)),y+tilt*cos(t),z+d*sin(t)))
-        link(prev,row,[0,1] if y in (872,851) else [])
+        (196,1403,-6,17,72,69),(223,1380,-6,34,76,62),
+        (237,1348,-6,49,70,40),(245,1312,-5,51,60,22),
+        (254,1276,-2,52,60,16),(265,1236,1,50,55,14),
+        (277,1196,-2,43,47,13),(289,1158,-4,37,40,12),
+        (305,1122,0,40,44,16),(325,1084,6,46,48,21),
+        (346,1047,13,48,48,21),(367,1011,20,42,42,18),
+        (386,976,28,35,34,14),(400,944,37,30,28,10),
+        (414,911,44,28,25,7),(387,892,38,33,21,0),
+        (390,872,40,39,22,2),(392,851,42,42,21,0),
+        (393,832,43,42,18,0)]:
+        def arm(t):
+            return s*(x+w*cos(t)),y+tilt*cos(t),z+d*sin(t)
+        row = ring(16,arm)
+        if y<895:
+            # Align palm sector zero with the thumb after the 137 degree rotation.
+            row=row[-6:]+row[:-6]
+        link(prev,row,[6,7] if y in (872,851) else [])
         prev = row
         if 851<=y<=892:
-            palm.append(row)
-    row = web(16,369,814,44,41,13)
+            palm.append(row[6:]+row[:6])
+    prev = prev[6:]+prev[:6]
+    row = web(16,394,814,44,41,13)
     link(prev,row)
-    digits(row,4,369,814,44,41,[77,85,79,61],[9.4,9.7,9.1,8.1])
+    digits(row,4,394,814,44,41,[77,85,79,61],[9.4,9.7,9.1,8.1])
     group = 'thumb'
     hole = opening(palm,1)
     prev = hole[1:]+hole[:1]
     for x,y,z,r in [(416,866,45,13),(424,854,50,12),(431,840,54,11),
                     (437,827,57,10),(441,815,59,9),(442,809,60,6)]:
         tilt = radians(72 if y>860 else 43 if y>850 else 25)
-        row = ring(8,lambda t:(s*(x+cos(tilt)*r*cos(t)),y+sin(tilt)*r*cos(t),z+r*sin(t)))
+        row = ring(8,lambda t:(s*(x+25+cos(tilt)*r*cos(t)),y+sin(tilt)*r*cos(t),z+r*sin(t)))
         link(prev,row)
         prev = row
-    seal(prev,pt(s*444,805,61))
+    seal(prev,pt(s*469,805,61))
 
     group = 'leg'
-    base = [mirror(trunk[-1],i) for i in range(-8,9)]+seam
-    prev = base[8:]+base[:8]
+    base = [mirror(trunk[-1],i) for i in range(-6,7)]+seam
+    prev = base[6:]+base[:6]
     for x,y,z,w,d,angle in [
-        (88,862,-5,82,97,0),(92,831,-2,84,101,0),(96,799,1,85,100,0),
-        (100,767,4,84,98,0),(104,735,6,80,93,0),(108,703,9,75,88,0),
-        (111,671,10,70,81,0),(114,639,10,65,74,0),(117,608,10,60,67,0),
-        (119,577,10,57,61,0),(121,548,10,54,57,0),(123,520,11,52,58,0),
-        (125,495,9,50,55,0),(127,470,4,50,52,0),(129,444,-3,52,55,0),
-        (131,418,-12,55,60,0),(133,390,-19,58,64,0),(135,362,-23,59,65,0),
-        (137,334,-24,57,62,0),(139,306,-23,53,57,0),(141,278,-21,48,51,0),
-        (143,250,-19,43,45,0),(145,222,-17,38,40,0),(147,194,-16,34,37,0),
-        (149,166,-15,31,36,0),(151,138,-14,30,37,0),(152,112,-13,33,41,9),
-        (153,91,-12,35,51,24),(154,73,-9,36,62,42),(155,58,1,37,66,57),
+        (83,856,-5,79,97,0),(92,815,0,89,101,0),(99,773,4,94,103,0),
+        (108,728,7,95,99,0),(115,682,9,89,90,0),(121,637,11,79,79,0),
+        (126,595,12,70,70,0),(130,553,13,62,63,0),(134,514,13,57,60,0),
+        (138,476,9,55,56,0),(142,438,0,59,60,0),(146,400,-12,66,67,0),
+        (150,362,-22,70,72,0),(154,320,-25,66,68,0),(158,278,-22,56,58,0),
+        (162,238,-20,48,49,0),(166,200,-17,43,43,0),(169,166,-15,39,40,0),
+        (171,138,-14,37,40,0),(172,112,-13,36,43,9),
+        (173,91,-12,35,51,24),(154,73,-9,36,62,42),(155,58,1,37,66,57),
         (156,52,21,39,56,68),(157,47,45,42,46,75),(158,42,69,46,38,83),
         (159,36,92,51,34,88),(160,31,115,54,30,90),(161,26,137,55,24,90)]:
         a = radians(angle)
         row = ring(20,lambda t:(s*(x+w*cos(t)),y+d*sin(a)*sin(t),z+d*cos(a)*sin(t)))
         link(prev,row)
         prev = row
-    row = web(20,161,20,153,54,16,True)
+    row = web(20,181,20,153,54,16,True)
     link(prev,row)
-    digits(row,5,161,20,153,54,[28,37,44,51,54],[8,9,9.5,10,12],True)
+    digits(row,5,181,20,153,54,[28,37,44,51,54],[8,9,9.5,10,12],True)
 
 mesh = bpy.data.meshes.new('Superficie continua')
 mesh.from_pydata(verts, [], faces)
@@ -256,7 +269,7 @@ for j in range(128):
     for i in range(128):
         d=min(i+.5,j+.5,127.5-i,127.5-j)
         v=.8*exp(-(d/2.2)**2)+.2*exp(-(d/8)**2)
-        pixels.extend([.003+.12*v,.016+.68*v,.068+.93*v,1])
+        pixels.extend([.0007+.10*v,.004+.65*v,.023+.97*v,1])
 tile.pixels[:]=pixels
 tile.filepath_raw=str(out/'reticula-cuadrada.png')
 tile.file_format='PNG'

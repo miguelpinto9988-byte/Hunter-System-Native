@@ -1,9 +1,9 @@
 {
-  "triangles": 34624,
+  "triangles": 26144,
   "selectableIds": 102,
   "aggregateIds": 8,
-  "glbBytes": 1489888,
-  "htmlBytes": 2346413,
+  "glbBytes": 1125580,
+  "htmlBytes": 1941381,
   "checks": [
     "Apertura local sin WebGL y sin conexión",
     "Puntos adheridos tras rotación parcial y aumento",

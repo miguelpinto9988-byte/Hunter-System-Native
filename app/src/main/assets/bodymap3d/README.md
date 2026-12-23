@@ -10,7 +10,7 @@ Abre **hunter-body-map-v1.html** en un navegador con JavaScript. Puedes abrirlo 
 
 ## Recursos
 
-La fuente editable en Blender conserva 4.328 cuadriláteros y el modificador de subdivisión. El GLB contiene la malla suavizada, una animación de giro de 12 segundos, material emisivo y textura integrada. Las coordenadas UV delimitan cada celda de la retícula. El visor dibuja las líneas desde esas mismas UV con Canvas 2D para evitar depender de WebGL o de bibliotecas externas.
+La fuente editable en Blender conserva 3.268 cuadriláteros y el modificador de subdivisión. El GLB contiene la malla suavizada, una animación de giro de 12 segundos, material emisivo y textura integrada. La cámara inicial muestra una vista de tres cuartos. El contorno luminoso y los halos de selección son efectos dinámicos del visor HTML. Las coordenadas UV delimitan cada celda de la retícula. El visor dibuja las líneas desde esas mismas UV con Canvas 2D para evitar depender de WebGL o de bibliotecas externas.
 
 En glTF las unidades son metros, +Y es arriba, +Z es anterior y +X es la izquierda anatómica. En la primera primitiva, extras.triangleRegionsView indica la vista binaria que contiene un entero sin signo de 8 bits por triángulo, en el orden de los índices. Cada valor apunta a extras.regionIds. El JSON en español contiene 102 identificadores de superficie y 8 agrupaciones para los dedos. Los límites son aproximados. En zonas centrales la posición del toque aporta el lado. El búfer de profundidad determina la superficie visible.
 
@@ -33,7 +33,7 @@ build_viewer --poster /tmp/poster.png
 python -B "$T/check_body_map.py"
 ```
 
-El generador comprueba el cierre de la malla y las intersecciones entre caras sin vértices compartidos. Las pruebas de navegador generan validation-report.json. Se ejecutaron en Chromium con entrada táctil emulada, sin WebGL y sin peticiones HTTP. Falta medir el rendimiento en un Android físico.
+El generador comprueba el cierre de la malla y las intersecciones entre caras sin vértices compartidos. El script render_preview.py genera también /tmp/holograma.png, una composición de dos vistas reales con tres marcas de ejemplo. El HTML abre sin marcas. Las pruebas de navegador generan validation-report.json. Se ejecutaron en Chromium con entrada táctil emulada, sin WebGL y sin peticiones HTTP. Falta medir el rendimiento en un Android físico.
 
 ## Integración posterior
 

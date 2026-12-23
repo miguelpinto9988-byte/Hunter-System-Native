@@ -55,6 +55,8 @@ with sync_playwright() as engine:
         print(name,flush=True)
         report['checks'].append(name)
     check('Apertura local sin WebGL y sin conexión')
+    assert js('yaw>0 && yaw<1')
+    button('front')
     assert tap(-.12,.52)=='knee_right_anterior'
     assert tap(.12,.52)=='knee_left_anterior'
     assert tap(.05,1.35)=='chest_anterior'
@@ -100,14 +102,14 @@ with sync_playwright() as engine:
     assert js('!spin')
     check('Pinza, desplazamiento, giro táctil, giro automático y ausencia de toques fantasma')
     button('front')
-    js('()=>{zoom=9;allocate();dx=-S*.369/ratio;dy=-S*.10/ratio;request()}')
+    js('()=>{zoom=9;allocate();dx=-S*.435/ratio;dy=-S*.10/ratio;request()}')
     settle()
-    assert tap(.381,.763) in ('finger1_left_palm','finger1_left_dorsal')
+    assert tap(.434,.763) in ('finger1_left_palm','finger1_left_dorsal')
     page.screenshot(path='/tmp/hand.png')
     button('home')
-    js('()=>{pitch=Math.PI/2;zoom=8;allocate();dx=-S*.161/ratio;dy=-S*.14/ratio;request()}')
+    js('()=>{pitch=Math.PI/2;zoom=8;allocate();dx=-S*.228/ratio;dy=-S*.14/ratio;request()}')
     settle()
-    assert tap(.116,.02,.18)=='toe4_left_dorsal'
+    assert tap(.194,.02,.18)=='toe4_left_dorsal'
     page.screenshot(path='/tmp/foot.png')
     check('Selección ampliada de dedos de mano y pie')
     page.set_viewport_size(dict(width=844,height=390))
