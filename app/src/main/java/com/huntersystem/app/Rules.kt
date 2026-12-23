@@ -9,7 +9,7 @@ class Rules(val catalog:Catalog){
  fun active(p:JSONObject):Boolean{val h=p.o("health");return BodyMapRestrictions.hasSelection(p)||BodyMapRestrictions.invalid(p)||injuries(p).isNotEmpty()||p.b("limits")||h.b("special")||h.b("acute")||h.b("redFlags")||h.s("pain","none")!="none"}
  fun impactStatus(p:JSONObject):Gate{
   val a=injuries(p);val h=p.o("health");val zones=a.map{it.s("zone")};val known=setOf("neck","shoulder","elbow","wrist","back","hip","knee","ankle")
-  if(BodyMapRestrictions.needsReview(p))return Gate(false,reason="Zona corporal sin criterio suficiente: revisa las indicaciones individuales antes de generar ejercicios.")
+  BodyMapRestrictions.reviewReason(p)?.let{return Gate(false,reason=it)}
   val mapped=BodyMapRestrictions.hasSelection(p)
   if(h.b("acute")||h.s("pain")=="strong"||a.any{it.s("type") in listOf("bone","surgery")}||listOf("emergency","neurological","unstable","redFlags").any{h.b(it)})return Gate(false,reason="Se registró dolor intenso, una lesión reciente grave o una condición que requiere valoración. No es seguro asignar automáticamente ejercicios, incluso para otras zonas.")
   if(zones.any{it !in known})return Gate(false,reason="Indica qué zona está afectada para excluirla de todos los movimientos. Una zona desconocida no puede filtrarse de forma fiable.")

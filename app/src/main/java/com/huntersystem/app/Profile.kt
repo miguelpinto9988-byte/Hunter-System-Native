@@ -104,6 +104,7 @@ internal class ProfileRegistration(private val ui:NativeUi) {
    BodyMapRestrictions.parse(payload)?.let { bodyMapPayload=it.toString();bodyMapInvalid=false }
  }
  fun bodyMapCount()=JSONArray(bodyMapPayload).length()
+ fun bodyMapPendingCount()=BodyMapRestrictions.pendingCount(JSONArray(bodyMapPayload))
 
  val injuries=mutableStateListOf<JSONObject>().apply { addAll(original?.a("injuries")?.objects().orEmpty()) }
  private val initialWeek=original?.let { MonarchProfileAdapter.from(it,LocalDate.now())?.weekly }?:List(7){5}
@@ -203,6 +204,7 @@ internal class ProfileRegistration(private val ui:NativeUi) {
   p.put("optionalFiltersEnabled",false)
   p.put("optionalTrainingFilters",obj("noImpact" to false,"noLoad" to false))
   require(!bodyMapInvalid){"Revisa las zonas del mapa corporal antes de guardar."}
+  require(bodyMapPendingCount()==0){"Completa la condición y, si corresponde, la intensidad de cada punto marcado."}
   p.put(BodyMapRestrictions.KEY,JSONArray(bodyMapPayload))
   val health=p.o("health").copyJson()
   val restrictions=p.o("restrictions").copyJson()
@@ -297,9 +299,7 @@ private fun ProfileSupplement(ui:NativeUi,session:ProfileRegistration,mode:Strin
     verticalArrangement=Arrangement.spacedBy(8.dp)) {
     if(mode=="health") {
      HunterCenteredWindowBanner("Indicaciones y restricciones")
-     val healthExpanded=remember { mutableStateMapOf("restrictions" to true) }
-     val section=store.catalog.profileForm.objects().last()
-     HNotice("Marca directamente las zonas afectadas. Gira y amplía la figura para mayor precisión.")
+     HNotice("Marca cada zona afectada e indica qué presenta. Puedes girar y ampliar la figura.")
      var mapOpen by remember { mutableStateOf(false) }
      if(session.bodyMapInvalid){
       HNotice("No se pudo leer el mapa guardado. Revisa y restablece los puntos antes de guardar.")
@@ -307,7 +307,7 @@ private fun ProfileSupplement(ui:NativeUi,session:ProfileRegistration,mode:Strin
      } else {
       HButton("Abrir mapa corporal 3D",Modifier.fillMaxWidth()){mapOpen=true}
      }
-     HNotice("Zonas marcadas: ${session.bodyMapCount()}. Se guardarán al confirmar el perfil.")
+     HNotice("Zonas marcadas: ${session.bodyMapCount()}. Pendientes de clasificar: ${session.bodyMapPendingCount()}. Se guardarán al confirmar el perfil.")
      HCheck("Sin saltos ni impactos",session.healthValues["r_noImpact"]=="true"){
       session.healthValues["r_noImpact"]=(session.healthValues["r_noImpact"]!="true").toString()
      }
@@ -327,8 +327,25 @@ private fun ProfileSupplement(ui:NativeUi,session:ProfileRegistration,mode:Strin
        else confirmLegacy=true
       }
      }
-     HunterProfileFields(section,setOf("pain","acute","special","recommendations","approved","translated"),
-      session.healthValues,healthExpanded,store){}
+     // Existing unlocated health flags are never silently discarded or assigned to a body point.
+     val legacyHealth=buildList {
+      if(session.healthValues["pain"] in listOf("mild","moderate","strong"))add("Dolor anterior sin punto")
+      if(session.healthValues["acute"]=="true")add("Lesión reciente anterior")
+      if(session.healthValues["special"]=="true")add("Condición especial anterior")
+     }
+     var confirmLegacyHealth by remember { mutableStateOf(false) }
+     if(legacyHealth.isNotEmpty()){
+      HNotice("Se conservan por seguridad los datos anteriores sin punto: "+legacyHealth.joinToString(", ")+". Si una condición sigue activa, regístrala en el mapa o conserva la indicación anterior.")
+      HButton(if(confirmLegacyHealth)"Confirmo que las indicaciones anteriores ya no se aplican o están registradas" else "Revisar indicaciones anteriores",
+       Modifier.fillMaxWidth(),enabled=session.bodyMapPendingCount()==0){
+       if(confirmLegacyHealth){
+        session.healthValues["pain"]="none"
+        session.healthValues["acute"]="false"
+        session.healthValues["special"]="false"
+        confirmLegacyHealth=false
+       }else confirmLegacyHealth=true
+      }
+     }
      HNotice("El mapa aplica precauciones por zonas, no diagnostica ni autoriza actividad física. Si aparece dolor nuevo, intenso o una lesión reciente, consulta con un profesional.")
      if(mapOpen) Dialog(onDismissRequest={mapOpen=false},
        properties=DialogProperties(usePlatformDefaultWidth=false)){
@@ -337,7 +354,9 @@ private fun ProfileSupplement(ui:NativeUi,session:ProfileRegistration,mode:Strin
          .hunterSystemWindowFrame().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
          HunterCenteredWindowBanner("Mapa corporal 3D")
          BodyMapProfileViewer(session,Modifier.fillMaxWidth().weight(1f))
-         HButton("Confirmar zonas (${session.bodyMapCount()})",Modifier.fillMaxWidth()){mapOpen=false}
+         val pending=session.bodyMapPendingCount()
+         HButton(if(pending>0)"Completa condiciones ($pending)" else "Confirmar zonas (${session.bodyMapCount()})",
+          Modifier.fillMaxWidth(),enabled=pending==0){mapOpen=false}
         }
        }
      }

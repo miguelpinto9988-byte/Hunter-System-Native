@@ -8,11 +8,12 @@ import java.io.File
 class BodyMapRestrictionsTest {
     private fun asset(name:String):String =
         listOf(File("src/main/assets",name),File("app/src/main/assets",name)).first { it.isFile }.readText()
-    private fun point(id:String) = obj("id" to id, "tri" to 123, "xyz" to arr(listOf(.1,.52,.1)))
+    private fun point(id:String,condition:String="mild",painLevel:String="",recent:Boolean=false) =
+        obj("id" to id, "tri" to 123, "xyz" to arr(listOf(.1,.52,.1)),
+            "condition" to condition,"painLevel" to painLevel,"recent" to recent)
     private fun profile(vararg ids:String) = obj(
         "age" to 28,"difficulty" to "intermediate","equipment" to "body",
-        "health" to obj("pain" to "mild"),
-        BodyMapRestrictions.KEY to arr(ids.map(::point)))
+        BodyMapRestrictions.KEY to arr(ids.map{point(it)}))
     @Test fun allSelectableRegionsHaveAConservativePolicy(){
         val registry=JSONObject(asset("bodymap3d/regiones-anatomicas-es.json"))
         val expected=registry.a("regions").objects().filterNot{it.b("aggregate")}.map{it.s("id")}.toSet()
@@ -70,5 +71,39 @@ class BodyMapRestrictionsTest {
         val reasons=Rules(catalog).optionalRoutineReasons(catalog.byId.getValue("curl"),p)
         assertTrue(reasons.any{it.contains("Carga externa")})
         assertTrue(reasons.any{it.contains("Solo movimientos sentado")})
+    }
+    @Test fun independentPointConditionsRoundTripAndDoNotLeakBetweenPoints(){
+        val rows=arr(listOf(point("wrist_left"),point("knee_right_anterior","pain","moderate"),
+            point("lumbar_back","fracture",recent=true)))
+        val parsed=checkNotNull(BodyMapRestrictions.parse(rows.toString()))
+        assertEquals("mild",parsed.getJSONObject(0).s("condition"))
+        assertEquals("pain",parsed.getJSONObject(1).s("condition"))
+        assertEquals("moderate",parsed.getJSONObject(1).s("painLevel"))
+        assertFalse(parsed.getJSONObject(1).b("recent"))
+        assertTrue(parsed.getJSONObject(2).b("recent"))
+        assertEquals(0,BodyMapRestrictions.pendingCount(parsed))
+        assertTrue(BodyMapRestrictions.reviewReason(obj(BodyMapRestrictions.KEY to parsed))!!.contains("Fractura"))
+    }
+    @Test fun olderPointsRemainPendingInsteadOfBeingAssumedMild(){
+        val legacy=point("knee_left_anterior").apply{remove("condition");remove("painLevel");remove("recent")}
+        val parsed=checkNotNull(BodyMapRestrictions.parse(arr(listOf(legacy)).toString()))
+        assertEquals("pending",parsed.getJSONObject(0).s("condition"))
+        assertEquals(1,BodyMapRestrictions.pendingCount(parsed))
+        assertTrue(BodyMapRestrictions.needsReview(obj(BodyMapRestrictions.KEY to parsed)))
+        assertNull(BodyMapRestrictions.parse(arr(listOf(point("knee_left_anterior","invented"))).toString()))
+    }
+    @Test fun generatorDistinguishesLocalRestrictionsAndReviewConditions(){
+        val rules=Rules(Catalog(loader=::asset))
+        fun selected(row:JSONObject)=obj(BodyMapRestrictions.KEY to arr(listOf(row)))
+        assertTrue(rules.gate(selected(point("knee_left_anterior"))).reduced)
+        assertTrue(rules.gate(selected(point("knee_left_anterior","pain","moderate"))).ok)
+        for(row in listOf(point("knee_left_anterior","pain","strong"),point("knee_left_anterior","fracture"),
+            point("knee_left_anterior","other"),point("knee_left_anterior",recent=true),
+            point("knee_left_anterior","pain"),point("knee_left_anterior","pending"),
+            point("chest_anterior","pain","moderate"))){
+            assertFalse(row.toString(),rules.gate(selected(row)).ok)
+        }
+        val prior=selected(point("knee_left_anterior")).put("health",obj("acute" to true))
+        assertFalse(rules.gate(prior).ok)
     }
 }

@@ -38,7 +38,22 @@ internal object BodyMapRestrictions {
     internal val oldSwitches = setOf("noFloor","noOverhead","noKnee","noWrist","noSpine")
     fun points(profile: JSONObject): JSONArray = profile.a(KEY)
     fun hasSelection(profile: JSONObject): Boolean = points(profile).length() > 0
-    fun signature(profile: JSONObject): String = points(profile).objects().map { it.s("id") }.distinct().sorted().joinToString(",")
+    private val conditions = setOf("pending","mild","pain","fracture","other")
+    private val painLevels = setOf("","moderate","strong")
+    private fun condition(row:JSONObject) = row.s("condition","pending")
+    private fun painLevel(row:JSONObject) = row.s("painLevel")
+    private fun conditionValid(row:JSONObject):Boolean =
+        condition(row) in conditions && painLevel(row) in painLevels &&
+            (!row.has("recent") || row.opt("recent") is Boolean) &&
+            (condition(row)=="pain" || painLevel(row).isEmpty())
+    fun complete(row:JSONObject):Boolean = conditionValid(row) &&
+        condition(row)!="pending" && (condition(row)!="pain" || painLevel(row).isNotEmpty())
+    fun pendingCount(rows:JSONArray):Int = (0 until rows.length()).count { i ->
+        rows.optJSONObject(i)?.let { !complete(it) } ?: true
+    }
+    fun signature(profile: JSONObject): String = points(profile).objects().map {
+        listOf(it.s("id"),condition(it),painLevel(it),it.b("recent").toString()).joinToString(":")
+    }.distinct().sorted().joinToString(",")
     fun parse(payload: String): JSONArray? = runCatching {
         require(payload.length <= 256_000)
         val input = JSONArray(payload)
@@ -54,8 +69,10 @@ internal object BodyMapRestrictions {
             require(a.length() == 3)
             val x = a.getDouble(0); val y = a.getDouble(1); val z = a.getDouble(2)
             require(listOf(x,y,z).all { it.isFinite() } && abs(x) <= .7 && y in -0.05..2.0 && abs(z) <= .5)
-            // Preserve only the fields needed by the viewer and restriction engine.
-            result.put(obj("id" to id, "tri" to tri, "xyz" to arr(listOf(x,y,z))))
+            require(conditionValid(p))
+            // Older marks have no declared condition: preserve location, but never assume mild.
+            result.put(obj("id" to id, "tri" to tri, "xyz" to arr(listOf(x,y,z)),
+                "condition" to condition(p),"painLevel" to painLevel(p),"recent" to p.b("recent")))
         }
         result
     }.getOrNull()
@@ -67,15 +84,26 @@ internal object BodyMapRestrictions {
         return (0 until values.length()).any { index ->
             val row=values.optJSONObject(index) ?: return@any true
             val xyz=row.optJSONArray("xyz") ?: return@any true
-            row.s("id") !in regionIds || row.optInt("tri",-1) !in 0 until 87392 ||
+            !conditionValid(row) || row.s("id") !in regionIds || row.optInt("tri",-1) !in 0 until 87392 ||
                 xyz.length()!=3 || !(xyz.optDouble(0) in -0.7..0.7 &&
                 xyz.optDouble(1) in -0.05..2.0 && xyz.optDouble(2) in -0.5..0.5)
         }
     }
 
-    /** Severe/uncertain symptoms can't be assessed by surface position. */
-    fun needsReview(profile: JSONObject): Boolean =
-        invalid(profile) || points(profile).objects().any { zones[it.s("id")] == Zone.HEAD }
+    /** Conditions are self-declared. Never infer clearance or a diagnosis from coordinates. */
+    fun reviewReason(profile: JSONObject): String? {
+        if(invalid(profile))return "Datos del mapa corporal no válidos. Revisa las zonas."
+        val rows=points(profile).objects()
+        if(rows.any { condition(it)=="fracture" })return "Fractura registrada en el mapa: requiere valoración individual antes de generar ejercicios."
+        if(rows.any { it.b("recent") })return "Lesión reciente registrada en el mapa: requiere valoración individual."
+        if(rows.any { condition(it)=="pain" && painLevel(it)=="strong" })return "Dolor intenso registrado en el mapa: requiere valoración individual."
+        if(rows.any { condition(it)=="other" })return "Otra condición registrada en el mapa: revisa las indicaciones individuales."
+        if(rows.any { zones[it.s("id")]==Zone.HEAD || (zones[it.s("id")]==Zone.CHEST && condition(it)=="pain") })
+            return "Zona corporal que requiere valoración individual antes de generar ejercicios."
+        if(rows.any { !complete(it) })return "Completa el tipo de molestia o la intensidad de cada punto marcado."
+        return null
+    }
+    fun needsReview(profile: JSONObject): Boolean = reviewReason(profile)!=null
 
     /** Never treat an absent catalog tag as evidence that a movement is safe.
      * Central/back and bilateral movement tags are broad, so fallback exclusion

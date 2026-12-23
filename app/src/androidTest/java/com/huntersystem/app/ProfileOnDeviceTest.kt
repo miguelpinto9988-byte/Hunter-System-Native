@@ -166,9 +166,13 @@ class ProfileOnDeviceTest {
             awaitText("ATRÁS").click()
             awaitText("PASO 2 DE 4")
             capture("2-oscuro")
-            repeat(7) { if(!device.hasObject(By.text("Indicaciones y restricciones"))) scrollForm(true) }
-            awaitText("Indicaciones y restricciones")
-            awaitText("Mapa corporal y restricciones").click()
+            repeat(16) {
+                if(!device.hasObject(By.desc("Mapa corporal y restricciones"))) scrollForm(true)
+            }
+            val mapEntry=checkNotNull(device.wait(Until.findObject(By.desc("Mapa corporal y restricciones")),8_000)){
+                "Missing reachable native map entry"
+            }
+            mapEntry.click()
             awaitText("Abrir mapa corporal 3D")
             checkNotNull(device.wait(Until.findObject(By.desc("Sin saltos ni impactos")),4_000))
             checkNotNull(device.wait(Until.findObject(By.desc("Sin mancuernas ni carga externa")),4_000))
@@ -181,6 +185,9 @@ class ProfileOnDeviceTest {
             val body=checkNotNull(device.wait(Until.findObject(By.desc("Mapa corporal 3D listo")),25_000))
             val bounds=body.visibleBounds
             device.click(bounds.centerX(),bounds.top+(bounds.height()*.28).toInt())
+            awaitText("Completa condiciones (1)")
+            val mild=checkNotNull(device.wait(Until.findObject(By.descContains("Molestia leve en ")),10_000))
+            mild.click()
             awaitText("Confirmar zonas (1)")
             capture("2-mapa-corporal-oscuro")
             awaitText("Confirmar zonas (1)").click()

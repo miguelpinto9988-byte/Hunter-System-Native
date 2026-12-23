@@ -21,15 +21,26 @@ button:hover,button:focus-visible{color:#fff;background:#193653}button[aria-pres
 .stack button,.remove{font-size:21px;padding:0}.stack small{margin:4px 0;font-size:11px}.stack svg{width:19px;vertical-align:middle}
 .row{gap:10px;border-top:1px solid var(--line);padding:16px 0}#count{color:var(--cyan);background:#12324b;border-radius:15px;padding:3px 9px;font-size:12px}
 #clear{margin-left:auto;padding:0 6px;font-size:12px}button:disabled{opacity:.4;cursor:default}#list{overflow:auto;flex:1;min-height:0}
-.entry{background:#0d1f33;border:1px solid var(--line);border-radius:13px;display:flex;align-items:center;margin-bottom:9px;padding:6px 6px 6px 14px;gap:11px}
+.entry{background:#0d1f33;border:1px solid var(--line);border-radius:13px;margin-bottom:9px;padding:6px 8px 7px 12px}
+.point-head{display:flex;align-items:center;gap:8px}.point-toggle{flex:1;min-width:0;text-align:left;white-space:normal;display:flex;flex-direction:column;align-items:flex-start;padding:5px 0;font-size:14px;color:#eef7ff}
+.point-summary{font-size:12px;color:#9db4ce;font-weight:500;line-height:1.3}.point-summary.pending{color:#ffca85}
+.point-fields{margin-top:6px;padding-top:9px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.field-label{color:#9db4ce;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase}
+.condition-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}.condition-grid button{border:1px solid #284762;background:#0a1829;white-space:normal;padding:5px 7px;min-height:36px;text-align:center;font-size:13px}
+.recent-field{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;color:#e8f2ff;cursor:pointer}.recent-field input{width:19px;height:19px;margin:0;accent-color:#66e4ff}
+.point-warning{font-size:11px;color:#ffca85;line-height:1.3}.point-fields[hidden]{display:none}
+
 .red{width:9px;height:9px;border-radius:50%;background:#ff384e;box-shadow:0 0 10px #ff2d47;flex:none}
-.entry div{flex:1;font-size:14px;font-weight:550}.entry small{display:block;margin-top:3px;font-weight:400}.empty{border:1px dashed #2b455e;border-radius:13px;padding:24px 12px;text-align:center;font-size:14px;color:var(--muted)}
+.empty{border:1px dashed #2b455e;border-radius:13px;padding:24px 12px;text-align:center;font-size:14px;color:var(--muted)}
 #help{border-top:1px solid var(--line);padding-top:18px;line-height:1.8}#help b{color:#c9e2fa}#guide{position:absolute;top:19px;left:50%;transform:translateX(-50%);pointer-events:none;white-space:nowrap;color:#bdd4ea;font-size:13px}
 #fallback{position:absolute;inset:0;text-align:center;padding:12px;background:#081424}#fallback img{width:100%;height:80%;object-fit:contain;display:block}
 @media(max-width:740px) and (orientation:portrait){
 header{height:48px;gap:8px}header svg{width:26px}header b{font-size:13px}header span,#help{display:none}main{flex-direction:column}aside{padding:12px 16px 6px;border-left:none;border-top:1px solid var(--line);width:100%;height:clamp(136px,23vh,210px)}
 h1{font-size:20px}p{display:none}.row{padding:0;border:0;height:34px}h2{font-size:10px}.empty{padding:10px}nav{bottom:7px}.stack{right:5px}.stack button{min-width:32px}button{padding:0 10px;min-height:35px;font-size:12px}#guide{top:10px;font-size:11px}.entry{padding-block:3px}#list{padding-bottom:env(safe-area-inset-bottom)}}
-@media(max-width:740px) and (orientation:portrait){body.embedded aside{height:clamp(180px,27vh,236px);min-height:180px}}
+@media(max-width:740px) and (orientation:portrait){
+aside,body.embedded aside{height:clamp(232px,34vh,290px);min-height:232px}
+.entry{padding:6px 9px}.point-fields{gap:5px;padding-top:6px}.point-toggle{font-size:13px}.condition-grid button{min-height:34px;font-size:12px}
+}
 @media(max-height:550px) and (orientation:landscape){header,#help,p,#guide{display:none}aside{width:32%;padding:12px}h1{font-size:18px}.row{border:0;padding:0}nav{bottom:3px}button{min-height:30px;padding:0 7px}.stack{right:5px}h2{font-size:10px}}
 </style>
 <header><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M2 4l4 17 10 8 10-8 4-17-10 10H12Z"/><path d="M9 2l7 7 7-7M11 19l5 4 5-4"/></svg><b>HUNTER SYSTEM</b><span>MONARCH ECLIPSE</span><small class="status">Modo local</small></header>
@@ -40,10 +51,10 @@ h1{font-size:20px}p{display:none}.row{padding:0;border:0;height:34px}h2{font-siz
 <div class="stack"><button id="plus" aria-label="Acercar">+</button><small id="scale">100%</small><button id="minus" aria-label="Alejar">−</button><button id="pan" aria-label="Desplazar" title="Desplazar" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/></svg></button><button id="home" title="Centrar" aria-label="Centrar">⟲</button></div>
 <div id="fallback"><img alt="" src="data:image/png;base64,__BODY_MAP_POSTER__">Si no puedes girar la figura, descarga el HTML y ábrelo en Chrome con JavaScript habilitado.</div>
 </section>
-<aside><h1>Mapa corporal</h1><p>Marca las zonas donde sientes molestias. Puedes seleccionar varios puntos.</p>
+<aside><h1>Mapa corporal</h1><p>Marca una zona y selecciona su condición. Puedes registrar varios puntos.</p>
 <div class="row"><h2>Mis puntos</h2><b id="count">0</b><button id="clear" disabled>Limpiar</button></div>
 <div id="list" aria-live="polite"></div>
-<small id="help"><b>Para explorar</b><br>Desliza dos dedos para desplazar el cuerpo. Con ratón, usa la rueda y arrastra con Mayús.<br><br>Las marcas se conservan en este dispositivo. El mapa no realiza diagnósticos.</small></aside></main>
+<small id="help"><b>Para explorar</b><br>Desliza dos dedos para desplazar el cuerpo. Con ratón, usa la rueda y arrastra con Mayús.<br><br>Las marcas y sus condiciones se conservan en este dispositivo. El mapa no realiza diagnósticos.</small></aside></main>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), canvas=$('model'), ctx=canvas.getContext('2d');
@@ -217,6 +228,27 @@ function draw(time){
 function request(){if(!frame)frame=requestAnimationFrame(draw)}
 const nativeBridge=window.HunterBodyMap;
 const storageKey='hunter-body-map-v1-marks';
+const conditionNames={pending:'Seleccionar condición',mild:'Molestia leve',pain:'Dolor',fracture:'Fractura',other:'Otra condición'};
+const painNames={moderate:'Moderado',strong:'Intenso'};
+let activeMark=null;
+function readCondition(row){
+ const condition=Object.prototype.hasOwnProperty.call(conditionNames,row.condition)?row.condition:'pending';
+ const painLevel=condition==='pain'&&Object.prototype.hasOwnProperty.call(painNames,row.painLevel)?row.painLevel:'';
+ return {condition,painLevel,recent:row.recent===true};
+}
+function conditionComplete(p){return p.condition!=='pending'&&(p.condition!=='pain'||!!p.painLevel)}
+function conditionSummary(p){
+ let t=conditionNames[p.condition];
+ if(p.condition==='pain'&&p.painLevel)t+=' · '+painNames[p.painLevel].toLowerCase();
+ if(p.recent)t+=' · Lesión reciente';
+ return t;
+}
+function conditionWarning(p){
+ if(!conditionComplete(p))return 'Completa esta condición para guardar el perfil.';
+ if(p.condition==='fracture'||p.condition==='other'||p.recent||p.painLevel==='strong')return 'Requiere valoración individual antes de generar ejercicios.';
+ if(p.condition==='pain')return 'Evita movimientos de esta zona. Si el dolor persiste o empeora, consulta con un profesional.';
+ return '';
+}
 if(nativeBridge)document.body.classList.add('embedded');
 function persist(){
  const payload=JSON.stringify(marks);
@@ -246,7 +278,7 @@ function validSaved(row){
  const ids=[I[row.tri*3],I[row.tri*3+1],I[row.tri*3+2]];
  if(xyz.some((v,k)=>v<Math.min(...ids.map(i=>P[i*3+k]))-.005||
                       v>Math.max(...ids.map(i=>P[i*3+k]))+.005))return null;
- return {id:region.id,xyz,tri:row.tri,...markName(region,xyz)};
+ return {id:region.id,xyz,tri:row.tri,...markName(region,xyz),...readCondition(row)};
 }
 function samePoint(a,b){
  return a.id===b.id&&Math.hypot(...a.xyz.map((v,i)=>v-b.xyz[i]))<.008;
@@ -264,15 +296,48 @@ function restore(){
 function refresh(save=true){
  if(save)persist();
  $('count').textContent=marks.length;$('clear').disabled=!marks.length;
+ if(activeMark&&!marks.includes(activeMark))activeMark=null;
+ const scroll=$('list').scrollTop;
+ document.body.classList.toggle('editing-point',!!activeMark);
  $('list').innerHTML=marks.length?'':'<div class="empty">Aún no hay puntos marcados</div>';
- for(const p of marks){
+ for(const [index,p] of marks.entries()){
    const el=document.createElement('div');el.className='entry';
-   el.innerHTML='<span class="red"></span><div></div><button class="remove">×</button>';
-   el.children[1].textContent=p.name;
-   el.lastChild.setAttribute('aria-label','Quitar '+p.name);
-   el.lastChild.onclick=()=>{marks.splice(marks.indexOf(p),1);refresh()};
-   $('list').append(el);
+   const head=document.createElement('div');head.className='point-head';
+   const dot=document.createElement('span');dot.className='red';head.append(dot);
+   const toggle=document.createElement('button');toggle.type='button';toggle.className='point-toggle';
+   toggle.setAttribute('aria-expanded',String(activeMark===p));toggle.setAttribute('aria-label','Editar condición de '+p.name);
+   const name=document.createElement('span');name.textContent=p.name;toggle.append(name);
+   const summary=document.createElement('span');summary.className='point-summary'+(conditionComplete(p)?'':' pending');
+   summary.textContent=conditionSummary(p);toggle.append(summary);
+   toggle.onclick=()=>{activeMark=activeMark===p?null:p;refresh(false);if(activeMark===p)$('list').children[index]?.scrollIntoView({block:'nearest'})};
+   head.append(toggle);
+   const remove=document.createElement('button');remove.type='button';remove.className='remove';remove.textContent='×';
+   remove.setAttribute('aria-label','Quitar '+p.name);
+   remove.onclick=()=>{marks.splice(marks.indexOf(p),1);refresh()};head.append(remove);el.append(head);
+   const fields=document.createElement('div');fields.className='point-fields';fields.hidden=activeMark!==p;
+   const title=document.createElement('span');title.className='field-label';title.textContent='¿Qué presenta esta zona?';fields.append(title);
+   function choices(names,value,change){
+     const grid=document.createElement('div');grid.className='condition-grid';
+     for(const [key,label] of Object.entries(names)){
+       const btn=document.createElement('button');btn.type='button';btn.textContent=label;
+       btn.setAttribute('aria-pressed',String(value===key));btn.setAttribute('aria-label',label+' en '+p.name);
+       btn.onclick=()=>{change(key);refresh()};grid.append(btn);
+     }
+     fields.append(grid);
+   }
+   choices({mild:conditionNames.mild,pain:conditionNames.pain,fracture:conditionNames.fracture,other:conditionNames.other},p.condition,key=>{p.condition=key;if(key!=='pain')p.painLevel=''});
+   if(p.condition==='pain'){
+     const prompt=document.createElement('span');prompt.className='field-label';prompt.textContent='Intensidad del dolor';fields.append(prompt);
+     choices(painNames,p.painLevel,key=>{p.painLevel=key});
+   }
+   const recent=document.createElement('label');recent.className='recent-field';
+   const box=document.createElement('input');box.type='checkbox';box.checked=p.recent;
+   box.setAttribute('aria-label','Lesión reciente en '+p.name);box.onchange=()=>{p.recent=box.checked;refresh()};
+   recent.append(box,document.createTextNode('Lesión reciente'));fields.append(recent);
+   const warning=conditionWarning(p);if(warning){const note=document.createElement('span');note.className='point-warning';note.textContent=warning;fields.append(note);}
+   el.append(fields);$('list').append(el);
  }
+ $('list').scrollTop=scroll;
  request();
 }
 function select(x,y){
@@ -284,8 +349,10 @@ function select(x,y){
  if(tri<0){request();return;}
  const xyz=unproject(px+.5,py+.5,depth[index]);
  const region=regions[R[tri]];
- const point={id:region.id,xyz,tri,...markName(region,xyz)};
- if(!marks.some(p=>samePoint(p,point)))marks.unshift(point);
+ const point={id:region.id,xyz,tri,...markName(region,xyz),...readCondition({})};
+ const existing=marks.find(p=>samePoint(p,point));
+ if(existing)activeMark=existing;
+ else {marks.unshift(point);activeMark=point;}
  refresh();$('list').scrollTop=0;
 }
 function setView(a){spin=false;yaw=a;pitch=0;zoom=1;dx=dy=0;pan=false;request()}
@@ -335,6 +402,6 @@ canvas.onpointerup=e=>{
 };
 canvas.onlostpointercapture=canvas.onpointercancel=e=>{fingers.delete(e.pointerId);request()};
 window.addEventListener('resize',request);
-restore();refresh(false);
+restore();activeMark=marks.find(p=>!conditionComplete(p))||null;refresh(false);
 </script>
 </html>

@@ -724,7 +724,7 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
     }
     ProfileModule("Indicaciones y restricciones","shield") {
         ProfileNote("Marca las zonas afectadas y revisa las restricciones generales.")
-        ProfileChoice("Mapa corporal y restricciones",Modifier.fillMaxWidth(),icon="step2:health",onClick=health)
+        ProfileChoice("Mapa corporal y restricciones",Modifier.fillMaxWidth().semantics { contentDescription="Mapa corporal y restricciones" },icon="step2:health",onClick=health)
     }
     })
 
