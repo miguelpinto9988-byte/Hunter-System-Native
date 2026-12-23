@@ -167,22 +167,32 @@ class ProfileOnDeviceTest {
             awaitText("PASO 2 DE 4")
             capture("2-oscuro")
             val filterSelector=By.desc("Filtros opcionales")
-            fun switchTap(expectedBefore: String, expectedAfter: String) {
-                try {
-                    repeat(16) {
-                        val bounds=device.findObject(filterSelector)?.visibleBounds
-                        if(bounds==null||bounds.height()<32||bounds.centerY()>=device.displayHeight*.84)scrollForm(true)
+            fun awaitSwitch(expected: Boolean): androidx.test.uiautomator.UiObject2 {
+                val deadline=SystemClock.elapsedRealtime()+12_000
+                var last="No node"
+                do {
+                    val node=device.findObject(filterSelector)
+                    val bounds=node?.visibleBounds
+                    if(node==null||bounds==null||bounds.height()<32||bounds.centerY()>=device.displayHeight*.74) {
+                        scrollForm(true)
+                    } else {
+                        last="checkable=${node.isCheckable}, checked=${node.isChecked}, bounds=$bounds"
+                        if(node.isCheckable&&node.isChecked==expected)return node
+                        SystemClock.sleep(150)
                     }
-                    awaitText(expectedBefore)
-                    // Layout can move after updating a profile field. Always
-                    // reacquire the current control and actual hit rectangle.
-                    device.waitForIdle()
-                    SystemClock.sleep(350)
-                    val node=checkNotNull(device.wait(Until.findObject(filterSelector),8_000))
+                }while(SystemClock.elapsedRealtime()<deadline)
+                error("Optional filters switch did not reach checked=$expected: $last")
+            }
+            fun switchTap(expectedBefore: Boolean, expectedAfter: Boolean) {
+                try {
+                    val node=awaitSwitch(expectedBefore)
                     val bounds=node.visibleBounds
-                    assertTrue("Optional filters switch must be reachable",bounds.height()>=32)
                     assertTrue("Touch must reach optional filters switch",device.click(bounds.centerX(),bounds.centerY()))
-                    awaitText(expectedAfter)
+                    device.waitForIdle()
+                    // Compose can merge the visible label into the switch or
+                    // temporarily clip it below the fixed footer. Verify the
+                    // real accessibility checked state after the physical tap.
+                    awaitSwitch(expectedAfter)
                     device.waitForIdle()
                     SystemClock.sleep(550)
                 } catch (failure: Throwable) {
@@ -190,9 +200,9 @@ class ProfileOnDeviceTest {
                     throw failure
                 }
             }
-            switchTap("ACTIVOS","PAUSADOS")
+            switchTap(true,false)
             capture("2-filtros-pausados")
-            switchTap("PAUSADOS","ACTIVOS")
+            switchTap(false,true)
             capture("2-filtros-activos")
             val entrySelector=By.desc("Mapa corporal y restricciones")
             val openSelector=By.text("Abrir mapa corporal 3D")
