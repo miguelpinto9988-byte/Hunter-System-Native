@@ -166,13 +166,21 @@ class ProfileOnDeviceTest {
             awaitText("ATRÁS").click()
             awaitText("PASO 2 DE 4")
             capture("2-oscuro")
+            val entrySelector=By.desc("Mapa corporal y restricciones")
+            val openSelector=By.text("Abrir mapa corporal 3D")
+            // A partially exposed node can be reported before the button has
+            // scrolled past the fixed footer. Require a real visible hit area.
             repeat(16) {
-                if(!device.hasObject(By.desc("Mapa corporal y restricciones"))) scrollForm(true)
+                if(!device.hasObject(openSelector)){
+                    val entry=device.findObject(entrySelector)
+                    val bounds=entry?.visibleBounds
+                    if(bounds!=null&&bounds.height()>=32&&bounds.centerY()<device.displayHeight*.84){
+                        device.click(bounds.centerX(),bounds.centerY())
+                        device.wait(Until.hasObject(openSelector),2_000)
+                    }else scrollForm(true)
+                }
             }
-            val mapEntry=checkNotNull(device.wait(Until.findObject(By.desc("Mapa corporal y restricciones")),8_000)){
-                "Missing reachable native map entry"
-            }
-            mapEntry.click()
+            if(!device.hasObject(openSelector))capture("2-mapa-error")
             awaitText("Abrir mapa corporal 3D")
             checkNotNull(device.wait(Until.findObject(By.desc("Sin saltos ni impactos")),4_000))
             checkNotNull(device.wait(Until.findObject(By.desc("Sin mancuernas ni carga externa")),4_000))
