@@ -4,6 +4,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -349,7 +350,7 @@ private fun ProfileSupplement(ui:NativeUi,session:ProfileRegistration,mode:Strin
      HNotice("El mapa aplica precauciones por zonas, no diagnostica ni autoriza actividad física. Si aparece dolor nuevo, intenso o una lesión reciente, consulta con un profesional.")
      if(mapOpen) Dialog(onDismissRequest={mapOpen=false},
        properties=DialogProperties(usePlatformDefaultWidth=false)){
-       BoxWithConstraints(Modifier.fillMaxWidth().padding(8.dp)){
+       BoxWithConstraints(Modifier.fillMaxWidth().padding(12.dp),contentAlignment=Alignment.Center){
         Column(Modifier.widthIn(max=800.dp).fillMaxWidth().height(maxHeight*0.96f)
          .hunterSystemWindowFrame().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
          HunterCenteredWindowBanner("Mapa corporal 3D")

@@ -3,7 +3,7 @@
   "selectableIds": 102,
   "aggregateIds": 8,
   "glbBytes": 2091468,
-  "htmlBytes": 3227331,
+  "htmlBytes": 3227512,
   "checks": [
     "Superficie cerrada y consistente en el GLB exportado",
     "Retícula completa de celdas UV y subdivisiones sin colapsos",
@@ -22,7 +22,8 @@
     "Cobertura de todos los identificadores de superficie desde diez vistas",
     "Selección sobre la geometría completa después del giro simplificado",
     "Orientación horizontal, sin peticiones web ni errores de JavaScript",
-    "Imagen integrada en lectores sin JavaScript"
+    "Imagen integrada en lectores sin JavaScript",
+    "Arrastre, pellizco y desplazamiento multitáctil sin marcas falsas en origen Android nativo; selección exacta posterior"
   ],
   "quadrangularCells": 2731,
   "turnSeconds": 12.0,

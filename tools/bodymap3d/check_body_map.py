@@ -3,6 +3,7 @@ import base64
 import json
 import struct
 import math
+import re
 from render_preview import assets, launch, sync_playwright, url
 
 blob=(assets/'hunter-body-map-v1.glb').read_bytes()
@@ -308,5 +309,46 @@ with sync_playwright() as engine:
         static.goto(url)
         assert static.locator('#fallback img').evaluate('img=>img.naturalWidth')>0
         check('Imagen integrada en lectores sin JavaScript')
+    # Mirror the exact Android allowlisted virtual assets: no external network.
+    nativeHtml=(assets/'hunter-body-map-native.html').read_text()
+    nativeScript=(assets/'hunter-body-map-native.js').read_text()
+    assert re.search(r'<script>\n(.*?)\n</script>',html,re.S)[1]+'\n'==nativeScript
+    assert '<script src="native.js"></script>' in nativeHtml
+    for light in [True,False]:
+        v=browser.new_page(viewport=dict(width=282,height=330),has_touch=True,device_scale_factor=2,is_mobile=True,offline=True)
+        origin='https://hunter-body-map.local/'
+        def local(route):
+            endings={'viewer.html':(nativeHtml,'text/html'),'native.js':(nativeScript,'application/javascript')}
+            ending=route.request.url.removeprefix(origin)
+            if ending in endings:
+                body,mime=endings[ending]
+                route.fulfill(status=200,body=body,content_type=mime)
+            else: route.abort()
+        v.route('**/*',local)
+        palette=dict(light=light,bg='#F2F5F9' if light else '#1B1E23',text='#142439' if light else '#F1F4FA')
+        v.add_init_script(script="window.HunterBodyMap={nativeUi:()=>true,palette:()=>"+json.dumps(json.dumps(palette))+
+            ",snapshot:()=> '[]',ready:()=>window.rendered=true,changed:p=>window.nativeRows=JSON.parse(p),focus:i=>window.nativeFocus=i}")
+        v.goto(origin+'viewer.html')
+        wait_for_value(v,'window.rendered===true')
+        assert v.evaluate('hit.some(i=>i>=0)&&canvas.clientHeight>300')
+        assert v.evaluate('getComputedStyle(document.querySelector("nav")).display==="none"&&getComputedStyle(document.querySelector(".stack")).display==="none"')
+        cd=v.context.new_cdp_session(v)
+        def gesture(kind,*points):
+            cd.send('Input.dispatchTouchEvent',dict(type='touch'+kind,touchPoints=[dict(x=x,y=y,id=i+1) for i,(x,y) in enumerate(points)]))
+        old=v.evaluate('yaw')
+        gesture('Start',(105,155));gesture('Move',(170,155));gesture('End')
+        assert v.evaluate('Math.abs(yaw-'+str(old)+')>.5 && marks.length===0')
+        gesture('Start',(110,160),(170,160));gesture('Move',(80,168),(202,168));gesture('End')
+        assert v.evaluate('zoom>1.8&&marks.length===0')
+        before=v.evaluate('[zoom,dx,dy]')
+        gesture('Start',(100,130),(180,130));gesture('Move',(100,170),(180,170));gesture('End')
+        after=v.evaluate('[zoom,dx,dy]')
+        assert abs(after[0]-before[0])<.03 and after[2]-before[2]>30 and v.evaluate('marks.length===0')
+        v.evaluate('()=>{setView(0);zoom=1;dx=dy=0;hunterBodyMapDraw()}')
+        x,y=v.evaluate('()=>{const [x,y]=project([.12,.52,0]);return [x/ratio,y/ratio]}')
+        v.touchscreen.tap(x,y)
+        wait_for_value(v,'nativeRows?.length===1&&nativeFocus===0')
+        v.close()
+    check('Arrastre, pellizco y desplazamiento multitáctil sin marcas falsas en origen Android nativo; selección exacta posterior')
     browser.close()
 (assets/'validation-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')

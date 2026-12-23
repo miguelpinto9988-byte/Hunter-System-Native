@@ -188,6 +188,15 @@ class ProfileOnDeviceTest {
                 "Native model surface not accessible"
             }
             val bounds=body.visibleBounds
+            for (label in listOf("Frente","Espalda","Perfil","Girar","Mover","Centrar")){
+                assertTrue("Unexpected camera control: "+label,!device.hasObject(By.text(label)))
+            }
+            // Drag twice in opposite directions; gestures must not create a restriction.
+            val delta=(bounds.width()*.20f).toInt()
+            device.swipe(bounds.centerX()-delta,bounds.centerY(),bounds.centerX()+delta,bounds.centerY(),20)
+            awaitText("Confirmar zonas (0)")
+            device.swipe(bounds.centerX()+delta,bounds.centerY(),bounds.centerX()-delta,bounds.centerY(),20)
+            awaitText("Confirmar zonas (0)")
             device.click(bounds.centerX(),bounds.top+(bounds.height()*.28).toInt())
             awaitText("Condición de la zona")
             val mild=checkNotNull(device.wait(Until.findObject(By.descContains("Molestia leve en ")),10_000)){

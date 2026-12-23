@@ -248,6 +248,8 @@ function draw(time){
  if(spin)request();
 }
 function request(){if(!frame)frame=requestAnimationFrame(draw)}
+// Native WebView layout may settle after the initial animation-frame request.
+window.hunterBodyMapDraw=()=>{if(frame)cancelAnimationFrame(frame);frame=0;draw(performance.now());};
 const nativeBridge=window.HunterBodyMap;
 const nativeControls=!!(nativeBridge&&typeof nativeBridge.nativeUi==='function'&&nativeBridge.nativeUi());
 let palette={};

@@ -37,6 +37,9 @@ import kotlin.math.abs
 
 private const val BODY_MAP_URL = "https://hunter-body-map.local/viewer.html"
 private const val BODY_MAP_ASSET = "bodymap3d/hunter-body-map-v1.html"
+private const val BODY_MAP_SCRIPT_URL = "https://hunter-body-map.local/native.js"
+private const val BODY_MAP_SCRIPT_ASSET = "bodymap3d/hunter-body-map-native.js"
+private const val BODY_MAP_PAGE_ASSET = "bodymap3d/hunter-body-map-native.html"
 private const val BODY_MAP_LOCAL_URL = "file:///android_asset/bodymap3d/hunter-body-map-v1.html"
 private const val TAG = "HunterBodyMap"
 
@@ -51,9 +54,6 @@ internal fun BodyMapProfileViewer(registration: ProfileRegistration, modifier: M
     var usedLocalFallback by remember { mutableStateOf(false) }
     var active by remember { mutableIntStateOf(0) }
     var editOpen by remember { mutableStateOf(false) }
-    var camera by remember { mutableStateOf("front") }
-    var moving by remember { mutableStateOf(false) }
-    var spinning by remember { mutableStateOf(false) }
     val registry = remember(registration) {
         JSONObject(registration.store.catalog.text("bodymap3d/regiones-anatomicas-es.json"))
             .a("regions").objects().associateBy { it.s("id") }
@@ -97,7 +97,7 @@ internal fun BodyMapProfileViewer(registration: ProfileRegistration, modifier: M
             if(state.intValue<0){
                 Column(Modifier.padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally){
                     HText("No se pudo abrir el mapa. Tus zonas se conservan.",size=15)
-                    HButton("Reintentar",Modifier.fillMaxWidth()) { state.intValue=0;generation++;camera="front";moving=false;spinning=false }
+                    HButton("Reintentar",Modifier.fillMaxWidth()) { state.intValue=0;generation++ }
                 }
             }else key(generation) {
               AndroidView(modifier=Modifier.fillMaxSize().padding(2.dp),factory={ context ->
@@ -106,6 +106,10 @@ internal fun BodyMapProfileViewer(registration: ProfileRegistration, modifier: M
                         parent?.requestDisallowInterceptTouchEvent(event.actionMasked != MotionEvent.ACTION_UP &&
                             event.actionMasked != MotionEvent.ACTION_CANCEL)
                         return super.onTouchEvent(event)
+                    }
+                    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){
+                        super.onSizeChanged(w,h,oldw,oldh)
+                        if(w>0&&h>0)post{ evaluateJavascript("window.hunterBodyMapDraw&&window.hunterBodyMapDraw()",null) }
                     }
                 }.apply {
                     state.intValue=0;usedLocalFallback=false;web.value=this
@@ -129,26 +133,42 @@ internal fun BodyMapProfileViewer(registration: ProfileRegistration, modifier: M
                             if(payload.length<=256_000)post { registration.updateBodyMap(payload) }
                         }
                         @JavascriptInterface fun focus(index:Int){post { if(index>=0){active=index;editOpen=true} }}
-                        @JavascriptInterface fun camera(view:String,pan:Boolean,spin:Boolean){post {
-                            if(view in setOf("front","back","side","free"))camera=view
-                            moving=pan;spinning=spin
-                        }}
                     },"HunterBodyMap")
                     webViewClient=object:WebViewClient(){
                         override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest)=true
                         override fun shouldInterceptRequest(view:WebView,request:WebResourceRequest):WebResourceResponse {
-                            if(request.isForMainFrame&&request.method=="GET"&&request.url.toString() in setOf(BODY_MAP_URL,BODY_MAP_LOCAL_URL)){
+                            val url=request.url.toString()
+                            val asset=when {
+                                request.isForMainFrame&&url==BODY_MAP_URL -> BODY_MAP_PAGE_ASSET
+                                request.isForMainFrame&&url==BODY_MAP_LOCAL_URL -> BODY_MAP_ASSET
+                                !request.isForMainFrame&&url==BODY_MAP_SCRIPT_URL -> BODY_MAP_SCRIPT_ASSET
+                                else -> null
+                            }
+                            if(request.method=="GET"&&asset!=null){
                                 return try {
                                     Log.i(TAG,"Serving bundled viewer")
-                                    WebResourceResponse("text/html","UTF-8",200,"OK",mapOf(
+                                    WebResourceResponse(if(asset==BODY_MAP_SCRIPT_ASSET)"application/javascript" else "text/html","UTF-8",200,"OK",mapOf(
                                         "Cache-Control" to "no-store","X-Content-Type-Options" to "nosniff",
-                                        "Content-Security-Policy" to "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"
-                                    ),context.assets.open(BODY_MAP_ASSET))
+                                        "Content-Security-Policy" to "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"
+                                    ),context.assets.open(asset))
                                 }catch(_:Exception){Log.w(TAG,"Bundled viewer missing");blocked(404)}
                             }
                             return blocked(403)
                         }
-                        override fun onPageFinished(view:WebView,url:String){if(url in setOf(BODY_MAP_URL,BODY_MAP_LOCAL_URL))Log.i(TAG,"Bundled viewer load finished")}
+                        override fun onPageFinished(view:WebView,url:String){
+                            if(url !in setOf(BODY_MAP_URL,BODY_MAP_LOCAL_URL))return
+                            Log.i(TAG,"Bundled viewer load finished")
+                            // Layout can settle after the WebView's first animation callback.
+                            // Request an initial frame once attached, without treating page load as ready.
+                            view.postDelayed({
+                                if(state.intValue==0&&web.value===view){
+                                    view.evaluateJavascript("(()=>{const c=document.getElementById('model');return [typeof window.hunterBodyMapControl,typeof window.HunterBodyMap,c?.clientWidth||0,c?.clientHeight||0,document.title]})()"){
+                                        Log.i(TAG,"Viewer bootstrap: "+it.take(180))
+                                    }
+                                    view.evaluateJavascript("window.hunterBodyMapDraw&&window.hunterBodyMapDraw()",null)
+                                }
+                            },500)
+                        }
                         override fun onReceivedError(view:WebView,request:WebResourceRequest,error:android.webkit.WebResourceError){
                             if(request.isForMainFrame&&state.intValue==0){
                                 if(request.url.toString()==BODY_MAP_URL&&usedLocalFallback)return
@@ -177,23 +197,6 @@ internal fun BodyMapProfileViewer(registration: ProfileRegistration, modifier: M
               })
             }
             if(state.intValue==0)HText("Cargando mapa corporal…",size=14,color=theme.muted)
-        }
-    }
-    @Composable fun Cameras() {
-        // All navigation belongs to Hunter, not the HTML document.
-        Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                for((id,label) in listOf("front" to "Frente","back" to "Espalda","side" to "Perfil","spin" to "Girar")){
-                    HChip(label,selected=if(id=="spin")spinning else camera==id&&!spinning,modifier=Modifier.weight(1f)){
-                        command(id)
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                for((id,label) in listOf("plus" to "+","minus" to "−","pan" to "Mover","home" to "Centrar")){
-                    HChip(label,selected=id=="pan"&&moving,modifier=Modifier.weight(1f)){command(id)}
-                }
-            }
         }
     }
     @Composable fun PointList(mod:Modifier){
@@ -228,7 +231,7 @@ internal fun BodyMapProfileViewer(registration: ProfileRegistration, modifier: M
     if(editOpen&&focused!=null){
         val name=bodyPointName(registry,focused)
         Dialog(onDismissRequest={editOpen=false}){
-            Column(Modifier.widthIn(max=480.dp).fillMaxWidth().hunterSystemWindowFrame().padding(14.dp)
+            Column(Modifier.widthIn(max=480.dp).fillMaxWidth().padding(8.dp).hunterSystemWindowFrame().padding(14.dp)
                 .verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 HunterCenteredWindowBanner("Condición de la zona")
                 HPanel(padding=10,decor=false){
@@ -274,13 +277,13 @@ internal fun BodyMapProfileViewer(registration: ProfileRegistration, modifier: M
             Column(Modifier.weight(1f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(5.dp)){
                 HText(if(state.intValue==1)"Mapa listo · toca para marcar" else "Mapa corporal",size=13,color=theme.muted)
                 ModelSurface(Modifier.fillMaxWidth().weight(1f))
-                Cameras()
+            HText("Arrastra para girar · pellizca para acercar · dos dedos para mover",size=12,color=theme.muted)
             }
             PointList(Modifier.weight(1f).fillMaxHeight())
         }else Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(5.dp)){
             HText(if(state.intValue==1)"Mapa listo · toca para marcar" else "Mapa corporal",size=13,color=theme.muted)
             ModelSurface(Modifier.fillMaxWidth().weight(1f))
-            Cameras()
+            HText("Arrastra para girar · pellizca para acercar · dos dedos para mover",size=12,color=theme.muted)
             PointList(Modifier.fillMaxWidth().height((availableHeight*.27f).coerceIn(116.dp,180.dp)))
         }
     }
