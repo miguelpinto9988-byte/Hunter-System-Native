@@ -2,6 +2,7 @@
 import base64
 import json
 import struct
+import math
 from render_preview import assets, launch, sync_playwright, url
 
 blob=(assets/'hunter-body-map-v1.glb').read_bytes()
@@ -25,6 +26,52 @@ assert {ids[i] for i in used}=={r['id'] for r in regions if not r.get('aggregate
 assert len(ids)==len(set(ids))==len(regions)
 report=dict(triangles=triangles,selectableIds=len(used),aggregateIds=len(ids)-len(used),
             glbBytes=size,htmlBytes=len(html.encode()),checks=[])
+# Validate exported triangles, including UV seams where glTF duplicates vertices.
+def read(accessor):
+    a=doc['accessors'][accessor]
+    v=doc['bufferViews'][a['bufferView']]
+    pos=28+length+v.get('byteOffset',0)+a.get('byteOffset',0)
+    fmt={5123:'H',5125:'I',5126:'f'}[a['componentType']]
+    dim={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4}[a['type']]
+    size=struct.calcsize('<'+fmt)*a['count']*dim
+    return list(struct.iter_unpack('<'+str(dim)+fmt,blob[pos:pos+size]))
+
+positions=read(mesh['attributes']['POSITION'])
+uv=read(mesh['attributes']['TEXCOORD_0'])
+ix=[v for v, in read(mesh['indices'])]
+assert len(positions)<65536 and doc['accessors'][mesh['indices']]['componentType']==5123
+unique={}
+vtx=[unique.setdefault(p,len(unique)) for p in positions]
+edges=set()
+for i in range(0,len(ix),3):
+    a,b,c=(vtx[j] for j in ix[i:i+3])
+    for p,q in ((a,b),(b,c),(c,a)):
+        assert p!=q and (p,q) not in edges
+        edges.add((p,q))
+assert all((q,p) in edges for p,q in edges)
+assert len(unique)-len(edges)//2+triangles==2
+report['checks'].append('Superficie cerrada y consistente en el GLB exportado')
+lattice={(u/4,v/4) for u in range(5) for v in range(5)}
+for start in range(0,len(ix),96):
+    block=ix[start:start+96]
+    assert {uv[j] for j in block}==lattice
+    for k in range(0,96,3):
+        (u,v),(s,t),(x,y)=(uv[j] for j in block[k:k+3])
+        assert abs((s-u)*(y-v)-(t-v)*(x-u))==1/16
+report['quadrangularCells']=len(ix)//96
+report['checks'].append('Retícula completa de celdas UV y subdivisiones sin colapsos')
+turn=doc['animations'][0]['samplers'][0]
+times=read(turn['input'])
+rotations=read(turn['output'])
+assert len(times)==len(rotations) and all(b>a for a,b in zip(times,times[1:]))
+total=0
+for a,b in zip(rotations,rotations[1:]):
+    dot=sum(x*y for x,y in zip(a,b))
+    total+=2*math.acos(min(1,abs(dot)))
+assert abs(total-2*math.pi)<.02
+assert abs(sum(x*y for x,y in zip(rotations[0],rotations[-1])))>.99999
+report['turnSeconds']=round(times[-1][0]-times[0][0],3)
+report['checks'].append('Giro de 360 grados con retorno a la orientación inicial')
 with sync_playwright() as engine:
     browser=engine.chromium.launch(**launch)
     report['chromium']=browser.version
@@ -102,16 +149,55 @@ with sync_playwright() as engine:
     assert js('!spin')
     check('Pinza, desplazamiento, giro táctil, giro automático y ausencia de toques fantasma')
     button('front')
-    js('()=>{zoom=9;allocate();dx=-S*.435/ratio;dy=-S*.10/ratio;request()}')
-    settle()
-    assert tap(.434,.763) in ('finger1_left_palm','finger1_left_dorsal')
-    page.screenshot(path='/tmp/hand.png')
+    def focus(side,x,y,scale,angle=0,tilt=0):
+        js('''([x,y,f,a,b])=>{
+            zoom=f;yaw=a;pitch=b;dx=dy=0;allocate();
+            const [px,py]=project([x,y,0]);dx=(cx-px)/ratio;dy=(cy-py)/ratio;
+            if(b)dy=-S*.17*Math.sin(b)/ratio;
+            request()
+        }''',[side*x,y,scale,angle,tilt])
+        settle()
+    for s,lateral in [(1,'left'),(-1,'right')]:
+        focus(s,.41,.81,6)
+        for digit,x,y in [('thumb',.362,.852),('finger0',.395,.776),('finger1',.412,.763),
+                          ('finger2',.429,.768),('finger3',.443,.772)]:
+            actual=tap(x*s,y)
+            assert actual==f'{digit}_{lateral}_dorsal', (digit,actual)
+        if s==1:
+            page.screenshot(path='/tmp/hand.png')
+        assert tap(.407*s,.848)==f'hand_{lateral}_dorsal'
+        focus(s,.41,.81,6,3.14159265)
+        assert tap(.416*s,.846)==f'hand_{lateral}_palm'
+        for sign,face in [(1,'dorsal'),(-1,'plantar')]:
+            focus(s,.228,.02,7,0,sign*1.5707963)
+            for j,(x,z) in enumerate([(.268,.146),(.251,.157),(.233,.168),(.214,.18),(.191,.19)]):
+                actual=tap(s*x,.02,z)
+                assert actual==f'toe{j}_{lateral}_{face}',(j,actual)
+            if s==sign==1:
+                page.screenshot(path='/tmp/foot.png')
+        button('clear')
+    check('Los 20 dedos por separado, palma y dorso, vista superior y plantar de los pies')
     button('home')
-    js('()=>{pitch=Math.PI/2;zoom=8;allocate();dx=-S*.228/ratio;dy=-S*.14/ratio;request()}')
+    detail=js('''()=>{
+        const visible=new Set();
+        for(const [a,b] of [[0,0],[Math.PI,0],[-1.57,0],[1.57,0],[0,1.57],[0,-1.57],[.7,0],[-.7,0],[2.3,0],[-2.3,0]]){
+            yaw=a; pitch=b;draw(0);
+            for(const tri of hit)if(tri>=0)visible.add(R[tri]);
+        }
+        return [visible.size,quick.length/3];
+    }''')
+    report['visibleIds'],report['movingTriangles']=detail
+    assert detail==[len(used),triangles//4],detail
+    check('Cobertura de todos los identificadores de superficie desde diez vistas')
+    button('home')
+    # Compare the visible fragment with the 3D position kept after returning from a spin.
+    button('spin')
+    page.wait_for_function('coarse && yaw>.05')
+    button('spin')
     settle()
-    assert tap(.194,.02,.18)=='toe4_left_dorsal'
-    page.screenshot(path='/tmp/foot.png')
-    check('Selección ampliada de dedos de mano y pie')
+    assert js('!coarse && !spin')
+    assert tap(.055,1.375,.13)=='chest_anterior'
+    check('Selección sobre la geometría completa después del giro simplificado')
     page.set_viewport_size(dict(width=844,height=390))
     settle()
     button('home')

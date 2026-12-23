@@ -1,18 +1,27 @@
 {
-  "triangles": 26144,
+  "triangles": 87392,
   "selectableIds": 102,
   "aggregateIds": 8,
-  "glbBytes": 1125580,
-  "htmlBytes": 1941381,
+  "glbBytes": 2091468,
+  "htmlBytes": 3217032,
   "checks": [
+    "Superficie cerrada y consistente en el GLB exportado",
+    "Retícula completa de celdas UV y subdivisiones sin colapsos",
+    "Giro de 360 grados con retorno a la orientación inicial",
     "Apertura local sin WebGL y sin conexión",
     "Puntos adheridos tras rotación parcial y aumento",
     "Selección múltiple, lateralidad, oclusión tras giro y eliminación individual",
     "El brazo visible tiene prioridad sobre el torso y el brazo opuesto",
     "Pinza, desplazamiento, giro táctil, giro automático y ausencia de toques fantasma",
-    "Selección ampliada de dedos de mano y pie",
+    "Los 20 dedos por separado, palma y dorso, vista superior y plantar de los pies",
+    "Cobertura de todos los identificadores de superficie desde diez vistas",
+    "Selección sobre la geometría completa después del giro simplificado",
     "Orientación horizontal, sin peticiones web ni errores de JavaScript",
     "Imagen integrada en lectores sin JavaScript"
   ],
-  "chromium": "143.0.7499.0"
+  "quadrangularCells": 2731,
+  "turnSeconds": 12.0,
+  "chromium": "143.0.7499.0",
+  "visibleIds": 102,
+  "movingTriangles": 21848
 }

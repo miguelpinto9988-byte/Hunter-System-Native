@@ -5,7 +5,11 @@ import json
 import struct
 
 
-def region(group,x,y,z):
+def region(entry,x,y,z):
+    group,normal=entry
+    nx,ny,nz=normal
+    if x<0:
+        nx=-nx
     side = 'left' if x>=0 else 'right'
     x = abs(x)
     def pair(p):
@@ -48,17 +52,11 @@ def region(group,x,y,z):
         if y>1115:
             return surface('elbow',-4)
         if y>935:
-            return surface('forearm',(1140-y)*.16)
+            return surface('forearm',(1140-y)*.34-14)
         return pair('wrist')
     if group in ['arm','thumb'] or group.startswith('finger'):
-        angle=radians(137)
-        base=435-max(0,y-825)*.25+12*exp(-((y-756)/54)**2)
-        z=43+(z-43)*cos(angle)-(x-base)*sin(angle)
-        mid=40+.09*(860-y) if group!='thumb' else 46+.27*(856-y)
-        if group.startswith('finger'):
-            length=(77,85,79,61)[int(group[-1])]
-            mid=44+21*((814-y)/length)**2
-        return pair('hand' if group=='arm' else group)+('_palm' if z>mid else '_dorsal')
+        palmar=nx*sin(radians(138))+nz*cos(radians(138))>0
+        return pair('hand' if group=='arm' else group)+('_palm' if palmar else '_dorsal')
     if group=='leg':
         if y>560:
             return surface('thigh',6)
@@ -109,7 +107,7 @@ def pack(out,table):
         start=view.get('byteOffset',0)+acc.get('byteOffset',0)
         return list(struct.iter_unpack(fmt,binary[start:start+view['byteLength']]))
     pos=array(prim['attributes']['POSITION'],'<3f')
-    tris=array(prim['indices'],'<3H')
+    tris=array(prim['indices'],'<3H' if doc['accessors'][prim['indices']]['componentType']==5123 else '<3I')
     index=bytearray()
     for tri in tris:
         center=[sum(axis)/3 for axis in zip(*(pos[i] for i in tri))]

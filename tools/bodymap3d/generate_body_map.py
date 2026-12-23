@@ -1,243 +1,298 @@
-"""Build a single editable quad cage. Run with Blender 4.3 in background."""
-from math import cos, sin, pi, exp, radians
+"""Original athletic hologram for Hunter. Blender 4.3, coordinates in mm, +Z forward."""
+from math import cos, sin, pi, exp, radians, sqrt
 from pathlib import Path
-import json
 import bpy
 import bmesh
 
 out = Path(__file__).resolve().parents[2] / 'app/src/main/assets/bodymap3d'
 stem = out / 'hunter-body-map-v1'
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.context.preferences.filepaths.save_version = 0
-verts, faces, tags = [], [], []
-group = 'body'
+bpy.context.preferences.filepaths.save_version=0
+verts,faces,tags=[],[],[]
 
 
-def pt(x, y, z):
-    # Turn the palms towards the thighs and relax the fingers.
-    if (group=='arm' and y<899) or group=='thumb' or group.startswith('finger'):
-        theta=radians(137)
-        base=435-max(0,y-825)*.25+12*bump(y,756,54)
-        rest=394-max(0,y-825)*.17
-        dx,dz=abs(x)-rest,z-43
-        x=(1 if x>0 else -1)*(base+dx*cos(theta)-dz*sin(theta))
-        z=43+dx*sin(theta)+dz*cos(theta)
-    if group=='leg' or group.startswith('toe'):
-        # Gentle external rotation at the ankle.
-        theta=radians(19)*min(1,max(0,(280-y)/170))
-        dx=abs(x)-180
-        x=(1 if x>0 else -1)*(180+dx*cos(theta)+z*sin(theta))
-        z=z*cos(theta)-dx*sin(theta)
-    verts.append((x*.001, -z*.001, y*.001))
+def vertex(x,y,z):
+    verts.append((x/1000,-z/1000,y/1000))
     return len(verts)-1
 
 
-def face(a, b, c, d):
-    faces.append((a, b, c, d))
-    tags.append(group)
+def quad(tag,*v):
+    assert len(set(v))==4
+    tags.append(tag)
+    faces.append(v)
 
 
-def link(a, b, omit=()):
-    assert len(a) == len(b)
-    for i in range(len(a)):
-        if i not in omit:
-            face(a[i-1], a[i], b[i], b[i-1])
+def sweep(tag,rim,coords,skip=()):
+    row=[vertex(*p) for p in coords]
+    if rim:
+        assert len(rim)==len(row)
+        for j in range(len(row)):
+            if j not in skip:
+                quad(tag,rim[j-1],rim[j],row[j],row[j-1])
+    return row
 
 
-def seal(row, center):
-    for i in range(0, len(row), 2):
-        face(row[i-2], row[i-1], row[i], center)
-
-
-def ring(n, fn):
-    return [pt(*fn(2*pi*i/n)) for i in range(n)]
-
-
-def opening(rows, k):
-    return (rows[0][-k:] + rows[0][:k]
-            + [r[k] for r in rows[:-1]]
-            + [rows[-1][i] for i in range(k, -k, -1)]
-            + [r[-k] for r in rows[:0:-1]])
-
-
-def bump(v, c, w):
-    return exp(-((v-c)/w)**2)
-
-
-def crown(row):
-    # Relax a square patch onto the rim instead of gathering strips at a pole.
-    n = len(row)//4
-    rim = ([(n,j) for j in range(n)]+[(n-i,n) for i in range(n)]
-           +[(0,n-j) for j in range(n)]+[(i,0) for i in range(n)])
-    grid = dict(zip(rim,row[-n//2:]+row[:-n//2]))
-    coords = {k:complex(1000*verts[v][0]/64,(-1000*verts[v][1]+12)/81)
-              for k,v in grid.items()}
-    inner = [(i,j) for i in range(1,n) for j in range(1,n)]
-    coords.update(dict.fromkeys(inner,0j))
-    for _ in range(90):
-        for i,j in inner:
-            coords[i,j]=(coords[i-1,j]+coords[i+1,j]+coords[i,j-1]+coords[i,j+1])/4
-    for k in inner:
-        c=coords[k]
-        grid[k]=pt(64*c.real,1800-28*abs(c)**2,-12+81*c.imag)
-    for i in range(n):
-        for j in range(n):
-            face(grid[i,j],grid[i+1,j],grid[i+1,j+1],grid[i,j+1])
-
-
-def torso(t):
-    x = rx*cos(t)
-    z = offset+rz*sin(t)
-    a = abs(x)
-    y = h
-    if h > 1550:
-        # Smooth visor-like face with a chin and an uninterrupted lattice.
-        y += (1-sin(t))*11*bump(h,1595,35)
-        z += sin(t)**3*3*bump(h,1595,29)
+def tip(tag,row,end):
+    if len(row)==4:
+        quad(tag,*row)
     else:
-        # Sweep the transverse lines around the pectorals and iliac crests.
-        y += (7*bump(h,1360,110)-26*bump(h,966,86))*sin(t)**2
-        y += 14*bump(h,1465,55)*bump(a,94,56) - 9*bump(h,1320,40)*bump(a,88,49)
-        if sin(t)>0:
-            z += sin(t)**2*(32*bump(h,1370,64)*bump(a,83,70)
-                             + 4*bump(a,40,28)*bump(h,1190,120)
-                             - 6*bump(x,0,14)*bump(h,1360,140))
+        center=vertex(*end)
+        for i in range(0,len(row),2):
+            quad(tag,center,row[i-2],row[i-1],row[i])
+
+
+def gauss(x,m,w):
+    return exp(-((x-m)/w)**2)
+
+
+def skull_cap(row):
+    # The top is a 5 x 5 tensor patch fitted to the skull, without a pole.
+    rim=[(5,i) for i in range(5)]+[(5-i,5) for i in range(5)]
+    rim+=[(0,5-i) for i in range(5)]+[(i,0) for i in range(5)]
+    cells=dict(zip(rim,row[-2:]+row[:-2]))
+    interior=[(i,j) for i in range(1,5) for j in range(1,5)]
+    xy={k:complex(1000*verts[v][0]/65,(-1000*verts[v][1]-8)/78) for k,v in cells.items()}
+    xy.update(dict.fromkeys(interior,0j))
+    for _ in range(48):
+        for i,j in interior:
+            xy[i,j]=.25*(xy[i-1,j]+xy[i+1,j]+xy[i,j-1]+xy[i,j+1])
+    for key in interior:
+        c=xy[key]
+        cells[key]=vertex(c.real*65,1802-31*abs(c)**2-3*abs(c)**4,8+c.imag*78)
+    for i in range(5):
+        for j in range(5):
+            quad('body',cells[i,j],cells[i+1,j],cells[i+1,j+1],cells[i,j+1])
+
+
+# Width, front and back depth are independent. Jaw loops climb behind the ear.
+head=[
+    (1768,65,86,-70,0),(1745,79,103,-90,0),(1714,86,113,-96,0),
+    (1681,87,116,-96,2),(1649,83,117,-91,6),(1618,75,114,-79,13),
+    (1593,63,109,-65,18),(1583,50,97,-57,11),
+    (1574,54,72,-59,5),(1554,57,65,-63,0),(1521,65,69,-72,0)]
+body=[
+    (1498,106,77,-82),(1475,158,95,-95),(1440,179,115,-110),
+    (1400,190,126,-119),(1361,191,129,-126),(1321,188,120,-124),
+    (1278,173,108,-115),(1234,151,105,-105),(1188,131,103,-95),
+    (1141,124,101,-86),(1095,126,102,-86),(1049,136,103,-96),
+    (1004,151,103,-110),(961,162,102,-119),(916,170,97,-114),
+    (880,168,88,-102)]
+trunk={}
+prev=None
+for y,w,f,b,lift in head:
+    points=[]
+    for i in range(20):
+        a=pi*i/10
+        u,v=cos(a),sin(a)
+        # A flattened face plane and a tapered jaw define the neutral mask.
+        h=y+lift*(1-v)
+        jaw=gauss(y,1596,28)
+        x=w*u*(1-.22*jaw*max(v,0)**2)
+        z=(b+f)/2+(f-b)/2*v*(1+.27*u*u*max(0,v)*gauss(y,1650,85))
+        points.append((x,h,z))
+    prev=sweep('body',prev,points)
+    if y==1768:
+        skull_cap(prev)
+
+for y,w,f,b in body:
+    pts=[]
+    for i in range(20):
+        a=pi*i/10
+        # Fan the two strips along the anterior and posterior deltoid borders.
+        if i in (1,9,11,19):
+            a+=radians(9 if i in (1,11) else -9)*gauss(y,1390,100)
+        u,v=cos(a),sin(a)
+        x=w*u
+        r=abs(x)
+        h=y+11*gauss(y,1470,54)*gauss(r,100,53)
+        h+=v*v*(12*gauss(y,1420,90)-24*gauss(y,952,75))
+        z=(b+f)/2+(f-b)/2*v
+        if v>=0:
+            pec=gauss(r,90,75)*gauss(y,1364,63)
+            h-=15*gauss(r,96,54)*gauss(y,1322,46)
+            z+=v*(40*pec-14*gauss(r,0,28)*gauss(y,1360,119))
+            z+=v*(8*gauss(r,50,28)*gauss(y,1184,123)-6*gauss(r,0,19)*gauss(y,1178,98))
+            z+=v*8*gauss(r,113,41)*gauss(y,1039,58)
         else:
-            z += sin(t)**2*(11*bump(x,0,26)*bump(h,1290,300)
-                             - 12*bump(a,86,60)*bump(h,1395,98)
-                             - 15*bump(a,75,58)*bump(h,943,78)
-                             + 10*bump(x,0,15)*bump(h,925,66))
-    return x,y,z
+            z-=(-v)*(16*gauss(r,91,47)*gauss(y,1380,85)
+                    +23*gauss(r,78,55)*gauss(y,928,79)
+                    -19*gauss(r,0,23)*gauss(y,1205,337))
+            h-=10*gauss(y,1290,96)*v*v
+        pts.append((x,h,z))
+    prev=sweep('body',prev,pts,(0,1,10,11) if 1321<=y<1475 else ())
+    trunk[y]=prev
 
 
-# Height, half width, sagittal radius and offset in millimetres.
-profiles = [
-    (1772,64,81,-12),(1750,78,95,-12),(1721,84,102,-10),(1690,84,103,-8),
-    (1659,81,100,-6),(1632,75,92,2),(1609,64,82,12),(1587,52,66,21),
-    (1576,50,56,19),(1565,57,62,1),(1533,60,63,-7),
-    (1506,84,72,-8),(1478,150,89,-7),
-    (1445,182,105,-6),(1410,180,119,-4),(1375,177,124,-3),(1340,176,121,-3),
-    (1300,174,109,-2),(1257,158,102,0),(1210,134,95,2),(1163,124,90,4),
-    (1116,121,90,5),(1069,129,96,3),(1026,145,104,-1),(984,154,108,-6),
-    (939,162,109,-7),(897,162,94,-7)]
-trunk = []
-for h,rx,rz,offset in profiles:
-    row = ring(24, torso)
-    if not trunk:
-        crown(row)
-    else:
-        omit = [23,0,1,2,11,12,13,14] if 1340 <= h < 1478 else []
-        link(trunk[-1],row,omit)
-    trunk.append(row)
+def digits(s,row,edges,axes,at,tag):
+    """Branch an open palm or metatarsal rim into independent closed digits."""
+    n=len(row)
+    first=0
+    web={}
+    for i in range(len(edges)-1):
+        web[i]=vertex(*at(i,-1,0,0))
+    for j,(width,(length,radius)) in enumerate(zip(edges,axes)):
+        last=first+width
+        ring=row[first:last+1]
+        if last<n//2:
+            ring+=[web[j],row[-last]]
+        ring+=list(row[-k] for k in range(last-1,first,-1))
+        if first:
+            ring.extend([row[-first],web[j-1]])
+        label=tag+str(j)
+        count=len(ring)
+        for t,d in [(.19,1.0),(.48,.94),(.72,.86),(.92,.80),(.992,.48)]:
+            coords=[]
+            for k in range(count):
+                a=(k+int(first>0))*2*pi/count
+                scale=d*(1.27 if count==4 else 1.07)
+                coords.append(at(j,scale*cos(a),scale*sin(a),t))
+            ring=sweep(label,ring,coords)
+        tip(label,ring,at(j,0,0,1.032))
+        first=last
+    assert first==n//2
 
 
-def digits(row, count, x0, y0, z0, width, lengths, radii, foot=False):
-    global group
-    # The web between adjacent digits is shared by both loops.
-    splits = {}
-    for i in range(2,2*count,2):
-        splits[i] = pt(s*(x0+width*(1-i/count)),y0,z0)
-    for j in range(count):
-        group = ('toe' if foot else 'finger')+str(j)
-        i = j*2
-        base = row[i:i+3]
-        if j < count-1:
-            base.extend([splits[i+2],row[-i-2]])
-        base.append(row[-i-1])
-        if j:
-            base.extend([row[-i],splits[i]])
-        for f,r in [(.16,.96),(.42,1),(.65,.89),(.84,.86),(.96,.61)]:
-            radius = radii[j]*r
-            x = x0+width*(1-(i+1)/count)*(1+f*(.08 if foot else .16))
-            y = y0-(2 if foot else lengths[j])*f
-            z = z0+(lengths[j]*f if foot else 21*f**2)
-            start = 2*pi/len(base) if j else 0
-            nxt = ring(len(base),lambda t:(s*(x+radius*cos(t+start)),
-                       y+radius*sin(t+start) if foot else y,
-                       z if foot else z+radius*sin(t+start)))
-            link(base,nxt)
-            base = nxt
-        seal(base,pt(s*x,y if foot else y-4,z+4 if foot else z))
+def branch_row(edges,at):
+    front,back=[],[]
+    for j,n in enumerate(edges):
+        for q in range(n):
+            u=1-2*q/n
+            d=0 if j==0 and q==0 else (1 if q else .87)
+            front.append(at(j,u,d,0))
+            if d:
+                back.append(at(j,u,-d,0))
+    return front+[at(len(edges)-1,-1,0,0)]+back[::-1]
 
 
-def web(n,x,y,z,w,d,foot=False):
-    def point(i):
-        f = 1-abs(i)*4/n
-        b = (1 if i>0 else -1)*d*(1-abs(f)**6) if abs(f)<1 else 0
-        return pt(s*(x+w*f),y+(b if foot else 0),z+(0 if foot else b))
-    return [
-        point(i if i<=n//2 else i-n) for i in range(n)]
+def hand(s,rim):
+    # Local +u goes to the thumb, +v to the palm. Both hands mirror in X.
+    def coord(u,v,y):
+        a=radians(138)
+        x=406+(867-y)*.19
+        z=60-(867-y)*.17
+        return (s*(x+u*cos(a)-v*sin(a)),y,z+u*sin(a)+v*cos(a))
+    rows=[]
+    for y,w,d in [(892,30,22),(871,37,22),(848,42,21),(827,43,17)]:
+        pts=[coord(w*cos(i*pi/6),d*sin(i*pi/6),y) for i in range(12)]
+        # At wrist, vertex 0 follows the outer side of the forearm.
+        pts=pts[-5:]+pts[:-5]
+        rim=sweep('arm',rim,pts,(5,6) if y in (871,848) else ())
+        rows.append(rim[5:]+rim[:5])
+    a,b,c=rows[:3]
+    thumb=[a[0],a[1],b[1],c[1],c[0],c[-1],b[-1],a[-1]]
+    for x,y,z,r,e in [(48,865,4,14,72),(57,853,8,13,47),(66,840,11,11.8,32),
+                      (72,826,14,11,23),(75,814,17,9.5,15),(75,809,19,5,9)]:
+        pts=[]
+        for i in range(8):
+            u,v=cos(pi*i/4)*r,sin(pi*i/4)*r
+            pts.append(coord(x+u*cos(radians(e)),z+v,y+u*sin(radians(e))))
+        thumb=sweep('thumb',thumb,pts)
+    tip('thumb',thumb,coord(74,20,807))
+    lengths=[(74,9.6),(84,9.6),(78,9),(63,8.5)]
+    def at(j,u,v,t):
+        length,r=lengths[j]
+        gap=10.4 if t==0 else r
+        x=(1.5-j)*(20.8+2*t)+gap*u
+        return coord(x,11.5*v*(1-.26*t)+t*t*19,810-t*length-2*j)
+    edges=[1,2,2,1]
+    root=sweep('arm',rows[-1],branch_row(edges,at))
+    digits(s,root,edges,lengths,at,'finger')
 
 
-seam = [pt(0,862+12*(i/4)**2,-7+23*i) for i in range(3,-4,-1)]
-for s in (1,-1):
-    def mirror(row,i):
-        return row[(i if s==1 else 12-i)%24]
-    group = 'arm'
-    shoulder = [row for row,profile in zip(trunk,profiles) if 1340<=profile[0]<=1478]
-    hole = opening([[mirror(r,i) for i in range(24)] for r in shoulder],2)
-    prev = hole[2:]+hole[:2]
-    palm = []
+def upper_limb(s):
+    # The shoulder socket is a closed border of twelve existing vertices.
+    ribs=[trunk[h] for h in (1475,1440,1400,1361,1321)]
+    def p(j,k):
+        return ribs[j][k if s==1 else 10-k]
+    rim=[p(0,0)]+[p(i,1) for i in range(5)]+[p(4,0)]+[p(i,-1) for i in range(4,-1,-1)]
+    # Centres, local half-axes, upward slope. The elbow sits just behind the wrist.
     for x,y,z,w,d,tilt in [
-        (196,1403,-6,17,72,69),(223,1380,-6,34,76,62),
-        (237,1348,-6,49,70,40),(245,1312,-5,51,60,22),
-        (254,1276,-2,52,60,16),(265,1236,1,50,55,14),
-        (277,1196,-2,43,47,13),(289,1158,-4,37,40,12),
-        (305,1122,0,40,44,16),(325,1084,6,46,48,21),
-        (346,1047,13,48,48,21),(367,1011,20,42,42,18),
-        (386,976,28,35,34,14),(400,944,37,30,28,10),
-        (414,911,44,28,25,7),(387,892,38,33,21,0),
-        (390,872,40,39,22,2),(392,851,42,42,21,0),
-        (393,832,43,42,18,0)]:
-        def arm(t):
-            return s*(x+w*cos(t)),y+tilt*cos(t),z+d*sin(t)
-        row = ring(16,arm)
-        if y<895:
-            # Align palm sector zero with the thumb after the 137 degree rotation.
-            row=row[-6:]+row[:-6]
-        link(prev,row,[6,7] if y in (872,851) else [])
-        prev = row
-        if 851<=y<=892:
-            palm.append(row[6:]+row[:6])
-    prev = prev[6:]+prev[:6]
-    row = web(16,394,814,44,41,13)
-    link(prev,row)
-    digits(row,4,394,814,44,41,[77,85,79,61],[9.4,9.7,9.1,8.1])
-    group = 'thumb'
-    hole = opening(palm,1)
-    prev = hole[1:]+hole[:1]
-    for x,y,z,r in [(416,866,45,13),(424,854,50,12),(431,840,54,11),
-                    (437,827,57,10),(441,815,59,9),(442,809,60,6)]:
-        tilt = radians(72 if y>860 else 43 if y>850 else 25)
-        row = ring(8,lambda t:(s*(x+25+cos(tilt)*r*cos(t)),y+sin(tilt)*r*cos(t),z+r*sin(t)))
-        link(prev,row)
-        prev = row
-    seal(prev,pt(s*469,805,61))
+        (204,1394,-5,10,72,78),(230,1373,-5,31,82,69),
+        (244,1343,-6,43,78,52),(251,1313,-7,51,68,31),
+        (255,1287,-6,53,61,19),(265,1251,-6,54,62,18),
+        (277,1213,-9,51,55,18),(291,1177,-13,44,45,15),
+        (305,1145,-12,38,40,14),(321,1114,-4,42,43,19),
+        (338,1078,7,48,50,22),(355,1041,21,48,48,22),
+        (371,1006,35,42,40,18),(383,973,47,35,33,13),
+        (392,942,55,29,27,9),(398,915,60,27,23,6)]:
+        pts=[]
+        for i in range(12):
+            a=pi*i/6
+            u,v=cos(a),sin(a)
+            # Separate peaks for deltoid, biceps, triceps and brachioradialis.
+            px=x+w*u+5*u*gauss(y,1365,63)
+            py=y+tilt*u+7*v*gauss(y,1318,84)
+            pz=z+d*v+v*v*(8*gauss(y,1244,53) if v>0 else -8*gauss(y,1290,64))
+            pts.append((s*px,py,pz))
+        rim=sweep('arm',rim,pts)
+    hand(s,rim)
 
-    group = 'leg'
-    base = [mirror(trunk[-1],i) for i in range(-6,7)]+seam
-    prev = base[6:]+base[:6]
+def foot(s,rim):
+    # Align the heel, arch, metatarsals and toes along the same turned axis.
+    def frame(x,y,z):
+        a=radians(17)*min(1,max(0,(202-y)/106))
+        return s*(175+x*cos(a)+z*sin(a)),y,z*cos(a)-x*sin(a)
     for x,y,z,w,d,angle in [
-        (83,856,-5,79,97,0),(92,815,0,89,101,0),(99,773,4,94,103,0),
-        (108,728,7,95,99,0),(115,682,9,89,90,0),(121,637,11,79,79,0),
-        (126,595,12,70,70,0),(130,553,13,62,63,0),(134,514,13,57,60,0),
-        (138,476,9,55,56,0),(142,438,0,59,60,0),(146,400,-12,66,67,0),
-        (150,362,-22,70,72,0),(154,320,-25,66,68,0),(158,278,-22,56,58,0),
-        (162,238,-20,48,49,0),(166,200,-17,43,43,0),(169,166,-15,39,40,0),
-        (171,138,-14,37,40,0),(172,112,-13,36,43,9),
-        (173,91,-12,35,51,24),(154,73,-9,36,62,42),(155,58,1,37,66,57),
-        (156,52,21,39,56,68),(157,47,45,42,46,75),(158,42,69,46,38,83),
-        (159,36,92,51,34,88),(160,31,115,54,30,90),(161,26,137,55,24,90)]:
-        a = radians(angle)
-        row = ring(20,lambda t:(s*(x+w*cos(t)),y+d*sin(a)*sin(t),z+d*cos(a)*sin(t)))
-        link(prev,row)
-        prev = row
-    row = web(20,181,20,153,54,16,True)
-    link(prev,row)
-    digits(row,5,181,20,153,54,[28,37,44,51,54],[8,9,9.5,10,12],True)
+        (-5,138,-14,35,41,0),(-4,111,-13,36,46,12),
+        (-3,87,-13,38,53,26),(-2,68,-8,38,61,42),
+        (-1,55,2,39,64,58),(0,49,22,40,54,68),
+        (1,44,48,42,45,77),(1,38,77,47,36,84),
+        (2,33,103,54,31,88),(2,29,127,56,27,90),
+        (1,24,148,56,21,90)]:
+        pts=[]
+        phi=radians(angle)
+        for i in range(16):
+            u,v=cos(pi*i/8),sin(pi*i/8)
+            arch=10*max(0,-u)*max(0,-v)*gauss(z,54,38)
+            pts.append(frame(x+w*u,y+v*d*sin(phi)+arch,z+v*d*cos(phi)))
+        rim=sweep('leg',rim,pts)
+    lengths=[(28,8.5),(34,8.8),(41,9.2),(47,9.8),(49,12.3)]
+    edges=[1,1,2,2,2]
+    borders=[54,36,17,-4,-26,-54]
+    def at(j,u,v,t):
+        length,r=lengths[j]
+        start=153+j*3
+        cx=.5*(borders[j]+borders[j+1])
+        w=.5*(borders[j]-borders[j+1]) if t==0 else r
+        return frame(cx*(1+.05*t)+w*u,18-2*t+v*(14 if t==0 else r),start+length*t)
+    root=sweep('leg',rim,branch_row(edges,at))
+    digits(s,root,edges,lengths,at,'toe')
 
-mesh = bpy.data.meshes.new('Superficie continua')
-mesh.from_pydata(verts, [], faces)
+
+def lower_limb(s,seam):
+    row=trunk[880]
+    arc=[row[(i if s==1 else 10-i)%20] for i in range(-5,6)]+seam
+    rim=arc[5:]+arc[:5]
+    for x,y,z,w,d in [
+        (86,843,-6,82,104),(92,801,-1,88,105),(99,759,5,93,107),
+        (106,717,10,93,102),(112,675,14,86,92),(119,632,15,77,81),
+        (126,592,16,69,70),(132,556,16,62,62),(136,525,15,58,60),
+        (139,495,11,55,57),(142,466,4,54,55),(145,431,-7,60,59),
+        (149,395,-16,66,66),(154,357,-21,69,70),(158,318,-23,65,66),
+        (162,279,-24,57,58),(165,239,-23,48,50),(168,201,-20,40,44),
+        (169,166,-17,36,40)]:
+        pts=[]
+        for i in range(16):
+            a=i*pi/8
+            u,v=cos(a),sin(a)
+            quad_peak=gauss(y,700+u*53,84)
+            knee=gauss(y,521,30)
+            inner=gauss(y,584,41)*gauss(u,-.71,.28)
+            px=x+u*(w+5*quad_peak+5*gauss(y,390-u*18,53))-6*inner
+            py=y+u*(8*gauss(y,755,115)+5*gauss(y,362,87))
+            pz=z+v*d+v*v*(10*quad_peak+13*knee+5*inner if v>0 else -6*gauss(y,363,68))
+            pts.append((s*px,py,pz))
+        rim=sweep('leg',rim,pts)
+    foot(s,rim)
+
+
+crotch=[vertex(0,h,z) for h,z in [(858,54),(850,24),(847,-7),(850,-37),(859,-68)]]
+for side in (1,-1):
+    upper_limb(side)
+    lower_limb(side,crotch)
+
+mesh=bpy.data.meshes.new('Hunter · Atleta / Cuadriláteros')
+mesh.from_pydata(verts,[],faces)
 mesh.update()
 groups = sorted(set(tags))
 attr = mesh.attributes.new('region_base','INT','FACE')
@@ -250,18 +305,42 @@ assert all(e.is_manifold for e in bm.edges)
 assert len(bm.verts)-len(bm.edges)+len(bm.faces)==2
 bm.to_mesh(mesh)
 bm.free()
+# Match UV corners across adjacent cells. This keeps most border vertices shared
+# on export, so Android can address the final surface with 16-bit indices.
+from collections import deque
 uv = mesh.uv_layers.new(name='Reticula')
-for f in mesh.polygons:
-    f.use_smooth=True
-    for i,coord in zip(f.loop_indices,[(0,0),(0,1),(1,1),(1,0)]):
-        uv.data[i].uv=coord
+neighbors={}
+for poly in mesh.polygons:
+    poly.use_smooth=True
+    for edge in poly.edge_keys:
+        neighbors.setdefault(edge,[]).append(poly.index)
+colors=[(0,0),(1,0),(1,1),(0,1)]
+assignments={0:dict(zip(mesh.polygons[0].vertices,colors))}
+queue=deque([0])
+while queue:
+    idx=queue.popleft()
+    poly=mesh.polygons[idx]
+    local=assignments[idx]
+    for i,v in zip(poly.loop_indices,poly.vertices):
+        uv.data[i].uv=local[v]
+    for edge in poly.edge_keys:
+        for j in neighbors[edge]:
+            if j in assignments:
+                continue
+            seq=list(mesh.polygons[j].vertices)
+            a,b=edge
+            ca,cb=colors.index(local[a]),colors.index(local[b])
+            direction=(cb-ca)*(seq.index(b)-seq.index(a))
+            assignments[j]={v:colors[(ca+(k-seq.index(a))*direction)%4] for k,v in enumerate(seq)}
+            queue.append(j)
+assert len(assignments)==len(mesh.polygons)
 obj = bpy.data.objects.new('Hunter • Mapa corporal',mesh)
 scene = bpy.context.scene
 scene.collection.objects.link(obj)
 bpy.context.view_layer.objects.active=obj
 obj.select_set(True)
 mod=obj.modifiers.new('Suavizado anatómico','SUBSURF')
-mod.levels=mod.render_levels=1
+mod.levels=mod.render_levels=2
 mod.uv_smooth='NONE'
 tile=bpy.data.images.new('Celda celeste',width=128,height=128)
 pixels=[]
@@ -287,6 +366,57 @@ for key in ['Base Color','Emission Color']:
 bs.inputs['Emission Strength'].default_value=1
 bs.inputs['Roughness'].default_value=.65
 mesh.materials.append(mat)
+# Preserve a hidden control cage and a separate editable final surface.
+cage=obj.copy()
+cage.data=mesh
+cage.name='01 · Jaula de control'
+scene.collection.objects.link(cage)
+cage.hide_viewport=True
+cage.hide_render=True
+cage.select_set(False)
+obj.data=mesh.copy()
+bpy.ops.object.modifier_apply(modifier=mod.name)
+obj.name='02 · Defensor / superficie'
+obj.shape_key_add(name='Base')
+detail=obj.shape_key_add(name='Relieve atlético')
+detail.value=1.0
+for vert in detail.data:
+    sx,sz,sy=vert.co
+    x,y,z=abs(sx)*1000,sy*1000,-sz*1000
+    def field(cx,cy,wx,wy):
+        return gauss(x,cx,wx)*gauss(y,cy,wy)
+    # Contours are defined in object space so the surface remains seamless.
+    if y>1550:
+        z+=12*gauss(y,1598,30)*gauss(z,107,45)
+        y-=7*gauss(y,1591,22)*gauss(z,97,45)
+        x*=1-.12*gauss(y,1596,28)*gauss(z,71,53)
+    elif y>890:
+        if z>0:
+            front=min(1,z/90)**2
+            pec=field(90,1377,74,68)
+            cut=field(88,1316+.0014*(x-75)**2,83,15)
+            sternum=field(0,1375,13,74)
+            collar=field(78,1445+.18*x,82,14)
+            core=sum(field(36,h,34,29) for h in (1270,1211,1152,1096))
+            z+=front*(10*pec-10*cut-12*sternum+8*collar+8*core)
+            z-=front*5*field(93+.37*(y-1050),1050,12,87)
+        else:
+            z-=min(1,-z/78)**2*(11*field(84,1390,47,65)-6*field(0,1330,15,150)
+                                  +6*field(47,1148,24,89)+9*field(78,962,56,47)*min(1,(y-890)/36))
+        x+=5*field(174,1315,34,60)-2*field(118,1133,37,102)
+        x+=6*field(267,1399,56,72)-4*field(290,1308,32,29)
+        z+=gauss(z,40,63)*(10*field(224,1382,52,59)+7*field(267,1246,40,57))
+    elif y>260 and x<242:
+        r=x-(135-.11*(y-510))
+        x+=5*field(172,794,48,77)-4*field(182,479,26,37)
+        if z>0:
+            z+=min(1,z/70)**2*(9*gauss(r,6,24)*gauss(y,711,112)
+                              +7*gauss(r,-36,24)*gauss(y,593,57)
+                              +6*gauss(r,2,24)*gauss(y,523,25))
+        else:
+            z-=min(1,-z/60)**2*9*gauss(abs(r),28,22)*gauss(y,373,81)
+    vert.co=((1 if sx>=0 else -1)*x/1000,-z/1000,y/1000)
+bpy.context.view_layer.update()
 scene.render.fps=30
 scene.frame_end=361
 for frame,angle in [(1,0),(361,2*pi)]:
@@ -299,8 +429,12 @@ obj.animation_data.action.name='Vista 360'
 scene.frame_set(1)
 obj['region_groups']=','.join(groups)
 bpy.ops.wm.save_as_mainfile(filepath=str(stem)+'.blend',compress=True)
+# Bake the current shape without discarding the editable keys in the saved project.
+graph=bpy.context.evaluated_depsgraph_get()
+obj.data=bpy.data.meshes.new_from_object(obj.evaluated_get(graph),preserve_all_data_layers=True,depsgraph=graph)
+bpy.context.view_layer.update()
 bpy.ops.export_scene.gltf(filepath=str(stem)+'.glb',export_format='GLB',
-    export_apply=True,export_extras=True,export_animations=True,export_yup=True)
+    export_apply=True,use_selection=True,export_morph=False,export_extras=True,export_animations=True,export_yup=True)
 # Share the evaluated face groups with the packer. Position keys are order independent.
 evaluated=obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
 from mathutils.bvhtree import BVHTree
@@ -313,7 +447,8 @@ table={}
 for tri in evaluated.loop_triangles:
     center=tri.center
     key=','.join(str(round(v*100000)) for v in (center.x,center.z,-center.y))
-    table[key]=groups[labels[tri.polygon_index].value]
+    normal=tri.normal
+    table[key]=(groups[labels[tri.polygon_index].value],(normal.x,normal.z,-normal.y))
 print('Cage quads:',len(mesh.polygons),'Triangles:',len(table))
 import runpy
 runpy.run_path(str(Path(__file__).with_name('regions.py')))['pack'](out,table)

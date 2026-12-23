@@ -55,9 +55,32 @@ function view(n,T){
 }
 function read(n,T=Float32Array){return view(doc.accessors[n].bufferView,T)}
 const P=read(mesh.attributes.POSITION),N=read(mesh.attributes.NORMAL),UV=read(mesh.attributes.TEXCOORD_0),
- I=read(mesh.indices,Uint16Array), R=view(mesh.extras.triangleRegionsView,Uint8Array),
+ I=read(mesh.indices,doc.accessors[mesh.indices].componentType===5125?Uint32Array:Uint16Array), R=view(mesh.extras.triangleRegionsView,Uint8Array),
  regions=mesh.extras.regionIds.map(id=>registry.regions.find(r=>r.id===id));
-const X=new Float32Array(P.length/3),Y=X.slice(),Z=X.slice(),L=X.slice();
+// Group the 4x4 subdivisions of each UV cell into a 2x2 patch while dragging.
+// The resting mesh and all taps always use the original GLB triangle order.
+function movingIndices(){
+ if(I.length%96)return I;
+ const indices=new Uint32Array(I.length/4),grid=new Int32Array(9);
+ let n=0;
+ for(let start=0;start<I.length;start+=96){
+   grid.fill(-1);
+   for(let p=start;p<start+96;p++){
+     const i=I[p],x=UV[2*i]*2,y=UV[2*i+1]*2;
+     if(Number.isInteger(x)&&Number.isInteger(y))grid[y*3+x]=i;
+   }
+   if(grid.includes(-1))return I;
+   for(const i of [0,1,3,4]){
+     indices[n++]=grid[i];indices[n++]=grid[i+1];indices[n++]=grid[i+4];
+     indices[n++]=grid[i+4];indices[n++]=grid[i+3];indices[n++]=grid[i];
+   }
+ }
+ return indices;
+}
+const quick=movingIndices(),visiblePoints=[...new Set(quick)];
+let coarse=false;
+function moving(){return spin||[...fingers.values()].some(f=>!f.tap)}
+const X=new Float32Array(P.length/3),Y=X.slice(),Z=X.slice(),L=X.slice(),shine=X.slice();
 let yaw=.43,pitch=.035,zoom=1,dx=0,dy=0,pan=false,spin=false,frame=0,previous=0;
 let W,H,ratio,cx,cy,S,depth,hit,img,ca,sa,cb,sb;
 const marks=[], fingers=new Map();
@@ -72,8 +95,8 @@ function unproject(x,y,z){
 }
 function allocate(){
  const w=canvas.clientWidth,h=canvas.clientHeight;
- const moving=fingers.size||spin;
- ratio=Math.min(moving?1:2,Math.max(2,devicePixelRatio),Math.sqrt((moving?650000:2200000)/(w*h)));
+ coarse=moving();
+ ratio=Math.min(coarse?1:2,Math.max(2,devicePixelRatio),Math.sqrt((coarse?650000:2200000)/(w*h)));
  const a=Math.round(w*ratio),b=Math.round(h*ratio);
  if(W!==a||H!==b){
    W=canvas.width=a;H=canvas.height=b;
@@ -87,16 +110,22 @@ function allocate(){
 function raster(){
  const buf=img.data;
  depth.fill(-Infinity);hit.fill(-1);buf.fill(0);
- for(let i=0,k=0;i<X.length;i++,k+=3){
+ const indices=coarse?quick:I;
+ for(let p=0,count=coarse?visiblePoints.length:X.length;p<count;p++){
+   const i=coarse?visiblePoints[p]:p,k=i*3;
    const q=P[k+2]*ca-P[k]*sa, y=P[k+1]-.90;
    X[i]=cx+S*(P[k]*ca+P[k+2]*sa);Y[i]=cy-S*(y*cb-q*sb);Z[i]=q*cb+y*sb;
    const nq=N[k+2]*ca-N[k]*sa;
    const nz=Math.abs(nq*cb+N[k+1]*sb);
-   const light=Math.max(0,.55*nz+.6*(N[k+1]*cb-nq*sb)-.45*(N[k]*ca+N[k+2]*sa));
-   L[i]=.055*light+1.3*Math.pow(1-nz,3.2);
+   const nx=N[k]*ca+N[k+2]*sa,ny=N[k+1]*cb-nq*sb;
+   const cold=Math.max(0,.48*nz+.61*ny-.625*nx);
+   const blue=Math.max(0,.42*nz+.29*ny+.86*nx);
+   const spec=Math.max(0,.78*nz+.54*ny-.32*nx);
+   shine[i]=.65*cold*cold+.58*blue**6+.88*spec**14;
+   L[i]=1.15*(1-nz)**3;
  }
- for(let i=0;i<I.length;i+=3){
-   const a=I[i],b=I[i+1],c=I[i+2], ax=X[a],ay=Y[a];
+ for(let i=0;i<indices.length;i+=3){
+   const a=indices[i],b=indices[i+1],c=indices[i+2], ax=X[a],ay=Y[a];
    const x0=Math.max(0,Math.floor(Math.min(ax,X[b],X[c]))),x1=Math.min(W-1,Math.ceil(Math.max(ax,X[b],X[c])));
    const y0=Math.max(0,Math.floor(Math.min(ay,Y[b],Y[c]))),y1=Math.min(H-1,Math.ceil(Math.max(ay,Y[b],Y[c])));
    if(x1<x0||y1<y0)continue;
@@ -116,11 +145,12 @@ function raster(){
        depth[index]=z;hit[index]=i/3;
        const f=u+m*du+n*eu,g=v+m*dv+n*ev;
        const r=Math.min(f,1-f)*wu,t=Math.min(g,1-g)*wv;
-       const edge=Math.max(au/(1+r*r*2.1),av/(1+t*t*2.1));
+       const edge=Math.max(au/(1+r*r*2.8),av/(1+t*t*2.8));
        const lum=l*L[a]+m*L[b]+n*L[c],k=4*index;
-       buf[k]=1+lum*16+edge*74;
-       buf[k+1]=8+lum*175+edge*205;
-       buf[k+2]=24+lum*288+edge*228;buf[k+3]=255;
+       const glint=l*shine[a]+m*shine[b]+n*shine[c];
+       buf[k]=1+lum*20+edge*52+glint*3;
+       buf[k+1]=5+lum*163+edge*192+glint*43;
+       buf[k+2]=18+lum*265+edge*252+glint*89;buf[k+3]=255;
      }
    }
  }
@@ -137,11 +167,11 @@ function raster(){
  ctx.save();
  ctx.globalCompositeOperation='lighter';
  ctx.filter='blur('+ratio*1.3+'px)';
- ctx.globalAlpha=.53;
+ ctx.globalAlpha=.45;
  ctx.drawImage(canvas,0,0);
- if(!spin&&!fingers.size){
+ if(!coarse){
    ctx.filter='blur('+ratio*6+'px)';
-   ctx.globalAlpha=.34;
+   ctx.globalAlpha=.24;
    ctx.drawImage(canvas,0,0);
  }
  ctx.restore();
@@ -151,7 +181,7 @@ function drawMark(p){
  if(x<0||y<0||x>=W||y>=H)return;
  const idx=Math.floor(y)*W+Math.floor(x);
  if(hit[idx]<0||depth[idx]-z>Math.min(.004,1.5/S))return;
- const r=ratio*24;
+ const r=Math.min(ratio*30,Math.max(ratio*19,S*.067));
  const glow=ctx.createRadialGradient(x,y,0,x,y,r);
  for(const [stop,color] of [[0,'white'],[.106,'#fff5eb'],[.128,'#ff3d35'],[.29,'#ff202bbb'],[.302,'white'],[.348,'#fffbeb'],[.37,'#ff0c1fea'],[.52,'#ff142970'],[1,'#ff001000']])glow.addColorStop(stop,color);
  ctx.fillStyle=glow;ctx.fillRect(x-r,y-r,r*2,r*2);
@@ -163,9 +193,13 @@ function draw(time){
  allocate();raster();
  if(zoom<=1.1&&Math.abs(pitch)<.18){
    ctx.save();ctx.globalCompositeOperation='destination-over';
-   ctx.translate(cx,cy+.906*S);ctx.scale(S*.52,S*.073);
+   ctx.translate(cx,cy+.906*S);ctx.scale(S*.53,S*.069);
    const light=ctx.createRadialGradient(0,0,0,0,0,1.18);
    light.addColorStop(0,'#0786ff58');light.addColorStop(.55,'#007fff23');light.addColorStop(1,'#00baff00');
+   for(const [r,alpha,stroke] of [[.98,.34,.006],[.84,.46,.014],[.72,.27,.006]]){
+     ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);
+     ctx.lineWidth=stroke;ctx.strokeStyle='rgba(46,192,255,'+alpha+')';ctx.stroke();
+   }
    ctx.fillStyle=light;ctx.fillRect(-1.2,-1.2,2.4,2.4);
    ctx.restore();
  }
@@ -192,6 +226,7 @@ function refresh(){
  request();
 }
 function select(x,y){
+ if(coarse){allocate();raster()}
  const px=Math.floor(x*ratio),py=Math.floor(y*ratio);
  if(px<0||px>=W||py<0||py>=H)return;
  const index=py*W+px,tri=hit[index];
@@ -199,7 +234,7 @@ function select(x,y){
  const xyz=unproject(px+.5,py+.5,depth[index]);
  const region=regions[R[tri]];
  const side=Math.abs(xyz[0])<.004?'centro':xyz[0]>=0?'izquierda':'derecha';
- const mid=region.part==='wrist' ? .035 : region.part==='ankle' ? -.012 : 0;
+ const mid=region.part==='wrist' ? .06 : region.part==='ankle' ? -.012 : 0;
  const surface=xyz[2]>=mid?'anterior':'posterior';
  let name=region.name;
  if(!region.side)name+=' · '+side;
