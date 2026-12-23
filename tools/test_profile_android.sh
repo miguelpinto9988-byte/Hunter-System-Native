@@ -27,7 +27,7 @@ run_suite() {
 
 result=0
 run_suite ProfileOnDeviceTest 1 || result=1
-for name in 1-claro 1-teclado 1-teclado-letras 1-teclado-decimal 2-claro 3-claro 4-claro 1-oscuro 2-oscuro 2-restricciones-oscuro 2-mapa-corporal-oscuro 2-mapa-ficha-oscuro 2-mapa-error 3-oscuro 4-oscuro reapertura-error; do
+for name in 1-claro 1-teclado 1-teclado-letras 1-teclado-decimal 2-claro 3-claro 4-claro 1-oscuro 2-oscuro 2-filtros-pausados 2-filtros-activos 2-filtros-error 2-restricciones-oscuro 2-mapa-corporal-oscuro 2-mapa-ficha-oscuro 2-mapa-error 3-oscuro 4-oscuro reapertura-error; do
   capture="profile-$name.png"
   if ! adb exec-out run-as "$pkg" cat "files/$capture" > "$report/$capture"; then
     rm -f "$report/$capture"

@@ -167,17 +167,33 @@ class ProfileOnDeviceTest {
             awaitText("PASO 2 DE 4")
             capture("2-oscuro")
             val filterSelector=By.desc("Filtros opcionales")
-            repeat(16){
-                val bounds=device.findObject(filterSelector)?.visibleBounds
-                if(bounds==null||bounds.height()<32||bounds.centerY()>=device.displayHeight*.84)scrollForm(true)
+            fun switchTap(expectedBefore: String, expectedAfter: String) {
+                try {
+                    repeat(16) {
+                        val bounds=device.findObject(filterSelector)?.visibleBounds
+                        if(bounds==null||bounds.height()<32||bounds.centerY()>=device.displayHeight*.84)scrollForm(true)
+                    }
+                    awaitText(expectedBefore)
+                    // Layout can move after updating a profile field. Always
+                    // reacquire the current control and actual hit rectangle.
+                    device.waitForIdle()
+                    SystemClock.sleep(350)
+                    val node=checkNotNull(device.wait(Until.findObject(filterSelector),8_000))
+                    val bounds=node.visibleBounds
+                    assertTrue("Optional filters switch must be reachable",bounds.height()>=32)
+                    assertTrue("Touch must reach optional filters switch",device.click(bounds.centerX(),bounds.centerY()))
+                    awaitText(expectedAfter)
+                    device.waitForIdle()
+                    SystemClock.sleep(550)
+                } catch (failure: Throwable) {
+                    capture("2-filtros-error")
+                    throw failure
+                }
             }
-            val originalSwitch=checkNotNull(device.wait(Until.findObject(filterSelector),8_000))
-            val switchBounds=originalSwitch.visibleBounds
-            assertTrue("Optional filters switch must be reachable",switchBounds.height()>=32)
-            device.click(switchBounds.centerX(),switchBounds.centerY())
-            awaitText("PAUSADOS")
-            device.click(switchBounds.centerX(),switchBounds.centerY())
-            awaitText("ACTIVOS")
+            switchTap("ACTIVOS","PAUSADOS")
+            capture("2-filtros-pausados")
+            switchTap("PAUSADOS","ACTIVOS")
+            capture("2-filtros-activos")
             val entrySelector=By.desc("Mapa corporal y restricciones")
             val openSelector=By.text("Abrir mapa corporal 3D")
             // A partially exposed node can be reported before the button has
