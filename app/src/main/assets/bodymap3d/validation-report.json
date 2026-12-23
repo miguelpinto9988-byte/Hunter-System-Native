@@ -3,12 +3,14 @@
   "selectableIds": 102,
   "aggregateIds": 8,
   "glbBytes": 2091468,
-  "htmlBytes": 3217032,
+  "htmlBytes": 3219282,
   "checks": [
     "Superficie cerrada y consistente en el GLB exportado",
     "Retícula completa de celdas UV y subdivisiones sin colapsos",
     "Giro de 360 grados con retorno a la orientación inicial",
     "Apertura local sin WebGL y sin conexión",
+    "Sin duplicado exacto ni selección de un fotograma anterior",
+    "Restauración de coordenadas y guardado por el puente nativo",
     "Puntos adheridos tras rotación parcial y aumento",
     "Selección múltiple, lateralidad, oclusión tras giro y eliminación individual",
     "El brazo visible tiene prioridad sobre el torso y el brazo opuesto",
@@ -21,7 +23,7 @@
   ],
   "quadrangularCells": 2731,
   "turnSeconds": 12.0,
-  "chromium": "143.0.7499.0",
+  "chromium": "151.0.7922.34",
   "visibleIds": 102,
   "movingTriangles": 21848
 }
