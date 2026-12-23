@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5,user-scalable=yes">
+<title>Hunter Body Map · cargando</title>
+<style>
+@font-face{font-family:system-ui;src:local("Arial")}
+:root{color-scheme:dark;--bg:#050a14;--panel:#0b1728;--line:#244968;--cyan:#48d8ff;--text:#eaf7ff;--muted:#91abc3;--red:#ff3e52}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:system-ui,sans-serif;color:var(--text)}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 330px;height:100%;background:radial-gradient(circle at 42% 45%,#102a49 0,#07111e 42%,#03070e 100%)}
+#stage{position:relative;min-width:0;touch-action:none;overflow:hidden}canvas{display:block;width:100%;height:100%;cursor:grab}canvas:active{cursor:grabbing}
+.brand{position:absolute;left:18px;top:17px;pointer-events:none}.brand small{display:block;color:var(--cyan);letter-spacing:2.4px;font-size:10px;font-weight:800}.brand b{font-size:20px;letter-spacing:.5px}.brand p{margin:5px 0 0;color:var(--muted);font-size:12px}
+.badge{position:absolute;right:16px;top:16px;border:1px solid #2d6386;background:#0a2136d9;padding:7px 10px;border-radius:9px;color:#79e3ff;font-size:10px;letter-spacing:1.2px;font-weight:800}
+.help{position:absolute;left:17px;bottom:16px;border:1px solid #224766;background:#071321dd;border-radius:11px;padding:9px 11px;color:#a8c1d6;font-size:11px;pointer-events:none}
+.views{position:absolute;right:16px;bottom:16px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:270px}.views button,.ghost{border:1px solid #2a5879;background:#0b2034e8;color:#b9d7ea;border-radius:9px;padding:9px 11px;font-weight:700;cursor:pointer}.views button:hover,.ghost:hover{border-color:var(--cyan);color:var(--cyan)}
+aside{border-left:1px solid #203c55;background:#081321f2;padding:20px 17px;overflow:auto}h1,h2,p{margin:0}h1{font-size:20px}h2{font-size:13px;color:var(--cyan);letter-spacing:1.3px;margin-top:22px;text-transform:uppercase}.lead{font-size:13px;line-height:1.55;color:#a8bfd2;margin-top:8px}.counter{margin-top:14px;display:flex;justify-content:space-between;align-items:center;border:1px solid #244a67;background:#0d1d30;border-radius:12px;padding:12px}.counter b{font-size:28px;color:var(--cyan)}
+#selectionList{list-style:none;padding:0;margin:10px 0}.selection{position:relative;border:1px solid #274963;background:#0d1b2d;border-radius:12px;padding:11px 37px 11px 12px;margin-bottom:8px}.selection strong{font-size:13px;display:block}.selection code{font-size:10px;color:#7798b3}.selection button{position:absolute;right:8px;top:8px;width:27px;height:27px;border:1px solid #673543;border-radius:8px;background:#2b111b;color:#ff7b89;cursor:pointer}.empty{border:1px dashed #294963;border-radius:12px;padding:17px;color:#7894ac;font-size:12px;line-height:1.5}.notice{border-left:2px solid #2cbfe9;padding:2px 0 2px 10px;color:#8fa9bf;font-size:11px;line-height:1.55;margin-top:18px}.status{margin-top:12px;color:#74dbf5;font-size:11px}.error{color:#ff8290}
+@media(max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:minmax(52vh,1fr) minmax(210px,38vh)}aside{border-left:0;border-top:1px solid #203c55;padding:13px 15px}.brand{top:12px;left:13px}.brand p{display:none}.badge{top:11px;right:11px}.views{right:10px;bottom:10px}.help{left:10px;bottom:58px}h2{margin-top:12px}.counter{margin-top:8px}}
+</style>
+</head>
+<body>
+<main id="app">
+<section id="stage" aria-label="Visor 3D del mapa corporal">
+<canvas id="gl" tabindex="0"></canvas>
+<div class="brand"><small>MONARCH ECLIPSE</small><b>Mapa corporal 3D</b><p>Toca una superficie visible para registrar la zona.</p></div>
+<div class="badge">GLB · OFFLINE</div>
+<div class="help">Arrastra para girar · Pellizca para acercar · Dos dedos para desplazar</div>
+<div class="views">
+<button data-view="front">Frente</button><button data-view="back">Espalda</button><button data-view="left">Izquierda</button><button data-view="right">Derecha</button><button data-view="reset">Restablecer</button>
+</div>
+</section>
+<aside>
+<h1>Zonas seleccionadas</h1>
+<p class="lead">Los puntos rojos permanecen adheridos al cuerpo mientras lo giras.</p>
+<div class="counter"><span>Selecciones activas</span><b id="count">0</b></div>
+<h2>Registro</h2>
+<ul id="selectionList"><li class="empty">Todavía no seleccionaste ninguna zona. Toca directamente el holograma.</li></ul>
+<button class="ghost" id="clear" type="button">Quitar todas</button>
+<p class="notice">Prototipo para declarar dolor, lesión o molestias. No realiza diagnósticos ni sustituye una evaluación profesional.</p>
+<p id="status" class="status">Preparando modelo incorporado…</p>
+</aside>
+</main>
+<script>
+"use strict";
+const GLB_BASE64="__BODY_MAP_GLB__";
+const REGISTRY=__BODY_MAP_REGIONS__;
+const canvas=document.getElementById("gl"),statusEl=document.getElementById("status");
+const gl=canvas.getContext("webgl2",{antialias:true,alpha:false,powerPreference:"high-performance"});
+if(!gl)fail("Este dispositivo no ofrece WebGL 2.");
+
+const VERT=`#version 300 es
+in vec3 aPosition;in vec3 aNormal;in vec2 aUv;
+uniform mat4 uViewProjection;out vec3 vNormal;out vec2 vUv;out float vDepth;
+void main(){vec4 p=uViewProjection*vec4(aPosition,1.0);gl_Position=p;vNormal=aNormal;vUv=aUv;vDepth=p.z/p.w;}`;
+const FRAG=`#version 300 es
+precision highp float;in vec3 vNormal;in vec2 vUv;in float vDepth;out vec4 color;
+void main(){vec2 cell=abs(fract(vUv)-.5);float grid=smoothstep(.425,.49,max(cell.x,cell.y));
+vec3 n=normalize(vNormal);float light=.38+.62*max(0.,dot(n,normalize(vec3(-.35,.55,.75))));
+vec3 navy=vec3(.008,.045,.115)*light;vec3 cyan=vec3(.10,.80,1.0)*(1.05+.18*light);
+float rim=pow(1.-abs(n.z),2.2)*.22;color=vec4(mix(navy,cyan,max(grid,rim)),1.0);}`;
+const POINT_VERT=`#version 300 es
+in vec3 aPosition;uniform mat4 uViewProjection;void main(){gl_Position=uViewProjection*vec4(aPosition,1.0);gl_PointSize=28.0;}`;
+const POINT_FRAG=`#version 300 es
+precision highp float;out vec4 color;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;float core=1.-smoothstep(.18,.42,d);float halo=(1.-smoothstep(.35,1.,d))*.65;color=vec4(1.,.05,.10,core+halo);}`;
+
+function fail(message){statusEl.textContent=message;statusEl.classList.add("error");throw new Error(message)}
+function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))fail(gl.getShaderInfoLog(s));return s}
+function program(v,f){const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,v));gl.attachShader(p,shader(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))fail(gl.getProgramInfoLog(p));return p}
+const surfaceProgram=program(VERT,FRAG),pointProgram=program(POINT_VERT,POINT_FRAG);
+
+const I=()=>[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+function mul(a,b){const o=Array(16).fill(0);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o}
+function trs(n){if(n.matrix)return n.matrix.slice();const t=n.translation||[0,0,0],s=n.scale||[1,1,1],q=n.rotation||[0,0,0,1],x=q[0],y=q[1],z=q[2],w=q[3],x2=x+x,y2=y+y,z2=z+z,xx=x*x2,xy=x*y2,xz=x*z2,yy=y*y2,yz=y*z2,zz=z*z2,wx=w*x2,wy=w*y2,wz=w*z2;return[(1-(yy+zz))*s[0],(xy+wz)*s[0],(xz-wy)*s[0],0,(xy-wz)*s[1],(1-(xx+zz))*s[1],(yz+wx)*s[1],0,(xz+wy)*s[2],(yz-wx)*s[2],(1-(xx+yy))*s[2],0,t[0],t[1],t[2],1]}
+function point(m,p,w=1){const x=p[0],y=p[1],z=p[2],q=m[3]*x+m[7]*y+m[11]*z+m[15]*w||1;return[(m[0]*x+m[4]*y+m[8]*z+m[12]*w)/q,(m[1]*x+m[5]*y+m[9]*z+m[13]*w)/q,(m[2]*x+m[6]*y+m[10]*z+m[14]*w)/q]}
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],scale=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+function norm(a){const n=Math.hypot(...a)||1;return scale(a,1/n)}
+function perspective(fov,aspect,near,far){const f=1/Math.tan(fov/2),nf=1/(near-far);return[f/aspect,0,0,0,0,f,0,0,0,0,(far+near)*nf,-1,0,0,2*far*near*nf,0]}
+function lookAt(eye,target,up=[0,1,0]){const z=norm(sub(eye,target)),x=norm(cross(up,z)),y=cross(z,x);return[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1]}
+function inverse(a){const o=Array(16),b00=a[0]*a[5]-a[1]*a[4],b01=a[0]*a[6]-a[2]*a[4],b02=a[0]*a[7]-a[3]*a[4],b03=a[1]*a[6]-a[2]*a[5],b04=a[1]*a[7]-a[3]*a[5],b05=a[2]*a[7]-a[3]*a[6],b06=a[8]*a[13]-a[9]*a[12],b07=a[8]*a[14]-a[10]*a[12],b08=a[8]*a[15]-a[11]*a[12],b09=a[9]*a[14]-a[10]*a[13],b10=a[9]*a[15]-a[11]*a[13],b11=a[10]*a[15]-a[11]*a[14],det=b00*b11-b01*b10+b02*b09+b03*b08-b04*b07+b05*b06;if(!det)return I();const d=1/det;o[0]=(a[5]*b11-a[6]*b10+a[7]*b09)*d;o[1]=(-a[1]*b11+a[2]*b10-a[3]*b09)*d;o[2]=(a[13]*b05-a[14]*b04+a[15]*b03)*d;o[3]=(-a[9]*b05+a[10]*b04-a[11]*b03)*d;o[4]=(-a[4]*b11+a[6]*b08-a[7]*b07)*d;o[5]=(a[0]*b11-a[2]*b08+a[3]*b07)*d;o[6]=(-a[12]*b05+a[14]*b02-a[15]*b01)*d;o[7]=(a[8]*b05-a[10]*b02+a[11]*b01)*d;o[8]=(a[4]*b10-a[5]*b08+a[7]*b06)*d;o[9]=(-a[0]*b10+a[1]*b08-a[3]*b06)*d;o[10]=(a[12]*b04-a[13]*b02+a[15]*b00)*d;o[11]=(-a[8]*b04+a[9]*b02-a[11]*b00)*d;o[12]=(-a[4]*b09+a[5]*b07-a[6]*b06)*d;o[13]=(a[0]*b09-a[1]*b07+a[2]*b06)*d;o[14]=(-a[12]*b03+a[13]*b01-a[14]*b00)*d;o[15]=(a[8]*b03-a[9]*b01+a[10]*b00)*d;return o}
+
+function base64Buffer(text){const raw=atob(text),out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out.buffer}
+function parseGlb(buffer){const view=new DataView(buffer);if(view.getUint32(0,true)!==0x46546c67)fail("GLB incorporado inválido.");let offset=12,json,bin;while(offset<buffer.byteLength){const length=view.getUint32(offset,true),type=view.getUint32(offset+4,true);offset+=8;const chunk=buffer.slice(offset,offset+length);if(type===0x4e4f534a)json=JSON.parse(new TextDecoder().decode(chunk));if(type===0x004e4942)bin=chunk;offset+=length}if(!json||!bin)fail("El GLB no contiene sus datos incorporados.");return{json,bin}}
+const components={5121:[Uint8Array,1],5123:[Uint16Array,2],5125:[Uint32Array,4],5126:[Float32Array,4]},sizes={SCALAR:1,VEC2:2,VEC3:3,VEC4:4};
+function accessor(asset,index){const a=asset.json.accessors[index],v=asset.json.bufferViews[a.bufferView],entry=components[a.componentType];if(!entry)fail("Componente GLB no compatible: "+a.componentType);const [Type,bytes]=entry,n=sizes[a.type],start=(v.byteOffset||0)+(a.byteOffset||0),stride=v.byteStride||n*bytes;if(stride===n*bytes)return new Type(asset.bin,start,a.count*n);const out=new Type(a.count*n),source=new DataView(asset.bin);for(let i=0;i<a.count;i++)for(let k=0;k<n;k++){const p=start+i*stride+k*bytes;out[i*n+k]=a.componentType===5126?source.getFloat32(p,true):a.componentType===5125?source.getUint32(p,true):a.componentType===5123?source.getUint16(p,true):source.getUint8(p)}return out}
+function transformNormal(m,n){return norm([m[0]*n[0]+m[4]*n[1]+m[8]*n[2],m[1]*n[0]+m[5]*n[1]+m[9]*n[2],m[2]*n[0]+m[6]*n[1]+m[10]*n[2]])}
+function makeBuffer(data,location,size){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,size,gl.FLOAT,false,0,0);return b}
+function uploadPrimitive(asset,primitive,matrix,extras,name){const pos=accessor(asset,primitive.attributes.POSITION),normal=primitive.attributes.NORMAL!==undefined?accessor(asset,primitive.attributes.NORMAL):new Float32Array(pos.length),uv=primitive.attributes.TEXCOORD_0!==undefined?accessor(asset,primitive.attributes.TEXCOORD_0):new Float32Array(pos.length/3*2),indices=primitive.indices!==undefined?accessor(asset,primitive.indices):Uint32Array.from({length:pos.length/3},(_,i)=>i),world=new Float32Array(pos.length),worldNormal=new Float32Array(pos.length);for(let i=0;i<pos.length;i+=3){const p=point(matrix,[pos[i],pos[i+1],pos[i+2]]),n=transformNormal(matrix,[normal[i],normal[i+1],normal[i+2]]);world.set(p,i);worldNormal.set(n,i)}const vao=gl.createVertexArray();gl.bindVertexArray(vao);const pa=gl.getAttribLocation(surfaceProgram,"aPosition"),na=gl.getAttribLocation(surfaceProgram,"aNormal"),ua=gl.getAttribLocation(surfaceProgram,"aUv");makeBuffer(world,pa,3);makeBuffer(worldNormal,na,3);makeBuffer(uv,ua,2);const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);gl.bindVertexArray(null);let min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(let i=0;i<world.length;i+=3)for(let k=0;k<3;k++){min[k]=Math.min(min[k],world[i+k]);max[k]=Math.max(max[k],world[i+k])}return{vao,count:indices.length,indexType:indices.BYTES_PER_ELEMENT===4?gl.UNSIGNED_INT:indices.BYTES_PER_ELEMENT===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_BYTE,positions:world,indices,extras:extras||{},name,min,max}}
+function loadMeshes(asset){const meshes=[];function visit(index,parent){const node=asset.json.nodes[index],matrix=mul(parent,trs(node));if(node.mesh!==undefined)for(const primitive of asset.json.meshes[node.mesh].primitives)if((primitive.mode??4)===4)meshes.push(uploadPrimitive(asset,primitive,matrix,node.extras,node.name));for(const child of node.children||[])visit(child,matrix)}for(const root of asset.json.scenes[asset.json.scene||0].nodes)visit(root,I());return meshes}
+
+let meshes=[],selections=[],yaw=0,pitch=.02,distance=2.65,target=[0,.91,0],viewProjection=I(),drag=null,pointers=new Map(),lastPinch=null;
+function camera(){const cp=Math.cos(pitch),eye=[target[0]+distance*Math.sin(yaw)*cp,target[1]+distance*Math.sin(pitch),target[2]+distance*Math.cos(yaw)*cp],p=perspective(Math.PI/4,Math.max(1,canvas.clientWidth)/Math.max(1,canvas.clientHeight),.02,20),v=lookAt(eye,target);viewProjection=mul(p,v);return eye}
+function resize(){const d=Math.min(2,devicePixelRatio||1),w=Math.max(1,Math.round(canvas.clientWidth*d)),h=Math.max(1,Math.round(canvas.clientHeight*d));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}}
+function render(){resize();camera();gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.clearColor(.012,.03,.065,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(surfaceProgram);gl.uniformMatrix4fv(gl.getUniformLocation(surfaceProgram,"uViewProjection"),false,new Float32Array(viewProjection));for(const mesh of meshes){gl.bindVertexArray(mesh.vao);gl.drawElements(gl.TRIANGLES,mesh.count,mesh.indexType,0)}if(selections.length){const data=new Float32Array(selections.flatMap(s=>s.marker));const vao=gl.createVertexArray();gl.bindVertexArray(vao);makeBuffer(data,gl.getAttribLocation(pointProgram,"aPosition"),3);gl.useProgram(pointProgram);gl.uniformMatrix4fv(gl.getUniformLocation(pointProgram,"uViewProjection"),false,new Float32Array(viewProjection));gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.drawArrays(gl.POINTS,0,selections.length);gl.disable(gl.BLEND);gl.deleteVertexArray(vao)}gl.bindVertexArray(null)}
+function rayFromEvent(event){const rect=canvas.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width*2-1,y=1-(event.clientY-rect.top)/rect.height*2,inv=inverse(viewProjection),near=point(inv,[x,y,-1]),far=point(inv,[x,y,1]);return{origin:near,dir:norm(sub(far,near))}}
+function hitTriangle(origin,dir,a,b,c){const e1=sub(b,a),e2=sub(c,a),p=cross(dir,e2),det=dot(e1,p);if(det<1e-8)return null;const inv=1/det,tv=sub(origin,a),u=dot(tv,p)*inv;if(u<0||u>1)return null;const q=cross(tv,e1),v=dot(dir,q)*inv;if(v<0||u+v>1)return null;const t=dot(e2,q)*inv;return t>.001?{t,u,v}:null}
+function pick(event){const ray=rayFromEvent(event);let best=null;for(const mesh of meshes){if(mesh.extras.selectable!==true)continue;const p=mesh.positions,idx=mesh.indices;for(let i=0;i<idx.length;i+=3){const a=[p[idx[i]*3],p[idx[i]*3+1],p[idx[i]*3+2]],b=[p[idx[i+1]*3],p[idx[i+1]*3+1],p[idx[i+1]*3+2]],c=[p[idx[i+2]*3],p[idx[i+2]*3+1],p[idx[i+2]*3+2]],hit=hitTriangle(ray.origin,ray.dir,a,b,c);if(hit&&(!best||hit.t<best.t)){const normal=norm(cross(sub(b,a),sub(c,a)));best={...hit,mesh,point:add(ray.origin,scale(ray.dir,hit.t)),normal}}}}if(best)addSelection(best)}
+function regionFor(hit){const e=hit.mesh.extras,part=e.part,side=e.side==="center"?null:e.side;let surface=hit.normal[2]>=0?"anterior":"posterior",band=null;if(e.surface_mode==="dorsal_plantar")surface=hit.normal[1]>=0?"anterior":"posterior";if(e.surface_mode==="heel")surface=null;if(e.surface_mode==="left_right_front"){surface=null;return REGISTRY.regions.find(r=>r.part===part&&r.side===(hit.point[0]<0?"left":"right"))}if(part==="chest"&&surface==="anterior"){const lateral=Math.abs(hit.point[0])>.11?hit.point[0]<0?"left":"right":null;return REGISTRY.regions.find(r=>r.part===part&&r.surface===surface&&(lateral?r.side===lateral:r.center===true))}if(part==="pelvis"&&surface==="posterior"){const u=(hit.point[1]-hit.mesh.min[1])/(hit.mesh.max[1]-hit.mesh.min[1]);band=u>.66?"upper":u>.34?"middle":"lower"}const candidates=REGISTRY.regions.filter(r=>r.part===part&&(!r.side||r.side===side)&&(!r.surface||r.surface===surface)&&(!r.band||r.band===band));return candidates[0]||REGISTRY.regions.find(r=>r.part===part&&(!r.side||r.side===side))}
+function addSelection(hit){const region=regionFor(hit);if(!region)return;const marker=add(hit.point,scale(hit.normal,.006));const old=selections.findIndex(s=>s.region.id===region.id);const value={region,point:hit.point,normal:hit.normal,marker};if(old>=0)selections[old]=value;else selections.push(value);updateSelections();render()}
+function updateSelections(){document.getElementById("count").textContent=selections.length;const list=document.getElementById("selectionList");if(!selections.length){list.innerHTML='<li class="empty">Todavía no seleccionaste ninguna zona. Toca directamente el holograma.</li>';return}list.innerHTML="";selections.forEach((s,i)=>{const li=document.createElement("li");li.className="selection";li.innerHTML=`<strong>${s.region.name}</strong><code>${s.region.id}</code><button type="button" aria-label="Quitar ${s.region.name}">×</button>`;li.querySelector("button").onclick=()=>{selections.splice(i,1);updateSelections();render()};list.append(li)})}
+function setView(view){pitch=.02;if(view==="front")yaw=0;if(view==="back")yaw=Math.PI;if(view==="left")yaw=-Math.PI/2;if(view==="right")yaw=Math.PI/2;if(view==="reset"){yaw=0;pitch=.02;distance=2.65;target=[0,.91,0]}render()}
+canvas.addEventListener("pointerdown",e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});drag={x:e.clientX,y:e.clientY,moved:false,button:e.button,shift:e.shiftKey}});
+canvas.addEventListener("pointermove",e=>{const p=pointers.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;if(pointers.size===1&&drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved||=Math.hypot(e.clientX-p.startX,e.clientY-p.startY)>6;if(drag.button===2||drag.shift){const k=distance*.0007;target[0]-=dx*k*Math.cos(yaw);target[2]+=dx*k*Math.sin(yaw);target[1]+=dy*k}else{yaw-=dx*.008;pitch=Math.max(-1.1,Math.min(1.1,pitch-dy*.008))}drag.x=e.clientX;drag.y=e.clientY;render()}else if(pointers.size===2){const q=[...pointers.values()],d=Math.hypot(q[0].x-q[1].x,q[0].y-q[1].y),cx=(q[0].x+q[1].x)/2,cy=(q[0].y+q[1].y)/2;if(lastPinch){distance=Math.max(.48,Math.min(5,distance*lastPinch.d/d));const k=distance*.00055;target[0]-=(cx-lastPinch.x)*k*Math.cos(yaw);target[2]+=(cx-lastPinch.x)*k*Math.sin(yaw);target[1]+=(cy-lastPinch.y)*k}lastPinch={d,x:cx,y:cy};drag.moved=true;render()}});
+canvas.addEventListener("pointerup",e=>{const single=pointers.size===1;if(single&&drag&&!drag.moved&&e.button===0)pick(e);pointers.delete(e.pointerId);if(pointers.size<2)lastPinch=null;if(!pointers.size)drag=null});
+canvas.addEventListener("pointercancel",e=>{pointers.delete(e.pointerId);drag=null;lastPinch=null});canvas.addEventListener("contextmenu",e=>e.preventDefault());canvas.addEventListener("wheel",e=>{e.preventDefault();distance=Math.max(.48,Math.min(5,distance*Math.exp(e.deltaY*.001)));render()},{passive:false});
+document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>setView(b.dataset.view));document.getElementById("clear").onclick=()=>{selections=[];updateSelections();render()};window.addEventListener("resize",render);
+
+try{const asset=parseGlb(base64Buffer(GLB_BASE64));meshes=loadMeshes(asset);if(!meshes.length)fail("El GLB no contiene superficies visibles.");statusEl.textContent=`Listo · ${REGISTRY.regions.length} regiones registradas · ${meshes.length} superficies`;document.title="Hunter Body Map · listo";render()}catch(error){console.error(error);fail("No se pudo abrir el modelo incorporado: "+error.message)}
+</script>
+</body>
+</html>

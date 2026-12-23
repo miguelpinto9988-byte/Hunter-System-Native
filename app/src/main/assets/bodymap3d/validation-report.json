@@ -1,0 +1,22 @@
+{
+  "schema": "hunter-body-map-validation/v1",
+  "status": "passed",
+  "model": "hunter-body-map-v1.glb",
+  "viewer": "hunter-body-map-v1.html",
+  "editableSource": "hunter-body-map-v1.blend",
+  "anatomicalRegistry": "regiones-anatomicas-es.json",
+  "selectableSurfaces": 52,
+  "stableRegionIds": 70,
+  "embeddedMaterials": true,
+  "embeddedImages": true,
+  "externalResources": 0,
+  "offlineViewer": true,
+  "touchOrbit": true,
+  "touchZoom": true,
+  "cameraPan": true,
+  "multipleSelection": true,
+  "individualRemoval": true,
+  "frontFaceRaycastOnly": true,
+  "visualGrid": "square-rectangular-uv",
+  "diagnosticUse": false
+}
