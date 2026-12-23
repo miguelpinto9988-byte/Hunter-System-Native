@@ -72,6 +72,16 @@ assert abs(total-2*math.pi)<.02
 assert abs(sum(x*y for x,y in zip(rotations[0],rotations[-1])))>.99999
 report['turnSeconds']=round(times[-1][0]-times[0][0],3)
 report['checks'].append('Giro de 360 grados con retorno a la orientación inicial')
+def wait_for_value(page,expression,timeout=8):
+    # Strict CSP forbids eval inside Playwright wait_for_function. Direct
+    # evaluations through the test protocol do not weaken the shipped policy.
+    import time
+    deadline=time.monotonic()+timeout
+    while time.monotonic()<deadline:
+        if page.evaluate(expression):return
+        time.sleep(.05)
+    raise AssertionError("Timed out: "+expression)
+
 with sync_playwright() as engine:
     browser=engine.chromium.launch(**launch)
     report['chromium']=browser.version
@@ -145,7 +155,7 @@ with sync_playwright() as engine:
     native.add_init_script(script="window.HunterBodyMap={snapshot:()=>"+json.dumps(snapshot)+
                                 ",changed:p=>{window.nativeSaved=JSON.parse(p)}}")
     native.goto(url)
-    native.wait_for_function('document.title==="hunter-body-map-ready"')
+    wait_for_value(native,'document.title==="hunter-body-map-ready"')
     assert native.evaluate('marks.length===3&&marks.every(p=>validSaved(p))')
     assert native.evaluate('marks[0].condition==="mild"&&marks[1].painLevel==="moderate"&&marks[2].condition==="fracture"&&marks[2].recent')
     entry=native.locator('.entry').first
@@ -158,6 +168,36 @@ with sync_playwright() as engine:
     assert native.evaluate('nativeSaved.length===0')
     native.close()
     check('Restauración de coordenadas y guardado por el puente nativo')
+    # Native controls mode exposes only the model and obeys the profile's palette.
+    for light,palette in [(True,dict(light=True,bg="#F2F5F9",text="#142439")),
+                          (False,dict(light=False,bg="#1B1E23",text="#F1F4FA"))]:
+        surface=browser.new_page(viewport=dict(width=390,height=480),has_touch=True,
+            device_scale_factor=2,is_mobile=True,offline=True)
+        surface.add_init_script(script="window.HunterBodyMap={nativeUi:()=>true,palette:()=>"+
+            json.dumps(json.dumps(palette))+",snapshot:()=> '[]',ready:()=>window.rendered=true,"+
+            "changed:p=>window.nativeRows=JSON.parse(p),focus:i=>window.nativeFocus=i,camera:(v,p,s)=>window.nativeCamera=[v,p,s]}")
+        surface.goto(url)
+        wait_for_value(surface,'window.rendered===true')
+        assert surface.evaluate('document.body.classList.contains("native-controls")&&getComputedStyle(document.querySelector("aside")).display==="none"')
+        assert surface.evaluate('getComputedStyle(document.querySelector("nav")).display==="none"&&lightModel')==light
+        assert surface.evaluate('getComputedStyle(document.querySelector("section")).backgroundColor')==(
+            "rgb(242, 245, 249)" if light else "rgb(27, 30, 35)")
+        surface.evaluate('hunterBodyMapControl("front")')
+        wait_for_value(surface,'nativeCamera?.[0]==="front"')
+        x,y=surface.evaluate('()=>{const [x,y]=project([.12,.52,0]);return [x/ratio,y/ratio]}')
+        surface.touchscreen.tap(x,y)
+        wait_for_value(surface,'nativeRows?.length===1&&nativeFocus===0')
+        assert surface.evaluate('nativeRows[0].id==="knee_left_anterior"&&nativeRows[0].condition==="pending"')
+        surface.evaluate('()=>{const p=nativeRows[0];hunterBodyMapControl("replace",[{...p,condition:"mild",painLevel:"",recent:false}])}')
+        assert surface.evaluate('marks[0].condition==="mild"&&nativeRows[0].condition==="pending"')
+        surface.evaluate('hunterBodyMapControl("back")')
+        wait_for_value(surface,'nativeCamera?.[0]==="back"')
+        surface.evaluate('hunterBodyMapControl("front")')
+        wait_for_value(surface,'nativeCamera?.[0]==="front"')
+        surface.screenshot(path=("/tmp/bodymap-native-light.png" if light else "/tmp/bodymap-native-dark.png"))
+        surface.close()
+    check('Lienzo nativo claro y oscuro sin controles HTML; cámara, enfoque y edición desde Compose simulados')
+
     page.screenshot(path='/tmp/mobile.png')
     button('plus')
     js('()=>{yaw=.32;request()}')
@@ -203,7 +243,7 @@ with sync_playwright() as engine:
     assert js('yaw>.6 && pitch>.1 && !marks.length')
     button('home')
     button('spin')
-    page.wait_for_function('yaw>0.05')
+    wait_for_value(page,'yaw>0.05')
     button('spin')
     assert js('!spin')
     check('Pinza, desplazamiento, giro táctil, giro automático y ausencia de toques fantasma')
@@ -251,7 +291,7 @@ with sync_playwright() as engine:
     button('home')
     # Compare the visible fragment with the 3D position kept after returning from a spin.
     button('spin')
-    page.wait_for_function('coarse && yaw>.05')
+    wait_for_value(page,'coarse && yaw>.05')
     button('spin')
     settle()
     assert js('!coarse && !spin')

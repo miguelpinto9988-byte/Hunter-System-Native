@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#050c17">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Mapa corporal 3D · Hunter System</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#050c17;color:#eef7ff;font:15px system-ui,sans-serif;--line:#21364c;--cyan:#66e4ff;--muted:#9db4ce;height:100vh;height:100dvh;display:flex;flex-direction:column}
@@ -10,6 +11,10 @@ header,.row,nav,.stack,main{display:flex;align-items:center}header{padding:0 4vw
 header svg{width:34px;color:var(--cyan)}header b{font-size:16px;letter-spacing:2px;font-style:italic}header span{font-size:11px;letter-spacing:2px;color:var(--muted);border-left:1px solid #385069;padding-left:15px}
 small{color:var(--muted);font-size:12px}.status{margin-left:auto;display:flex;align-items:center;gap:8px}.status:before{content:"";width:6px;height:6px;background:#53efc8;box-shadow:0 0 10px #50ffd5;border-radius:50%}
 main{flex:1;min-height:0;align-items:stretch}section{position:relative;flex:1;min-height:0;overflow:hidden;background:radial-gradient(ellipse at center,#041d38 0,#02152b 45%,#010e21 88%)}
+body.native-controls header,body.native-controls aside,body.native-controls nav,body.native-controls .stack,body.native-controls #guide{display:none}
+body.native-controls main{display:flex;flex-direction:column}
+body.native-controls section{background:var(--model-bg,#050c17);width:100%;height:100%;min-height:0}
+body.native-controls #fallback{background:var(--model-bg,#050c17);color:var(--model-text,#eef7ff)}
 body.embedded header,body.embedded #help{display:none}body.embedded aside{padding:8px 12px;min-height:112px}body.embedded h1{font-size:18px}body.embedded p{display:none}body.embedded .row{padding:4px 0;height:34px}
 canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px}canvas:active{cursor:grabbing}
 aside{width:clamp(296px,28vw,410px);padding:32px 26px;background:#091322;border-left:1px solid var(--line);display:flex;flex-direction:column}
@@ -115,8 +120,8 @@ function allocate(forceFull=false){
    W=canvas.width=a;H=canvas.height=b;
    depth=new Float32Array(W*H);hit=new Int32Array(W*H);img=ctx.createImageData(W,H);
  }
- cx=W/2+dx*ratio;cy=H/2+dy*ratio-11*ratio;
- S=Math.min((H-ratio*(h<550?103:135))/1.80,W/1.12)*zoom;
+ cx=W/2+dx*ratio;cy=H/2+dy*ratio-(nativeControls?0:11)*ratio;
+ S=Math.min((H-ratio*(nativeControls?34:(h<550?103:135)))/1.80,W/1.12)*zoom;
  ca=Math.cos(yaw);sa=Math.sin(yaw);cb=Math.cos(pitch);sb=Math.sin(pitch);
 }
 // Orthographic software rasterizer. Only the nearest fragment writes the pick buffer.
@@ -161,9 +166,16 @@ function raster(){
        const edge=Math.max(au/(1+r*r*2.8),av/(1+t*t*2.8));
        const lum=l*L[a]+m*L[b]+n*L[c],k=4*index;
        const glint=l*shine[a]+m*shine[b]+n*shine[c];
-       buf[k]=1+lum*20+edge*52+glint*3;
-       buf[k+1]=5+lum*163+edge*192+glint*43;
-       buf[k+2]=18+lum*265+edge*252+glint*89;buf[k+3]=255;
+       if(lightModel){
+         buf[k]=8+lum*25+edge*35+glint*8;
+         buf[k+1]=44+lum*57+edge*143+glint*28;
+         buf[k+2]=94+lum*89+edge*150+glint*30;
+       }else{
+         buf[k]=1+lum*20+edge*52+glint*3;
+         buf[k+1]=5+lum*163+edge*192+glint*43;
+         buf[k+2]=18+lum*265+edge*252+glint*89;
+       }
+       buf[k+3]=255;
      }
    }
  }
@@ -173,18 +185,18 @@ function raster(){
    const z=depth[j];
    if(z-Math.min(depth[j-1],depth[j+1],depth[j-W],depth[j+W])>.029){
      const k=4*j;
-     buf[k]=126;buf[k+1]=239;buf[k+2]=255;
+     buf[k]=lightModel?24:126;buf[k+1]=lightModel?111:239;buf[k+2]=lightModel?205:255;
    }
  }
  ctx.putImageData(img,0,0);
  ctx.save();
  ctx.globalCompositeOperation='lighter';
  ctx.filter='blur('+ratio*1.3+'px)';
- ctx.globalAlpha=.45;
+ ctx.globalAlpha=lightModel ? .18 : .45;
  ctx.drawImage(canvas,0,0);
  if(!coarse){
    ctx.filter='blur('+ratio*6+'px)';
-   ctx.globalAlpha=.24;
+   ctx.globalAlpha=lightModel ? .08 : .24;
    ctx.drawImage(canvas,0,0);
  }
  ctx.restore();
@@ -201,6 +213,7 @@ function drawMark(p){
 }
 function draw(time){
  frame=0;
+ if(canvas.clientWidth<2||canvas.clientHeight<100){return}
  if(spin&&previous)yaw+=Math.min(80,time-previous)*Math.PI/6000;
  previous=spin?time:0;
  allocate();raster();
@@ -211,26 +224,45 @@ function draw(time){
    light.addColorStop(0,'#0786ff58');light.addColorStop(.55,'#007fff23');light.addColorStop(1,'#00baff00');
    for(const [r,alpha,stroke] of [[.98,.34,.006],[.84,.46,.014],[.72,.27,.006]]){
      ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);
-     ctx.lineWidth=stroke;ctx.strokeStyle='rgba(46,192,255,'+alpha+')';ctx.stroke();
+     ctx.lineWidth=stroke;ctx.strokeStyle=(lightModel?'rgba(24,86,191,':'rgba(46,192,255,')+alpha+')';ctx.stroke();
    }
    ctx.fillStyle=light;ctx.fillRect(-1.2,-1.2,2.4,2.4);
    ctx.restore();
  }
  marks.forEach(drawMark);
  $('fallback').hidden=true;
- if(nativeBridge&&document.title!=='hunter-body-map-ready')document.title='hunter-body-map-ready';
+ if(nativeBridge&&document.title!=='hunter-body-map-ready'&&hit.some(i=>i>=0)){
+   document.title='hunter-body-map-ready';
+   if(typeof nativeBridge.ready==='function')nativeBridge.ready();
+ }
  $('guide').hidden=zoom>1.15;
  $('scale').textContent=Math.round(zoom*100)+'%';
  for(const [id,value] of Object.entries({front:!spin&&yaw===0&&pitch===0,back:!spin&&yaw===Math.PI&&pitch===0,side:!spin&&Math.abs(yaw)===Math.PI/2&&pitch===0,pan,spin}))
    $(id).setAttribute('aria-pressed',String(value));
+ if(nativeControls&&typeof nativeBridge.camera==='function'){
+   const view=!spin&&yaw===0&&pitch===0?'front':!spin&&yaw===Math.PI&&pitch===0?'back':
+       !spin&&Math.abs(yaw)===Math.PI/2&&pitch===0?'side':'free';
+   const signature=[view,pan,spin].join(':');
+   if(signature!==lastNativeCamera){lastNativeCamera=signature;nativeBridge.camera(view,pan,spin)}
+ }
  if(spin)request();
 }
 function request(){if(!frame)frame=requestAnimationFrame(draw)}
 const nativeBridge=window.HunterBodyMap;
+const nativeControls=!!(nativeBridge&&typeof nativeBridge.nativeUi==='function'&&nativeBridge.nativeUi());
+let palette={};
+if(nativeControls){try{palette=JSON.parse(nativeBridge.palette())}catch(_){}}
+const lightModel=palette.light===true;
+if(nativeControls){
+ document.body.classList.add('native-controls');
+ for(const [key,value] of [['--model-bg',palette.bg],['--model-text',palette.text]]){
+   if(typeof value==='string'&&/^#[0-9a-fA-F]{6}$/.test(value))document.documentElement.style.setProperty(key,value);
+ }
+}
 const storageKey='hunter-body-map-v1-marks';
 const conditionNames={pending:'Seleccionar condición',mild:'Molestia leve',pain:'Dolor',fracture:'Fractura',other:'Otra condición'};
 const painNames={moderate:'Moderado',strong:'Intenso'};
-let activeMark=null;
+let activeMark=null,lastNativeCamera="";
 function readCondition(row){
  const condition=Object.prototype.hasOwnProperty.call(conditionNames,row.condition)?row.condition:'pending';
  const painLevel=condition==='pain'&&Object.prototype.hasOwnProperty.call(painNames,row.painLevel)?row.painLevel:'';
@@ -295,6 +327,7 @@ function restore(){
 }
 function refresh(save=true){
  if(save)persist();
+ if(nativeControls){request();return;}
  $('count').textContent=marks.length;$('clear').disabled=!marks.length;
  if(activeMark&&!marks.includes(activeMark))activeMark=null;
  const scroll=$('list').scrollTop;
@@ -354,6 +387,7 @@ function select(x,y){
  if(existing)activeMark=existing;
  else {marks.unshift(point);activeMark=point;}
  refresh();$('list').scrollTop=0;
+ if(nativeControls&&typeof nativeBridge.focus==='function')nativeBridge.focus(marks.indexOf(activeMark));
 }
 function setView(a){spin=false;yaw=a;pitch=0;zoom=1;dx=dy=0;pan=false;request()}
 $('front').onclick=$('home').onclick=()=>setView(0);
@@ -362,10 +396,10 @@ $('side').onclick=()=>setView(yaw===Math.PI/2?-Math.PI/2:Math.PI/2);
 $('spin').onclick=()=>{spin=!spin;previous=0;request()};
 $('pan').onclick=()=>{pan=!pan;request()};
 $('clear').onclick=()=>{marks.length=0;refresh()};
-function magnify(f,x=canvas.clientWidth/2,y=canvas.clientHeight/2-11){
+function magnify(f,x=canvas.clientWidth/2,y=canvas.clientHeight/2-(nativeControls?0:11)){
  const next=Math.max(.64,Math.min(20,zoom*f));
  dx+=(x-canvas.clientWidth/2-dx)*(1-next/zoom);
- dy+=(y-canvas.clientHeight/2+11-dy)*(1-next/zoom);
+ dy+=(y-canvas.clientHeight/2+(nativeControls?0:11)-dy)*(1-next/zoom);
  zoom=next;request();
 }
 $('plus').onclick=()=>magnify(1.4);$('minus').onclick=()=>magnify(1/1.4);
@@ -401,7 +435,19 @@ canvas.onpointerup=e=>{
  request();
 };
 canvas.onlostpointercapture=canvas.onpointercancel=e=>{fingers.delete(e.pointerId);request()};
+// The native app uses its own Compose controls. Standalone HTML remains interactive.
+window.hunterBodyMapControl=(action,payload)=>{
+ if(!nativeControls)return;
+ if(action==='replace'){
+   if(!Array.isArray(payload))return;
+   const next=payload.map(validSaved).filter(Boolean);
+   marks.splice(0,marks.length,...next);activeMark=null;refresh(false);return;
+ }
+ if(['front','back','side','spin','plus','minus','pan','home'].includes(action))$(action).click();
+};
 window.addEventListener('resize',request);
+if(typeof ResizeObserver==='function')new ResizeObserver(request).observe(canvas);
+
 restore();activeMark=marks.find(p=>!conditionComplete(p))||null;refresh(false);
 </script>
 </html>

@@ -7,7 +7,7 @@ report=app/build/qa
 pkg=com.huntersystem.app
 runner="$pkg.test/androidx.test.runner.AndroidJUnitRunner"
 mkdir -p "$report"
-trap 'adb logcat -d -s HunterStartup HunterProfile AndroidRuntime "*:S" > "$report/startup-logcat.txt" || true' EXIT
+trap 'adb logcat -d -s HunterStartup HunterProfile HunterBodyMap AndroidRuntime "*:S" > "$report/startup-logcat.txt" || true' EXIT
 
 if [[ "${HUNTER_PROFILE_ALREADY_BUILT:-0}" != "1" ]]; then
   bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
@@ -27,7 +27,7 @@ run_suite() {
 
 result=0
 run_suite ProfileOnDeviceTest 1 || result=1
-for name in 1-claro 1-teclado 1-teclado-letras 1-teclado-decimal 2-claro 3-claro 4-claro 1-oscuro 2-oscuro 2-restricciones-oscuro 2-mapa-corporal-oscuro 3-oscuro 4-oscuro reapertura-error; do
+for name in 1-claro 1-teclado 1-teclado-letras 1-teclado-decimal 2-claro 3-claro 4-claro 1-oscuro 2-oscuro 2-restricciones-oscuro 2-mapa-corporal-oscuro 2-mapa-ficha-oscuro 2-mapa-error 3-oscuro 4-oscuro reapertura-error; do
   capture="profile-$name.png"
   if ! adb exec-out run-as "$pkg" cat "files/$capture" > "$report/$capture"; then
     rm -f "$report/$capture"

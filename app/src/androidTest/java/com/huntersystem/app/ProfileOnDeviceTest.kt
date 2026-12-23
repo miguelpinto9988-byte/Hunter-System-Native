@@ -181,21 +181,33 @@ class ProfileOnDeviceTest {
             capture("2-restricciones-oscuro")
             awaitText("Abrir mapa corporal 3D").click()
             awaitText("Confirmar zonas (0)")
-            // Give the bundled viewer's WebView an actual Android render pass.
-            val body=checkNotNull(device.wait(Until.findObject(By.desc("Mapa corporal 3D listo")),25_000))
+            // Ready is signalled by the real rendered frame to a native Compose label.
+            try {
+            checkNotNull(device.wait(Until.findObject(By.text("Mapa listo · toca para marcar")),35_000)){"Viewer did not signal a rendered frame"}
+            val body=checkNotNull(device.wait(Until.findObject(By.desc("Superficie del mapa corporal")),8_000)){
+                "Native model surface not accessible"
+            }
             val bounds=body.visibleBounds
             device.click(bounds.centerX(),bounds.top+(bounds.height()*.28).toInt())
-            awaitText("Completa condiciones (1)")
-            val mild=checkNotNull(device.wait(Until.findObject(By.descContains("Molestia leve en ")),10_000))
+            awaitText("Condición de la zona")
+            val mild=checkNotNull(device.wait(Until.findObject(By.descContains("Molestia leve en ")),10_000)){
+                "Native condition choice not visible"
+            }
             mild.click()
+            capture("2-mapa-ficha-oscuro")
+            awaitText("Listo").click()
             awaitText("Confirmar zonas (1)")
             capture("2-mapa-corporal-oscuro")
             awaitText("Confirmar zonas (1)").click()
             awaitText("Abrir mapa corporal 3D").click()
             awaitText("Confirmar zonas (1)")
-            checkNotNull(device.wait(Until.findObject(By.desc("Mapa corporal 3D listo")),25_000))
+            checkNotNull(device.wait(Until.findObject(By.text("Mapa listo · toca para marcar")),35_000)){"Viewer did not signal a rendered frame"}
             awaitText("Limpiar").click()
             awaitText("Confirmar zonas (0)").click()
+            }catch (failure:Throwable){
+                capture("2-mapa-error")
+                throw failure
+            }
             // Close the supplement using Back; the profile draft must remain intact.
             device.pressBack()
             awaitText("PASO 2 DE 4")

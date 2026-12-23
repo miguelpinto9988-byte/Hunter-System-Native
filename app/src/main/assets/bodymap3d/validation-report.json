@@ -3,7 +3,7 @@
   "selectableIds": 102,
   "aggregateIds": 8,
   "glbBytes": 2091468,
-  "htmlBytes": 3224567,
+  "htmlBytes": 3227331,
   "checks": [
     "Superficie cerrada y consistente en el GLB exportado",
     "Retícula completa de celdas UV y subdivisiones sin colapsos",
@@ -13,6 +13,7 @@
     "Cada punto conserva su tipo, intensidad y lesión reciente por separado",
     "Otra condición editada sin alterar los otros dos puntos",
     "Restauración de coordenadas y guardado por el puente nativo",
+    "Lienzo nativo claro y oscuro sin controles HTML; cámara, enfoque y edición desde Compose simulados",
     "Puntos adheridos tras rotación parcial y aumento",
     "Selección múltiple, lateralidad, oclusión tras giro y eliminación individual",
     "El brazo visible tiene prioridad sobre el torso y el brazo opuesto",

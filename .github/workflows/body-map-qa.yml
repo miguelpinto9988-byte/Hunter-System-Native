@@ -30,6 +30,8 @@ jobs:
             /tmp/hand.png
             /tmp/foot.png
             /tmp/bodymap-per-point-native.png
+            /tmp/bodymap-native-light.png
+            /tmp/bodymap-native-dark.png
             app/src/main/assets/bodymap3d/validation-report.json
           if-no-files-found: ignore
   body-map-unit:

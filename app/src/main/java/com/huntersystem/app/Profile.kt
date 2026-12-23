@@ -356,7 +356,7 @@ private fun ProfileSupplement(ui:NativeUi,session:ProfileRegistration,mode:Strin
          BodyMapProfileViewer(session,Modifier.fillMaxWidth().weight(1f))
          val pending=session.bodyMapPendingCount()
          HButton(if(pending>0)"Completa condiciones ($pending)" else "Confirmar zonas (${session.bodyMapCount()})",
-          Modifier.fillMaxWidth(),enabled=pending==0){mapOpen=false}
+          Modifier.fillMaxWidth(),primary=true,enabled=pending==0){mapOpen=false}
         }
        }
      }
