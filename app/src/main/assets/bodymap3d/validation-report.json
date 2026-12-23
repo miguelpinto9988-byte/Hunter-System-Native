@@ -1,22 +1,18 @@
 {
-  "schema": "hunter-body-map-validation/v1",
-  "status": "passed",
-  "model": "hunter-body-map-v1.glb",
-  "viewer": "hunter-body-map-v1.html",
-  "editableSource": "hunter-body-map-v1.blend",
-  "anatomicalRegistry": "regiones-anatomicas-es.json",
-  "selectableSurfaces": 52,
-  "stableRegionIds": 70,
-  "embeddedMaterials": true,
-  "embeddedImages": true,
-  "externalResources": 0,
-  "offlineViewer": true,
-  "touchOrbit": true,
-  "touchZoom": true,
-  "cameraPan": true,
-  "multipleSelection": true,
-  "individualRemoval": true,
-  "frontFaceRaycastOnly": true,
-  "visualGrid": "square-rectangular-uv",
-  "diagnosticUse": false
+  "triangles": 34624,
+  "selectableIds": 102,
+  "aggregateIds": 8,
+  "glbBytes": 1489888,
+  "htmlBytes": 2346413,
+  "checks": [
+    "Apertura local sin WebGL y sin conexión",
+    "Puntos adheridos tras rotación parcial y aumento",
+    "Selección múltiple, lateralidad, oclusión tras giro y eliminación individual",
+    "El brazo visible tiene prioridad sobre el torso y el brazo opuesto",
+    "Pinza, desplazamiento, giro táctil, giro automático y ausencia de toques fantasma",
+    "Selección ampliada de dedos de mano y pie",
+    "Orientación horizontal, sin peticiones web ni errores de JavaScript",
+    "Imagen integrada en lectores sin JavaScript"
+  ],
+  "chromium": "143.0.7499.0"
 }

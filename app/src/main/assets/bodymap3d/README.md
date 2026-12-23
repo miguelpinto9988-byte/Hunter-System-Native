@@ -1,44 +1,40 @@
-# Mapa corporal 3D · Monarch Eclipse
+# Hunter System · Mapa corporal 3D
 
-Prototipo autónomo para registrar regiones corporales afectadas. No realiza diagnósticos ni aplica todavía reglas de exclusión de ejercicios.
+Abre **hunter-body-map-v1.html** en un navegador con JavaScript. Puedes abrirlo desde Descargas, incluso en modo avión. Si un lector muestra solo la imagen, usa «Abrir con» y elige un navegador. El archivo contiene el modelo completo y el registro anatómico.
 
-## Entregables
+- Toca para marcar la cara visible. Cada punto permanece en la superficie. Usa la × de su fila para retirarlo.
+- Arrastra para girar, pellizca para ampliar y mueve dos dedos para desplazar. En escritorio usa la rueda y Mayús con arrastre.
+- «Perfil» alterna entre lados. «Giro 360°» inicia o pausa la rotación. El botón de flecha circular restablece la cámara y conserva las marcas.
+- Izquierda y derecha se refieren al cuerpo representado. De frente, la izquierda del modelo queda a la derecha de la pantalla.
+- Los puntos viven en memoria hasta recargar o cerrar el archivo. El visor no realiza diagnósticos ni filtra ejercicios.
 
-- `hunter-body-map-v1.glb` contiene el modelo, el material azul y la textura de retícula incorporada.
-- `hunter-body-map-v1.blend` es el proyecto editable de origen.
-- `regiones-anatomicas-es.json` define 70 identificadores estables en español.
-- `hunter-body-map-v1.html` incorpora dentro del mismo archivo el GLB, el registro anatómico y el visor WebGL 2. No carga recursos de red.
-- `reticula-cuadrada.png` es la textura editable de la cuadrícula.
+## Recursos
 
-El HTML admite rotación de 360 grados, zoom, desplazamiento de cámara, vistas cardinales, selección múltiple, etiquetas anatómicas y eliminación individual. El raycast descarta las caras posteriores, evitando seleccionar una región situada al otro lado del cuerpo.
+La fuente editable en Blender conserva 4.328 cuadriláteros y el modificador de subdivisión. El GLB contiene la malla suavizada, una animación de giro de 12 segundos, material emisivo y textura integrada. Las coordenadas UV delimitan cada celda de la retícula. El visor dibuja las líneas desde esas mismas UV con Canvas 2D para evitar depender de WebGL o de bibliotecas externas.
+
+En glTF las unidades son metros, +Y es arriba, +Z es anterior y +X es la izquierda anatómica. En la primera primitiva, extras.triangleRegionsView indica la vista binaria que contiene un entero sin signo de 8 bits por triángulo, en el orden de los índices. Cada valor apunta a extras.regionIds. El JSON en español contiene 102 identificadores de superficie y 8 agrupaciones para los dedos. Los límites son aproximados. En zonas centrales la posición del toque aporta el lado. El búfer de profundidad determina la superficie visible.
+
+Los scripts de generación conservan el mapeo anatómico al exportar. Una nueva exportación manual desde Blender requiere regenerar esa tabla si cambia el orden de los triángulos. El proyecto presupone una primitiva, índices de 16 bits, vectores contiguos y un nodo en reposo sin transformaciones.
+
+## Reproducción
+
+Desde la raíz del proyecto, con Blender 4.3, Python 3, Playwright y Chromium disponibles, ejecuta los siguientes comandos. Puedes definir CHROMIUM con la ruta del navegador instalado.
+
+```sh
+A=app/src/main/assets/bodymap3d
+T=tools/bodymap3d
+blender -b -t 4 --python-exit-code 1 -P "$T/generate_body_map.py"
+build_viewer() {
+  python "$T/build_viewer.py" --glb "$A/hunter-body-map-v1.glb" --regions "$A/regiones-anatomicas-es.json" --template "$T/viewer.template.html" --out "$A/hunter-body-map-v1.html" "$@"
+}
+build_viewer
+python -B "$T/render_preview.py"
+build_viewer --poster /tmp/poster.png
+python -B "$T/check_body_map.py"
+```
+
+El generador comprueba el cierre de la malla y las intersecciones entre caras sin vértices compartidos. Las pruebas de navegador generan validation-report.json. Se ejecutaron en Chromium con entrada táctil emulada, sin WebGL y sin peticiones HTTP. Falta medir el rendimiento en un Android físico.
 
 ## Integración posterior
 
-El estado previsto almacenará los IDs anatómicos seleccionados y mantendrá únicamente estos interruptores generales:
-
-- Sin saltos ni impactos.
-- Sin mancuernas ni carga externa.
-- Solo ejercicios sentado.
-
-La conversión de regiones seleccionadas a restricciones de ejercicios se implementará y validará por separado.
-
-## Regeneración y validación
-
-```bash
-blender --background --python tools/bodymap3d/generate_body_map.py -- \
-  --blend app/src/main/assets/bodymap3d/hunter-body-map-v1.blend \
-  --glb app/src/main/assets/bodymap3d/hunter-body-map-v1.glb \
-  --texture app/src/main/assets/bodymap3d/reticula-cuadrada.png
-
-python tools/bodymap3d/build_viewer.py \
-  --template tools/bodymap3d/viewer.template.html \
-  --glb app/src/main/assets/bodymap3d/hunter-body-map-v1.glb \
-  --regions app/src/main/assets/bodymap3d/regiones-anatomicas-es.json \
-  --out app/src/main/assets/bodymap3d/hunter-body-map-v1.html
-
-python tools/bodymap3d/check_body_map.py \
-  --glb app/src/main/assets/bodymap3d/hunter-body-map-v1.glb \
-  --blend app/src/main/assets/bodymap3d/hunter-body-map-v1.blend \
-  --regions app/src/main/assets/bodymap3d/regiones-anatomicas-es.json \
-  --html app/src/main/assets/bodymap3d/hunter-body-map-v1.html
-```
+El alcance es el visor de prueba independiente. Los tres interruptores generales previstos son «Sin saltos ni impactos», «Sin mancuernas ni carga externa» y «Solo ejercicios sentado». La lógica de restricciones, su validación y la persistencia de selecciones quedan para otra etapa.
