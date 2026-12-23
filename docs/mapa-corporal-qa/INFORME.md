@@ -86,3 +86,7 @@ El usuario autorizó la integración a main y publicación oficial de V43.12.142
 ### Contraste de regresiones en CI, primera ejecución completa
 
 Run 51440040579: base .141, 401 aprobadas / 404; candidata .142, 421 aprobadas / 422. Se resolvieron los tres fallos previos. El único fallo nuevo fue `NativeStoreTest.changedRestrictionsBlockMarkingAnIncompatibleManualMission`: la regeneración añadida por cambios de restricciones reemplazaba una rutina escogida manualmente, en lugar de conservarla e impedir el registro incompatible. Se restringe esa nueva regeneración a planes automáticos no bloqueados, dejando intacta la conducta anterior para cambios de planificación explícitos. Se añade una prueba equivalente con punto anatómico. La compatibilidad se sigue comprobando al registrar, y no se otorga progreso.
+
+### Comprobación de la imagen realmente mostrada
+
+Run 51446119893: las siete capturas de Android del visor de .141 (mismos hashes de JavaScript) quedaron con el fondo HTML `#171e29` y sin ningún píxel del modelo, aun cuando WebGL informó que había dibujado el primer fotograma y el título decía listo. Por tanto, la comprobación de imagen real detecta un fallo previo que no debe ocultarse cambiando el umbral. Se prueba conservar el framebuffer de WebGL para que Android WebView mantenga la imagen cuando se pausa o termina la reproducción. No se modifica el modelo, la cámara, el ritmo ni los movimientos. El resultado visual se debe comprobar en Android antes de publicar.

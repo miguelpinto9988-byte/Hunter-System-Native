@@ -94,7 +94,8 @@ async function initialize(){
  model=gltf.scene;model.traverse(o=>{if(o.isMesh)o.frustumCulled=false});
  once=!!d.once;ds.catalogAvatar='v4';ds.assetId=d.id;ds.duration=String(clip.duration);ds.finite=String(once);
  scene=new THREE.Scene();scene.add(model);
- renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setClearColor(0x1a303c);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;
+ // Android WebView must retain the last rendered frame while paused or ended.
+ renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setClearColor(0x1a303c);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.NoToneMapping;
  document.body.append(renderer.domElement);renderer.domElement.addEventListener('webglcontextlost',()=>{ready=false;document.title='monarca-error'});
  camera=new THREE.PerspectiveCamera(37,1,.015,150);orbit=new OrbitControls(camera,renderer.domElement);orbit.enableDamping=false;orbit.enablePan=false;orbit.rotateSpeed=.7;
  scene.add(new THREE.HemisphereLight(0xe7f4ff,0x7b8588,2.2));for(const [x,y,z,c,w] of [[3,6,4,0xfff1e1,3.15],[-4,3,-2,0xb5e2ff,1.35],[1,4,-5,0xe4fcff,1.2]]){const l=new THREE.DirectionalLight(c,w);l.position.set(x,y,z);scene.add(l);}
