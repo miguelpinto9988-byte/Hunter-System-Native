@@ -146,6 +146,21 @@ class BodyMapGeneratorIntegrationTest {
         val plan=planner.choose(p,"strength","map-qa",date=date.toString(),trainingProfile=MonarchProfileAdapter.from(p,date),observations=history.efforts)
         assertTrue(plan.a("items").objects().all{it.i("sets")==1&&!it.b("localInitialDose")})
     }
+    @Test fun pausingOriginalOptionalFiltersNeverDisablesAnatomicalPointsOrClinicalRestrictions() {
+        val p=profile(true,listOf(point("wrist_left"))).put("optionalFiltersEnabled",true)
+            .put("optionalTrainingFilters",obj("noImpact" to true,"noLoad" to true))
+        assertTrue(ProfileOptionalFilters.applies(p,"noLoad"))
+        assertFalse(JumpPreference.permits(p))
+        p.put("optionalFiltersEnabled",false)
+        assertFalse(ProfileOptionalFilters.applies(p,"noLoad"))
+        assertTrue(p.o("optionalTrainingFilters").b("noLoad"))
+        assertTrue(BodyMapRestrictions.hasSelection(p))
+        assertNotNull(BodyMapRestrictions.reason(catalog.byId.getValue("wall"),p))
+        p.put("restrictions",obj("noImpact" to true,"noLoad" to true))
+        assertFalse(JumpPreference.permits(p))
+        assertTrue(rules.reasons(catalog.byId.getValue("curl"),p).any{it.contains("Carga externa")})
+        assertTrue(BodyMapRestrictions.hasSelection(p))
+    }
     @Test fun seriousOrIncompleteConditionsNeverGenerate() {
         val severe=listOf(point("wrist_left","fracture"),point("wrist_left","pain","strong"),
             point("wrist_left","mild",recent=true),point("wrist_left","other"),point("wrist_left","pending"))

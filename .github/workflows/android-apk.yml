@@ -139,6 +139,7 @@ jobs:
     name: APK release firmada
     outputs:
       publish_140: ${{ steps.distribution.outputs.publish_140 }}
+      publish_142: ${{ steps.distribution.outputs.publish_142 }}
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
@@ -313,6 +314,9 @@ jobs:
           if grep -Eq 'versionCode[[:space:]]*=[[:space:]]*272[[:space:]]*;' app/build.gradle.kts; then
             echo 'publish_140=true' >> "$GITHUB_OUTPUT"
           fi
+          if grep -Eq 'versionCode[[:space:]]*=[[:space:]]*274[[:space:]]*;' app/build.gradle.kts; then
+            echo 'publish_142=true' >> "$GITHUB_OUTPUT"
+          fi
           if grep -Eq 'versionCode[[:space:]]*=[[:space:]]*270[[:space:]]*;' app/build.gradle.kts; then
             echo 'private_delivery=true' >> "$GITHUB_OUTPUT"
             apk="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
@@ -441,6 +445,73 @@ jobs:
           apk = pathlib.Path(sys.argv[1])
           release = json.loads(pathlib.Path(sys.argv[2]).read_text())
           assert release['tagName'] == 'v43.12.140' and not release['isDraft'] and not release['isPrerelease']
+          asset, = [a for a in release['assets'] if a['name'] == apk.name]
+          assert asset['state'] == 'uploaded' and asset['size'] == apk.stat().st_size > 0
+          with apk.open('rb') as stream:
+              digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+          if asset.get('digest'):
+              assert asset['digest'] == 'sha256:' + digest
+          print('APK_VERIFICADA', release['url'], asset['url'], asset['size'], digest)
+          PYTHON
+  publish-142:
+    name: Publicar Hunter 43.12.142 oficial
+    needs: [build]
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.publish_142 == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Hunter-System-V43-12-Monarca-Eclipse-APK
+          path: official-apk
+      - name: Verificar APK completa antes de publicar
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
+          mapfile -t apks < <(find official-apk -name '*.apk' -type f)
+          test "${#apks[@]}" -eq 1
+          apk="${apks[0]}"
+          test -s "$apk"
+          sdk="$SDK_ROOT/build-tools/36.0.0"
+          "$sdk/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/verified-signer-142.txt"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 14d45b292461d22772fdf4953b9c2bb1c3cfc262e5f1498855aae1374fd08713' "$RUNNER_TEMP/verified-signer-142.txt"
+          "$sdk/aapt" dump badging "$apk" > "$RUNNER_TEMP/verified-package-142.txt"
+          grep -F "package: name='com.huntersystem.app' versionCode='274' versionName='43.12.142-monarca-eclipse'" "$RUNNER_TEMP/verified-package-142.txt"
+          file="$RUNNER_TEMP/Hunter-System-Monarch-Eclipse-43.12.142.apk"
+          cp "$apk" "$file"
+          sha256sum "$file"
+      - name: Publicar Release de esta versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag='v43.12.142'
+          file="$RUNNER_TEMP/Hunter-System-Monarch-Eclipse-43.12.142.apk"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::La versión ya tiene un Release; no se reemplazará."
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$tag" >/dev/null; then
+            echo "::error::La etiqueta de esta versión ya existe; no se reemplazará."
+            exit 1
+          else
+            test "$?" -eq 2
+          fi
+          gh release create "$tag" "$file" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title 'Hunter System 43.12.142 — Monarca Eclipse' \
+            --notes 'APK Android oficial firmada. Mapa corporal 3D por zonas, filtros opcionales conservados, generación compatible de rutinas y misiones. Mantiene las duraciones configurables, el catálogo y las demostraciones 3D.'
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets,url,tagName > "$RUNNER_TEMP/release.json"
+          python3 - "$file" "$RUNNER_TEMP/release.json" <<'PYTHON'
+          import hashlib, json, pathlib, sys
+          apk = pathlib.Path(sys.argv[1])
+          release = json.loads(pathlib.Path(sys.argv[2]).read_text())
+          assert release['tagName'] == 'v43.12.142' and not release['isDraft'] and not release['isPrerelease']
           asset, = [a for a in release['assets'] if a['name'] == apk.name]
           assert asset['state'] == 'uploaded' and asset['size'] == apk.stat().st_size > 0
           with apk.open('rb') as stream:

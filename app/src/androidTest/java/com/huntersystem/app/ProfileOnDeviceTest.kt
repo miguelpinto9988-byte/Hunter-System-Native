@@ -166,6 +166,18 @@ class ProfileOnDeviceTest {
             awaitText("ATRÁS").click()
             awaitText("PASO 2 DE 4")
             capture("2-oscuro")
+            val filterSelector=By.desc("Filtros opcionales")
+            repeat(16){
+                val bounds=device.findObject(filterSelector)?.visibleBounds
+                if(bounds==null||bounds.height()<32||bounds.centerY()>=device.displayHeight*.84)scrollForm(true)
+            }
+            val originalSwitch=checkNotNull(device.wait(Until.findObject(filterSelector),8_000))
+            val switchBounds=originalSwitch.visibleBounds
+            assertTrue("Optional filters switch must be reachable",switchBounds.height()>=32)
+            device.click(switchBounds.centerX(),switchBounds.centerY())
+            awaitText("PAUSADOS")
+            device.click(switchBounds.centerX(),switchBounds.centerY())
+            awaitText("ACTIVOS")
             val entrySelector=By.desc("Mapa corporal y restricciones")
             val openSelector=By.text("Abrir mapa corporal 3D")
             // A partially exposed node can be reported before the button has
@@ -185,7 +197,7 @@ class ProfileOnDeviceTest {
             checkNotNull(device.wait(Until.findObject(By.desc("Sin saltos ni impactos")),4_000))
             checkNotNull(device.wait(Until.findObject(By.desc("Sin mancuernas ni carga externa")),4_000))
             checkNotNull(device.wait(Until.findObject(By.desc("Solo ejercicios sentado")),4_000))
-            assertTrue("Old general filters must not appear",!device.hasObject(By.desc("Filtros opcionales")))
+            assertTrue("The health dialog must not duplicate the profile switch",!device.hasObject(By.desc("Filtros opcionales")))
             capture("2-restricciones-oscuro")
             awaitText("Abrir mapa corporal 3D").click()
             awaitText("Confirmar zonas (0)")
@@ -225,8 +237,12 @@ class ProfileOnDeviceTest {
                 capture("2-mapa-error")
                 throw failure
             }
-            // Close the supplement using Back; the profile draft must remain intact.
+            // Confirmar closes only the map. After dismissing the health window,
+            // the profile may still be scrolled down to the restrictions module.
+            awaitText("Abrir mapa corporal 3D")
             device.pressBack()
+            assertTrue("Health supplement must close",device.wait(Until.gone(By.text("Abrir mapa corporal 3D")),5_000))
+            repeat(16){if(!device.hasObject(By.text("PASO 2 DE 4")))scrollForm(false)}
             awaitText("PASO 2 DE 4")
             awaitText("ATRÁS").click()
             awaitText("PASO 1 DE 4")

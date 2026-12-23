@@ -90,10 +90,8 @@ internal class ProfileRegistration(private val ui:NativeUi) {
  val healthValues=mutableStateMapOf<String,String>().apply {
    original?.o("health")?.entries()?.forEach { (key,value)->put(key,value.toString()) }
    original?.o("restrictions")?.entries()?.forEach { (key,value)->put("r_$key",value.toString()) }
-   // Migrate only active optional preferences, without silently weakening saved protection.
-   if(original?.b("optionalFiltersEnabled",true)==true){
-    for(key in listOf("noImpact","noLoad"))if(original.o("optionalTrainingFilters").b(key))put("r_$key","true")
-   }
+   // Optional preferences remain independently pausable; never promote them
+   // into clinical restrictions. Existing clinical values stay unchanged.
   }
  private val initialHealth=healthValues.toMap()
  private val originalBodyMap=original?.opt(BodyMapRestrictions.KEY)?.toString() ?: "[]"
@@ -201,9 +199,10 @@ internal class ProfileRegistration(private val ui:NativeUi) {
    return null
   }
   val p=original?.copyJson()?:JSONObject()
-  // Three general restrictions replace the optional-filter card in newly saved profiles.
-  p.put("optionalFiltersEnabled",false)
-  p.put("optionalTrainingFilters",obj("noImpact" to false,"noLoad" to false))
+  // Preserve the existing main switch and choices independently of the health map.
+  p.put("optionalFiltersEnabled",value("optionalFiltersEnabled")=="true")
+  p.put("optionalTrainingFilters",obj("noImpact" to (value("optionalNoImpact")=="true"),
+   "noLoad" to (value("optionalNoLoad")=="true")))
   require(!bodyMapInvalid){"Revisa las zonas del mapa corporal antes de guardar."}
   require(bodyMapPendingCount()==0){"Completa la condición y, si corresponde, la intensidad de cada punto marcado."}
   p.put(BodyMapRestrictions.KEY,JSONArray(bodyMapPayload))

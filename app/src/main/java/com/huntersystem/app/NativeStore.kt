@@ -226,7 +226,7 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
   val date=LocalDate.parse(today())
   if(MonarchProfileAdapter.from(previous)?.category(date)!=MonarchProfileAdapter.from(next)?.category(date))return true
   if(activeLog(logs.optJSONObject(today()))||state.o("guidedSessions").has(today()))return false
-  val selected=listOf("difficulty","trainingMode","minutes","restSeconds","blockMode22","restrictions","injuries","health",BodyMapRestrictions.KEY)
+  val selected=listOf("difficulty","trainingMode","minutes","restSeconds","blockMode22","restrictions","injuries","health","optionalFiltersEnabled","optionalTrainingFilters",BodyMapRestrictions.KEY)
   return selected.any{previous.opt(it)?.toString()!=next.opt(it)?.toString()}||
    profileTrainingItemLimit(previous)!=profileTrainingItemLimit(next)
  }

@@ -51,7 +51,7 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
-      - run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests "com.huntersystem.app.BodyMapRestrictionsTest" --tests "com.huntersystem.app.BodyMapGeneratorIntegrationTest"
+      - run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests "com.huntersystem.app.BodyMapRestrictionsTest" --tests "com.huntersystem.app.BodyMapGeneratorIntegrationTest" --tests "com.huntersystem.app.BodyMapCoverageTest"
   body-map-android:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -79,3 +79,37 @@ jobs:
             app/build/outputs/androidTest-results/
             app/build/qa/
           if-no-files-found: ignore
+  regression-comparison:
+    name: Contraste unitario (${{ matrix.version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: main-anterior
+            ref: 46cc821ddcbad7e3bb5b7e05936d0319c02dcc31
+          - version: nueva-rama
+            ref: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Android 36
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Suite unitaria completa
+        run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: contraste-unitario-${{ matrix.version }}
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn

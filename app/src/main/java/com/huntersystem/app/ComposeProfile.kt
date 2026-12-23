@@ -723,7 +723,24 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
         }
     }
     ProfileModule("Indicaciones y restricciones","shield") {
-        ProfileNote("Marca las zonas afectadas y revisa las restricciones generales.")
+        val p=LocalProfilePalette.current
+        val active=fields.s("optionalFiltersEnabled","true")=="true"
+        var expanded by rememberSaveable { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
+            .toggleable(value=active,role=Role.Switch,onValueChange={set("optionalFiltersEnabled",it.toString())})
+            .semantics { contentDescription="Filtros opcionales" },
+            horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
+            ProfileStepTwoOrLegacyIcon("step2:filters",p.highlight,17,dark=p.dark)
+            Text("Filtros opcionales",Modifier.weight(1f),color=p.ink,fontSize=13.sp,fontWeight=FontWeight.Bold)
+            Text(if(active)"ACTIVOS" else "PAUSADOS",color=if(active)p.highlight else p.muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
+            Switch(checked=active,onCheckedChange=null)
+        }
+        ProfileChoice(if(expanded)"Ocultar" else "Ver o editar",Modifier.fillMaxWidth(),icon=if(expanded)"step2:filters" else "step2:view"){expanded=!expanded}
+        if(expanded){
+            ProfileCheck("Evitar saltos e impactos",fields.s("optionalNoImpact")=="true","step2:no-impact"){set("optionalNoImpact",it.toString())}
+            ProfileCheck("Evitar carga externa",fields.s("optionalNoLoad")=="true","step2:no-load"){set("optionalNoLoad",it.toString())}
+        }
+        ProfileNote("Pausar los filtros opcionales no elimina las restricciones de salud ni las zonas marcadas.")
         ProfileChoice("Mapa corporal y restricciones",Modifier.fillMaxWidth().semantics { contentDescription="Mapa corporal y restricciones" },icon="step2:health",onClick=health)
     }
     })
