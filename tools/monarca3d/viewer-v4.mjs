@@ -67,9 +67,18 @@ function steer(i){
  const dist=Math.max(1.55,m*1.12);
  camera.position.copy(center).addScaledVector(d,dist);orbit.target.copy(center);orbit.minDistance=Math.max(.3,dist*.2);orbit.maxDistance=dist*3.2;orbit.update();
 }
-let firstSize=true;
+let firstSize=true,nativeViewport=null;
+window.monarcaSetViewport=(w,h)=>{
+ if(!Number.isFinite(w)||!Number.isFinite(h)||w<1||h<1||w>4096||h>4096)return;
+ nativeViewport=[Math.round(w),Math.round(h)];
+ if(renderer&&camera&&orbit)resize();
+};
 function resize(){
- const w=Math.max(1,document.documentElement.clientWidth),h=Math.max(1,document.documentElement.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);
+ const w=nativeViewport?.[0]||Math.max(1,document.documentElement.clientWidth),h=nativeViewport?.[1]||Math.max(1,document.documentElement.clientHeight);
+ const canvas=renderer.domElement;
+ canvas.style.width=w+'px';canvas.style.height=h+'px';
+ camera.aspect=w/h;camera.updateProjectionMatrix();
+ renderer.setSize(w,h,true);
  if(firstSize){steer(cfg.angle);firstSize=false;}requestRender();
 }
 function render(now){

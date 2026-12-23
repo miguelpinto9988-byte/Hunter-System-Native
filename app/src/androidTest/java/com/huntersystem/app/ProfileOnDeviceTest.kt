@@ -192,9 +192,15 @@ class ProfileOnDeviceTest {
             }
             fun switchTap(expectedBefore: Boolean, expectedAfter: Boolean) {
                 try {
-                    val node=awaitSwitch(expectedBefore)
+                    var node=awaitSwitch(expectedBefore)
+                    device.waitForIdle()
+                    SystemClock.sleep(650)
+                    node=awaitSwitch(expectedBefore)
                     val bounds=node.visibleBounds
-                    assertTrue("Touch must reach optional filters switch",device.click(bounds.centerX(),bounds.centerY()))
+                    // Tap the actual switch thumb area, not a label whose
+                    // position can shift as the scroll settles.
+                    val x=bounds.right-(bounds.width()*.10f).toInt()
+                    assertTrue("Touch must reach optional filters switch",device.click(x,bounds.centerY()))
                     device.waitForIdle()
                     // Compose can merge the visible label into the switch or
                     // temporarily clip it below the fixed footer. Verify the

@@ -148,6 +148,8 @@ class MonarcaFinitePlaybackOnDeviceTest {
             region=screen
         }
         region.inset(6,6)
+        val diag=eval(scenario,"""(()=>{const c=document.querySelector('canvas'),r=c.getBoundingClientRect(),s=getComputedStyle(c);return {inner:[innerWidth,innerHeight],body:[document.body.clientWidth,document.body.clientHeight],canvas:[c.width,c.height,r.x,r.y,r.width,r.height],style:[s.display,s.visibility,s.opacity],element:document.elementFromPoint(innerWidth/2,innerHeight/2)?.tagName,visibility:document.visibilityState}})()""")
+        Log.i("MonarcaFinitePlayback","native DOM $id/$stage $diag")
         // A ready WebView title may precede the actual Android composite.
         // Wait for real visible pixels, retain each final capture for audit.
         val deadline=SystemClock.elapsedRealtime()+8_000

@@ -679,6 +679,21 @@ private class LocalDemoView(context: Context) : WebView(context) {
     var reset: Int? = null
     private var lastControls: String? = null
 
+    override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){
+        super.onSizeChanged(w,h,oldw,oldh)
+        if(w>0&&h>0)post { if(ready)pushViewport() }
+    }
+    fun pushViewport(){
+        if(width<=0||height<=0)return
+        val density=resources.displayMetrics.density.coerceAtLeast(1f)
+        val w=(width/density).toInt().coerceAtLeast(1)
+        val h=(height/density).toInt().coerceAtLeast(1)
+        evaluateJavascript("window.monarcaSetViewport?.($w,$h)",null)
+        postVisualStateCallback(android.os.SystemClock.elapsedRealtime(),object:WebView.VisualStateCallback(){
+            override fun onComplete(requestId:Long){postInvalidateOnAnimation()}
+        })
+    }
+
     fun pushControls(playing: Boolean, mirror: Boolean, revision: Int) {
         if (!ready) return
         val next = MonarcaDemoAssets.controls(playing, mirror, rewind = reset != null && reset != revision).toString()
@@ -709,7 +724,7 @@ internal fun MonarcaDemo3d(
             LocalDemoView(context).apply {
                 tag = MonarcaDemoAssets.VIEW_TAG
                 Log.i(MonarcaDemoAssets.VIEW_TAG, "loading ${entry.file}")
-                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                setBackgroundColor(android.graphics.Color.rgb(23,30,41))
                 isFocusable = false
                 settings.apply {
                     javaScriptEnabled = true
@@ -781,6 +796,7 @@ internal fun MonarcaDemo3d(
                                 Log.i(MonarcaDemoAssets.VIEW_TAG, "rendered ${entry.file}")
                                 view.contentDescription = "Demostración 3D lista"
                                 ready = true
+                                pushViewport()
                                 state.value = 1
                             }
                             "monarca-error" -> {
