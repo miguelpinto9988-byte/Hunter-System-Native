@@ -3,7 +3,7 @@
   "selectableIds": 102,
   "aggregateIds": 8,
   "glbBytes": 2091468,
-  "htmlBytes": 3227512,
+  "htmlBytes": 3228141,
   "checks": [
     "Superficie cerrada y consistente en el GLB exportado",
     "Retícula completa de celdas UV y subdivisiones sin colapsos",

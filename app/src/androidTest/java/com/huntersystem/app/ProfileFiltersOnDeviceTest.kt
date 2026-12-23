@@ -19,4 +19,42 @@ class ProfileFiltersOnDeviceTest {
   assertFalse(JumpPreference.permits(p))
   assertTrue(p.o("restrictions").b("noImpact"))
  }
+
+ @Test fun savedBodyPointsRegenerateScheduledRoutineAndMissions() {
+  val context=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+  val sandbox=java.io.File(context.cacheDir,"bodymap-qa-"+java.util.UUID.randomUUID()).apply{mkdirs()}
+  val isolated=object:android.content.ContextWrapper(context){
+   override fun getFilesDir()=sandbox
+  }
+  try {
+   val store=NativeStore(isolated,Catalog(context))
+   val date=java.time.LocalDate.now().toString()
+   fun point(id:String,condition:String="mild")=obj("id" to id,"tri" to 123,"xyz" to arr(listOf(.1,.52,.1)),
+    "condition" to condition,"painLevel" to "", "recent" to false)
+   val p=obj("name" to "QA mapa corporal","age" to 28,"difficulty" to "basic","equipment" to "body",
+    "bodyAvailable" to true,"dumbbellsAvailable" to false,"minutes" to 20,"trainingMode" to "routines",
+    "automaticRoutineCount" to true,"routineExerciseCount" to 5,"dailyMissions" to 5,
+    "profileObjective" to "general","goal" to "general","restSeconds" to 30,
+    "intensityPreference" to "baja","materials46" to arr(listOf("mat","wall","chair")),
+    "weeklyCategories" to arr(List(7){0}),"health" to obj("pain" to "none"),
+    "restrictions" to org.json.JSONObject(),BodyMapRestrictions.KEY to arr(listOf(point("knee_left_anterior"))))
+   store.saveProfile(p)
+   assertTrue(BodyMapRestrictions.hasSelection(store.profile!!))
+   val scheduled=store.day(date)
+   assertTrue(scheduled.s("blocked381"),scheduled.a("items").length()>0)
+   assertEquals(20,scheduled.i("coordinatedAvailableMinutes"))
+   assertTrue(scheduled.i("coordinatedSeconds") in 1..1200)
+   assertTrue(scheduled.a("items").objects().all{row->store.rules.compatibleWithMission(store.catalog.byId.getValue(row.s("id")),store.adjusted(),row)})
+   val changed=store.profile!!.copyJson().put("trainingMode","challenges")
+    .put(BodyMapRestrictions.KEY,arr(listOf(point("wrist_left"))))
+   store.saveProfile(changed)
+   val mission=store.day(date)
+   assertTrue(mission.s("blocked381"),mission.a("items").length()>0)
+   assertTrue(mission.a("items").objects().all{row->store.rules.compatibleWithMission(store.catalog.byId.getValue(row.s("id")),store.adjusted(),row)})
+   store.saveProfile(store.profile!!.copyJson().put(BodyMapRestrictions.KEY,arr(listOf(point("wrist_left","fracture")))))
+   val blocked=store.day(date)
+   assertEquals(0,blocked.a("items").length())
+   assertTrue(blocked.s("blocked381").isNotBlank())
+  }finally{sandbox.deleteRecursively()}
+ }
 }

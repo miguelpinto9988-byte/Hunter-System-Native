@@ -377,6 +377,7 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
    val policy=com.huntersystem.app.planning.CategoryEffortPolicy.decide(efforts,localDate,category,interrupts)
    val band=com.huntersystem.app.planning.TrainingSessionCoordinator.durationBand(adapted.minutes)
    var accepted:JSONObject?=null
+   var mapFallback:Pair<JSONObject,List<PlanRow>>?=null
    val reviewed=com.huntersystem.app.planning.CategoryEffortPolicy.latest(efforts,localDate,category)
    val reviewedDay=reviewed?.let { e -> allDays().firstOrNull { it.s("date")==e.date.toString() } }
    val previousCount=reviewedDay?.a("items")?.objects()?.count{!it.b("cardioExtra")}?.takeIf{it>0}
@@ -390,8 +391,14 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
      accepted=candidate
      break
     }
+    if(BodyMapRestrictions.permitsCompatibleShortfall(q)&&candidate.a("items").length()>0&&candidate.s("blocked").isBlank()&&
+      BodyMapRestrictions.withinRequestedBudget(candidate.i("coordinatedSeconds").toLong(),
+       candidate.i("learnedEstimatedSeconds").takeIf{it>0}?.toLong()?:candidate.i("coordinatedSeconds").toLong(),adapted.minutes)&&
+      candidate.i("coordinatedSeconds")>(mapFallback?.first?.i("coordinatedSeconds")?:0)){
+     mapFallback=candidate to rows.toList()
+    }
    }
-   accepted?:obj("items" to JSONArray(),"effective" to kind,"requested" to kind,
+   accepted?:mapFallback?.let{(result,rows)->planned.addAll(rows);result}?:obj("items" to JSONArray(),"effective" to kind,"requested" to kind,
     "progressCategory" to category.code,"coordinatedAvailableMinutes" to adapted.minutes,
     "blocked" to "No se encontró una rutina compatible en el rango de ${adapted.minutes} min. Revisa el tiempo, el equipo o el grupo.")
   }
@@ -440,7 +447,7 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
   if(available.size==items.size)return day
   return day.copyJson().put("items",arr(available)).apply{remove("sourceSequence")}
  }
- fun refreshWeek(replanToday:Boolean=false){if(profile==null||readError!=null)return;val monday=LocalDate.now().minusDays((LocalDate.now().dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var c=cycles.objects().firstOrNull{it.s("start")==monday};if(c==null){c=obj("index" to cycles.length()+1,"start" to monday,"days" to JSONArray(),"reviews" to JSONArray());cycles.put(c);state.put("cycles",cycles)};val q=adjusted();val key="monarca-planner-v2|hunter-performance-intervals|main-count-v1|coordinator-time-v2-local-v1|auto-variety-v1|"+(if(q.s("trainingMode")=="routines")"timed-complements-v5-auto|" else "")+ExerciseUnitRevision.REVISION+"|"+planner.profileKey(q)+"|goals="+hash(coordinatorGoalText(today()).joinToString())+"|rank="+q.i("hunterXpRankIndex")+"|"+today()+"|"+hash(logs.toString()).toString(36)+"|"+MonarchProgressRepository(this).planningRevisionKey();if(c.s("nativeKey")==key&&!replanToday)return
+ fun refreshWeek(replanToday:Boolean=false){if(profile==null||readError!=null)return;val monday=LocalDate.now().minusDays((LocalDate.now().dayOfWeek.value-1).toLong()).toString();val cycles=state.a("cycles");var c=cycles.objects().firstOrNull{it.s("start")==monday};if(c==null){c=obj("index" to cycles.length()+1,"start" to monday,"days" to JSONArray(),"reviews" to JSONArray());cycles.put(c);state.put("cycles",cycles)};val q=adjusted();val key="monarca-planner-v2|hunter-performance-intervals|main-count-v1|coordinator-time-v2-local-v1|auto-variety-v1|"+(if(q.s("trainingMode")=="routines")"timed-complements-v5-auto|" else "")+ExerciseUnitRevision.REVISION+"|"+(if(BodyMapRestrictions.hasSelection(q)||BodyMapRestrictions.invalid(q))"body-map-compatible-plan-v2|" else "")+planner.profileKey(q)+"|goals="+hash(coordinatorGoalText(today()).joinToString())+"|rank="+q.i("hunterXpRankIndex")+"|"+today()+"|"+hash(logs.toString()).toString(36)+"|"+MonarchProgressRepository(this).planningRevisionKey();if(c.s("nativeKey")==key&&!replanToday)return
   if(c.a("reviews").objects().lastOrNull()?.s("action")=="pausar")return
   val days=c.a("days").objects().associateBy{it.s("date")};val planned=allDays().filter{it.s("date")>=today()&&locked(it)&&!(replanToday&&it.s("date")==today())}.flatMap{d->d.a("items").objects().mapNotNull{x->catalog.byId[x.s("id")]?.let{PlanRow(d.s("date"),it.oldFamily,it.group,it.pattern,x.i("sets").coerceAtMost(6))}}}.toMutableList();val used=mutableSetOf<String>();val history=WeekHistory();val newDays=(0L..6L).mapNotNull{offset->val date=plus(monday,offset);val old=days[date];val d=when{
    // A missing past date has no plan to display. Do not create one during startup.

@@ -89,6 +89,13 @@ internal fun BodyMapProfileViewer(registration: ProfileRegistration, modifier: M
             state.intValue = -1
         }
     }
+    fun renderViewport(view:WebView,w:Int=view.width,h:Int=view.height) {
+        if(w<=0||h<=0)return
+        val density=view.resources.displayMetrics.density.coerceAtLeast(1f)
+        val cssWidth=(w/density).toInt().coerceAtLeast(1)
+        val cssHeight=(h/density).toInt().coerceAtLeast(1)
+        view.evaluateJavascript("window.hunterBodyMapDraw&&window.hunterBodyMapDraw($cssWidth,$cssHeight)",null)
+    }
     @Composable fun ModelSurface(mod:Modifier) {
         Box(mod.clip(RoundedCornerShape(14.dp)).background(theme.panel)
             .border(1.dp,theme.line,RoundedCornerShape(14.dp))
@@ -109,7 +116,7 @@ internal fun BodyMapProfileViewer(registration: ProfileRegistration, modifier: M
                     }
                     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int){
                         super.onSizeChanged(w,h,oldw,oldh)
-                        if(w>0&&h>0)post{ evaluateJavascript("window.hunterBodyMapDraw&&window.hunterBodyMapDraw()",null) }
+                        if(w>0&&h>0)post{ if(web.value===this)renderViewport(this,w,h) }
                     }
                 }.apply {
                     state.intValue=0;usedLocalFallback=false;web.value=this
@@ -162,10 +169,11 @@ internal fun BodyMapProfileViewer(registration: ProfileRegistration, modifier: M
                             // Request an initial frame once attached, without treating page load as ready.
                             view.postDelayed({
                                 if(state.intValue==0&&web.value===view){
-                                    view.evaluateJavascript("(()=>{const c=document.getElementById('model');return [typeof window.hunterBodyMapControl,typeof window.HunterBodyMap,c?.clientWidth||0,c?.clientHeight||0,document.title]})()"){
+                                    Log.i(TAG,"Native viewport px: "+view.width+"x"+view.height)
+                                    renderViewport(view)
+                                    view.evaluateJavascript("(()=>{const c=document.getElementById('model');return [typeof window.hunterBodyMapControl,typeof window.HunterBodyMap,c?.clientWidth||0,c?.clientHeight||0,innerWidth,innerHeight,document.title]})()"){
                                         Log.i(TAG,"Viewer bootstrap: "+it.take(180))
                                     }
-                                    view.evaluateJavascript("window.hunterBodyMapDraw&&window.hunterBodyMapDraw()",null)
                                 }
                             },500)
                         }

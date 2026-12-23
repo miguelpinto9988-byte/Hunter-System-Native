@@ -186,7 +186,18 @@ function draw(time){
 }
 function request(){if(!frame)frame=requestAnimationFrame(draw)}
 // Native WebView layout may settle after the initial animation-frame request.
-window.hunterBodyMapDraw=()=>{if(frame)cancelAnimationFrame(frame);frame=0;draw(performance.now());};
+window.hunterBodyMapDraw=(width,height)=>{
+ if(nativeControls&&Number.isFinite(width)&&Number.isFinite(height)&&width>1&&height>1){
+   const panel=canvas.parentElement,main=panel.parentElement;
+   // Android WebView may report a zero CSS viewport height despite a measured
+   // Compose surface. Bind the local canvas to the measured native viewport.
+   for(const node of [document.body,main,panel]){
+     node.style.width=width+'px';node.style.height=height+'px';
+   }
+   document.documentElement.style.height=height+'px';
+ }
+ if(frame)cancelAnimationFrame(frame);frame=0;draw(performance.now());
+};
 const nativeBridge=window.HunterBodyMap;
 const nativeControls=!!(nativeBridge&&typeof nativeBridge.nativeUi==='function'&&nativeBridge.nativeUi());
 let palette={};

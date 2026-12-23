@@ -12,8 +12,9 @@ header svg{width:34px;color:var(--cyan)}header b{font-size:16px;letter-spacing:2
 small{color:var(--muted);font-size:12px}.status{margin-left:auto;display:flex;align-items:center;gap:8px}.status:before{content:"";width:6px;height:6px;background:#53efc8;box-shadow:0 0 10px #50ffd5;border-radius:50%}
 main{flex:1;min-height:0;align-items:stretch}section{position:relative;flex:1;min-height:0;overflow:hidden;background:radial-gradient(ellipse at center,#041d38 0,#02152b 45%,#010e21 88%)}
 body.native-controls header,body.native-controls aside,body.native-controls nav,body.native-controls .stack,body.native-controls #guide{display:none}
-body.native-controls main{display:flex;flex-direction:column}
-body.native-controls section{background:var(--model-bg,#050c17);width:100%;height:100%;min-height:0}
+body.native-controls{height:100%;min-height:0;overflow:hidden}
+body.native-controls main{position:absolute;inset:0;display:block;min-height:0;width:100%;height:100%}
+body.native-controls section{position:absolute;inset:0;background:var(--model-bg,#050c17);width:100%;height:100%;min-height:0}
 body.native-controls #fallback{background:var(--model-bg,#050c17);color:var(--model-text,#eef7ff)}
 body.embedded header,body.embedded #help{display:none}body.embedded aside{padding:8px 12px;min-height:112px}body.embedded h1{font-size:18px}body.embedded p{display:none}body.embedded .row{padding:4px 0;height:34px}
 canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px}canvas:active{cursor:grabbing}
@@ -249,7 +250,18 @@ function draw(time){
 }
 function request(){if(!frame)frame=requestAnimationFrame(draw)}
 // Native WebView layout may settle after the initial animation-frame request.
-window.hunterBodyMapDraw=()=>{if(frame)cancelAnimationFrame(frame);frame=0;draw(performance.now());};
+window.hunterBodyMapDraw=(width,height)=>{
+ if(nativeControls&&Number.isFinite(width)&&Number.isFinite(height)&&width>1&&height>1){
+   const panel=canvas.parentElement,main=panel.parentElement;
+   // Android WebView may report a zero CSS viewport height despite a measured
+   // Compose surface. Bind the local canvas to the measured native viewport.
+   for(const node of [document.body,main,panel]){
+     node.style.width=width+'px';node.style.height=height+'px';
+   }
+   document.documentElement.style.height=height+'px';
+ }
+ if(frame)cancelAnimationFrame(frame);frame=0;draw(performance.now());
+};
 const nativeBridge=window.HunterBodyMap;
 const nativeControls=!!(nativeBridge&&typeof nativeBridge.nativeUi==='function'&&nativeBridge.nativeUi());
 let palette={};

@@ -331,6 +331,8 @@ with sync_playwright() as engine:
         v.goto(origin+'viewer.html')
         wait_for_value(v,'window.rendered===true')
         assert v.evaluate('hit.some(i=>i>=0)&&canvas.clientHeight>300')
+        v.evaluate('()=>{canvas.parentElement.style.height="0px";hunterBodyMapDraw(282,330)}')
+        assert v.evaluate('canvas.clientHeight===330&&hit.some(i=>i>=0)')
         assert v.evaluate('getComputedStyle(document.querySelector("nav")).display==="none"&&getComputedStyle(document.querySelector(".stack")).display==="none"')
         cd=v.context.new_cdp_session(v)
         def gesture(kind,*points):

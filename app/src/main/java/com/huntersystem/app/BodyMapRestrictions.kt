@@ -104,6 +104,35 @@ internal object BodyMapRestrictions {
         return null
     }
     fun needsReview(profile: JSONObject): Boolean = reviewReason(profile)!=null
+    /** Shortfalls may be shown as actual compatible time, never an invented
+     * 20/30/45/60-minute session or a relaxation of the condition gate. */
+    fun permitsCompatibleShortfall(profile:JSONObject):Boolean =
+        hasSelection(profile) && !needsReview(profile)
+    /** Keep initial, non-progressive catalog dosage only for an adult with
+     * self-declared mild localized discomfort, no other health concern.
+     * This is not clearance: eligibility stays on the original profile. */
+    fun onlyMildLocal(profile:JSONObject):Boolean {
+        if(!permitsCompatibleShortfall(profile)||profile.i("age")<18||profile.b("limits")||
+            profile.a("injuries").objects().any{it.s("stage")!="past"})return false
+        val health=profile.o("health")
+        if(health.s("pain","none")!="none"||
+            listOf("acute","special","redFlags","emergency","neurological","unstable").any{health.b(it)})return false
+        return points(profile).objects().all{condition(it)=="mild"&&!it.b("recent")}
+    }
+    fun withinRequestedBudget(nominal:Long, predicted:Long, minutes:Int):Boolean =
+        nominal in 1..minutes*60L && predicted in 1..minutes*60L
+
+    /** These two catalog records explicitly describe seated, unloaded
+     * shoulder/scapular movements with arms relaxed; they do not prescribe
+     * wrist, hand, forearm or elbow motion, grip or bearing body weight.
+     * Never use absent tags alone to infer that another movement is unrelated. */
+    private fun relaxedArms(e:Exercise,tags:Set<String>):Boolean =
+        e.id in setOf("hs379-scapular","hs379-shoulderset") &&
+        e.equipment=="body" && !e.recordsExternalLoad && e.raw.b("seated") &&
+        !e.raw.b("wristLoad") && !e.raw.b("overhead") &&
+        !e.raw.b("loaded46") && tags.isNotEmpty() &&
+        tags.none{it in setOf("wrist","elbow")} && !e.impact && !e.power
+
 
     /** Never treat an absent catalog tag as evidence that a movement is safe.
      * Central/back and bilateral movement tags are broad, so fallback exclusion
@@ -129,6 +158,18 @@ internal object BodyMapRestrictions {
         val knee = p.b("kneeBend")
         val spine = p.b("spineMove")
         fun any(vararg t: String) = t.any { it in tags }
+        // Existing catalog explicitly describes these as seated, unloaded
+        // ankle movements, without repetitive knee flexion. Only a mild
+        // local mark may use this narrow exception; keep all other filters.
+        val seatedAnkle=onlyMildLocal(profile)&&e.id in setOf("toelift","seatedheel")&&
+            seated&&!standing&&!floor&&!load&&!knee&&!e.impact&&!e.power&&tags==setOf("ankle")
+        // Two existing descriptions prescribe only a heel sliding while
+        // supine. Their coarse wrist tag is not a wrist movement; require
+        // the explicitly enumerated IDs, unloaded floor posture and no hand
+        // support. Do not generalize this exception to planks or bird dogs.
+        val supineHeel=onlyMildLocal(profile)&&e.id in setOf("heel","heelcontrolled")&&
+            floor&&!standing&&!load&&!hand&&!overhead&&!e.impact&&!e.power&&
+            tags.containsAll(setOf("back","hip","wrist"))
         fun blocks(zone: Zone): Boolean = when(zone) {
             Zone.HEAD -> true
             Zone.NECK -> any("neck") || overhead || spine || upper
@@ -142,13 +183,13 @@ internal object BodyMapRestrictions {
             Zone.COCCYX -> any("back","hip") || lower || trunk || seated || floor
             Zone.SHOULDER -> any("shoulder") || upper || hand || overhead
             Zone.UPPER_ARM -> any("shoulder","elbow") || upper || hand || overhead
-            Zone.ELBOW -> any("elbow") || upper || hand
-            Zone.FOREARM -> any("elbow","wrist") || upper || hand || load
-            Zone.HAND -> any("wrist") || hand || upper || load
+            Zone.ELBOW -> any("elbow") || upper && !relaxedArms(e,tags) || hand
+            Zone.FOREARM -> any("elbow") || any("wrist") && !supineHeel || upper && !relaxedArms(e,tags) || hand || load
+            Zone.HAND -> any("wrist") && !supineHeel || hand || upper && !relaxedArms(e,tags) || load
             Zone.HIP -> any("hip") || lower || trunk || knee || standing && load
             Zone.GLUTE -> any("hip") || lower || seated || floor && trunk
             Zone.THIGH -> any("hip","knee") || lower || knee || cardio
-            Zone.KNEE -> any("knee") || knee || lower || cardio || floor && !seated
+            Zone.KNEE -> any("knee") || knee || lower && !seatedAnkle || cardio || floor && !seated
             Zone.SHIN, Zone.CALF -> any("ankle","knee") || lower || cardio || standing
             Zone.ANKLE, Zone.FOOT -> any("ankle") || lower || cardio || standing || !seated && !floor
         }

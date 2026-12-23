@@ -343,7 +343,9 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
                         info="Actualizando las propuestas según tu perfil."
                     }else if(result.isEmpty()){
                         ui.generated[mode]=emptyList()
-                        info=if(intervals||continuous)
+                        info=if(s.rules.gate(p).ok.not()) s.rules.gate(p).reason
+                        else if(BodyMapRestrictions.hasSelection(p)) "No hay una combinación compatible con las zonas marcadas, la categoría y el material elegido. Puedes elegir otra categoría sin quitar las restricciones."
+                        else if(intervals||continuous)
                             "No hay combinaciones compatibles para este formato, material y duración."
                         else "No se encontró una rutina compatible en el rango de $requestedMinutes min. Cambia el tiempo o revisa los filtros."
                     }else{
@@ -353,7 +355,9 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
                         completed=key
                         RoutineGenerationMemory.record(s.context,memoryScope,ranked.map(::generatedExerciseSignature))
                         val actual=ranked.first().a("items").length()
-                        info=if(!intervals&&!continuous&&requestedCount!=null&&actual<requestedCount)
+                        info=if(result.all{it.b("bodyMapCompatibleShortfall")})
+                            "Mantienes el objetivo de $requestedMinutes min. Estas opciones muestran el tiempo compatible real; no se amplía la dosis para llenar el tiempo."
+                        else if(!intervals&&!continuous&&requestedCount!=null&&actual<requestedCount)
                             "Por recuperación se incluyeron $actual de $requestedCount ejercicios principales."
                         else if(result.all{it.b("coordinatedTimeLimitedByDose")})
                             "No se alcanzó el tiempo elegido. Estas son alternativas compatibles más cortas."
@@ -480,7 +484,9 @@ fun MonarchRoutineCard(ui:NativeUi,r:JSONObject,p:JSONObject){
             val budget=r.i("availableMinutes")
             HText("Tiempo disponible · $budget min", size=13, color=c.muted)
             if (r.b("coordinatedTimeLimitedByDose") && minutes<budget)
-                HText("Queda tiempo libre con la dosis compatible. Si quieres ocupar más tiempo, prueba con más ejercicios.",
+                HText(if(r.b("bodyMapCompatibleShortfall"))
+                    "Tiempo real de los movimientos compatibles con las zonas marcadas; no se agrega dosis para llenar el tiempo."
+                    else "Queda tiempo libre con la dosis compatible. Si quieres ocupar más tiempo, prueba con más ejercicios.",
                     size=13,color=c.muted)
             if (budget>0 && minutes>budget)
                 HText("La guía supera el tiempo elegido con tu configuración actual. Genera otra para ajustarla a ese límite.",

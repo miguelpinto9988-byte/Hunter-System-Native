@@ -50,3 +50,25 @@ Incluso en 10 y 15 minutos, todas las configuraciones con marcas devolvieron cer
 ## 3. Material de reproducción
 
 `GeneratorProbeTest.kt.txt`: probe temporal (no forma parte de producción) ejecutado en el checkout Kotlin de compilación. Revisar el lector de binarios del banco de evidencia antes de repetir con el repositorio completo. `resultados-resumen.json`: resultados de las 48 combinaciones, conteos de candidatos, primera propuesta nominal y motivos de bloqueo; las demás ofertas se pueden reproducir ejecutando el probe. No contiene perfil real.
+
+## 4. Segunda revisión: el usuario solicitó corregir generadores y misiones sin limitar el tiempo elegido
+
+Se preservan las opciones de duración 10–60 minutos, categoría y nivel explícitos. Ninguna sesión recibe volumen, descanso o peso extra artificialmente para llenar el tiempo. La salida identifica el tiempo real alcanzado, conservando como objetivo el tiempo elegido. Si no existe una alternativa que cumpla toda la duración y hay ejercicios compatibles, se muestra la alternativa alcanzable, con advertencia explícita. Si no existe ningún movimiento compatible, se informa, sin sustituir automáticamente la categoría ni quitar restricciones. No se fusionó a main.
+
+Separación de selección y dosis:
+- El filtro compartido continúa aplicando las condiciones por punto del perfil y los tres interruptores, bloqueos de revisión y seguridad. Las molestias leves localizadas, únicamente en adultos sin otros indicadores de riesgo, pueden usar la dosis inicial ya prevista en el catálogo para ejercicios compatibles y de baja demanda, sin progresión técnica ni incremento automático de carga. Dolor moderado, historial reciente de esfuerzo alto, lesión reciente u otros indicadores conservan la reducción o el bloqueo previo.
+- Excepciones anatómicas acotadas a IDs y metadatos de movimientos existentes y descritos: hombros/omóplatos sentado con brazos relajados para restricciones de mano/muñeca/antebrazo/codo; tobillo sentado sin carga y sin flexión repetida de rodilla para molestia leve de rodilla; desplazamientos supinos de talón sin apoyo de mano para molestia leve localizada de muñeca/antebrazo. No se generalizan a movimientos no revisados, no se cambian IDs ni categorías ni se elimina el etiquetado. La comprobación de compatibilidad siempre se hace sobre el perfil original, nunca el perfil de referencia para leer la dosis.
+- Se mantiene la selección de ejercicios por ID y el máximo de 10; no se altera el motor general de progresión. Con puntos activos, el plan diario no selecciona un escalón técnico superior al nivel actual.
+- Biblioteca, plan diario de rutinas, misiones y ruta legacy reciben la misma información. Se actualiza la clave de planificación solo para perfiles con mapa para que un plan previamente vacío se regenere, conservando registros terminados o en curso.
+- El emulador 51432734010 confirmó causa del fallo anterior: el JS local estaba cargado y el puente nativo disponible, pero el canvas tenía ancho 272 y altura CSS **0**, por lo que nunca se dibujaba. Se vincula el tamaño de la superficie medida por Android al CSS del lienzo. La comprobación en Chromium simula explícitamente altura inicial cero; queda por verificar en emulador Android.
+
+La revisión no constituye diagnóstico médico ni validación clínica de todas las regiones posibles. Criterios generales de prudencia, consulta por lesiones y evitar actividad que empeora síntomas: Newcastle Hospitals NHS, https://www.newcastle-hospitals.nhs.uk/services/newcastle-occupational-health-service/information-for-staff/physiotherapy/self-help-leaflets/exercise-and-your-health-a-guide-to-getting-started/ . La matriz anatómica completa sigue necesitando revisión profesional antes de una publicación.
+
+Resultados locales de ejemplo, con objetivo 20 min básico superior y perfil sintético del apartado 2 (sin banco opcional de evidencia en la copia local):
+- Rodilla leve, peso corporal: dos movimientos elegibles, 5:14 de guía.
+- Rodilla leve, gimnasio declarado: seis movimientos elegibles, 15:26.
+- Rodilla leve, mancuernas declaradas: cuatro movimientos elegibles, 11:08.
+- Misiones y rutinas de calendario: generan movimientos elegibles con rodilla, muñeca y lumbar leves. Condiciones graves siguen bloqueadas.
+- El límite de tiempo elegido no cambia: se comprueban 20/30/45/60 y tiempo de guía real. No se afirma que todas las zonas y combinaciones permitan llenar todos los minutos. Si no hay más movimientos apropiados del nivel elegido en el catálogo, la app no inventará ejercicios ni forzará dosis.
+
+Pruebas reproducibles: BodyMapGeneratorIntegrationTest + BodyMapRestrictionsTest en JVM, ProfileFiltersOnDeviceTest para guardar el perfil sintético y regenerar. Ejecutar también las regresiones completas de planificación y recuperar evidencia Android; no publicar la APK sin autorización del usuario.
