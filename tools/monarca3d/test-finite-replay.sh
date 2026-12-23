@@ -5,7 +5,7 @@ trap 'adb logcat -d > app/build/qa/finite-replay-logcat.txt || true; adb exec-ou
 SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
 yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
 "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
-bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
 adb shell wm size 480x960
 adb shell wm density 160
 adb shell svc wifi disable

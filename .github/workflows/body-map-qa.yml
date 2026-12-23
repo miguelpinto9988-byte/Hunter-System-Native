@@ -5,6 +5,8 @@ on:
     paths:
       - "app/**"
       - "tools/bodymap3d/**"
+      - "tools/monarca3d/test-finite-replay.sh"
+      - "tools/test_profile_android.sh"
       - ".github/workflows/body-map-qa.yml"
   workflow_dispatch:
 permissions:
