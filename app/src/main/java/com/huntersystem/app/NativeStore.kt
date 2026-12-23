@@ -226,9 +226,16 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
   val date=LocalDate.parse(today())
   if(MonarchProfileAdapter.from(previous)?.category(date)!=MonarchProfileAdapter.from(next)?.category(date))return true
   if(activeLog(logs.optJSONObject(today()))||state.o("guidedSessions").has(today()))return false
-  val selected=listOf("difficulty","trainingMode","minutes","restSeconds","blockMode22","restrictions","injuries","health","optionalFiltersEnabled","optionalTrainingFilters",BodyMapRestrictions.KEY)
-  return selected.any{previous.opt(it)?.toString()!=next.opt(it)?.toString()}||
-   profileTrainingItemLimit(previous)!=profileTrainingItemLimit(next)
+  // Preserve the previous explicit planning-change behavior. New restriction
+  // changes regenerate automatic plans, not a manually assigned/locked routine.
+  // The existing compatibility checks then prevent confirming unsafe items.
+  val selected=listOf("difficulty","trainingMode","minutes","restSeconds","blockMode22")
+  if(selected.any{previous.opt(it)?.toString()!=next.opt(it)?.toString()}||
+   profileTrainingItemLimit(previous)!=profileTrainingItemLimit(next))return true
+  val oldDay=allDays().firstOrNull{it.s("date")==today()}
+  if(oldDay!=null&&locked(oldDay))return false
+  val safetyFields=listOf("restrictions","injuries","health","optionalFiltersEnabled","optionalTrainingFilters",BodyMapRestrictions.KEY)
+  return safetyFields.any{previous.opt(it)?.toString()!=next.opt(it)?.toString()}
  }
  internal fun guidePlanIdentity(day:JSONObject):String = hash(arr(listOf(
   day.s("date"),day.s("id"),day.a("items"),day.optJSONObject("sourceSequence"),

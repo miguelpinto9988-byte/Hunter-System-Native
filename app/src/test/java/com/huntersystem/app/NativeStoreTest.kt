@@ -130,6 +130,21 @@ class NativeStoreTest {
  @Test fun changedRestrictionsBlockMarkingAnIncompatibleManualMission(){val s=store();val routine=obj("id" to "manual-floor","name" to "Press","category" to "Fuerza","items" to arr(listOf(obj("id" to "press","sets" to 2,"target" to 8,"rest" to 60))));s.assign(routine,today());s.saveProfile(profile().put("restrictions",obj("noFloor" to true)));try{s.toggleMission(today(),0);fail("No debe confirmar un ejercicio incompatible")}catch(_:IllegalArgumentException){};assertFalse(s.logs.o(today()).a("items").getJSONObject(0).b("missionState"));assertEquals(0,s.stats().i("series"))}
 
 
+ @Test fun mappedRestrictionKeepsManualAssignmentButBlocksIncompatibleConfirmation(){
+  val s=store()
+  val date=today()
+  val routine=obj("id" to "manual-map","name" to "Press","category" to "Fuerza","items" to arr(listOf(obj("id" to "press","sets" to 2,"target" to 8,"rest" to 60))))
+  s.assign(routine,date)
+  val point=obj("id" to "shoulder_left_anterior","tri" to 123,"xyz" to arr(listOf(.1,.52,.1)),"condition" to "mild","painLevel" to "","recent" to false)
+  s.saveProfile(s.profile!!.copyJson().put(BodyMapRestrictions.KEY,arr(listOf(point))))
+  assertEquals("manual-map",s.day(date).s("routineId"))
+  assertEquals("press",s.day(date).a("items").getJSONObject(0).s("id"))
+  assertFalse(s.rules.compatibleWithMission(s.catalog.byId.getValue("press"),s.adjusted(),s.day(date).a("items").getJSONObject(0)))
+  try{s.toggleMission(date,0);fail("No debe confirmar un ejercicio incompatible con el mapa")}catch(_:IllegalArgumentException){}
+  assertFalse(s.logs.o(date).a("items").getJSONObject(0).b("missionState"))
+  assertEquals(0,s.stats().i("series"))
+ }
+ 
  @Test(timeout=60000) fun choosingFiveSixSevenInEitherModeKeepsDistinctMainExercises(){
   val s=store()
   for (mode in listOf("routines","challenges")) for (count in 5..7){
