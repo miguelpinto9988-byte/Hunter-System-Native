@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.json.JSONObject
+import org.json.JSONArray
 import com.huntersystem.app.planning.AutomaticTimedCount
 import com.huntersystem.app.planning.RoutineDurationPolicy
 import java.time.LocalDate
@@ -88,8 +89,22 @@ internal class ProfileRegistration(private val ui:NativeUi) {
  val healthValues=mutableStateMapOf<String,String>().apply {
    original?.o("health")?.entries()?.forEach { (key,value)->put(key,value.toString()) }
    original?.o("restrictions")?.entries()?.forEach { (key,value)->put("r_$key",value.toString()) }
+   // Migrate only active optional preferences, without silently weakening saved protection.
+   if(original?.b("optionalFiltersEnabled",true)==true){
+    for(key in listOf("noImpact","noLoad"))if(original.o("optionalTrainingFilters").b(key))put("r_$key","true")
+   }
   }
  private val initialHealth=healthValues.toMap()
+ private val originalBodyMap=original?.opt(BodyMapRestrictions.KEY)?.toString() ?: "[]"
+ var bodyMapPayload by mutableStateOf(BodyMapRestrictions.parse(originalBodyMap)?.toString() ?: "[]")
+   private set
+ var bodyMapInvalid by mutableStateOf(BodyMapRestrictions.parse(originalBodyMap)==null)
+   private set
+ fun updateBodyMap(payload:String){
+   BodyMapRestrictions.parse(payload)?.let { bodyMapPayload=it.toString();bodyMapInvalid=false }
+ }
+ fun bodyMapCount()=JSONArray(bodyMapPayload).length()
+
  val injuries=mutableStateListOf<JSONObject>().apply { addAll(original?.a("injuries")?.objects().orEmpty()) }
  private val initialWeek=original?.let { MonarchProfileAdapter.from(it,LocalDate.now())?.weekly }?:List(7){5}
  private val additionalMaterials = store.catalog.originalEquipmentOptions.filter { (id, _) ->
@@ -173,6 +188,7 @@ internal class ProfileRegistration(private val ui:NativeUi) {
   val appearance=originalAppearance.copyJson().put("collection",value("collection")).put("scene",value("scene"))
   val artworkKeys=setOf("theme","lightAccent","outlineColor","collection","scene","companionCharacter")
   val appearanceOnly=original!=null&&initialWeek==week&&initialGear==gear&&initialHealth==healthValues&&
+   !bodyMapInvalid&&bodyMapPayload==(BodyMapRestrictions.parse(originalBodyMap)?.toString() ?: "[]")&&
    arr(injuries).toString()==original.a("injuries").toString()&&draft.all { (key,v)->key in artworkKeys||initial[key]==v }
   if(appearanceOnly&&!preview){
    val avatar=ui.pendingAvatar
@@ -183,9 +199,11 @@ internal class ProfileRegistration(private val ui:NativeUi) {
    return null
   }
   val p=original?.copyJson()?:JSONObject()
-  p.put("optionalFiltersEnabled",value("optionalFiltersEnabled")=="true")
-  p.put("optionalTrainingFilters",obj("noImpact" to (value("optionalNoImpact")=="true"),
-   "noLoad" to (value("optionalNoLoad")=="true")))
+  // Three general restrictions replace the optional-filter card in newly saved profiles.
+  p.put("optionalFiltersEnabled",false)
+  p.put("optionalTrainingFilters",obj("noImpact" to false,"noLoad" to false))
+  require(!bodyMapInvalid){"Revisa las zonas del mapa corporal antes de guardar."}
+  p.put(BodyMapRestrictions.KEY,JSONArray(bodyMapPayload))
   val health=p.o("health").copyJson()
   val restrictions=p.o("restrictions").copyJson()
   for((key,v) in healthValues)if(key.startsWith("r_"))restrictions.put(key.removePrefix("r_"),v=="true")
@@ -279,23 +297,53 @@ private fun ProfileSupplement(ui:NativeUi,session:ProfileRegistration,mode:Strin
     verticalArrangement=Arrangement.spacedBy(8.dp)) {
     if(mode=="health") {
      HunterCenteredWindowBanner("Indicaciones y restricciones")
-     val healthExpanded=remember { mutableStateMapOf<String,Boolean>() }
-     var injuryZone by remember { mutableStateOf("knee") }
-     var injuryType by remember { mutableStateOf("joint") }
-     var injuryStage by remember { mutableStateOf("current") }
+     val healthExpanded=remember { mutableStateMapOf("restrictions" to true) }
      val section=store.catalog.profileForm.objects().last()
-     HunterProfileFields(section,section.a("fields").objects().map { it.s("name") }.toSet(),
+     HNotice("Marca directamente las zonas afectadas. Gira y amplía la figura para mayor precisión.")
+     var mapOpen by remember { mutableStateOf(false) }
+     if(session.bodyMapInvalid){
+      HNotice("No se pudo leer el mapa guardado. Revisa y restablece los puntos antes de guardar.")
+      HButton("Restablecer mapa corporal",Modifier.fillMaxWidth()){session.updateBodyMap("[]")}
+     } else {
+      HButton("Abrir mapa corporal 3D",Modifier.fillMaxWidth()){mapOpen=true}
+     }
+     HNotice("Zonas marcadas: ${session.bodyMapCount()}. Se guardarán al confirmar el perfil.")
+     HCheck("Sin saltos ni impactos",session.healthValues["r_noImpact"]=="true"){
+      session.healthValues["r_noImpact"]=(session.healthValues["r_noImpact"]!="true").toString()
+     }
+     HCheck("Sin mancuernas ni carga externa",session.healthValues["r_noLoad"]=="true"){
+      session.healthValues["r_noLoad"]=(session.healthValues["r_noLoad"]!="true").toString()
+     }
+     HCheck("Solo ejercicios sentado",session.healthValues["r_seatedOnly"]=="true"){
+      session.healthValues["r_seatedOnly"]=(session.healthValues["r_seatedOnly"]!="true").toString()
+     }
+     val oldActive=BodyMapRestrictions.oldSwitches.filter { session.healthValues["r_$it"]=="true" }
+     var confirmLegacy by remember { mutableStateOf(false) }
+     if(oldActive.isNotEmpty()){
+      HNotice("Tu perfil conserva restricciones anteriores por seguridad. Puedes sustituirlas después de revisar las zonas y las indicaciones de tu profesional.")
+      HButton(if(confirmLegacy)"Confirmar sustitución de restricciones anteriores" else "Revisar restricciones anteriores",
+       Modifier.fillMaxWidth()){
+       if(confirmLegacy){oldActive.forEach { session.healthValues["r_$it"]="false" };confirmLegacy=false}
+       else confirmLegacy=true
+      }
+     }
+     HunterProfileFields(section,setOf("pain","acute","special","recommendations","approved","translated"),
       session.healthValues,healthExpanded,store){}
+     HNotice("El mapa aplica precauciones por zonas, no diagnostica ni autoriza actividad física. Si aparece dolor nuevo, intenso o una lesión reciente, consulta con un profesional.")
+     if(mapOpen) Dialog(onDismissRequest={mapOpen=false},
+       properties=DialogProperties(usePlatformDefaultWidth=false)){
+       BoxWithConstraints(Modifier.fillMaxWidth().padding(8.dp)){
+        Column(Modifier.widthIn(max=800.dp).fillMaxWidth().height(maxHeight*0.96f)
+         .hunterSystemWindowFrame().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+         HunterCenteredWindowBanner("Mapa corporal 3D")
+         BodyMapProfileViewer(session,Modifier.fillMaxWidth().weight(1f))
+         HButton("Confirmar zonas (${session.bodyMapCount()})",Modifier.fillMaxWidth()){mapOpen=false}
+        }
+       }
+     }
      for((i,injury) in session.injuries.withIndex())HButton(
-      (zoneLabels[injury.s("zone")]?:injury.s("zone"))+" · Quitar",
+      "Registro anterior: "+(zoneLabels[injury.s("zone")]?:injury.s("zone"))+" · Quitar",
       Modifier.fillMaxWidth()){session.injuries.removeAt(i)}
-     HunterWindowSections(minimumWidth=540, first = {
-     HSelect("Zona",injuryZone,zoneLabels.toList()){injuryZone=it}
-     HSelect("Tipo",injuryType,typeLabels.toList()){injuryType=it}
-     }, second = {
-     HSelect("Estado",injuryStage,listOf("current" to "Actual","past" to "Anterior")){injuryStage=it}
-     HButton("Añadir zona"){session.injuries+=obj("zone" to injuryZone,"type" to injuryType,"stage" to injuryStage)}
-     })
     } else {
      HunterCenteredWindowBanner("Ajustes de la aplicación")
      HunterWindowSections(minimumWidth=540, first = {

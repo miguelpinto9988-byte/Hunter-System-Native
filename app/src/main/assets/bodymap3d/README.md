@@ -6,7 +6,7 @@ Abre **hunter-body-map-v1.html** en un navegador con JavaScript. Puedes abrirlo 
 - Arrastra para girar, pellizca para ampliar y mueve dos dedos para desplazar. En escritorio usa la rueda y Mayús con arrastre.
 - «Perfil» alterna entre lados. «Giro 360°» inicia o pausa la rotación. El botón de flecha circular restablece la cámara y conserva las marcas.
 - Izquierda y derecha se refieren al cuerpo representado. De frente, la izquierda del modelo queda a la derecha de la pantalla.
-- Los puntos viven en memoria hasta recargar o cerrar el archivo. El visor no realiza diagnósticos ni filtra ejercicios.
+- Los puntos del HTML local se conservan mediante almacenamiento local cuando el navegador lo permite. El visor integrado recibe y devuelve únicamente las marcas del borrador del perfil, que se guardan al confirmar el perfil. No transmite datos por internet ni realiza diagnósticos.
 
 ## Recursos
 
@@ -39,6 +39,12 @@ python -B "$T/check_body_map.py"
 
 El generador comprueba el cierre de la malla y las intersecciones entre caras sin vértices compartidos. El script render_preview.py genera también /tmp/holograma.png, una composición de dos vistas reales con tres marcas de ejemplo. El HTML abre sin marcas. La validación de la geometría exportada y las pruebas de navegador generan validation-report.json. Se comprueban los 20 dedos, las 102 zonas visibles al recorrer diez vistas y la selección después de cambiar de resolución. Se ejecutaron en Chromium con entrada táctil emulada, sin WebGL y sin peticiones HTTP. Falta medir el rendimiento en un Android físico.
 
-## Integración posterior
+## Integración en Perfil (rama de trabajo)
 
-El alcance es el visor de prueba independiente. Los tres interruptores generales previstos son «Sin saltos ni impactos», «Sin mancuernas ni carga externa» y «Solo ejercicios sentado». La lógica de restricciones, su validación y la persistencia de selecciones quedan para otra etapa.
+El creador de perfil abre un visor táctil dedicado en «Mapa corporal y restricciones». Los puntos exactos se guardan en `bodyMapPointsV1` con ID anatómico, triángulo y coordenadas; se ignora un segundo toque a menos de 8 mm en la misma región. El búfer de selección se recalcula antes de resolver cada toque. El puente de Android acepta únicamente el activo local y un JSON de marcas; no abre otros recursos ni usa red. Conserva el borrador hasta confirmar el perfil.
+
+Se muestran tres controles generales: sin saltos ni impactos, sin carga externa y solo sentado. Las preferencias activas antiguas pasan a los controles generales cuando se guarda un perfil. Las otras restricciones previas y los registros de lesiones se conservan hasta una revisión explícita, para no quitar protección de forma silenciosa.
+
+Las 102 regiones están vinculadas a un filtro conservador de catálogo, utilizado por las reglas comunes de misiones, generadores automáticos y rutinas voluntarias. Las etiquetas del catálogo no garantizan precisión por músculo, lateralidad o diagnóstico: cuando describen una zona amplia se excluye conservadoramente, y si faltan metadatos no se considera el ejercicio validado. Para síntomas intensos, condiciones de riesgo, cabeza o registros inválidos, no se generan propuestas automáticas sin revisión de las indicaciones. El mapa no autoriza ejercicio ni sustituye una valoración profesional. Referencia general de precaución: [NHS: ejercicio y síntomas](https://www.nhs.uk/live-well/exercise/how-to-warm-up-before-exercising/).
+
+La validación original de geometría y Chromium está en validation-report.json y corresponde al visor antes de esta integración. El script ampliado comprueba duplicados, cambio de cámara pendiente y el intercambio con el puente simulado. Queda pendiente la comprobación táctil real en Android y la revisión profesional de las exclusiones anatómicas antes de promover a main.

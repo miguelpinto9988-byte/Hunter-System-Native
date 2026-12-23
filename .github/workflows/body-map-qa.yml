@@ -1,0 +1,72 @@
+name: Hunter - Mapa corporal 3D QA
+on:
+  push:
+    branches: [feature/mapa-corporal-3d-restricciones]
+    paths:
+      - "app/**"
+      - "tools/bodymap3d/**"
+      - ".github/workflows/body-map-qa.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  body-map-viewer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python -B tools/bodymap3d/check_body_map.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: body-map-viewer-captures
+          path: |
+            /tmp/mobile.png
+            /tmp/hand.png
+            /tmp/foot.png
+            app/src/main/assets/bodymap3d/validation-report.json
+          if-no-files-found: ignore
+  body-map-unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests "com.huntersystem.app.BodyMapRestrictionsTest"
+  body-map-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo chmod 666 /dev/kvm || true
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash tools/test_profile_android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: body-map-android-captures
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+            app/build/qa/
+          if-no-files-found: ignore

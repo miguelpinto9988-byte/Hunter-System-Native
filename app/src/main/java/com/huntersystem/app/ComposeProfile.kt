@@ -189,8 +189,11 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
                             2 -> ProfileAppearance(fields,
                                 if (editing) rankKey(ui.store.stats().i("level", 1)) else "E", ::field,
                                 if (editing) ({ onSupplement("settings",fields.s("theme"),fields.s("lightAccent")) }) else null)
-                            3 -> ProfileReview(fields, gear, List(7) { week.getInt(it) }, accessories, confirmed) {
-                                if(!saving)confirmed = it
+                            3 -> {
+                                ProfileNote("Mapa corporal: ${registration.bodyMapCount()} puntos marcados.")
+                                ProfileReview(fields, gear, List(7) { week.getInt(it) }, accessories, confirmed) {
+                                    if(!saving)confirmed = it
+                                }
                             }
                             4 -> Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
                                 ProfileTitle(if (editing) "Cambios guardados" else "Registro completado", 18)
@@ -720,24 +723,8 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
         }
     }
     ProfileModule("Indicaciones y restricciones","shield") {
-        val p=LocalProfilePalette.current
-        val active=fields.s("optionalFiltersEnabled","true")=="true"
-        var expanded by rememberSaveable { mutableStateOf(false) }
-        Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
-            .toggleable(value=active,role=Role.Switch,onValueChange={set("optionalFiltersEnabled",it.toString())})
-            .semantics { contentDescription="Filtros opcionales" },
-            horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
-            ProfileStepTwoOrLegacyIcon("step2:filters",p.highlight,17,dark=p.dark)
-            Text("Filtros opcionales",Modifier.weight(1f),color=p.ink,fontSize=13.sp,fontWeight=FontWeight.Bold)
-            Text(if(active)"ACTIVOS" else "PAUSADOS",color=if(active)p.highlight else p.muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
-            Switch(checked=active,onCheckedChange=null)
-        }
-        ProfileChoice(if(expanded)"Ocultar" else "Ver o editar",Modifier.fillMaxWidth(),icon=if(expanded)"step2:filters" else "step2:view"){expanded=!expanded}
-        if(expanded){
-            ProfileCheck("Evitar saltos e impactos",fields.s("optionalNoImpact")=="true","step2:no-impact"){set("optionalNoImpact",it.toString())}
-            ProfileCheck("Evitar carga externa",fields.s("optionalNoLoad")=="true","step2:no-load"){set("optionalNoLoad",it.toString())}
-            ProfileChoice("Indicaciones de salud",Modifier.fillMaxWidth(),icon="step2:health",onClick=health)
-        }
+        ProfileNote("Marca las zonas afectadas y revisa las restricciones generales.")
+        ProfileChoice("Mapa corporal y restricciones",Modifier.fillMaxWidth(),icon="step2:health",onClick=health)
     }
     })
 

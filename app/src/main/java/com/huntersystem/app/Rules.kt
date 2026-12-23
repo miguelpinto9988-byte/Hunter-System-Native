@@ -6,26 +6,29 @@ import kotlin.math.*
 data class Gate(val ok:Boolean,val reduced:Boolean=false,val reason:String="")
 class Rules(val catalog:Catalog){
  fun injuries(p:JSONObject)=p.a("injuries").objects().filter{it.s("stage")!="past"}
- fun active(p:JSONObject):Boolean{val h=p.o("health");return injuries(p).isNotEmpty()||p.b("limits")||h.b("special")||h.b("acute")||h.b("redFlags")||h.s("pain","none")!="none"}
+ fun active(p:JSONObject):Boolean{val h=p.o("health");return BodyMapRestrictions.hasSelection(p)||BodyMapRestrictions.invalid(p)||injuries(p).isNotEmpty()||p.b("limits")||h.b("special")||h.b("acute")||h.b("redFlags")||h.s("pain","none")!="none"}
  fun impactStatus(p:JSONObject):Gate{
   val a=injuries(p);val h=p.o("health");val zones=a.map{it.s("zone")};val known=setOf("neck","shoulder","elbow","wrist","back","hip","knee","ankle")
+  if(BodyMapRestrictions.needsReview(p))return Gate(false,reason="Zona corporal sin criterio suficiente: revisa las indicaciones individuales antes de generar ejercicios.")
+  val mapped=BodyMapRestrictions.hasSelection(p)
   if(h.b("acute")||h.s("pain")=="strong"||a.any{it.s("type") in listOf("bone","surgery")}||listOf("emergency","neurological","unstable","redFlags").any{h.b(it)})return Gate(false,reason="Se registró dolor intenso, una lesión reciente grave o una condición que requiere valoración. No es seguro asignar automáticamente ejercicios, incluso para otras zonas.")
   if(zones.any{it !in known})return Gate(false,reason="Indica qué zona está afectada para excluirla de todos los movimientos. Una zona desconocida no puede filtrarse de forma fiable.")
   if(h.b("special")&&!h.b("approved"))return Gate(false,reason="Existe una condición especial que necesita indicaciones individuales antes de programar ejercicio.")
-  if(p.b("limits")&&a.isEmpty())return Gate(false,reason="Marca la zona afectada en Perfil para encontrar grupos musculares alternativos.")
-  if(h.s("pain") in listOf("mild","moderate")&&a.isEmpty())return Gate(false,reason="Selecciona la ubicación del dolor para evitar ejercicios que involucren esa zona.")
-  return Gate(true,a.isNotEmpty()||h.s("pain") in listOf("mild","moderate"),if(a.isNotEmpty())"Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas." else "Planificación general.")
+  if(p.b("limits")&&a.isEmpty()&&!mapped)return Gate(false,reason="Marca la zona afectada en Perfil para encontrar grupos musculares alternativos.")
+  if(h.s("pain") in listOf("mild","moderate")&&a.isEmpty()&&!mapped)return Gate(false,reason="Selecciona la ubicación del dolor para evitar ejercicios que involucren esa zona.")
+  return Gate(true,mapped||a.isNotEmpty()||h.s("pain") in listOf("mild","moderate"),if(mapped||a.isNotEmpty())"Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas." else "Planificación general.")
  }
  fun mode(p:JSONObject):Gate{
   val h=p.o("health");val a=injuries(p)
-  if((a.isNotEmpty()||p.b("limits")||h.s("pain","none")!="none")&&impactStatus(p).ok)return Gate(true,true,"Entrenamiento limitado a otros grupos musculares. Ejercicios orientativos de intensidad reducida; no representan autorización médica.")
+  if(BodyMapRestrictions.needsReview(p))return impactStatus(p)
+  if((BodyMapRestrictions.hasSelection(p)||a.isNotEmpty()||p.b("limits")||h.s("pain","none")!="none")&&impactStatus(p).ok)return Gate(true,true,"Entrenamiento limitado a otros grupos musculares. Ejercicios orientativos de intensidad reducida; no representan autorización médica.")
   if(p.b("limits")&&!p.has("health"))return Gate(false,reason="Actualiza las zonas y restricciones de tu perfil para revisar la selección.")
   if(h.s("pain") in listOf("strong","moderate")||h.b("acute"))return Gate(false,reason="Dolor actual o lesión reciente: conserva tus misiones personales y revisa con un profesional antes de generar ejercicios.")
   if(a.any{it.s("type") in listOf("bone","surgery")||it.s("zone")=="other"})return Gate(false,reason="Este caso requiere indicaciones individuales. Puedes organizar aquí el plan que recibas.")
   if((a.isNotEmpty()||h.b("special"))&&(!h.b("approved")||!h.b("translated")))return Gate(false,reason="Completa las recomendaciones recibidas y confirma qué actividad te han permitido antes de filtrar ejercicios.")
   return Gate(true,a.isNotEmpty()||h.b("special")||h.s("pain")=="mild","Selección según objetivo, experiencia, equipo y calendario.")
  }
- fun gate(p:JSONObject):Gate{val h=p.o("health");return if(injuries(p).isNotEmpty()||p.b("limits")||h.b("special")||h.s("pain") in listOf("mild","moderate","strong"))impactStatus(p) else mode(p)}
+ fun gate(p:JSONObject):Gate{val h=p.o("health");return if(BodyMapRestrictions.hasSelection(p)||BodyMapRestrictions.invalid(p)||injuries(p).isNotEmpty()||p.b("limits")||h.b("special")||h.s("pain") in listOf("mild","moderate","strong"))impactStatus(p) else mode(p)}
  fun reduced(p:JSONObject,status:Gate?=null)=status?.reduced==true||active(p)||(if(p.has("_adaptationReduced"))p.b("_adaptationReduced") else mode(p).reduced)
  fun groupReasons(e:Exercise,p:JSONObject):List<String>{val out=mutableListOf<String>();val caps=p.a("capabilities46").strings();val noImpact=!JumpPreference.permits(p)
   if(e.impact&&noImpact)out+="Saltos e impactos excluidos por el perfil"
@@ -67,8 +70,9 @@ class Rules(val catalog:Catalog){
  fun clinicalReasons(e:Exercise,p:JSONObject,risk:Boolean):List<String>{val r=p.o("restrictions");val raw=e.raw;val out=mutableListOf<String>();val affected=injuries(p).map{it.s("zone")}.toSet();val floor=raw.b("floor");val seated=raw.b("seated");val standing=raw.b("standing");val hand=raw.b("wristLoad");val overhead=raw.b("overhead");val knee=raw.b("kneeBend");val spine=raw.b("spineMove");val external=e.equipment in listOf("db","gym")||"db" in raw.a("requirements").strings()||e.hunter2000&&raw.a("materialRequirements").strings().any{it in setOf("db","gym","barbell","trapbar","safetybar","cable","machine","smith","plate","kb","band","medball","sled")};val txt=(e.id+" "+e.name+" "+raw.s("steps")).lowercase()
   fun reject(v:Boolean,s:String){if(v)out+=s}
   reject(raw.a("zones").strings().any{it in affected},"Zona declarada afectada")
+  BodyMapRestrictions.reason(e,p)?.let(out::add)
   reject(!JumpPreference.permits(p)&&e.impact,"Saltos excluidos")
-  reject(r.b("noFloor")&&floor,"Trabajo en suelo excluido");reject(r.b("noOverhead")&&overhead,"Elevación sobre la cabeza excluida");reject(r.b("noKnee")&&knee,"Flexión de rodilla excluida");reject(r.b("noWrist")&&hand,"Apoyo sobre manos excluido");reject(r.b("noLoad")&&external,"Carga externa excluida");reject(ProfileOptionalFilters.applies(p,"noLoad")&&(external||raw.b("loaded46")),"Carga externa excluida por preferencia");reject(r.b("seatedOnly")&&!seated,"Solo movimientos sentado");reject(r.b("noSpine")&&spine,"Flexión o giro de tronco excluido")
+  reject(r.b("noFloor")&&floor,"Trabajo en suelo excluido");reject(r.b("noOverhead")&&overhead,"Elevación sobre la cabeza excluida");reject(r.b("noKnee")&&knee,"Flexión de rodilla excluida");reject(r.b("noWrist")&&hand,"Apoyo sobre manos excluido");reject(r.b("noLoad")&&(external||raw.b("loaded46")||e.recordsExternalLoad),"Carga externa excluida");reject(ProfileOptionalFilters.applies(p,"noLoad")&&(external||raw.b("loaded46")),"Carga externa excluida por preferencia");reject(r.b("seatedOnly")&&!seated,"Solo movimientos sentado");reject(r.b("noSpine")&&spine,"Flexión o giro de tronco excluido")
   if(!risk){reject(!mode(p).ok,"Pendiente de indicaciones individuales");reject((if(mode(p).reduced)raw.i("level") else CardioProgression.placementLevel(e)?:raw.i("level"))>(if(mode(p).reduced)0 else if(level(p)==0)1 else 2),"Nivel superior al seleccionado");reject(mode(p).reduced&&raw.s("impact")=="Con saltos","Saltos excluidos");return out}
   reject(e.validationBlocked||!e.isBaseVariant||raw.b("compositeSequence")||raw.i("level")>1||raw.s("impact")=="Con saltos","Ejercicio fuera del filtro de baja exigencia")
   reject("knee" in affected&&(knee||(!seated&&floor)||Regex("rodillas apoyadas|cuatro apoyos|cuadrupedia|arrodillad").containsMatchIn(txt)),"Rodilla implicada")
@@ -81,7 +85,7 @@ class Rules(val catalog:Catalog){
   reject((r.b("noWrist")||"wrist" in affected)&&(hand||floorHand),"Evitar apoyo en manos");reject("knee" in affected&&floor&&knee,"Rodilla en apoyo")
   return out
  }
- fun reasons(e:Exercise,p:JSONObject,maxPlanningLevel:Int=level(p)):List<String>{if(catalog.blockedNewSelection(e))return listOf("Solo para consulta; no se incluye en sesiones nuevas.");if(e.validationBlocked)return listOf("Pendiente de validación biomecánica y de requisitos; excluido de los generadores.");val g=gate(p);if(!g.ok)return listOf(g.reason);val risk=injuries(p).isNotEmpty()||p.b("limits")||p.o("health").b("special")||p.o("health").s("pain") in listOf("mild","moderate","strong");return (groupReasons(e,p)+materialReasons(e,p,maxPlanningLevel)+clinicalReasons(e,p,risk)).distinct()}
+ fun reasons(e:Exercise,p:JSONObject,maxPlanningLevel:Int=level(p)):List<String>{if(catalog.blockedNewSelection(e))return listOf("Solo para consulta; no se incluye en sesiones nuevas.");if(e.validationBlocked)return listOf("Pendiente de validación biomecánica y de requisitos; excluido de los generadores.");val g=gate(p);if(!g.ok)return listOf(g.reason);val risk=active(p);return (groupReasons(e,p)+materialReasons(e,p,maxPlanningLevel)+clinicalReasons(e,p,risk)).distinct()}
  // Voluntary library sessions keep safety checks, not the automatic plan's level or equipment.
  fun optionalRoutineReasons(e:Exercise,p:JSONObject):List<String>{
   if(catalog.blockedNewSelection(e)||e.validationBlocked)return listOf("Ejercicio no disponible para sesiones nuevas.")

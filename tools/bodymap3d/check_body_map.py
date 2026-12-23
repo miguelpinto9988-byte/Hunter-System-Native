@@ -108,6 +108,33 @@ with sync_playwright() as engine:
     assert tap(.12,.52)=='knee_left_anterior'
     assert tap(.05,1.35)=='chest_anterior'
     assert js('marks.length===3 && marks.every(p=>{let [x,y]=project(p.xyz);return ctx.getImageData(x,y,1,1).data[0]>230})')
+    assert tap(.05,1.35)=='chest_anterior'
+    assert js('marks.length===3')
+    assert js("""()=>{
+        const original=marks.slice();
+        marks.length=0;
+        const [x,y]=project([-.12,.52,0]);
+        setView(Math.PI);  // no animation frame in between
+        select(x/ratio,y/ratio);
+        const ok=marks[0]?.id==='knee_left_posterior';
+        marks.splice(0,marks.length,...original);
+        setView(0);refresh();
+        return ok;
+    }""")
+    settle()
+    check('Sin duplicado exacto ni selección de un fotograma anterior')
+    snapshot=js('JSON.stringify(marks)')
+    native=browser.new_page(viewport=dict(width=390,height=844),has_touch=True,
+                             device_scale_factor=2,is_mobile=True,offline=True)
+    native.add_init_script(script="window.HunterBodyMap={snapshot:()=>"+json.dumps(snapshot)+
+                                ",changed:p=>{window.nativeSaved=JSON.parse(p)}}")
+    native.goto(url)
+    native.wait_for_function('document.title==="hunter-body-map-ready"')
+    assert native.evaluate('marks.length===3&&marks.every(p=>validSaved(p))')
+    native.locator('#clear').tap()
+    assert native.evaluate('nativeSaved.length===0')
+    native.close()
+    check('Restauración de coordenadas y guardado por el puente nativo')
     page.screenshot(path='/tmp/mobile.png')
     button('plus')
     js('()=>{yaw=.32;request()}')

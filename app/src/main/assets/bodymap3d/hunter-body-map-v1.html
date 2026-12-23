@@ -10,6 +10,7 @@ header,.row,nav,.stack,main{display:flex;align-items:center}header{padding:0 4vw
 header svg{width:34px;color:var(--cyan)}header b{font-size:16px;letter-spacing:2px;font-style:italic}header span{font-size:11px;letter-spacing:2px;color:var(--muted);border-left:1px solid #385069;padding-left:15px}
 small{color:var(--muted);font-size:12px}.status{margin-left:auto;display:flex;align-items:center;gap:8px}.status:before{content:"";width:6px;height:6px;background:#53efc8;box-shadow:0 0 10px #50ffd5;border-radius:50%}
 main{flex:1;min-height:0;align-items:stretch}section{position:relative;flex:1;min-height:0;overflow:hidden;background:radial-gradient(ellipse at center,#041d38 0,#02152b 45%,#010e21 88%)}
+body.embedded header,body.embedded #help{display:none}body.embedded aside{padding:8px 12px;min-height:112px}body.embedded h1{font-size:18px}body.embedded p{display:none}body.embedded .row{padding:4px 0;height:34px}
 canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px}canvas:active{cursor:grabbing}
 aside{width:clamp(296px,28vw,410px);padding:32px 26px;background:#091322;border-left:1px solid var(--line);display:flex;flex-direction:column}
 h1{font-size:27px;letter-spacing:-1px;margin:0}p{color:var(--muted);line-height:1.6;margin:8px 0 24px}h2{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;margin:0}
@@ -41,7 +42,7 @@ h1{font-size:20px}p{display:none}.row{padding:0;border:0;height:34px}h2{font-siz
 <aside><h1>Mapa corporal</h1><p>Marca las zonas donde sientes molestias. Puedes seleccionar varios puntos.</p>
 <div class="row"><h2>Mis puntos</h2><b id="count">0</b><button id="clear" disabled>Limpiar</button></div>
 <div id="list" aria-live="polite"></div>
-<small id="help"><b>Para explorar</b><br>Desliza dos dedos para desplazar el cuerpo. Con ratón, usa la rueda y arrastra con Mayús.<br><br>Las marcas duran hasta cerrar o recargar esta vista. El mapa no realiza diagnósticos.</small></aside></main>
+<small id="help"><b>Para explorar</b><br>Desliza dos dedos para desplazar el cuerpo. Con ratón, usa la rueda y arrastra con Mayús.<br><br>Las marcas se conservan en este dispositivo. El mapa no realiza diagnósticos.</small></aside></main>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), canvas=$('model'), ctx=canvas.getContext('2d');
@@ -93,9 +94,9 @@ function unproject(x,y,z){
  const a=(x-cx)/S,b=(cy-y)/S,q=z*cb-b*sb;
  return [a*ca-q*sa,.90+b*cb+z*sb,a*sa+q*ca];
 }
-function allocate(){
+function allocate(forceFull=false){
  const w=canvas.clientWidth,h=canvas.clientHeight;
- coarse=moving();
+ coarse=!forceFull&&moving();
  ratio=Math.min(coarse?1:2,Math.max(2,devicePixelRatio),Math.sqrt((coarse?650000:2200000)/(w*h)));
  const a=Math.round(w*ratio),b=Math.round(h*ratio);
  if(W!==a||H!==b){
@@ -205,6 +206,7 @@ function draw(time){
  }
  marks.forEach(drawMark);
  $('fallback').hidden=true;
+ if(nativeBridge&&document.title!=='hunter-body-map-ready')document.title='hunter-body-map-ready';
  $('guide').hidden=zoom>1.15;
  $('scale').textContent=Math.round(zoom*100)+'%';
  for(const [id,value] of Object.entries({front:!spin&&yaw===0&&pitch===0,back:!spin&&yaw===Math.PI&&pitch===0,side:!spin&&Math.abs(yaw)===Math.PI/2&&pitch===0,pan,spin}))
@@ -212,7 +214,54 @@ function draw(time){
  if(spin)request();
 }
 function request(){if(!frame)frame=requestAnimationFrame(draw)}
-function refresh(){
+const nativeBridge=window.HunterBodyMap;
+const storageKey='hunter-body-map-v1-marks';
+if(nativeBridge)document.body.classList.add('embedded');
+function persist(){
+ const payload=JSON.stringify(marks);
+ try{
+   if(nativeBridge)nativeBridge.changed(payload);
+   else localStorage.setItem(storageKey,payload);
+ }catch(_){/* file:// storage may be unavailable in some readers */}
+}
+function markName(region,xyz){
+ const side=Math.abs(xyz[0])<.004?'centro':xyz[0]>=0?'izquierda':'derecha';
+ const mid=region.part==='wrist' ? .06 : region.part==='ankle' ? -.012 : 0;
+ const surface=xyz[2]>=mid?'anterior':'posterior';
+ let name=region.name;
+ if(!region.side)name+=' · '+side;
+ if(!region.surface)name+=' · '+surface;
+ return {name,side,surface:region.surface||surface};
+}
+function validSaved(row){
+ if(!row||!Number.isInteger(row.tri)||row.tri<0||row.tri>=R.length||
+    !Array.isArray(row.xyz)||row.xyz.length!==3||
+    !row.xyz.every(v=>typeof v==='number'&&Number.isFinite(v)))return null;
+ const region=regions[R[row.tri]];
+ if(!region||row.id!==region.id)return null;
+ const xyz=row.xyz;
+ if(Math.abs(xyz[0])>.7||xyz[1]<-.05||xyz[1]>2||Math.abs(xyz[2])>.5)return null;
+ // Require the saved point to remain within its original triangle's bounds.
+ const ids=[I[row.tri*3],I[row.tri*3+1],I[row.tri*3+2]];
+ if(xyz.some((v,k)=>v<Math.min(...ids.map(i=>P[i*3+k]))-.005||
+                      v>Math.max(...ids.map(i=>P[i*3+k]))+.005))return null;
+ return {id:region.id,xyz,tri:row.tri,...markName(region,xyz)};
+}
+function samePoint(a,b){
+ return a.id===b.id&&Math.hypot(...a.xyz.map((v,i)=>v-b.xyz[i]))<.008;
+}
+function restore(){
+ try{
+   const raw=nativeBridge?nativeBridge.snapshot():localStorage.getItem(storageKey);
+   const saved=JSON.parse(raw||'[]');
+   if(Array.isArray(saved))for(const row of saved){
+     const p=validSaved(row);
+     if(p&&!marks.some(q=>samePoint(p,q)))marks.push(p);
+   }
+ }catch(_){}
+}
+function refresh(save=true){
+ if(save)persist();
  $('count').textContent=marks.length;$('clear').disabled=!marks.length;
  $('list').innerHTML=marks.length?'':'<div class="empty">Aún no hay puntos marcados</div>';
  for(const p of marks){
@@ -226,20 +275,16 @@ function refresh(){
  request();
 }
 function select(x,y){
- if(coarse){allocate();raster()}
+ // Make the pick buffer current even when a camera change occurred between frames.
+ allocate(true);raster();
  const px=Math.floor(x*ratio),py=Math.floor(y*ratio);
- if(px<0||px>=W||py<0||py>=H)return;
+ if(px<0||px>=W||py<0||py>=H){request();return;}
  const index=py*W+px,tri=hit[index];
- if(tri<0)return;
+ if(tri<0){request();return;}
  const xyz=unproject(px+.5,py+.5,depth[index]);
  const region=regions[R[tri]];
- const side=Math.abs(xyz[0])<.004?'centro':xyz[0]>=0?'izquierda':'derecha';
- const mid=region.part==='wrist' ? .06 : region.part==='ankle' ? -.012 : 0;
- const surface=xyz[2]>=mid?'anterior':'posterior';
- let name=region.name;
- if(!region.side)name+=' · '+side;
- if(!region.surface)name+=' · '+surface;
- marks.unshift({id:region.id,xyz,name,tri,side,surface:region.surface||surface});
+ const point={id:region.id,xyz,tri,...markName(region,xyz)};
+ if(!marks.some(p=>samePoint(p,point)))marks.unshift(point);
  refresh();$('list').scrollTop=0;
 }
 function setView(a){spin=false;yaw=a;pitch=0;zoom=1;dx=dy=0;pan=false;request()}
@@ -289,6 +334,6 @@ canvas.onpointerup=e=>{
 };
 canvas.onlostpointercapture=canvas.onpointercancel=e=>{fingers.delete(e.pointerId);request()};
 window.addEventListener('resize',request);
-refresh();
+restore();refresh(false);
 </script>
 </html>
