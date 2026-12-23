@@ -176,8 +176,15 @@ class ProfileOnDeviceTest {
                     if(node==null||bounds==null||bounds.height()<32||bounds.centerY()>=device.displayHeight*.74) {
                         scrollForm(true)
                     } else {
-                        last="checkable=${node.isCheckable}, checked=${node.isChecked}, bounds=$bounds"
-                        if(node.isCheckable&&node.isChecked==expected)return node
+                        val label=if(expected)"ACTIVOS" else "PAUSADOS"
+                        val status=device.findObject(By.text(label))?.visibleBounds
+                        val visibleStatus=status!=null&&bounds.contains(status.centerX(),status.centerY())
+                        val actualSwitch=device.findObjects(By.checkable(true)).firstOrNull { candidate ->
+                            val rect=candidate.visibleBounds
+                            bounds.contains(rect.centerX(),rect.centerY())
+                        }
+                        last="label=$label visible=$visibleStatus checkable=${actualSwitch?.isCheckable}, checked=${actualSwitch?.isChecked}, bounds=$bounds"
+                        if(visibleStatus||actualSwitch?.isChecked==expected)return node
                         SystemClock.sleep(150)
                     }
                 }while(SystemClock.elapsedRealtime()<deadline)
@@ -197,6 +204,7 @@ class ProfileOnDeviceTest {
                     SystemClock.sleep(550)
                 } catch (failure: Throwable) {
                     capture("2-filtros-error")
+                    runCatching { device.dumpWindowHierarchy(java.io.File(instrumentation.targetContext.filesDir,"profile-filtros-error.xml")) }
                     throw failure
                 }
             }

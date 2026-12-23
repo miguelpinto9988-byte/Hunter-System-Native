@@ -33,6 +33,7 @@ for name in 1-claro 1-teclado 1-teclado-letras 1-teclado-decimal 2-claro 3-claro
     rm -f "$report/$capture"
   fi
 done
+adb exec-out run-as "$pkg" cat files/profile-filtros-error.xml > "$report/profile-filtros-error.xml" 2>/dev/null || rm -f "$report/profile-filtros-error.xml"
 adb exec-out run-as "$pkg" cat files/profile-reapertura.xml > "$report/profile-reapertura.xml" 2>/dev/null || rm -f "$report/profile-reapertura.xml"
 run_suite ProfileRoutinePickerOnDeviceTest 1 || result=1
 run_suite ProfileFiltersOnDeviceTest 2 || result=1
