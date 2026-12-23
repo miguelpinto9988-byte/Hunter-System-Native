@@ -131,49 +131,45 @@ class MonarcaFinitePlaybackOnDeviceTest {
     }
 
     private fun screenshot(scenario: ActivityScenario<MainActivity>): Frame {
-        val script = """
-            (() => {
-              const canvas=document.querySelector('canvas');
-              const gl=canvas?.getContext('webgl2');
-              if(!gl) return false;
-              const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
-              if(w<300 || h<300 || w>800 || h>800) return false;
-              // The production control path synchronously renders the current
-              // pose. Sample its real WebGL buffer in the same task, rather
-              // than waiting for a RAF that an idle Android WebView can defer.
-              window.monarcaSetControls({});
-              const pixels=new Uint8Array(w*h*4);
-              gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
-              let hash=2166136261,visible=0;
-              for(let i=0;i<pixels.length;i+=4){
-                hash=Math.imul(hash^pixels[i],16777619);
-                hash=Math.imul(hash^pixels[i+1],16777619);
-                hash=Math.imul(hash^pixels[i+2],16777619);
-                if(pixels[i]||pixels[i+1]||pixels[i+2])visible++;
-              }
-              const error=gl.getError();
-              window.__nativeFiniteShot={frame:{hash,width:w,height:h,
-                valid:visible>1000&&error===gl.NO_ERROR,error,visible},
-                title:document.title,visibility:document.visibilityState,lost:gl.isContextLost()};
-              return true;
-            })()
-        """.trimIndent()
-        assertEquals("viewer has a real bounded WebGL surface", "true", eval(scenario, script))
-        var captureStatus = "no JavaScript poll response"
-        val data = try {
-            waitFor(6_000, "real framebuffer") {
-                val raw = eval(scenario, "window.__nativeFiniteShot ?? null")
-                raw?.takeIf { it.startsWith("{") }?.let(::JSONObject)?.let { shot ->
-                    captureStatus = shot.toString()
-                    shot.optJSONObject("frame")
-                }
-            }
-        } catch (failure: AssertionError) {
-            throw AssertionError("Timed out waiting for real framebuffer: " + captureStatus, failure)
+        val inst=InstrumentationRegistry.getInstrumentation()
+        // Capture the actual composited Android surface. A synchronous
+        // gl.readPixels while the emulator is rendering can stall/kill
+        // Chromium, and RAF may be deferred when a finite clip stops.
+        // Neither changes what is drawn on the device's display.
+        var region=android.graphics.Rect()
+        scenario.onActivity { activity ->
+            val view=checkNotNull(activity.window.decorView.findViewWithTag<WebView>(MonarcaDemoAssets.VIEW_TAG))
+            val offset=IntArray(2)
+            view.getLocationOnScreen(offset)
+            val visible=android.graphics.Rect()
+            check(view.getGlobalVisibleRect(visible))
+            val screen=android.graphics.Rect(offset[0],offset[1],offset[0]+view.width,offset[1]+view.height)
+            check(screen.intersect(visible)) { "WebView is outside screen" }
+            region=screen
         }
-        Log.i("MonarcaFinitePlayback", "framebuffer capture " + captureStatus)
-        assertTrue("actual rendered framebuffer pixels", data.getBoolean("valid"))
-        return Frame(data.getInt("hash"), data.getInt("width"), data.getInt("height"))
+        SystemClock.sleep(200)
+        val image=checkNotNull(inst.uiAutomation.takeScreenshot()){ "Android compositor did not return a screenshot" }
+        try {
+            region.inset(6,6)
+            assertTrue("actual demo surface must be visible",region.width()>=280&&region.height()>=250)
+            assertTrue("surface lies within screenshot",region.left>=0&&region.top>=0&&region.right<=image.width&&region.bottom<=image.height)
+            var hash=0x811c9dc5.toInt()
+            var backdrop=0
+            var colored=0
+            val colors=HashSet<Int>()
+            for(y in region.top until region.bottom step 2)for(x in region.left until region.right step 2){
+                val rgb=image.getPixel(x,y) and 0xffffff
+                hash=(hash xor rgb)*16777619
+                colors.add(rgb)
+                val delta=kotlin.math.abs((rgb shr 16 and 255)-26)+
+                    kotlin.math.abs((rgb shr 8 and 255)-48)+kotlin.math.abs((rgb and 255)-60)
+                if(delta<=25)backdrop++ else if(delta>=60)colored++
+            }
+            assertTrue("native screenshot includes the viewer background",backdrop>1000)
+            assertTrue("native screenshot includes non-background model pixels",colored>500&&colors.size>64)
+            Log.i("MonarcaFinitePlayback","native surface frame hash=$hash background=$backdrop model=$colored colors=${colors.size} region=$region")
+            return Frame(hash,region.width(),region.height())
+        }finally{image.recycle()}
     }
 
     private fun findReplay(required: Boolean, waitMs: Long): android.graphics.Rect? {
