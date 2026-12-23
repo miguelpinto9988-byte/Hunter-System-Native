@@ -38,7 +38,7 @@ class ExerciseTaxonomyTest {
         val displayed = catalog.activeExercises.map { it.id }.toSet()
         val csv = catalog.libraryExercises.map { it.id }.toSet()
         val automatic = catalog.automaticExercises.map { it.id }.toSet()
-        assertEquals(1156, csv.size)
+        assertEquals(1152, csv.size)
         assertEquals(CardioProgression.nativeAdditionIds, catalog.exercises.map { it.id }.toSet() - csv)
         assertTrue(displayed.containsAll(CardioProgression.nativeAdditionIds))
         assertFalse("walk" in displayed)

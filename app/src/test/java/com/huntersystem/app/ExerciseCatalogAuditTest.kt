@@ -82,7 +82,7 @@ class ExerciseCatalogAuditTest {
         for (exercise in cards) {
             if (exercise.raw.s("demoFlavor")=="monarca3d") {
                 val demo=checkNotNull(MonarcaDemoAssets.find(context,exercise.id)) { exercise.id }
-                assertEquals(exercise.id,demo.clip)
+                assertEquals("v4-${exercise.id}.json",demo.file)
                 if (report!=null) items.put(obj("id" to exercise.id,
                     "visible" to (exercise.id in visible),"monarca3d_native" to true))
                 continue
@@ -118,7 +118,7 @@ class ExerciseCatalogAuditTest {
                 "fuentes" to arr(ids),"movimiento_unico" to exercise.id.startsWith("hx_core_"),
                 "vector_solo_en_fuente" to retired.isRetired(exercise.id)))
         }
-        assertEquals(1156,cards.count { it.raw.s("catalogSource")=="V41.20" })
+        assertEquals(1152,cards.count { it.raw.s("catalogSource")=="V41.20" })
         assertTrue(inconsistent >= 0)
         if (report!=null) {
             report.parentFile?.mkdirs()

@@ -18,7 +18,7 @@ class ExerciseUnitRevisionTest {
     )
 
     @Test fun reviewedUnitsAreExplicitAndTimedActivitiesRemainTimed() {
-        assertEquals(1156, catalog.libraryExercises.size)
+        assertEquals(1152, catalog.libraryExercises.size)
         val nativeUnits = mapOf(
             "cardio-cross-jack" to "sec", "cardio-star-jump" to "sec",
             "cardio-box-jab-upper" to "sec", "cardio-heel-flick-run" to "sec",

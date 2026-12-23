@@ -24,12 +24,12 @@ jobs:
           "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
           sudo chmod a+rw /dev/kvm
           bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
-          python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --minimum 1214 --retired-minimum 168
+          python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --minimum 1160 --retired-minimum 168
       - name: Abrir las ocho demostraciones con el acabado nuevo, sin conexión
         uses: reactivecircus/android-emulator-runner@v2
         env:
           MONARCA_QA_METHOD_PREFIX: catalogFinish
-          MONARCA_QA_FILTERED_EXPECTED: "8"
+          MONARCA_QA_FILTERED_EXPECTED: "7"
         with:
           api-level: 35
           arch: x86_64

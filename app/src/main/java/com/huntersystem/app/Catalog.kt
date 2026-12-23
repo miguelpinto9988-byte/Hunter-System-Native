@@ -115,11 +115,11 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null,
  }
  init {
   val additions=CardioProgression.nativeAdditionIds
-  require(originalExercises.size==1156+additions.size && originalById.size==originalExercises.size)
+  require(originalExercises.size==1152+additions.size && originalById.size==originalExercises.size)
   require(originalExercises.all(CardioProgression::visible))
   require(originalExercises.filter { it.raw.s("catalogSource")==CardioProgression.nativeAdditionSource }
    .map { it.id }.toSet()==additions)
-  require(libraryExercises.size==1156)
+  require(libraryExercises.size==1152)
   require(originalById.keys.none{it in legacy})
  }
 }

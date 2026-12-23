@@ -1,67 +1,56 @@
-"""Audit the active IDs and all demo asset relationships inside the actual APK."""
-import argparse, hashlib, json, zipfile
+"""Verify exact V4 model routes, chunk integrity and historical separation inside the APK."""
+import argparse,hashlib,json,struct,zipfile,collections
 from pathlib import Path
-p=argparse.ArgumentParser()
-p.add_argument('apk');p.add_argument('--minimum',type=int,default=369)
-p.add_argument('--retired-minimum',type=int,default=0)
-args=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('apk');p.add_argument('--minimum',type=int,default=1160);p.add_argument('--retired-minimum',type=int,default=168);args=p.parse_args()
+def sha(b):return hashlib.sha256(b).hexdigest()
 with zipfile.ZipFile(args.apk) as z:
-    base='assets/monarca3d/'
-    names=set(z.namelist())
-    index=json.loads(z.read(base+'index.json'))
-    active={x['id'] for x in json.loads(z.read('assets/catalog.json'))}
-    history = json.loads(z.read('assets/legacy-history-index.json'))
-    historical_demos={key for key,row in history.items() if row.get('retiredCardio')}
-    assert active.isdisjoint(history)
-    assert len(historical_demos)==58 and set(index)==active|historical_demos
-    assert len(index)>=args.minimum
-    assert base+'viewer.html' in names and base+'viewer.js' in names
-    models={}
-    chunks={}
-    for row in index.values():
-        f=row['file']
-        if f not in models:
-            obj=json.loads(z.read(base+'models/'+f))
-            model=json.loads(obj['json'])
-            clips=[a['name'] for a in model['animations']]
-            for name in obj['pack']:
-                if name not in chunks:
-                    raw=z.read(base+'chunks/'+name+'.bin')
-                    assert hashlib.sha256(raw).hexdigest()==name
-                    chunks[name]=len(raw)
-            for pos,pack,offset,length in obj['parts']:
-                assert pack in (0,1) and 0<=pos<=pos+length<=obj['bytes']
-                assert 0<=offset<=offset+length<=chunks[obj['pack'][pack]]
-            models[f]=clips
-        assert models[f].count(row['clip'])==1
-    # The curl revision must replace its canonical descriptors in the APK,
-    # not merely ship another unused copy. Exact IDs and all old clip names
-    # stay routed through the existing index.
-    revision=json.loads(Path(__file__).with_name('curl-revision.json').read_text())
-    assert set(revision['revisedIds']) | set(revision['preservedIds']) <= active
-    assert len(revision['revisedIds']) == 32 and len(revision['preservedIds']) == 14
-    assert {index[id]['file'] for id in revision['revisedIds']} == set(revision['models'])
-    for filename,h in revision['modelSha256'].items():
-        assert hashlib.sha256(z.read(base+'models/'+filename)).hexdigest()==h, ('Curl overlay missing',filename)
-    assert not any(n.startswith(base+'curl-revision/') for n in names), 'Duplicate curl overlay paths'
-    retired=json.loads(z.read(base+'retired.json')) if base+'retired.json' in names else {}
-    assert set(retired) <= set(index)
-    assert len(retired)>=args.retired_minimum
-    for eid,posters in retired.items():
-        assert f'assets/demos30/{eid}.json' not in names
-        assert posters==[f'{eid}-0.webp',f'{eid}-1.webp']
-        for poster in posters:
-            buf=z.read(base+'posters/'+poster)
-            assert buf[:4]==b'RIFF' and buf[8:12]==b'WEBP' and len(buf)>512
-    catalog=json.loads(z.read('assets/catalog.json'))
-    aliases = json.loads(z.read('assets/exercise-aliases.json')) if 'assets/exercise-aliases.json' in names else {}
-    assert not (set(retired) & (set(aliases) | set(aliases.values()))), 'Retired legacy alias endpoint'
-    for row in catalog + list(history.values()):
-        eid = row['id']
-        if eid in retired: continue
-        for component in (row.get('sequenceParts') or []):
-            assert component not in retired, ('Retired legacy sequence component', eid, component)
-        for key in ('motionReference', 'baseId'):
-            assert row.get(key) not in retired, ('Retired legacy dependency', eid, key)
-    compressed=sum(x.compress_size for x in z.infolist() if x.filename.startswith(base))
-print(json.dumps({'active':len(active),'demos3d':len(index),'models':len(models),'retiredLegacyDemos':len(retired),'assetCompressedBytes':compressed}))
+ base='assets/monarca3d/';names=set(z.namelist());index=json.loads(z.read(base+'index.json'));receipt=json.loads(z.read(base+'v4-receipt.json'))
+ catalog=json.loads(z.read('assets/catalog.json'));active={x['id'] for x in catalog}
+ history=json.loads(z.read('assets/legacy-history-index.json'))
+ retired_catalog={i for i,v in history.items() if v.get('retiredCardio') or v.get('retiredV4')}
+ assert len(active)==len(index)==len(receipt['ids'])==1160 and args.minimum<=1160
+ assert set(index)==active==set(receipt['ids']) and not active&retired_catalog and len(retired_catalog)==62
+ assert receipt['sourceHTMLSHA256']=='dd8a4d981e7ca467d37d0f9b8207586c014d4845fd5f137a11a4f81ea0616343'
+ assert receipt['glbExact']==1144 and receipt['viewerExports']==16
+ assert base+'viewer.html' in names and base+'viewer.js' in names
+ assert not any(n.startswith((base+'avatar/',base+'curl-revision/')) for n in names),'Unexpected old 3D archive'
+ descs={};uses=collections.Counter()
+ for i,row in index.items():
+  assert row['file']=='v4-'+i+'.json'
+  d=json.loads(z.read(base+'models/'+row['file']));descs[i]=d
+  assert d['id']==i and d['v4'] and d['sha256']==receipt['ids'][i]['sha256'] and d['once']==row['once']
+  assert len(d['pack'])==2
+  uses.update(d['pack'])
+ cache={};models=set();chunks=set()
+ def read(k):
+  if k in cache:return cache[k]
+  b=z.read(base+'chunks/'+k+'.bin');assert sha(b)==k
+  if uses[k]>1:cache[k]=b
+  chunks.add(k);return b
+ for i,d in descs.items():
+  row=index[i];j=json.loads(d['json']);assert len(j['animations'])==1 and j['animations'][0]['name']==row['clip']
+  assert j['skins'] and not any('uri' in x for x in j.get('images',[])+j['buffers'])
+  b=bytearray(d['bytes']);pks=[read(k) for k in d['pack']]
+  for pos,group,off,length in d['parts']:
+   assert group in (0,1) and 0<=pos<=pos+length<=len(b) and 0<=off<=off+length<=len(pks[group])
+   b[pos:pos+length]=pks[group][off:off+length]
+  h=d['json'].encode();raw=struct.pack('<4sIII4s',b'glTF',2,28+len(h)+len(b),len(h),b'JSON')+h+struct.pack('<I4s',len(b),b'BIN\0')+b
+  assert len(raw)==receipt['ids'][i]['bytes'] and sha(raw)==d['sha256'],i
+  models.add(row['file'])
+ assert {n.removeprefix(base+'models/') for n in names if n.startswith(base+'models/') and n.endswith('.json')}==models
+ assert {n.removeprefix(base+'chunks/').removesuffix('.bin') for n in names if n.startswith(base+'chunks/') and n.endswith('.bin')}==set(uses)
+ retired=json.loads(z.read(base+'retired.json'))
+ assert set(retired)<=active and len(retired)>=args.retired_minimum
+ for i,posters in retired.items():
+  assert f'assets/demos30/{i}.json' not in names
+  assert posters==[f'{i}-0.webp',f'{i}-1.webp']
+  for poster in posters:
+   b=z.read(base+'posters/'+poster);assert b[:4]==b'RIFF' and b[8:12]==b'WEBP' and len(b)>512
+ aliases=json.loads(z.read('assets/exercise-aliases.json'))
+ assert not(set(retired)&(set(aliases)|set(aliases.values())))
+ for row in catalog+list(history.values()):
+  if row['id'] in retired:continue
+  assert not (set(row.get('sequenceParts') or [])&set(retired))
+  assert row.get('motionReference') not in retired and row.get('baseId') not in retired
+ compressed=sum(x.compress_size for x in z.infolist() if x.filename.startswith(base))
+ print(json.dumps({'active':len(active),'demos3d':len(index),'V4Exact':1144,'V4Converted':16,'historicalWithoutOldGLB':len(retired_catalog),'models':len(models),'chunks':len(chunks),'retiredLegacyDemos':len(retired),'assetCompressedBytes':compressed}))

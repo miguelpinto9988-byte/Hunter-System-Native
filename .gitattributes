@@ -1,0 +1,3 @@
+
+# Compressed demonstration archive shards are binary, not text.
+tools/monarca3d/payload/*.part binary

@@ -36,7 +36,7 @@ class CardioProgressionIntegrationTest {
     private fun ids(routines: List<JSONObject>) =
         routines.flatMap{ it.a("items").objects() }.map{it.s("id")}.toSet()
 
-    @Test fun retiredCardioIsInvisibleButOldIdsAndTheirDemosStayReadable() {
+    @Test fun retiredCardioIsInvisibleButOldIdsStayReadable() {
         val catalog = planner.catalog
         val hidden = setOf("walk", "fastmarch", "seatedmarch", "seatedpunch_easy", "box",
             "sidestep", "stepjack", "jog_easy", "jumpjack_easy")
@@ -44,7 +44,7 @@ class CardioProgressionIntegrationTest {
         assertFalse(active.any { it in hidden })
         assertFalse(catalog.automaticExercises.any { it.id in hidden })
         val index = JSONObject(catalog.text("monarca3d/index.json"))
-        assertTrue(hidden.all { catalog.byId[it] != null && index.has(it) })
+        assertTrue(hidden.all { catalog.byId[it] != null && !index.has(it) })
         assertTrue(setOf("jog","boxinterval","shadowcombo","new46-burpee","highknees","new46-shuttle")
             .all { it in active && index.has(it) })
         assertEquals("Trote en el lugar",catalog.byId.getValue("jog").name)
@@ -73,7 +73,7 @@ class CardioProgressionIntegrationTest {
         val star = catalog.byId.getValue("cardio-star-jump")
         assertNotEquals(index.getJSONObject(cross.id).s("file"),index.getJSONObject(star.id).s("file"))
         for (jump in listOf(cross,star)) {
-            assertEquals(jump.id,index.getJSONObject(jump.id).s("clip"))
+            assertEquals("v4-${jump.id}.json",index.getJSONObject(jump.id).s("file"))
             assertTrue(jump.impact)
             assertFalse(planner.rules.compatible(jump,profile("advanced")
                 .put("materials46",JSONArray())))
@@ -109,7 +109,7 @@ class CardioProgressionIntegrationTest {
         val index = JSONObject(catalog.text("monarca3d/index.json"))
         val newIds = listOf("cardio-box-jab-upper","cardio-heel-flick-run","cardio-knee-hop","cardio-squat-front-punch")
         assertEquals(newIds.size,newIds.map { index.getJSONObject(it).s("file") }.distinct().size)
-        assertTrue(newIds.all { index.getJSONObject(it).s("clip")==it })
+        assertTrue(newIds.all { index.getJSONObject(it).s("file")=="v4-$it.json" })
         val intermediate = ids(intervals(1,profile("intermediate")))
         assertTrue(intermediate.containsAll(listOf("cardio-box-jab-upper","cardio-heel-flick-run")))
         assertFalse("cardio-knee-hop" in intermediate)
@@ -129,7 +129,7 @@ class CardioProgressionIntegrationTest {
         val cross = catalog.byId.getValue("cardio-cross-body-climber")
         val additions = listOf(stepback,cross)
         assertEquals(2,additions.map { index.getJSONObject(it.id).s("file") }.distinct().size)
-        assertTrue(additions.all { index.getJSONObject(it.id).s("clip")==it.id })
+        assertTrue(additions.all { index.getJSONObject(it.id).s("file")=="v4-${it.id}.json" })
         val noImpact = profile("advanced").put("restrictions",obj("noImpact" to true))
         assertTrue(planner.rules.compatible(stepback,noImpact))
         assertTrue(planner.rules.compatible(cross,noImpact))

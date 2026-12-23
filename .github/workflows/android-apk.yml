@@ -20,7 +20,7 @@ jobs:
   demo3d:
     name: Validar demostraciones offline en Android (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -65,7 +65,7 @@ jobs:
         run: |
           bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest --tests 'com.huntersystem.app.MonarcaDemoAssetsTest'
           python3 tools/replace_catalog_v4120.py --apk app/build/outputs/apk/debug/app-debug.apk
-          python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --minimum 1214 --retired-minimum 168
+          python3 tools/monarca3d/check_apk.py app/build/outputs/apk/debug/app-debug.apk --minimum 1160 --retired-minimum 168
           python3 tools/monarca3d/check_no_up_next_art.py app/build/outputs/apk/debug/app-debug.apk
       - name: Abrir una demostración 3D en la ficha real, en modo avión
         env:
@@ -302,7 +302,7 @@ jobs:
         run: |
           APK="$(find app/build/outputs/apk/release -name '*.apk' -print -quit)"
           python3 tools/replace_catalog_v4120.py --apk "$APK"
-          python3 tools/monarca3d/check_apk.py "$APK" --minimum 1214 --retired-minimum 168
+          python3 tools/monarca3d/check_apk.py "$APK" --minimum 1160 --retired-minimum 168
           python3 tools/monarca3d/check_no_up_next_art.py "$APK"
 
       - name: Seleccionar distribución según la versión de Hunter

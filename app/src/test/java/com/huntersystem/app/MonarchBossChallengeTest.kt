@@ -225,7 +225,7 @@ class MonarchBossChallengeTest {
 
     @Test fun everyCatalogRecordHasAMovementBadgeIncludingHistoricalSequences() {
         val catalog = store.catalog
-        assertEquals(1156, catalog.libraryExercises.map { it.id }.toSet().size)
+        assertEquals(1152, catalog.libraryExercises.map { it.id }.toSet().size)
         val examples = mapOf(
             "march" to MonarchExerciseIcon.WALK,
             "stepup" to MonarchExerciseIcon.STEP,

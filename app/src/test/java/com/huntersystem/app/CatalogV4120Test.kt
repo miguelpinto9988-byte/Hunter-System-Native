@@ -11,10 +11,10 @@ class CatalogV4120Test {
         val current = catalog.originalExercises.filter { it.raw.s("catalogSource")=="V41.20" }
         assertFalse(catalog.activeExercises.any { it.id=="walk" || it.id=="jog_easy" })
         assertNull(catalog.originalExercise("walk"))
-        assertEquals(1164, catalog.activeExercises.size)
+        assertEquals(1160, catalog.activeExercises.size)
         assertEquals(catalog.exercises, catalog.activeExercises)
-        assertEquals(1156, current.size)
-        assertEquals(1156, current.map { it.id }.toSet().size)
+        assertEquals(1152, current.size)
+        assertEquals(1152, current.map { it.id }.toSet().size)
         assertTrue(current.all { it.raw.s("catalogSource") == "V41.20" })
         assertTrue(current.none { catalog.archivedInUpdate(it.id) })
         val restored = current.filter { it.raw.b("reactivatedV4120") }
@@ -32,7 +32,7 @@ class CatalogV4120Test {
             assertNull(catalog.originalExercise(e.id))
             assertNull(catalog.classification(e.id))
             assertTrue(e.raw.b("historicalRecordOnly") && catalog.blockedNewSelection(e))
-            assertTrue(e.name.isNotBlank() && e.unit in listOf("sec","reps") && index.has(e.id))
+            assertTrue(e.name.isNotBlank() && e.unit in listOf("sec","reps") && !index.has(e.id))
         }
         val templates = org.json.JSONArray(catalog.text("routines.json")).objects()
         assertEquals(388, templates.size)
@@ -45,6 +45,24 @@ class CatalogV4120Test {
             "items" to arr(listOf(obj("id" to "walk", "unit" to "sec", "sets" to 1, "target" to 30))))
         val steps = Planner(catalog, Rules(catalog)).steps(oldDay, obj("difficulty" to "basic"))
         assertTrue(steps.any { it.s("id")=="walk" && it.s("unit")=="sec" })
+    }
+
+    @Test fun withdrawnToeExercisesKeepHistoricalRecordsButNoNewDemoOrSelection() {
+        val ids = setOf("new46-bigtoestretch", "new46-shortfoot", "new46-toeyoga", "new46-toetowel")
+        val index = org.json.JSONObject(catalog.text("monarca3d/index.json"))
+        for (id in ids) {
+            val e = checkNotNull(catalog.byId[id])
+            assertTrue(e.raw.b("retiredV4") && e.raw.b("historicalRecordOnly"))
+            assertNull(catalog.originalExercise(id))
+            assertNull(catalog.classification(id))
+            assertTrue(catalog.blockedNewSelection(e))
+            assertTrue(catalog.automaticExercises.none { it.id == id })
+            assertFalse(index.has(id))
+        }
+        val oldDay = obj("items" to arr(listOf(obj("id" to "new46-toeyoga", "unit" to "sec", "sets" to 1, "target" to 30))))
+        val steps = Planner(catalog, Rules(catalog)).steps(oldDay, obj("difficulty" to "basic"))
+        assertTrue(steps.any { it.s("id") == "new46-toeyoga" && it.s("unit") == "sec" })
+        assertEquals(catalog.activeExercises.map { it.id }.toSet(), index.keys().asSequence().toSet())
     }
 
     @Test fun consultationOnlyAndLegacyExercisesAreNotAutoSelected() {

@@ -24,14 +24,14 @@ def save(path,data):path.write_text(json.dumps(data,ensure_ascii=False,separator
 def rows():
  # Keep the original V41.20 CSV as provenance, not as a way to restore retired IDs.
  with SOURCE.open(encoding='utf-8-sig',newline='') as f: master=list(csv.DictReader(f,delimiter=';'))
- retired={key for key,x in load('legacy-history-index.json').items() if x.get('retiredCardio')}
+ retired={key for key,x in load('legacy-history-index.json').items() if x.get('retiredCardio') or x.get('retiredV4')}
  assert len(master)==len({r['id'] for r in master})==1214
- assert len(retired)==58 and retired <= {r['id'] for r in master}
+ assert len(retired)==62 and retired <= {r['id'] for r in master}
  return [r for r in master if r['id'] not in retired]
 def current_catalog_ids_are_exact(ids):
  """Match the active CSV subset with only explicitly registered native additions."""
  expected=[r['id'] for r in rows()]
- return len(expected)==len(set(expected))==1156 and ids in (expected, expected+list(CARDIO_ADDITIONS))
+ return len(expected)==len(set(expected))==1152 and ids in (expected, expected+list(CARDIO_ADDITIONS))
 def setup():
  base=load('catalog.json')
  if not (A/'catalog-update-v41-20.json').exists():
@@ -41,7 +41,7 @@ def setup():
 def import_csv():
  current,old=setup(); master=rows(); ids={x['id'] for x in master}
  additions=[current.pop(id) for id in CARDIO_ADDITIONS]
- assert ids==set(current) and len(ids)==len(master)==1156
+ assert ids==set(current) and len(ids)==len(master)==1152
  level={'Básico':0,'Intermedio':1,'Avanzado':2}
  equipment={'Peso corporal':'body','Equipamiento de gimnasio':'gym','Mancuernas':'db'}
  group={'Tren central':'core','Tren superior':'upper','Tren inferior':'lower','Movilidad':'mobility','Cardio':'cardio'}
@@ -66,7 +66,7 @@ def import_csv():
   result.append(x)
  # Minimal metadata for already recorded exercise IDs, never an exercise source or discovery surface.
  fields=('id','name','category','group','unit','equipment','sides','baseId','planning49','recordExternalLoad','sport','sequenceParts','sequenceLabels','compositeSequence','motionReference')
- history={x['id']:x if x.get('retiredCardio') else {k:x[k] for k in fields if k in x} for x in old if x['id'] not in ids}
+ history={x['id']:x if x.get('retiredCardio') or x.get('retiredV4') else {k:x[k] for k in fields if k in x} for x in old if x['id'] not in ids}
  assert len(history)==len(old)
  save(A/'catalog.json',result+additions)
  save(A/'legacy-history-index.json',history)
@@ -79,13 +79,13 @@ def check(apk=None):
   base=a[:len(expected)]
   extra=a[len(expected):]
   assert [x['id'] for x in base]==expected
-  assert len(expected)==len(set(expected))==1156
+  assert len(expected)==len(set(expected))==1152
   assert [x['id'] for x in extra]==list(CARDIO_ADDITIONS)
   index=json.loads(read('monarca3d/index.json'))
   for x in extra:
    assert x['catalogSource']=='MONARCA-CARDIO-118' and x['demoFlavor']=='monarca3d',x['id']
    assert x['category']=='Cardio' and x['unit'] in ('sec','reps'),x['id']
-   assert index[x['id']]['clip']==x['id'] and index[x['id']]['file'].endswith('.json'),x['id']
+   assert index[x['id']]['file']=='v4-'+x['id']+'.json' and index[x['id']]['clip'],x['id']
   assert {x['id'] for x in a if x.get('reactivatedV4120')}=={r['id'] for r in master if r['estado']=='Archivado'}
   assert {x['id'] for x in a if x['catalogAssignmentV4120']=='technical'}=={r['id'] for r in master if r['asignacion']=='Consulta técnica'}
   for x,r in zip(base,master):
@@ -103,10 +103,12 @@ def check(apk=None):
     assert item['id'] in expected_units,(routine['id'],item['id'])
     if 'unit' in item and not routine.get('sourceSequence'):
      assert item['unit']==expected_units[item['id']],(routine['id'],item['id'])
-  h=json.loads(read('legacy-history-index.json'));assert not set(expected_units)&set(h);assert len(h)==3895
+  h=json.loads(read('legacy-history-index.json'));assert not set(expected_units)&set(h);assert len(h)==3899
   historical={key for key,row in h.items() if row.get('retiredCardio')}
   assert historical=={key for key,row in load('legacy-history-index.json').items() if row.get('retiredCardio')}
-  assert set(index)==set(expected_units)|historical
+  assert set(index)==set(expected_units)
+  assert all(key not in index for key in historical)
+  assert {key for key,row in h.items() if row.get('retiredV4')}=={'new46-bigtoestretch','new46-shortfoot','new46-toeyoga','new46-toetowel'}
   equipment=json.loads(read('catalog-required-equipment.json'))
   assert set(equipment)<=set(expected) and equipment['towelrow']==['towel']
   assert equipment['home-ham-slide23']==['towel']

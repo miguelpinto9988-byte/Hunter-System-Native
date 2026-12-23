@@ -106,35 +106,15 @@ val joinMonarcaMedia = tasks.register("joinMonarcaMedia") {
  }
 }
 val monarcaMediaAssets = layout.buildDirectory.dir("generated/assets/monarca3d")
-// Exact, checksum-verified curl revision: keep the canonical file/clip names
-// so the existing offline camera, finite-loop, and fallback routing stay intact.
-val curlRevisionManifest = rootProject.file("tools/monarca3d/curl-revision.json")
-val curlRevisionModels by lazy {
- (JsonSlurper().parse(curlRevisionManifest) as Map<*, *>)["models"] as List<*>
-}
+// V4 archive encloses only the approved active catalogue; historical records
+// and native stills remain separate from the old GLB payload.
 val unpackMonarcaMedia = tasks.register<Sync>("unpackMonarcaMedia") {
  dependsOn(joinMonarcaMedia)
  inputs.dir(monarcaPacked)
- inputs.file(curlRevisionManifest)
  from({
   monarcaPacked.get().asFile.listFiles()?.filter { it.name.endsWith(".tar.gz") }?.sortedBy { it.name }
       ?.map { tarTree(resources.gzip(it)) }.orEmpty()
- }) {
-  if (project.file("src/main/assets/monarca3d/index.json").isFile) exclude("monarca3d/index.json")
-  // Exclude only the superseded original descriptors, never the other clips
-  // or shared geometry chunks. The replacement archive supplies every one.
-  exclude { spec ->
-   spec.path.startsWith("monarca3d/models/") &&
-       spec.path.removePrefix("monarca3d/models/") in curlRevisionModels
-  }
-  eachFile {
-   if (path.startsWith("monarca3d/curl-revision/models/")) {
-    val name = path.removePrefix("monarca3d/curl-revision/models/")
-    check(name in curlRevisionModels) { "Unexpected curl revision descriptor: $name" }
-    path = "monarca3d/models/$name"
-   }
-  }
- }
+ })
  into(monarcaMediaAssets)
  includeEmptyDirs = false
  duplicatesStrategy = DuplicatesStrategy.FAIL
