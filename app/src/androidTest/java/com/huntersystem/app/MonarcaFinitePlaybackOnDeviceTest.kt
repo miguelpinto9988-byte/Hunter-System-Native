@@ -138,34 +138,23 @@ class MonarcaFinitePlaybackOnDeviceTest {
               if(!gl) return false;
               const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
               if(w<300 || h<300 || w>800 || h>800) return false;
-              const shot={attempts:0,callbacks:0,lastArm:0,raf:0,frame:null};
-              if(window.__nativeFiniteShot) cancelAnimationFrame(window.__nativeFiniteShot.raf);
-              window.__nativeFiniteShot=shot;
-              shot.arm=()=>{
-                cancelAnimationFrame(shot.raf);
-                shot.lastArm=performance.now();
-                shot.attempts++;
-                window.monarcaSetControls({});
-                shot.raf=requestAnimationFrame(()=>{
-                  if(window.__nativeFiniteShot!==shot || shot.frame) return;
-                  shot.callbacks++;
-                  const p=new Uint8Array(w*h*4);
-                  gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,p);
-                  let hash=2166136261, visible=0;
-                  for(let i=0;i<p.length;i+=4){
-                    hash=Math.imul(hash^p[i],16777619);hash=Math.imul(hash^p[i+1],16777619);hash=Math.imul(hash^p[i+2],16777619);
-                    if (p[i]||p[i+1]||p[i+2]) visible++;
-                  }
-                  const error=gl.getError();
-                  shot.frame={hash,width:w,height:h,valid:visible>1000&&error===gl.NO_ERROR,error,visible};
-                });
-              };
-              shot.poll=()=>{
-                if(!shot.frame && performance.now()-shot.lastArm>=900) shot.arm();
-                return { frame:shot.frame, attempts:shot.attempts, callbacks:shot.callbacks,
-                  title:document.title, visibility:document.visibilityState, lost:gl.isContextLost(), w, h };
-              };
-              shot.arm();
+              // The production control path synchronously renders the current
+              // pose. Sample its real WebGL buffer in the same task, rather
+              // than waiting for a RAF that an idle Android WebView can defer.
+              window.monarcaSetControls({});
+              const pixels=new Uint8Array(w*h*4);
+              gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+              let hash=2166136261,visible=0;
+              for(let i=0;i<pixels.length;i+=4){
+                hash=Math.imul(hash^pixels[i],16777619);
+                hash=Math.imul(hash^pixels[i+1],16777619);
+                hash=Math.imul(hash^pixels[i+2],16777619);
+                if(pixels[i]||pixels[i+1]||pixels[i+2])visible++;
+              }
+              const error=gl.getError();
+              window.__nativeFiniteShot={frame:{hash,width:w,height:h,
+                valid:visible>1000&&error===gl.NO_ERROR,error,visible},
+                title:document.title,visibility:document.visibilityState,lost:gl.isContextLost()};
               return true;
             })()
         """.trimIndent()
@@ -173,7 +162,7 @@ class MonarcaFinitePlaybackOnDeviceTest {
         var captureStatus = "no JavaScript poll response"
         val data = try {
             waitFor(6_000, "real framebuffer") {
-                val raw = eval(scenario, "window.__nativeFiniteShot?.poll() ?? null")
+                val raw = eval(scenario, "window.__nativeFiniteShot ?? null")
                 raw?.takeIf { it.startsWith("{") }?.let(::JSONObject)?.let { shot ->
                     captureStatus = shot.toString()
                     shot.optJSONObject("frame")

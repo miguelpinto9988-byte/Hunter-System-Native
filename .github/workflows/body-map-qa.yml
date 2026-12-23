@@ -113,3 +113,28 @@ jobs:
           name: contraste-unitario-${{ matrix.version }}
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: warn
+  finite-replay:
+    name: Verificar reproducción finita en Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo chmod 666 /dev/kvm || true
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash tools/monarca3d/test-finite-replay.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: finite-replay-android
+          path: app/build/qa/finite-replay*
+          if-no-files-found: warn

@@ -764,11 +764,15 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val seed=day.s("date",day.s("id",items.joinToString("|"){it.s("id")}))
   val usedFamilies=used.mapTo(hashSetOf()){it.family}
   val usedWarmKeys=used.mapTo(hashSetOf(),::warmKey)
-  return ids.asSequence().filterNot(catalog::isWithdrawn).mapNotNull(catalog.byId::get)
-   .filter{e->e.type=="cardio" && e.unit=="sec" && !e.impact && !e.power &&
-     !e.raw.b("requiresSupervision") && e.family !in usedFamilies && warmKey(e) !in usedWarmKeys &&
-     allowed(e)}
-   .minByOrNull{cooldownRank(seed,it.id)}
+  fun eligible(e:Exercise)=e.unit=="sec"&&!e.impact&&!e.power&&!e.validationBlocked&&
+   !catalog.blockedNewSelection(e)&&!e.raw.b("requiresSupervision")&&e.family !in usedFamilies&&
+   warmKey(e) !in usedWarmKeys&&allowed(e)
+  val previous=ids.asSequence().filterNot(catalog::isWithdrawn).mapNotNull(catalog.byId::get)
+   .filter{it.type=="cardio"&&eligible(it)}.minByOrNull{cooldownRank(seed,it.id)}
+  // V141 retired the old light-cardio IDs. Recover the closing phase using
+  // existing gentle active recovery, not withdrawn IDs or vigorous cardio.
+  return previous?:listOf("breathing","ankle","neck","shoulder","chestopen")
+   .asSequence().mapNotNull(catalog.byId::get).firstOrNull{it.type=="mobility"&&eligible(it)}
  }
  private val timedComplements by lazy {
   catalog.activeExercises.filter { (it.type=="mobility"||it.type=="cardio") &&

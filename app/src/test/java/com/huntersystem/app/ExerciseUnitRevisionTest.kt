@@ -32,9 +32,10 @@ class ExerciseUnitRevisionTest {
             it.raw.s("unitBeforeReview") == "sec"
         }.map { it.id }.toSet())
         assertEquals(143, catalog.libraryExercises.count { it.unit == "sec" })
-        assertEquals(1013, catalog.libraryExercises.count { it.unit == "reps" })
+        // Four toe-mobility exercises were explicitly retired in V141.
+        assertEquals(1009, catalog.libraryExercises.count { it.unit == "reps" })
         assertEquals(149, catalog.exercises.count { it.unit == "sec" })
-        assertEquals(1015, catalog.exercises.count { it.unit == "reps" })
+        assertEquals(1011, catalog.exercises.count { it.unit == "reps" })
         for (id in corrected) {
             val e = catalog.byId.getValue(id)
             assertEquals(id, "reps", e.unit)

@@ -27,6 +27,11 @@ window.monarcaSetControls=next=>{
   else{action.time=Math.min(clip.duration-.000001,clip.duration*fraction);mixer.update(0);ds.progress=String(fraction);}
  }
  if(once&&!was&&cfg.playing)fresh=true;
+ // A control update must visibly repaint the current pose even after a finite
+ // clip stops. Android can defer RAF in an idle WebView. Draw the current
+ // pose synchronously without advancing the animation; normal playback still
+ // progresses only in render(now).
+ if(renderable()){orbit.update();renderer.render(scene,camera);}
  requestRender();
 };
 async function get(path,mode){
