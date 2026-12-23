@@ -300,10 +300,23 @@ class ProfileOnDeviceTest {
             device.waitForIdle()
             assertTrue("Activation must not proceed without consent", device.hasObject(By.text("PASO 4 DE 4")))
             val consent = "He revisado mi información y deseo activar mi perfil de cazador."
-            repeat(8) { if (!device.hasObject(By.text(consent))) scrollForm(true) }
-            awaitText(consent).click()
-            awaitText("ACTIVAR PERFIL").click()
-            awaitText("SISTEMA ACTIVADO")
+            try {
+                repeat(12) {
+                    val bounds=device.findObject(By.text(consent))?.visibleBounds
+                    if(bounds==null||bounds.height()<25||bounds.centerY()>device.displayHeight*.80)scrollForm(true)
+                }
+                device.waitForIdle()
+                SystemClock.sleep(650)
+                awaitText(consent).click()
+                device.waitForIdle()
+                SystemClock.sleep(500)
+                awaitText("ACTIVAR PERFIL").click()
+                awaitText("SISTEMA ACTIVADO")
+            }catch(failure:Throwable){
+                capture("4-activacion-error")
+                runCatching {device.dumpWindowHierarchy(java.io.File(instrumentation.targetContext.filesDir,"profile-activacion-error.xml"))}
+                throw failure
+            }
             awaitText("ENTRAR AL SISTEMA").click()
             awaitText("Ejercicios")
             scenario.recreate()

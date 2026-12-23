@@ -27,12 +27,13 @@ run_suite() {
 
 result=0
 run_suite ProfileOnDeviceTest 1 || result=1
-for name in 1-claro 1-teclado 1-teclado-letras 1-teclado-decimal 2-claro 3-claro 4-claro 1-oscuro 2-oscuro 2-filtros-pausados 2-filtros-activos 2-filtros-error 2-restricciones-oscuro 2-mapa-corporal-oscuro 2-mapa-ficha-oscuro 2-mapa-error 3-oscuro 4-oscuro reapertura-error; do
+for name in 1-claro 1-teclado 1-teclado-letras 1-teclado-decimal 2-claro 3-claro 4-claro 1-oscuro 2-oscuro 2-filtros-pausados 2-filtros-activos 2-filtros-error 2-restricciones-oscuro 2-mapa-corporal-oscuro 2-mapa-ficha-oscuro 2-mapa-error 3-oscuro 4-oscuro 4-activacion-error reapertura-error; do
   capture="profile-$name.png"
   if ! adb exec-out run-as "$pkg" cat "files/$capture" > "$report/$capture"; then
     rm -f "$report/$capture"
   fi
 done
+adb exec-out run-as "$pkg" cat files/profile-activacion-error.xml > "$report/profile-activacion-error.xml" 2>/dev/null || rm -f "$report/profile-activacion-error.xml"
 adb exec-out run-as "$pkg" cat files/profile-filtros-error.xml > "$report/profile-filtros-error.xml" 2>/dev/null || rm -f "$report/profile-filtros-error.xml"
 adb exec-out run-as "$pkg" cat files/profile-reapertura.xml > "$report/profile-reapertura.xml" 2>/dev/null || rm -f "$report/profile-reapertura.xml"
 run_suite ProfileRoutinePickerOnDeviceTest 1 || result=1
