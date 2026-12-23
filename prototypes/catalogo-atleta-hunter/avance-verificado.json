@@ -1,6 +1,6 @@
 {
-  "total_visible": 1164,
-  "verificados": 1164,
+  "total_visible": 1160,
+  "verificados": 1160,
   "pendientes": 0,
   "modo_entrega": "html_unico_al_final",
   "ids_verificados": [
@@ -1156,10 +1156,6 @@
     "suitcase",
     "suitcase_short",
     "suitcase_easy",
-    "new46-toeyoga",
-    "new46-shortfoot",
-    "new46-toetowel",
-    "new46-bigtoestretch",
     "dbmarch",
     "new46-wallhspu",
     "new46-dbsnatch",
@@ -1168,5 +1164,18 @@
     "new46-sledrope",
     "new46-hangclean",
     "new46-halo"
-  ]
+  ],
+  "ids_retirados": [
+    "new46-toeyoga",
+    "new46-shortfoot",
+    "new46-toetowel",
+    "new46-bigtoestretch"
+  ],
+  "validacion_visor": {
+    "archivo": "Hunter_System_Catalogo_V4_1160.html",
+    "sha256": "df7cc976c5b3873aec1a831af471ffeee09bbb46db9f4b7c68e0c61c57acfcd4",
+    "bytes": 134738971,
+    "prueba": "visor sin conexión; 1160 identificadores únicos; 1144 GLB con SHA exacto; 16 movimientos de visor aprobados; prueba responsive y controles sin peticiones externas",
+    "fecha": "2026-12-22"
+  }
 }
