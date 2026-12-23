@@ -1,0 +1,1287 @@
+[
+  {
+    "mode": "offline",
+    "candidates": [
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Juntar omóplatos sentado",
+        "id": "hs379-scapular",
+        "target": 14
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Elevación corta de hombros sentado",
+        "id": "hs379-shoulderset",
+        "target": 14
+      },
+      {
+        "unit": "reps",
+        "sets": 2,
+        "name": "Rotación interna supina con hombro separado",
+        "id": "new46-supineshoulderir",
+        "target": 6
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Flexión con rodillas y descenso controlado",
+        "id": "kneepush-control18",
+        "target": 14
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Flexión de brazos con rodillas apoyadas",
+        "id": "kneepush",
+        "target": 14
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Flexión de brazos con rodillas apoyadas · pausa de control",
+        "id": "kneepush_pause",
+        "target": 14
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Flexión de brazos con rodillas apoyadas · retorno lento",
+        "id": "kneepush_slow",
+        "target": 14
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Flexión de manos próximas con rodillas apoyadas",
+        "id": "home-pushcloseknee30",
+        "target": 12
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Flexión en pared",
+        "id": "wall",
+        "target": 14
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Flexión en pared · pausa de control",
+        "id": "wall_pause",
+        "target": 14
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Flexión en pared · retorno lento",
+        "id": "wall_slow",
+        "target": 14
+      }
+    ],
+    "case": "sin marcas"
+  },
+  {
+    "duration": 10,
+    "mode": "offline",
+    "secondsSpent": 0.373772268,
+    "reduced": false,
+    "why": "Selección según objetivo, experiencia, equipo y calendario.",
+    "gate": true,
+    "case": "sin marcas",
+    "offerCount": 6,
+    "durationSeconds": [
+      579,
+      579,
+      559,
+      531,
+      531,
+      531
+    ],
+    "firstOffer": {
+      "actual": 579,
+      "seconds": 579,
+      "exercises": [
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Rotación interna supina con hombro separado",
+          "id": "new46-supineshoulderir",
+          "target": 6
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Flexión de brazos con rodillas apoyadas",
+          "id": "kneepush",
+          "target": 14
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Juntar omóplatos sentado",
+          "id": "hs379-scapular",
+          "target": 10
+        }
+      ],
+      "complements": [
+        "Rotación de antebrazos sentado · pausa de control"
+      ],
+      "violations": []
+    },
+    "violationsAll": []
+  },
+  {
+    "duration": 15,
+    "mode": "offline",
+    "secondsSpent": 0.634646179,
+    "reduced": false,
+    "why": "Selección según objetivo, experiencia, equipo y calendario.",
+    "gate": true,
+    "case": "sin marcas",
+    "offerCount": 6,
+    "durationSeconds": [
+      811,
+      783,
+      783,
+      783,
+      783,
+      783
+    ],
+    "firstOffer": {
+      "actual": 811,
+      "seconds": 811,
+      "exercises": [
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Flexión con rodillas y descenso controlado",
+          "id": "kneepush-control18",
+          "target": 14
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Flexión en pared · pausa de control",
+          "id": "wall_pause",
+          "target": 14
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Juntar omóplatos sentado",
+          "id": "hs379-scapular",
+          "target": 14
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Rotación interna supina con hombro separado",
+          "id": "new46-supineshoulderir",
+          "target": 6
+        }
+      ],
+      "complements": [
+        "Rotación de antebrazos sentado · pausa de control"
+      ],
+      "violations": []
+    },
+    "violationsAll": []
+  },
+  {
+    "duration": 20,
+    "mode": "offline",
+    "secondsSpent": 1.365633297,
+    "reduced": false,
+    "why": "Selección según objetivo, experiencia, equipo y calendario.",
+    "gate": true,
+    "case": "sin marcas",
+    "offerCount": 6,
+    "durationSeconds": [
+      1154,
+      1154,
+      1154,
+      1126,
+      1126,
+      1126
+    ],
+    "firstOffer": {
+      "actual": 1154,
+      "seconds": 1154,
+      "exercises": [
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Elevación corta de hombros sentado",
+          "id": "hs379-shoulderset",
+          "target": 14
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Flexión en pared",
+          "id": "wall",
+          "target": 14
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Juntar omóplatos sentado",
+          "id": "hs379-scapular",
+          "target": 14
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Flexión de manos próximas con rodillas apoyadas",
+          "id": "home-pushcloseknee30",
+          "target": 12
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Rotación interna supina con hombro separado",
+          "id": "new46-supineshoulderir",
+          "target": 6
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Flexión con rodillas y descenso controlado",
+          "id": "kneepush-control18",
+          "target": 14
+        }
+      ],
+      "complements": [
+        "Rotación de antebrazos sentado · pausa de control",
+        "Apertura y cierre suave de manos · pausa de control"
+      ],
+      "violations": []
+    },
+    "violationsAll": []
+  },
+  {
+    "mode": "gym",
+    "candidates": [
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Curl de bíceps con barra",
+        "id": "gym-curl-bb23",
+        "target": 12
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Curl de bíceps desde polea baja",
+        "id": "gym-cable-curl23",
+        "target": 12
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Curl predicador en máquina",
+        "id": "gym-preacherm30",
+        "target": 12
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Extensión de tríceps con cuerda en polea",
+        "id": "gym-rope-tricep23",
+        "target": 12
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Extensión de tríceps sentado en máquina",
+        "id": "gym-tricepsm30",
+        "target": 12
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Apertura posterior en máquina pec deck",
+        "id": "gym-reversedeck30",
+        "target": 12
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Jalón al pecho con agarre ancho",
+        "id": "gym-lat-wide23",
+        "target": 12
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Jalón al pecho con agarre neutro",
+        "id": "gym-lat-neutral23",
+        "target": 12
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Remo en máquina con apoyo de pecho",
+        "id": "gym-supportrow30",
+        "target": 12
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Remo sentado en polea con agarre neutro",
+        "id": "gym-cable-row23",
+        "target": 12
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Elevación lateral en máquina",
+        "id": "gym-lateralm30",
+        "target": 12
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Press de hombros en máquina",
+        "id": "gym-shoulderm30",
+        "target": 12
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Apertura de pecho de pie en poleas",
+        "id": "gym-cable-fly23",
+        "target": 12
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Apertura de pecho en máquina pec deck",
+        "id": "gym-pec-deck23",
+        "target": 12
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Press de banca con barra",
+        "id": "gym-bench-bb23",
+        "target": 12
+      },
+      {
+        "unit": "reps",
+        "sets": 4,
+        "name": "Press de pecho sentado en máquina",
+        "id": "gym-chest-machine23",
+        "target": 12
+      }
+    ],
+    "case": "sin marcas"
+  },
+  {
+    "duration": 10,
+    "mode": "gym",
+    "secondsSpent": 0.093395168,
+    "reduced": false,
+    "why": "Selección según objetivo, experiencia, equipo y calendario.",
+    "gate": true,
+    "case": "sin marcas",
+    "offerCount": 6,
+    "durationSeconds": [
+      483,
+      483,
+      483,
+      483,
+      483,
+      483
+    ],
+    "firstOffer": {
+      "actual": 483,
+      "seconds": 483,
+      "exercises": [
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Press de banca con barra",
+          "id": "gym-bench-bb23",
+          "target": 12
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Apertura de pecho en máquina pec deck",
+          "id": "gym-pec-deck23",
+          "target": 12
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Jalón al pecho con agarre ancho",
+          "id": "gym-lat-wide23",
+          "target": 12
+        }
+      ],
+      "complements": [
+        "Rotación de antebrazos sentado · pausa de control"
+      ],
+      "violations": []
+    },
+    "violationsAll": []
+  },
+  {
+    "duration": 15,
+    "mode": "gym",
+    "secondsSpent": 0.352308519,
+    "reduced": false,
+    "why": "Selección según objetivo, experiencia, equipo y calendario.",
+    "gate": true,
+    "case": "sin marcas",
+    "offerCount": 6,
+    "durationSeconds": [
+      810,
+      810,
+      810,
+      810,
+      810,
+      810
+    ],
+    "firstOffer": {
+      "actual": 810,
+      "seconds": 810,
+      "exercises": [
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Press de banca con barra",
+          "id": "gym-bench-bb23",
+          "target": 12
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Apertura de pecho en máquina pec deck",
+          "id": "gym-pec-deck23",
+          "target": 12
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Jalón al pecho con agarre ancho",
+          "id": "gym-lat-wide23",
+          "target": 12
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Apertura de pecho de pie en poleas",
+          "id": "gym-cable-fly23",
+          "target": 12
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Apertura posterior en máquina pec deck",
+          "id": "gym-reversedeck30",
+          "target": 12
+        }
+      ],
+      "complements": [
+        "Rotación de antebrazos sentado · pausa de control",
+        "Apertura y cierre suave de manos · pausa de control"
+      ],
+      "violations": []
+    },
+    "violationsAll": []
+  },
+  {
+    "duration": 20,
+    "mode": "gym",
+    "secondsSpent": 0.845747682,
+    "reduced": false,
+    "why": "Selección según objetivo, experiencia, equipo y calendario.",
+    "gate": true,
+    "case": "sin marcas",
+    "offerCount": 6,
+    "durationSeconds": [
+      1132,
+      1132,
+      1132,
+      1132,
+      1132,
+      1132
+    ],
+    "firstOffer": {
+      "actual": 1132,
+      "seconds": 1132,
+      "exercises": [
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Press de banca con barra",
+          "id": "gym-bench-bb23",
+          "target": 12
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Apertura de pecho en máquina pec deck",
+          "id": "gym-pec-deck23",
+          "target": 12
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Jalón al pecho con agarre ancho",
+          "id": "gym-lat-wide23",
+          "target": 12
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Apertura de pecho de pie en poleas",
+          "id": "gym-cable-fly23",
+          "target": 12
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Apertura posterior en máquina pec deck",
+          "id": "gym-reversedeck30",
+          "target": 12
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Remo en máquina con apoyo de pecho",
+          "id": "gym-supportrow30",
+          "target": 12
+        },
+        {
+          "rest": 30,
+          "unit": "reps",
+          "sets": 2,
+          "name": "Press de pecho sentado en máquina",
+          "id": "gym-chest-machine23",
+          "target": 12
+        }
+      ],
+      "complements": [
+        "Rotación de antebrazos sentado · pausa de control",
+        "Apertura y cierre suave de manos · pausa de control",
+        "Apertura suave de pecho · intervalos breves"
+      ],
+      "violations": []
+    },
+    "violationsAll": []
+  },
+  {
+    "mode": "offline",
+    "candidates": [
+      {
+        "unit": "reps",
+        "sets": 1,
+        "name": "Juntar omóplatos sentado",
+        "id": "hs379-scapular",
+        "target": 6
+      },
+      {
+        "unit": "reps",
+        "sets": 1,
+        "name": "Elevación corta de hombros sentado",
+        "id": "hs379-shoulderset",
+        "target": 6
+      }
+    ],
+    "case": "rodilla leve"
+  },
+  {
+    "duration": 10,
+    "mode": "offline",
+    "secondsSpent": 0.184687671,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "rodilla leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 15,
+    "mode": "offline",
+    "secondsSpent": 0.317410954,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "rodilla leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 20,
+    "mode": "offline",
+    "secondsSpent": 0.400999115,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "rodilla leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "mode": "gym",
+    "candidates": [
+      {
+        "unit": "reps",
+        "sets": 1,
+        "name": "Curl predicador en máquina",
+        "id": "gym-preacherm30",
+        "target": 5
+      },
+      {
+        "unit": "reps",
+        "sets": 1,
+        "name": "Elevación lateral en máquina",
+        "id": "gym-lateralm30",
+        "target": 5
+      },
+      {
+        "unit": "reps",
+        "sets": 1,
+        "name": "Press de hombros en máquina",
+        "id": "gym-shoulderm30",
+        "target": 5
+      },
+      {
+        "unit": "reps",
+        "sets": 1,
+        "name": "Apertura de pecho de pie en poleas",
+        "id": "gym-cable-fly23",
+        "target": 5
+      },
+      {
+        "unit": "reps",
+        "sets": 1,
+        "name": "Apertura de pecho en máquina pec deck",
+        "id": "gym-pec-deck23",
+        "target": 5
+      },
+      {
+        "unit": "reps",
+        "sets": 1,
+        "name": "Press de pecho sentado en máquina",
+        "id": "gym-chest-machine23",
+        "target": 5
+      }
+    ],
+    "case": "rodilla leve"
+  },
+  {
+    "duration": 10,
+    "mode": "gym",
+    "secondsSpent": 0.102899857,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "rodilla leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 15,
+    "mode": "gym",
+    "secondsSpent": 0.176501633,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "rodilla leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 20,
+    "mode": "gym",
+    "secondsSpent": 0.240974313,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "rodilla leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "mode": "offline",
+    "candidates": [],
+    "case": "muñeca leve"
+  },
+  {
+    "duration": 10,
+    "mode": "offline",
+    "secondsSpent": 0.084442123,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "muñeca leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 15,
+    "mode": "offline",
+    "secondsSpent": 0.14523642,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "muñeca leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 20,
+    "mode": "offline",
+    "secondsSpent": 0.199992351,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "muñeca leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "mode": "gym",
+    "candidates": [],
+    "case": "muñeca leve"
+  },
+  {
+    "duration": 10,
+    "mode": "gym",
+    "secondsSpent": 0.05120527,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "muñeca leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 15,
+    "mode": "gym",
+    "secondsSpent": 0.073566281,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "muñeca leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 20,
+    "mode": "gym",
+    "secondsSpent": 0.094064406,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "muñeca leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "mode": "offline",
+    "candidates": [],
+    "case": "hombro leve"
+  },
+  {
+    "duration": 10,
+    "mode": "offline",
+    "secondsSpent": 0.117595009,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "hombro leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 15,
+    "mode": "offline",
+    "secondsSpent": 0.188948747,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "hombro leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 20,
+    "mode": "offline",
+    "secondsSpent": 0.253897434,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "hombro leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "mode": "gym",
+    "candidates": [],
+    "case": "hombro leve"
+  },
+  {
+    "duration": 10,
+    "mode": "gym",
+    "secondsSpent": 0.04814534,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "hombro leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 15,
+    "mode": "gym",
+    "secondsSpent": 0.066908059,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "hombro leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 20,
+    "mode": "gym",
+    "secondsSpent": 0.083908263,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "hombro leve",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "mode": "offline",
+    "candidates": [
+      {
+        "unit": "reps",
+        "sets": 1,
+        "name": "Elevación corta de hombros sentado",
+        "id": "hs379-shoulderset",
+        "target": 6
+      }
+    ],
+    "case": "lumbar dolor moderado"
+  },
+  {
+    "duration": 10,
+    "mode": "offline",
+    "secondsSpent": 0.113992786,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "lumbar dolor moderado",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 15,
+    "mode": "offline",
+    "secondsSpent": 0.184423584,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "lumbar dolor moderado",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 20,
+    "mode": "offline",
+    "secondsSpent": 0.232427941,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "lumbar dolor moderado",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "mode": "gym",
+    "candidates": [],
+    "case": "lumbar dolor moderado"
+  },
+  {
+    "duration": 10,
+    "mode": "gym",
+    "secondsSpent": 0.0486236,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "lumbar dolor moderado",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 15,
+    "mode": "gym",
+    "secondsSpent": 0.069110137,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "lumbar dolor moderado",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 20,
+    "mode": "gym",
+    "secondsSpent": 0.08918275,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "lumbar dolor moderado",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "mode": "offline",
+    "candidates": [],
+    "case": "rodilla y muñeca"
+  },
+  {
+    "duration": 10,
+    "mode": "offline",
+    "secondsSpent": 0.101567911,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "rodilla y muñeca",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 15,
+    "mode": "offline",
+    "secondsSpent": 0.172144188,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "rodilla y muñeca",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 20,
+    "mode": "offline",
+    "secondsSpent": 0.219340718,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "rodilla y muñeca",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "mode": "gym",
+    "candidates": [],
+    "case": "rodilla y muñeca"
+  },
+  {
+    "duration": 10,
+    "mode": "gym",
+    "secondsSpent": 0.043626902,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "rodilla y muñeca",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 15,
+    "mode": "gym",
+    "secondsSpent": 0.060049065,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "rodilla y muñeca",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 20,
+    "mode": "gym",
+    "secondsSpent": 0.077132184,
+    "reduced": true,
+    "why": "Alternativas de baja exigencia para grupos alejados de las zonas declaradas. El dolor puede limitar también movimientos de otras zonas.",
+    "gate": true,
+    "case": "rodilla y muñeca",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "mode": "offline",
+    "candidates": [],
+    "case": "fractura"
+  },
+  {
+    "duration": 10,
+    "mode": "offline",
+    "secondsSpent": 0.018713645,
+    "reduced": false,
+    "why": "Fractura registrada en el mapa: requiere valoración individual antes de generar ejercicios.",
+    "gate": false,
+    "case": "fractura",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 15,
+    "mode": "offline",
+    "secondsSpent": 0.018766755,
+    "reduced": false,
+    "why": "Fractura registrada en el mapa: requiere valoración individual antes de generar ejercicios.",
+    "gate": false,
+    "case": "fractura",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 20,
+    "mode": "offline",
+    "secondsSpent": 0.018806835,
+    "reduced": false,
+    "why": "Fractura registrada en el mapa: requiere valoración individual antes de generar ejercicios.",
+    "gate": false,
+    "case": "fractura",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "mode": "gym",
+    "candidates": [],
+    "case": "fractura"
+  },
+  {
+    "duration": 10,
+    "mode": "gym",
+    "secondsSpent": 0.020205543,
+    "reduced": false,
+    "why": "Fractura registrada en el mapa: requiere valoración individual antes de generar ejercicios.",
+    "gate": false,
+    "case": "fractura",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 15,
+    "mode": "gym",
+    "secondsSpent": 0.020272364,
+    "reduced": false,
+    "why": "Fractura registrada en el mapa: requiere valoración individual antes de generar ejercicios.",
+    "gate": false,
+    "case": "fractura",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 20,
+    "mode": "gym",
+    "secondsSpent": 0.020316901,
+    "reduced": false,
+    "why": "Fractura registrada en el mapa: requiere valoración individual antes de generar ejercicios.",
+    "gate": false,
+    "case": "fractura",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "mode": "offline",
+    "candidates": [],
+    "case": "lesion reciente"
+  },
+  {
+    "duration": 10,
+    "mode": "offline",
+    "secondsSpent": 0.018665709,
+    "reduced": false,
+    "why": "Lesión reciente registrada en el mapa: requiere valoración individual.",
+    "gate": false,
+    "case": "lesion reciente",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 15,
+    "mode": "offline",
+    "secondsSpent": 0.01872608,
+    "reduced": false,
+    "why": "Lesión reciente registrada en el mapa: requiere valoración individual.",
+    "gate": false,
+    "case": "lesion reciente",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 20,
+    "mode": "offline",
+    "secondsSpent": 0.018764227,
+    "reduced": false,
+    "why": "Lesión reciente registrada en el mapa: requiere valoración individual.",
+    "gate": false,
+    "case": "lesion reciente",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "mode": "gym",
+    "candidates": [],
+    "case": "lesion reciente"
+  },
+  {
+    "duration": 10,
+    "mode": "gym",
+    "secondsSpent": 0.019475137,
+    "reduced": false,
+    "why": "Lesión reciente registrada en el mapa: requiere valoración individual.",
+    "gate": false,
+    "case": "lesion reciente",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 15,
+    "mode": "gym",
+    "secondsSpent": 0.019555067,
+    "reduced": false,
+    "why": "Lesión reciente registrada en el mapa: requiere valoración individual.",
+    "gate": false,
+    "case": "lesion reciente",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  },
+  {
+    "duration": 20,
+    "mode": "gym",
+    "secondsSpent": 0.019605784,
+    "reduced": false,
+    "why": "Lesión reciente registrada en el mapa: requiere valoración individual.",
+    "gate": false,
+    "case": "lesion reciente",
+    "offerCount": 0,
+    "durationSeconds": [],
+    "firstOffer": null,
+    "violationsAll": []
+  }
+]

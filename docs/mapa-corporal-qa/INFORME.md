@@ -1,0 +1,52 @@
+# Hunter System / Monarch Eclipse — entrega de revisión del mapa corporal 3D
+
+**Fecha:** 23/12/2026, 15:38 Perú. **Rama de trabajo:** `feature/mapa-corporal-3d-restricciones`. No fusionar a `main` ni publicar APK por este encargo. El usuario quiere continuar las correcciones con otro modelo de IA. No modificar motores de progresión ni catálogo sin revisar los requisitos que indique. El GLB aprobado y los puntos/condiciones se conservan.
+
+## 1. Estado de la interfaz y marco de ventanas
+
+- El mapa conserva el holograma azul de retícula cuadrangular y múltiples marcas rojas adheridas a superficie. Cada marca tiene región anatómica, condición (molestia leve, dolor moderado/intenso, fractura u otra condición) y lesión reciente independiente.
+- Se retiraron los botones Frente, Espalda, Perfil, Girar, +, −, Mover y Centrar. Arrastrar gira, pellizcar acerca/aleja y dos dedos desplazan; tocar selecciona. No volver a agregar dicha botonera.
+- La superficie cambia según el tema de Hunter; ficha y lista son Compose nativas. Mantener los tres interruptores generales: sin saltos ni impactos, sin carga externa y solo sentado.
+- **El usuario observó que la maqueta enviada no parece reproducir exactamente el marco de la última APK.** No tomar la maqueta gráfica como prueba del marco. Comparar capturas de la ventana REAL del mapa y ficha contra ventanas de la última versión de la aplicación, en los temas claro y oscuro, incluyendo esquinas, contorno fijo doble, luz, cometas animados, recorte y márgenes. Usar el mismo componente y estilo, no un borde aproximado. Los archivos `HunterMissionWindow.kt` y `HunterWindowComets.kt` son byte a byte iguales a los de main al momento de la revisión (blobs 607a3222184b7aaa94a8860a3d6c6c1ac2f78f58 y 2a7e4f5bdf15b44b63ac4524d4e25500dc733bfa). `Profile.kt` y `BodyMapProfileViewer.kt` llaman a `hunterSystemWindowFrame()`; verificar visualmente su render, no deducirlo solo del código.
+
+### QA de Android
+- [51424390286](https://github.com/miguelpinto9988-byte/Hunter-System-Native/actions/runs/51424390286): navegador/unitarias pasan; Android abrió el diálogo pero WebView no señaló primera imagen. Se observó carga de origen virtual, reintento con activo local y timeout, sin error JS registrado. No se confirmó la causa raíz.
+- [51426408119](https://github.com/miguelpinto9988-byte/Hunter-System-Native/actions/runs/51426408119), commit d16c06c68a0ff68ccf9dc0aaf15e35a58c4f0cbf: 19 comprobaciones Chromium aprobadas, 9/9 pruebas unitarias y compilación correctas. Se separaron HTML/JS nativos con origen local permitido, red bloqueada y render explícito al terminar layout; la prueba Android falló antes del visor: `Missing Compose control: Abrir mapa corporal 3D` (ProfileOnDeviceTest.kt:176). No confirma ni invalida la corrección del WebView.
+- [51432734010](https://github.com/miguelpinto9988-byte/Hunter-System-Native/actions/runs/51432734010), commit 84933025173715b9bc1ae83ed792b525fb02da55: prueba robustecida para pulsar la entrada una vez visible y no parcialmente tapada por el pie fijo, con captura de diagnóstico. En curso al entregar. Es una corrección de prueba, no de motor ni de modelo. Revisar los logs y capturas reales, no imágenes de maqueta. No afirmar que Android funciona hasta conseguir prueba de apertura, gestos, guardado y reapertura.
+
+## 2. Reproducción solicitada: generador básico, tren superior, 20 minutos
+
+Se ejecutó `Planner.generateRoutineOptions` (punto de entrada de Biblioteca de rutinas, no una lista inventada de ejercicios), con perfil sintético adulto de 28 años, objetivo bienestar general, nivel básico, intensidad baja, descanso 30 s, sin historial, categoría upper, selección automática de cantidad, fecha 2026-12-23, recursos declarados según modo y sin marcas previas. Se usó el código del branch y catálogo del checkout de compilación local; faltaba el banco opcional de textos de evidencia de ranking en esta copia (puede cambiar el orden/ejercicios concretos del caso sin marcas). Los filtros de seguridad y dosificación se ejecutaron sin modificar los motores. Repetir en checkout completo con el banco de evidencia y material real para corroborar. Los datos son sintéticos, no recomendaciones médicas.
+
+| Zona/condición | Candidatos elegibles nivel básico sin conexión | Candidatos gimnasio | Propuestas 20 min (sin conexión / gym) |
+|---|---:|---:|---:|
+| Sin marcas | 11 | 16 | 6 / 6 |
+| Rodilla izquierda, molestia leve | 2 | 6 | 0 / 0 |
+| Muñeca izquierda, molestia leve | 0 | 0 | 0 / 0 |
+| Hombro izquierdo, molestia leve | 0 | 0 | 0 / 0 |
+| Lumbar, dolor moderado | 1 | 0 | 0 / 0 |
+| Rodilla y muñeca, molestia leve | 0 | 0 | 0 / 0 |
+| Muñeca, fractura | 0 | 0 | 0 / 0 (bloqueo) |
+| Hombro, lesión reciente | 0 | 0 | 0 / 0 (bloqueo) |
+
+Incluso en 10 y 15 minutos, todas las configuraciones con marcas devolvieron cero propuestas. Se probaron 8 casos × 2 modos × 3 duraciones (48 combinaciones). Guardamos los resultados y el probe reproducible junto con este informe. No se modificó el generador.
+
+**Ejemplo de salida real sin marcas, sin conexión:** 19:14, 6 ejercicios, cada uno 2 series: elevación corta de hombros sentado 14 rep., flexión en pared 14, juntar omóplatos sentado 14, flexión de manos próximas con rodillas apoyadas 12, rotación interna supina con hombro separado 6, flexión con rodillas y descenso controlado 14. La guía añade complementos y descansos; la duración del coordinador coincide con los pasos renderizados. En gimnasio: 18:52, 7 ejercicios de 2×12, press banca barra, pec deck, jalón ancho, apertura poleas, apertura posterior pec deck, remo con apoyo pecho y press sentado máquina. En las doce ofertas de 20 min sin marcas se verificó que no había IDs que el propio Rules considerara incompatibles (no equivale a validación clínica).
+
+### Causa del comportamiento observado
+
+1. `BodyMapRestrictions.reason` agrupa muchas zonas anatómicas en familias amplias y usa etiquetas gruesas del catálogo. Para HAND y SHOULDER, `upper` descarta todos los grupos superiores (no solo la estructura afectada). La selección localizada de muñeca/hombro leves acaba agotando todo el conjunto upper. No es suficiente cambiar el tiempo.
+2. Rodilla leve: la puerta de `Rules.gate` permite un modo reducido, pero el filtro general de riesgo `clinicalReasons` también excluye variantes, movimientos complejos y posturas globalmente. Solo quedan 2 movimientos sin conexión: juntar omóplatos sentado y elevación corta hombros sentado, 1×6 cada uno. Gimnasio: 6 candidatos (curl predicador máquina, elevación lateral máquina, press hombros máquina, apertura de pecho en poleas de pie, pec deck, press pecho sentado), 1×5; estos son candidatos según el código, no ejercicios médicamente aprobados. Lumbar deja solo elevación corta hombros sentado, 1×6. El generador exige el rango temporal y no amplía volumen en modo conservador; por eso no alcanza ni diez minutos, aunque haya candidatos.
+3. Las condiciones declaradas de fractura, dolor intenso, lesión reciente, otra condición, punto incompleto o dolor en regiones de alto riesgo bloquean la generación automática. No relajar estos bloqueos ni inventar diagnósticos o autorización médica.
+4. Localización conserva lateralidad, anterior/posterior y coordenadas en perfil, pero la metadata de movimiento no tiene cobertura anatómica precisa; no afirmar que distinguir la coordenada implica distinguir funcionalmente todos los movimientos.
+
+### Próximos pasos sugeridos (pendientes de decisión del usuario)
+
+- Diseñar una matriz validada por región anatómica × condición × acciones biomecánicas (movilidad, carga, impacto, apoyo, compresión, agarre, articulación y lateralidad); integrar en el filtro común de misiones y los generadores de biblioteca/sin conexión/gimnasio. Primero auditar calidad y cobertura real de metadatos. No permitir por defecto un ejercicio con etiquetas faltantes ni usar reglas médicas inventadas; revisar profesionalmente exclusiones antes de publicación.
+- Para una molestia leve aislada, probar si hay movimientos de grupos realmente alejados sin participación de la región y mantener dosis conservadora. Cuando no se pueda completar el tiempo solicitado, considerar mostrar claramente una propuesta compatible de menor duración (con duración real) o indicar que no hay suficientes movimientos, sin forzar series/repeticiones, sin añadir trabajo de relleno ni disfrazar la sesión como 20 minutos. Es una propuesta; el comportamiento no está implementado.
+- Validar candidatos y guía completa, incluidas movilidad/calentamiento/enfriamiento, tanto sin conexión como gimnasio, todos los niveles y las tres categorías temporizadas. Mantener máximo 10 ejercicios y variantes distintas por ID, excepto limitaciones conservadoras justificadas. Repetir 20 min básico upper con todas las condiciones y combinaciones de puntos; probar además persistencia/edición y perfil anterior.
+- No fusionar hasta que el usuario indique que está conforme. No se publicó APK en esta revisión.
+
+## 3. Material de reproducción
+
+`GeneratorProbeTest.kt.txt`: probe temporal (no forma parte de producción) ejecutado en el checkout Kotlin de compilación. Revisar el lector de binarios del banco de evidencia antes de repetir con el repositorio completo. `resultados-resumen.json`: resultados de las 48 combinaciones, conteos de candidatos, primera propuesta nominal y motivos de bloqueo; las demás ofertas se pueden reproducir ejecutando el probe. No contiene perfil real.
