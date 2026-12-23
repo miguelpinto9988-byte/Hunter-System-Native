@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 mkdir -p app/build/qa
-trap 'adb logcat -d > app/build/qa/finite-replay-logcat.txt || true; adb exec-out screencap -p > app/build/qa/finite-replay-screen.png || true' EXIT
+trap 'adb logcat -d > app/build/qa/finite-replay-logcat.txt || true; adb exec-out screencap -p > app/build/qa/finite-replay-screen.png || true; adb exec-out run-as com.huntersystem.app.progressqa tar -C files -cf - finite-replay-captures > app/build/qa/finite-replay-captures.tar || true' EXIT
 SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
 yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
 "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"

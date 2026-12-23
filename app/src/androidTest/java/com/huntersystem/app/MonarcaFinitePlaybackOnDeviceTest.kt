@@ -69,13 +69,13 @@ class MonarcaFinitePlaybackOnDeviceTest {
             }
             assertTrue(route)
             controls(scenario, """{playing:false,progress:0}""")
-            val initial = screenshot(scenario)
+            val initial = screenshot(scenario,id,"initial")
             controls(scenario, """{playing:true,speed:2}""")
             if (duration == null) {
                 SystemClock.sleep(700)
-                val moving = screenshot(scenario)
+                val moving = screenshot(scenario,id,"moving")
                 SystemClock.sleep(2300)
-                val later = screenshot(scenario)
+                val later = screenshot(scenario,id,"later")
                 controls(scenario, """{playing:false}""")
                 assertEquals("ordinary viewer remains ready after more than one repetition", "monarca-ready", title(scenario))
                 assertNotEquals("the ordinary sequence did not freeze", moving.signature, later.signature)
@@ -94,15 +94,15 @@ class MonarcaFinitePlaybackOnDeviceTest {
             }
             val elapsed = SystemClock.elapsedRealtime() - started
             assertTrue("exact finite playback did not jump to the last frame in $id", elapsed >= duration * 450.0)
-            val terminal = screenshot(scenario)
+            val terminal = screenshot(scenario,id,"terminal")
             controls(scenario, """{playing:true,speed:.1}""")
             SystemClock.sleep(750)
             assertEquals("Play alone must not rewind a completed clip", "monarca-ended", title(scenario))
-            val held = screenshot(scenario)
+            val held = screenshot(scenario,id,"held")
             assertEquals("the completed pixels must stay unchanged despite elapsed time", terminal, held)
             controls(scenario, """{angle:3,playing:false}""")
             assertEquals("camera movement does not leave terminal state", "monarca-ended", title(scenario))
-            val rotated = screenshot(scenario)
+            val rotated = screenshot(scenario,id,"rotated")
             assertNotEquals("terminal pose must still react to viewpoint controls", terminal.signature, rotated.signature)
             val target = checkNotNull(findReplay(true, 5000)) { "The real finite Replay control is not visible in $id" }
             Log.i("MonarcaFinitePlayback", "ReplayPointer $id x=${target.centerX()} y=${target.centerY()} bounds=$target")
@@ -111,7 +111,7 @@ class MonarcaFinitePlaybackOnDeviceTest {
             waitFor(8_500, "$id native replay ready") {
                 true.takeIf { title(scenario) == "monarca-ready" }
             }
-            val replayed = screenshot(scenario)
+            val replayed = screenshot(scenario,id,"replayed")
             controls(scenario, """{playing:false}""")
             if (id != "squatstep_short") {
                 assertNotEquals("travel must visibly rewind after tapping Replay", rotated.signature, replayed.signature)
@@ -130,7 +130,7 @@ class MonarcaFinitePlaybackOnDeviceTest {
             eval(scenario, "(()=>{ if(typeof window.monarcaSetControls!=='function')return false; window.monarcaSetControls($payload); return true; })()"))
     }
 
-    private fun screenshot(scenario: ActivityScenario<MainActivity>): Frame {
+    private fun screenshot(scenario: ActivityScenario<MainActivity>,id:String,stage:String): Frame {
         val inst=InstrumentationRegistry.getInstrumentation()
         // Capture the actual composited Android surface. A synchronous
         // gl.readPixels while the emulator is rendering can stall/kill
@@ -147,29 +147,40 @@ class MonarcaFinitePlaybackOnDeviceTest {
             check(screen.intersect(visible)) { "WebView is outside screen" }
             region=screen
         }
-        SystemClock.sleep(200)
+        region.inset(6,6)
+        // A ready WebView title may precede the actual Android composite.
+        // Wait for real visible pixels, retain each final capture for audit.
+        val deadline=SystemClock.elapsedRealtime()+8_000
+        val captures=java.io.File(inst.targetContext.filesDir,"finite-replay-captures").apply{mkdirs()}
+        do {
+        SystemClock.sleep(400)
         val image=checkNotNull(inst.uiAutomation.takeScreenshot()){ "Android compositor did not return a screenshot" }
         try {
-            region.inset(6,6)
             assertTrue("actual demo surface must be visible",region.width()>=280&&region.height()>=250)
             assertTrue("surface lies within screenshot",region.left>=0&&region.top>=0&&region.right<=image.width&&region.bottom<=image.height)
             var hash=0x811c9dc5.toInt()
             var backdrop=0
             var colored=0
-            val colors=HashSet<Int>()
+            val colors=HashMap<Int,Int>()
             for(y in region.top until region.bottom step 2)for(x in region.left until region.right step 2){
                 val rgb=image.getPixel(x,y) and 0xffffff
                 hash=(hash xor rgb)*16777619
-                colors.add(rgb)
+                colors[rgb]=(colors[rgb]?:0)+1
                 val delta=kotlin.math.abs((rgb shr 16 and 255)-26)+
                     kotlin.math.abs((rgb shr 8 and 255)-48)+kotlin.math.abs((rgb and 255)-60)
                 if(delta<=25)backdrop++ else if(delta>=60)colored++
             }
-            assertTrue("native screenshot includes the viewer background",backdrop>1000)
-            assertTrue("native screenshot includes non-background model pixels",colored>500&&colors.size>64)
-            Log.i("MonarcaFinitePlayback","native surface frame hash=$hash background=$backdrop model=$colored colors=${colors.size} region=$region")
-            return Frame(hash,region.width(),region.height())
+            val valid=backdrop>1000&&colored>500&&colors.size>64
+            val top=colors.entries.sortedByDescending{it.value}.take(4).joinToString { "%06x:%d".format(it.key,it.value) }
+            Log.i("MonarcaFinitePlayback","native $id/$stage frame hash=$hash background=$backdrop model=$colored colors=${colors.size} top=$top region=$region")
+            if(valid||SystemClock.elapsedRealtime()>=deadline){
+                java.io.File(captures,"$id-$stage.png").outputStream().use{image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
+                assertTrue("native screenshot includes the viewer background ($top)",backdrop>1000)
+                assertTrue("native screenshot includes non-background model pixels",colored>500&&colors.size>64)
+                return Frame(hash,region.width(),region.height())
+            }
         }finally{image.recycle()}
+        }while(true)
     }
 
     private fun findReplay(required: Boolean, waitMs: Long): android.graphics.Rect? {
