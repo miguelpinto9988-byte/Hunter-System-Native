@@ -181,7 +181,7 @@ internal fun ProgressSurveyForm(
     HInput(notes, { notes = it }, "Observaciones opcionales", multiline = true)
 
  })
- HText("Un esfuerzo bajo no garantiza una subida. Se mantienen los límites y el historial comparable del motor de progresión.", size = 14, color = LocalHunter.current.muted)
+ HText("Tu esfuerzo, las series completadas y la recuperación orientan el ajuste de tu próxima sesión.", size = 14, color = LocalHunter.current.muted)
     HButton("FINALIZAR Y GUARDAR", Modifier.fillMaxWidth(), primary = true, enabled = !submitting) {
         submitting = true
         try {

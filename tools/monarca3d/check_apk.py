@@ -10,7 +10,11 @@ with zipfile.ZipFile(args.apk) as z:
     names=set(z.namelist())
     index=json.loads(z.read(base+'index.json'))
     active={x['id'] for x in json.loads(z.read('assets/catalog.json'))}
-    assert args.minimum <= len(index) <= len(active) and set(index) <= active
+    history = json.loads(z.read('assets/legacy-history-index.json'))
+    historical_demos={key for key,row in history.items() if row.get('retiredCardio')}
+    assert active.isdisjoint(history)
+    assert len(historical_demos)==58 and set(index)==active|historical_demos
+    assert len(index)>=args.minimum
     assert base+'viewer.html' in names and base+'viewer.js' in names
     models={}
     chunks={}
@@ -50,7 +54,6 @@ with zipfile.ZipFile(args.apk) as z:
             buf=z.read(base+'posters/'+poster)
             assert buf[:4]==b'RIFF' and buf[8:12]==b'WEBP' and len(buf)>512
     catalog=json.loads(z.read('assets/catalog.json'))
-    history = json.loads(z.read('assets/legacy-history-index.json')) if 'assets/legacy-history-index.json' in names else {}
     aliases = json.loads(z.read('assets/exercise-aliases.json')) if 'assets/exercise-aliases.json' in names else {}
     assert not (set(retired) & (set(aliases) | set(aliases.values()))), 'Retired legacy alias endpoint'
     for row in catalog + list(history.values()):
@@ -60,7 +63,5 @@ with zipfile.ZipFile(args.apk) as z:
             assert component not in retired, ('Retired legacy sequence component', eid, component)
         for key in ('motionReference', 'baseId'):
             assert row.get(key) not in retired, ('Retired legacy dependency', eid, key)
-    if set(index) != active:
-        assert any(x.startswith('assets/demos30/') for x in names), 'No legacy fallback for uncovered entries'
     compressed=sum(x.compress_size for x in z.infolist() if x.filename.startswith(base))
 print(json.dumps({'active':len(active),'demos3d':len(index),'models':len(models),'retiredLegacyDemos':len(retired),'assetCompressedBytes':compressed}))

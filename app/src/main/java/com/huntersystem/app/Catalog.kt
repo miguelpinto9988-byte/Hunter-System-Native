@@ -87,8 +87,8 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null,
   ExerciseTaxonomy.classify(exercise){originalById[it]}?.let{exercise.id to it}
  }.toMap()
  val exercises=originalExercises
- // El catálogo público y las altas filtran; el inventario conserva la reproducción histórica.
- internal val activeExercises=exercises.filter(CardioProgression::visible)
+ // El catálogo ya contiene solo fichas vigentes. Los ID retirados se resuelven desde byId.
+ internal val activeExercises=exercises
  internal val automaticExercises=activeExercises.filter { exercise ->
   val category=classifications[exercise.id]?.category
   category!=null && !blockedNewSelection(exercise) && !exercise.raw.b("requiresSupervision") &&
@@ -115,10 +115,11 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null,
  }
  init {
   val additions=CardioProgression.nativeAdditionIds
-  require(originalExercises.size==1214+additions.size && originalById.size==originalExercises.size)
+  require(originalExercises.size==1156+additions.size && originalById.size==originalExercises.size)
+  require(originalExercises.all(CardioProgression::visible))
   require(originalExercises.filter { it.raw.s("catalogSource")==CardioProgression.nativeAdditionSource }
    .map { it.id }.toSet()==additions)
-  require(libraryExercises.size==1214)
+  require(libraryExercises.size==1156)
   require(originalById.keys.none{it in legacy})
  }
 }

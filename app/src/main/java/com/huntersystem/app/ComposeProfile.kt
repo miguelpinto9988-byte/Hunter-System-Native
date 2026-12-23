@@ -601,6 +601,9 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
     var showEquipment by rememberSaveable { mutableStateOf(false) }
     ProfileModule("Nivel y objetivo", "heart") {
         ProfileChoices(levels, fields.s("difficulty"), emptyList()) { set("difficulty", it) }
+        if (fields.s("difficulty") == "advanced") {
+            HText("Tu progreso depende de tus registros y encuestas. Puedes superar las marcas de referencia militar.", size = 15)
+        }
         ProfileCompactPicker("Objetivo principal", objectives.toList(), fields.s("objective"), "heart", optionFamily="objective") { set("objective", it) }
         ProfileGoalField(fields.s("finalGoal")) { set("finalGoal", it) }
     }

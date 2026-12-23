@@ -130,6 +130,17 @@ class Planner(val catalog:Catalog,val rules:Rules){
      item.technicalLevel<=1&&lastUse[e.family]!=null)2 else 0
     (primary+variation).takeIf{it>0}?.let{item.id to it}
    }.toMap()
+  val group=when(requested){
+   com.huntersystem.app.planning.Category.UPPER->"upper"
+   com.huntersystem.app.planning.Category.CENTRAL->"core"
+   com.huntersystem.app.planning.Category.LOWER->"lower"
+   com.huntersystem.app.planning.Category.MOBILITY->"mobility"
+   com.huntersystem.app.planning.Category.CARDIO->"cardio"
+  }
+  val groupFeedback=GroupEvolution.feedback(logs,date,group,p,catalog)
+  val advanced=kind=="strength" && !groupFeedback.strain && advancedProfile(p,baseProfile) && !rules.reduced(p,gate) &&
+   CategoryEffortPolicy.decide(history,localDate,requested,interruptions) !in
+    setOf(Adaptation.REDUCE_TWO,Adaptation.RECOVER_ONE)
   val priority=source.all().associate{item->
    val e=catalog.byId[item.id]
    item.id to if(e==null)0 else (
@@ -141,6 +152,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     +((if(challenges)null else learnedPriorities[e.id])?:preferences[e.id]?:0)
     -(varietyPenalties[item.id]?:0)
     +supportScore(e,p)
+    +(if(advanced) MilitaryTraining.priority(e,requested) else 0)
     +(rules.score(e,p,kind,emptyList())/5.0).coerceIn(-25.0,25.0).roundToInt()
    ).coerceIn(-90,65) + (evidencePriority[item.id]?:0) + if(item.id in anchorIds) 155 else 0
   }
@@ -162,23 +174,17 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
   val coordinated=TrainingSessionCoordinator.plan(localDate,profile,safeSource,
    TrainingHistory(history,participation,interruptions,phases),
-   pinned?.takeIf{it.ids.size==profile.dailyLimit},priority,excluded,seed)
+   pinned?.takeIf{it.ids.size==profile.dailyLimit},priority,excluded,seed,allowFlexibleMix=advanced)
   val mission=coordinated.mission
   val adaptation=coordinated.adaptation
   val stop=gate.reduced||rules.active(p)||
    adaptation==com.huntersystem.app.planning.Adaptation.RECOVER_ONE
   val limited=adaptation==com.huntersystem.app.planning.Adaptation.REDUCE_TWO
-  val group=when(requested){
-   com.huntersystem.app.planning.Category.UPPER->"upper"
-   com.huntersystem.app.planning.Category.CENTRAL->"core"
-   com.huntersystem.app.planning.Category.LOWER->"lower"
-   com.huntersystem.app.planning.Category.MOBILITY->"mobility"
-   com.huntersystem.app.planning.Category.CARDIO->"cardio"
-  }
   val oldReview=GroupEvolution.evaluate(logs,date,group,p,catalog)
   val safeReview=oldReview.copy(steps=min(0,oldReview.steps))
-  val groupFeedback=GroupEvolution.feedback(logs,date,group,p,catalog)
   val autonomous=trainingProfile!=null && kind=="strength"
+  val progressionHistory=if(autonomous && advanced && !stop && !limited && !groupFeedback.strain)
+   advancedHistory(logs,localDate,requested,history,groupFeedback) else null
   val trainingHistory=TrainingHistory(history,participation,interruptions,phases)
   val eligibleTrials=if(autonomous && !stop && !limited && !groupFeedback.strain)
    TrainingSessionCoordinator.technicalTrials(localDate,baseProfile.experienceStart,requested,trainingHistory,
@@ -252,7 +258,10 @@ class Planner(val catalog:Catalog,val rules:Rules){
      item.put("noAutoLoad",true)
     }
    }
-   if(autonomous && trial?.isNew!=true && !progression && !mission.equivalentFrom.containsKey(id) &&
+   val established=autonomous && trial?.isNew!=true && !progression && !mission.equivalentFrom.containsKey(id)
+   val progressed=established && !metadata.requiresSupervision &&
+    progressionHistory?.applyTo(e,item,allowGrowth)==true
+   if(established && !progressed &&
     item.s("unit",e.unit)=="reps" && !e.impact && !e.power && !e.raw.b("highSkill46")){
     val old=priorConfirmedRepetitions(logs,date,e)
     val effort=categoryEffort?.takeIf{it.completed||it.rpe>=8}?.rpe
@@ -454,7 +463,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
      else -> priority
     }
     val other=TrainingSessionCoordinator.plan(localDate,profile,safeSource,trainingHistory,
-     null,ranking,excluded,"$seed|timed|$attempt").mission
+     null,ranking,excluded,"$seed|timed|$attempt",allowFlexibleMix=advanced).mission
     if(other.ids.size!=profile.dailyLimit || other.equivalentFrom.isNotEmpty() ||
       !tried.add(other.ids.toSet())) return@mapNotNull null
     val rows=other.ids.mapNotNull{dose(it,allowGrowth=false)}
@@ -464,7 +473,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
    }.firstOrNull() ?: run {
     val experience=profile.experience
     val phase=phases[requested]?.phase?:0
-    val third=(profile.dailyLimit*MissionDifficultyMixPolicy.levelThreeTarget(experience,phase)/100.0)
+    val third=if(advanced)profile.dailyLimit else
+     (profile.dailyLimit*MissionDifficultyMixPolicy.levelThreeTarget(experience,phase)/100.0)
      .roundToInt().coerceIn(0,profile.dailyLimit)
     val eligible=safeSource.compatible(profile,requested,if(experience==Experience.BEGINNER)2 else 3)
      .filter{it.id !in excluded}
@@ -535,6 +545,84 @@ class Planner(val catalog:Catalog,val rules:Rules){
  // The guide, detailed editor and persisted series all use this same prescription.
  internal fun seriesTarget(item:JSONObject,index:Int):Int =
   item.a("coordinatedSetTargets").optInt(index,item.i("target"))
+
+ private fun advancedProfile(p:JSONObject,profile:TrainingProfile)=
+  p.s("difficulty")=="advanced" && profile.experience==Experience.ADVANCED &&
+   !profile.lowIntensityOnly && p.i("age")>=18 && p.n("trainingScale",1.0)>=1.0 && !gentle(p)
+
+ // Build once per plan, using the same survey and category as the coordinator.
+ // Optional sessions can veto a rise, but cannot invent a completed set.
+ private fun advancedHistory(logs:JSONObject,date:LocalDate,category:Category,
+                             efforts:List<EffortObservation>,feedback:Feedback):AdvancedHistory? {
+  if(feedback.strain)return null
+  val current=logs.o(date.toString())
+  if(current.b("pain")||current.b("fatigue")||current.b("interrupted")||current.i("rpe")>=8)return null
+  val latest=CategoryEffortPolicy.latest(efforts,date,category)?:return null
+  if(!latest.completed||latest.interrupted||latest.rpe>=8)return null
+  val records=recent(logs,date.toString(),21).sortedByDescending{it.first}
+  val byDate=efforts.filter{it.category==category}.groupBy{it.date.toString()}
+  val samples=mutableMapOf<String,MutableList<ConfirmedSample>>()
+  for((day,log) in records){
+   val ratings=byDate[day].orEmpty()
+   val valid=log.b("complete") && !log.b("manual") && !log.b("interrupted") &&
+    !log.b("pain") && !log.b("fatigue") && ratings.none{it.interrupted||it.rpe>=8}
+   val rating=if(valid)ratings.filter{it.completed}.maxOfOrNull{it.rpe}?:0 else 0
+   val rows=log.a("items").objects().filterNot{it.b("archived")||it.b("cardioExtra")}
+   for((id,items) in rows.groupBy{it.s("id")}){
+    val pair=samples.getOrPut(id){mutableListOf()}
+    if(pair.size>=2)continue
+    val row=items.first()
+    val score=log.o(ProgressSurvey.KEY).o("variants").i(id).takeIf{it in 1..10}?:rating
+    val usable=items.size==1 && !row.b("interrupted") && row.s("progressStatus")!="SKIPPED" &&
+     !row.b("selfReported") && rating>0 && score<8
+    pair.add(ConfirmedSample(day,if(usable)maxOf(rating,score) else 0,row))
+   }
+  }
+  return AdvancedHistory(samples,latest,feedback.canProgress)
+ }
+
+ private data class ConfirmedSample(val day:String,val score:Int,val row:JSONObject)
+
+ private class AdvancedHistory(
+  private val samples:Map<String,List<ConfirmedSample>>,
+  private val latest:EffortObservation,private val canProgress:Boolean
+ ){
+  fun applyTo(e:Exercise,row:JSONObject,allowGrowth:Boolean):Boolean {
+   if(e.recordsExternalLoad||e.power||e.impact||e.raw.b("highSkill46")||
+    e.raw.b("requiresSupervision")||e.raw.b("supervisionRequired")||
+    e.raw.optJSONObject("doseCap46")!=null || e.unit !in setOf("reps","sec") ||
+    row.s("unit",e.unit)!=e.unit || CategoryMapper.normalize(e.type)!=latest.category)return false
+   val pair=samples[e.id]?:return false
+   if(pair.size!=2||pair.any{it.score==0})return false
+   fun actual(item:JSONObject):List<Int>? {
+    if(ExerciseUnitRevision.historicalUnit(item,e)!=e.unit||item.s("side")!=row.s("side"))return null
+    val count=item.i("sets")
+    if(count !in 1..30||item.a("actual").length()!=count)return null
+    return (0 until count).map { index ->
+     val set=item.a("actual").optJSONObject(index)?:return null
+     val value=set.n("value")
+     if(!set.b("done")||set.n("kg")>0||value!=value.toInt().toDouble()||
+        value !in 1.0..(if(e.unit=="sec")3600.0 else 300.0))return null
+     value.toInt()
+    }
+   }
+   val last=actual(pair[0].row)?:return false
+   val previous=actual(pair[1].row)?:return false
+   // A single exceptional entry cannot set a new baseline. A smaller result wins.
+   val effort=maxOf(latest.rpe,pair.first().score)
+   val expectedStep=VolumeProgressionEngine.repetitionDelta(pair[1].score)
+   val comparable=last.size==previous.size && last.sum()<=previous.sum()+expectedStep
+   val baseline=if(last.sum()>previous.sum()&&!comparable) previous else last
+   val next=TrainingSessionCoordinator.advancedTargets(baseline,effort,e.unit=="sec",
+    allowGrowth && canProgress && comparable && last.sum()>=previous.sum() &&
+     pair.first().day==latest.date.toString())?:return false
+   row.put("sets",next.targets.size).put("target",next.targets.first())
+    .put("coordinatedSetTargets",arr(next.targets))
+    .put("coordinatedDoseReason",obj("effort" to effort,"change" to (next.targets.sum()-last.sum()),
+      "setsChanged" to (next.targets.size!=last.size),"previousDate" to pair.first().day))
+   return true
+  }
+ }
 
  private fun priorConfirmedRepetitions(logs:JSONObject,date:String,e:Exercise):List<Int> =
   recent(logs,date,21).sortedByDescending{it.first}.firstNotNullOfOrNull { (_,log) ->
@@ -1057,7 +1145,6 @@ class Planner(val catalog:Catalog,val rules:Rules){
      priorTraining.any{it.familyId==candidate.familyId&&it.technicalLevel>=candidate.technicalLevel})2 else 0
     (anchor+variationBonus).takeIf{it>0}?.let{candidate.id to it}
    }.toMap()
-  val evidencePriorities=learnedPriorities + evidencePriority.mapValues{(id,bonus)->(learnedPriorities[id]?:0)+bonus}
   val offers = linkedMapOf<List<String>, JSONObject>()
   val count=if(kind=="strength") {
    requestedCount?.let{if(automaticStrengthCount)it.coerceIn(1,AutomaticTimedCount.MAX) else timedStrengthCount(duration,it)} ?: timedStrengthCounts(duration).first.takeIf{it>1}
@@ -1068,6 +1155,21 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val tags=PersonalGoalInterpreter.forAssignment(profile.customGoal).tags
   val conservative=adaptation==Adaptation.RECOVER_ONE||adaptation==Adaptation.REDUCE_TWO||
     rules.active(effective)||rules.gate(effective).reduced||feedback(logs,date.toString()).strain
+  val advanced=kind=="strength" && requestedLevel==2 && advancedProfile(effective,profile) &&
+   !conservative && !rules.reduced(effective)
+  val progressionHistory=if(advanced) advancedHistory(logs,date,category,efforts,
+   GroupEvolution.feedback(logs,date.toString(),when(category){
+    Category.UPPER -> "upper"
+    Category.CENTRAL -> "core"
+    else -> "lower"
+   },effective,catalog)) else null
+  val evidencePriorities=learnedPriorities.toMutableMap().apply {
+   evidencePriority.forEach { (id,bonus) -> put(id,(get(id)?:0)+bonus) }
+   if(advanced) metadata.filter{it.category==category}.forEach { m ->
+    val bonus=MilitaryTraining.priority(catalog.byId.getValue(m.id),category)
+    if(bonus>0)put(m.id,(get(m.id)?:0)+bonus)
+   }
+  }
   val dosesById=mutableMapOf<Pair<String,Boolean>,List<JSONObject>>()
   fun choicesFor(exercise:Exercise,expanded:Boolean=false):List<JSONObject> = dosesById.getOrPut(exercise.id to expanded) {
     val base=libraryDose(exercise,doseProfile,kind)
@@ -1084,9 +1186,10 @@ class Planner(val catalog:Catalog,val rules:Rules){
     dose.put("sets",minOf(dose.i("sets",1).coerceAtLeast(1),evidenceCeiling))
      .put("unifiedPlanning",true).put("noAutoLoad",true).put("coordinatedPlan",true)
      .put("hunterRankPlanningLevel",effectiveLevel)
+    val progressed=progressionHistory?.applyTo(exercise,dose,true)==true
     adjustableDoses(exercise,dose,doseProfile,simple,raiseWithinCatalog=simple&&last.isEmpty(),
      expanded=expanded&&last.isEmpty())
-     .filter{last.isEmpty()||it.i("sets",1)*it.i("target",1)<=last.sum()}
+     .filter{progressed||last.isEmpty()||it.i("sets",1)*it.i("target",1)<=last.sum()}
   }
   if(availability!=null) {
    if(kind=="strength"&&!conservative){

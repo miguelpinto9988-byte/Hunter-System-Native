@@ -212,7 +212,7 @@ class ExercisePerspectiveTest {
     @Test fun everyStandaloneExerciseLoadsThroughTheApprovedRenderer() {
         val catalog = Catalog(context)
         val standalone = catalog.libraryExercises.filter { it.raw.a("sequenceParts").length() == 0 && !it.id.startsWith("elite4120-") }
-        assertTrue(standalone.size >= 1200)
+        assertEquals(1142, standalone.size)
         val retired = RetiredDemoAudit(context)
         for (exercise in standalone) {
             val motion = if (retired.isRetired(exercise.id)) retired.retiredVectorSource(exercise)
@@ -225,7 +225,7 @@ class ExercisePerspectiveTest {
     @Test fun legacySequencesLoadWithTheirOwnPerspectiveAndACommonScale() {
         val catalog = Catalog(context)
         val active = catalog.libraryExercises.map { it.id }.toSet()
-        assertEquals(1214, active.size)
+        assertEquals(1156, active.size)
         val sequences = catalog.byId.values.distinctBy { it.id }.filter {
             it.id.startsWith("sport-seq-") && it.raw.a("sequenceParts").length() == 2
         }

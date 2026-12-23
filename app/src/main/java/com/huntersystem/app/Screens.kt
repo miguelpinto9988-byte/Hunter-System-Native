@@ -272,6 +272,15 @@ fun ExercisesScreen(ui: NativeUi) {
                 .ifBlank { "Sin equipo declarado" }
             Eyebrow("$levelLabel · $equipment")
             Heading(exercise.name, size = 27)
+            val trainingCategory = store.catalog.classification(exercise.id)?.category
+            if (store.profile?.s("difficulty") == "advanced" && MilitaryTraining.includes(exercise, trainingCategory)) {
+                HText(MilitaryTraining.description(exercise), size = 14, color = LocalHunter.current.accent)
+                if (exercise.id in setOf("pushup", "new46-pullup", "curlup", "home-hopforward30")) {
+                    MilitaryTraining.reference(trainingCategory)?.let {
+                        HText("Referencia de admisión EMCH 2027 · Nota 12. $it Son marcas de prueba, independientes de tus series.", size = 14)
+                    }
+                }
+            }
             if (exercise.validationBlocked)
                 HText("PENDIENTE DE VALIDACIÓN", size = 13,
                     color = LocalHunter.current.accent, bold = true)

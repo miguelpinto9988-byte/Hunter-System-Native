@@ -39,7 +39,10 @@ check(not (assets / "exercise_thumbnails").exists()
       and not (assets / "v39-miniatures").exists(),
       "Prohibido reinstalar miniaturas de ejercicios.")
 
-check(len(library) >= 400, "Biblioteca original inesperadamente reducida")
+check(len(library) == 388, "Se esperaban 388 plantillas vigentes")
+current_ids = {x["id"] for x in catalog}
+check(all(item["id"] in current_ids for routine in library for item in routine["items"]),
+      "Una plantilla referencia un ejercicio retirado")
 for name in ("MonarchRoutinesScreen", "MonarchRoutinesLibrary",
              "automaticRoutineControls", "MonarchRoutineCard",
              "MonarchRoutineModeCard", "durationOk", "equipmentOk",

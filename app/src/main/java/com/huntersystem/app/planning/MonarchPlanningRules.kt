@@ -413,7 +413,8 @@ object DailyMissionPlanner {
              historicalPriority: Map<String, Int> = emptyMap(),
              recentWeekIds: Set<String> = emptySet(),
              variation: String = "", participation: List<Participation> = emptyList(),
-             interruptions: List<SessionInterruption> = emptyList()): DailyMission {
+             interruptions: List<SessionInterruption> = emptyList(),
+             allowFlexibleMix: Boolean = false): DailyMission {
         val category = profile.category(date)
         val profileHash = ProfileSignature.of(profile)
         if (category == null)
@@ -458,6 +459,8 @@ object DailyMissionPlanner {
             preferSimple = adaptation == Adaptation.REDUCE_TWO,
             preferSecondLevel = profile.experience == Experience.ADVANCED &&
                 (adaptation == Adaptation.MAINTAIN || adaptation == Adaptation.EQUIVALENT_VARIATION),
+            flexibleMix = allowFlexibleMix && profile.experience == Experience.ADVANCED && !profile.lowIntensityOnly &&
+                maxLevel >= 3 && adaptation in setOf(Adaptation.MAINTAIN, Adaptation.EQUIVALENT_VARIATION),
             selectionKey={if(profile.mode=="rutinas")it.id else it.familyId})
         val final = if (adaptation == Adaptation.EQUIVALENT_VARIATION &&
             weekly == WeeklyDecision.EQUIVALENT_VARIATION)
@@ -481,7 +484,7 @@ object DailyMissionPlanner {
     private fun selectMissionMix(
         rows: List<ActivityMetadata>, limit: Int, levelThreeSlots: Int, maxLevel: Int,
         seed: String, tags: Set<String>, primaryGoal: String, priority: Map<String, Int>, preferSimple: Boolean,
-        preferSecondLevel: Boolean, selectionKey:(ActivityMetadata)->String
+        preferSecondLevel: Boolean, flexibleMix: Boolean, selectionKey:(ActivityMetadata)->String
     ): List<ActivityMetadata> {
         val selected = mutableListOf<ActivityMetadata>()
         var technical = 0
@@ -491,7 +494,7 @@ object DailyMissionPlanner {
             // variants can fill the remaining slots under the same level cap.
             val available = rows.filter { row ->
                 selected.none { it.id == row.id } &&
-                    (row.technicalLevel < 3 || technical < levelThreeSlots)
+                    (flexibleMix || row.technicalLevel < 3 || technical < levelThreeSlots)
             }
             val unused = available.filter { row -> selected.none { selectionKey(it)==selectionKey(row) } }
             val next = unused.ifEmpty { available }.maxWithOrNull(compareBy<ActivityMetadata> { item ->

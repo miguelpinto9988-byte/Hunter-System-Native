@@ -18,7 +18,7 @@ class ExerciseUnitRevisionTest {
     )
 
     @Test fun reviewedUnitsAreExplicitAndTimedActivitiesRemainTimed() {
-        assertEquals(1214, catalog.libraryExercises.size)
+        assertEquals(1156, catalog.libraryExercises.size)
         val nativeUnits = mapOf(
             "cardio-cross-jack" to "sec", "cardio-star-jump" to "sec",
             "cardio-box-jab-upper" to "sec", "cardio-heel-flick-run" to "sec",
@@ -31,10 +31,10 @@ class ExerciseUnitRevisionTest {
         assertEquals(corrected, catalog.exercises.filter {
             it.raw.s("unitBeforeReview") == "sec"
         }.map { it.id }.toSet())
-        assertEquals(198, catalog.libraryExercises.count { it.unit == "sec" })
-        assertEquals(1016, catalog.libraryExercises.count { it.unit == "reps" })
-        assertEquals(204, catalog.exercises.count { it.unit == "sec" })
-        assertEquals(1018, catalog.exercises.count { it.unit == "reps" })
+        assertEquals(143, catalog.libraryExercises.count { it.unit == "sec" })
+        assertEquals(1013, catalog.libraryExercises.count { it.unit == "reps" })
+        assertEquals(149, catalog.exercises.count { it.unit == "sec" })
+        assertEquals(1015, catalog.exercises.count { it.unit == "reps" })
         for (id in corrected) {
             val e = catalog.byId.getValue(id)
             assertEquals(id, "reps", e.unit)

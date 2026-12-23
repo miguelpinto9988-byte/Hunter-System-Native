@@ -118,7 +118,7 @@ class ExerciseCatalogAuditTest {
                 "fuentes" to arr(ids),"movimiento_unico" to exercise.id.startsWith("hx_core_"),
                 "vector_solo_en_fuente" to retired.isRetired(exercise.id)))
         }
-        assertEquals(1214,cards.count { it.raw.s("catalogSource")=="V41.20" })
+        assertEquals(1156,cards.count { it.raw.s("catalogSource")=="V41.20" })
         assertTrue(inconsistent >= 0)
         if (report!=null) {
             report.parentFile?.mkdirs()

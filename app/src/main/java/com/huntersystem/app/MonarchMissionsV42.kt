@@ -398,7 +398,8 @@ private fun MonarchMissionExercise(
                 item.optJSONObject("coordinatedDoseReason")?.takeIf{it.i("change")!=0}?.let{reason->
                     val delta=reason.i("change")
                     HText("Esfuerzo "+reason.i("effort")+"/10 · "+(if(delta>0)"+" else "")+delta+
-                        " repeticiones en total",size=12,color=colors.muted)
+                        (if(item.s("unit",e.unit)=="sec") " s en total" else " repeticiones en total"),
+                        size=12,color=colors.muted)
                 }
             }
             if(notificationStyle) HunterMissionViewButton(e.name) { ui.open("exercise",obj("id" to e.id)) }

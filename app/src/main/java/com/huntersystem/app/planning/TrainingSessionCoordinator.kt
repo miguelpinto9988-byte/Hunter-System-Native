@@ -200,6 +200,28 @@ object TrainingSessionCoordinator {
         return CoordinatedRepetitions(reps, total - lastTotal)
     }
 
+    // The catalogue initializes new movements. A confirmed advanced dose keeps
+    // its actual distribution, with one survey delta for the entire exercise.
+    internal fun advancedTargets(prior: List<Int>, effort: Int, timed: Boolean,
+                                 allowGrowth: Boolean): CoordinatedRepetitions? {
+        // Match the editor and backup format, including when splitting a full set.
+        val perSet = if (timed) 3600 else 300
+        if (prior.size !in 1..30 || prior.any { it !in 1..perSet } || effort !in 1..7) return null
+        val delta = if (allowGrowth) VolumeProgressionEngine.repetitionDelta(effort) else 0
+        val targets = prior.toMutableList()
+        repeat(delta) {
+            val slot = targets.indices.minBy { targets[it] }
+            if (targets[slot] < perSet) targets[slot]++
+            else if (targets.size < 30) {
+                val total = targets.sum() + 1
+                val count = targets.size + 1
+                targets.clear()
+                repeat(count) { targets.add(total / count + if (it < total % count) 1 else 0) }
+            }
+        }
+        return CoordinatedRepetitions(targets, targets.sum() - prior.sum())
+    }
+
     internal fun technicalTrials(
         date: LocalDate, since: LocalDate, category: Category, history: TrainingHistory,
         selected: List<ActivityMetadata>, candidates: List<ActivityMetadata>, previous: List<RecordedTrial>,
@@ -267,14 +289,15 @@ object TrainingSessionCoordinator {
         pinned: DailyMission? = null,
         historicalPriority: Map<String, Int> = emptyMap(),
         recentWeekIds: Set<String> = emptySet(),
-        variation: String = ""
+        variation: String = "",
+        allowFlexibleMix: Boolean = false
     ): CoordinatedTrainingPlan {
         val category = profile.category(date)
         val adaptation = category?.let {
             CategoryEffortPolicy.decide(history.efforts, date, it, history.interruptions)
         } ?: Adaptation.MAINTAIN
         val mission = DailyMissionPlanner.plan(date, profile, source, history.efforts, history.phases,
-            pinned, historicalPriority, recentWeekIds, variation, history.participation, history.interruptions)
+            pinned, historicalPriority, recentWeekIds, variation, history.participation, history.interruptions, allowFlexibleMix)
         val checkpoint = category?.let {
             TechnicalCheckpointPolicy.review(profile, it, date, history.efforts,
                 history.phases[it] ?: TechnicalPhase(), history.interruptions)

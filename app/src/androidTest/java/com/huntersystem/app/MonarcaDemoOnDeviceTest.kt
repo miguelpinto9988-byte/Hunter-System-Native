@@ -4749,14 +4749,16 @@ class MonarcaDemoOnDeviceTest {
         val packaged = context.assets.open("monarca3d/index.json").bufferedReader()
             .use { MonarcaDemoAssets.parse(it.readText()) }
         val store = NativeStore(context)
-        val exercise = checkNotNull(store.catalog.exercises.firstOrNull {
+        val candidates = if (requestedId == null) store.catalog.exercises
+            else listOfNotNull(store.catalog.byId[requestedId])
+        val exercise = checkNotNull(candidates.firstOrNull {
             (requestedId == null || it.id == requestedId) &&
                 it.id in packaged &&
                 // The original test still requires a GLB-only fixture. The camera regression
                 // must test its exact ID even while the legacy safety fallback is retained.
                 (expectedAngle != null || requireCatalogFinish || (MonarcaDemoPosters.find(context, it.id) == null &&
                     ExerciseMotions.loadClips(context, it, store.catalog) == null))
-        }) { "No matching covered exercise in the active native catalog: $requestedId" }
+        }) { "No matching covered exercise in the catalog or history: $requestedId" }
         val entry = packaged.getValue(exercise.id)
         val angle = expectedAngle ?: entry.initialAngle
         assertEquals("Catalog entry must use the expected initial camera", angle, entry.initialAngle)

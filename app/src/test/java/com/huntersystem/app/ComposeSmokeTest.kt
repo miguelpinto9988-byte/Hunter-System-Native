@@ -235,6 +235,21 @@ class ComposeSmokeTest {
   scroll.performScrollToNode(hasText("$position. $name"))
   compose.onAllNodesWithText("$position. $name").onFirst().assertExists()
  }
+ @Test(timeout=90000) fun advancedProfileAutomaticallyPlansStrength(){
+  compose.runOnIdle {
+   store.saveProfile(store.profile!!.copyJson().put("difficulty","advanced")
+    .put("weeklyCategories",arr(List(7){0})).put("minutes",20)
+    .put("bodyAvailable",true).put("intensityPreference","moderada"))
+   ui.go("routines")
+   ui.library="offline"
+  }
+  compose.waitUntil(30000){compose.runOnIdle{ui.generated["offline"]?.isNotEmpty()==true}}
+  compose.runOnIdle {
+   val plan=ui.generated.getValue("offline").first()
+   check(plan.i("requestedLevel")==2 && plan.s("name").contains("Avanzado"))
+   check(plan.a("items").objects().isNotEmpty())
+  }
+ }
  @Test(timeout=90000) fun searchingAndGeneratingKeepIndependentFiltersAndResults(){
   compose.runOnIdle{
    store.saveProfile(store.profile!!.copyJson().put("weeklyCategories",arr(List(7){0})).put("minutes",10))

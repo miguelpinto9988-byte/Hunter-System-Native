@@ -148,7 +148,10 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
   require(data.has("version")||data.has("profile")){"No es una copia de Hunter System"};require(data.optJSONObject("logs")!=null&&data.optJSONArray("cycles")!=null){"La copia no contiene registros y ciclos válidos"};require(data.toString().length<=40*1024*1024){"Copia demasiado grande"}
   data.optJSONObject("profile")?.let(::validateProfileMeasures)
   for((date,v)in data.o("logs").entries()){LocalDate.parse(date);val l=v as? JSONObject?:error("Registro inválido");for(x in l.a("items").objects()){require(catalog.byId.containsKey(x.s("id"))){"Ejercicio desconocido en la copia"};require(x.i("sets") in 1..30&&x.n("target")>0&&x.n("target")<=3600){"Dosis inválida"};for(a in x.a("actual").objects())require(a.n("value") in 0.0..3600.0&&a.n("kg") in 0.0..1000.0){"Serie inválida"}}}
-  val out=catalog.defaultState.copyJson();for((k,v)in data.copyJson().entries())out.put(k,v);ExerciseUnitRevision.migrate(out,catalog,today(),::activeLog);return out
+  val out=catalog.defaultState.copyJson();for((k,v)in data.copyJson().entries())out.put(k,v)
+  out.optJSONObject("profile")?.let(MilitaryTraining::migrate)
+  ExerciseUnitRevision.migrate(out,catalog,today(),::activeLog)
+  return out
  }
  fun restore(data:JSONObject){val checked=validateBackup(data);pendingRankPromotions.clear();committedRankPromotions.clear();state=checked;readError=null;ensureHunterXpLedger();save();refreshWeek()}
  fun updateAppearanceOnly(theme:String,appearance:JSONObject,avatar:String?=null,outlineColor:String="eclipse",companion:String?=null,lightAccent:String?=null){
