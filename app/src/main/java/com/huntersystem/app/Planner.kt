@@ -483,7 +483,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     if(rows.size!=profile.dailyLimit || rows.any{it.has("progressionFromLevel") ||
       it.has("coordinatedTrial") || it.has("coordinatedSetTargets")}) return@mapNotNull null
     fitTimed(rows,rows)?.also{candidate->
-     if(profile.minutes>=45 && usesAutomaticRoutineCount(p) && fits(candidate)&&elapsed(candidate)>elapsed(bestCompatible))bestCompatible=candidate
+     if(profile.minutes in RoutineDurationPolicy.supported && usesAutomaticRoutineCount(p) && fits(candidate)&&elapsed(candidate)>elapsed(bestCompatible))bestCompatible=candidate
     }?.takeIf{elapsed(it) in durationBand||optionalOpening(it)>0}
    }.firstOrNull() ?: run {
     val experience=profile.experience
@@ -509,7 +509,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   // A first-time automatic timed day must retain the longest actual safe
   // strength block, even when all ordinary choices miss the time band.
   // Do not change pinned, learned, technical-trial or recovery days.
-  if(alternative==null&&mayTryAlternatives&&profile.minutes>=45&&usesAutomaticRoutineCount(p)){
+  if(alternative==null&&mayTryAlternatives&&profile.minutes in RoutineDurationPolicy.supported&&usesAutomaticRoutineCount(p)){
    val ranked=safeSource.compatible(profile,requested,rankLevel+1).filter{it.id !in excluded}
     .mapNotNull{candidate->
      val e=catalog.byId[candidate.id]?:return@mapNotNull null
@@ -553,7 +553,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val wouldDropRequestedExercises=!stop && !limited && items.size != profile.dailyLimit
   val bodyMapCompatiblePlan=BodyMapRestrictions.permitsCompatibleShortfall(p) && items.isNotEmpty() &&
    BodyMapRestrictions.withinRequestedBudget(clock.total,estimate,profile.minutes)
-  val automaticCompatiblePlan=usesAutomaticRoutineCount(p) && kind=="strength" && profile.minutes>=45 && items.isNotEmpty() &&
+  val automaticCompatiblePlan=usesAutomaticRoutineCount(p) && kind=="strength" && profile.minutes in RoutineDurationPolicy.supported && items.isNotEmpty() &&
    BodyMapRestrictions.withinRequestedBudget(clock.total,estimate,profile.minutes)
   if(trainingProfile!=null && profile.mode=="rutinas" && (missesBand || wouldDropRequestedExercises) && !bodyMapCompatiblePlan && !automaticCompatiblePlan){
    return obj("items" to JSONArray(),"effective" to kind,"requested" to kind,
@@ -1204,7 +1204,6 @@ class Planner(val catalog:Catalog,val rules:Rules){
    }
    if(fallback.isNotEmpty())return fallback
    if(bodyMapFallback.isNotEmpty())return bodyMapFallback
-   if(duration<45&&mode!="gym")return emptyList()
    // The requested time is a budget, not a reason to manufacture training.
    // Only after trying the entire strict count search, keep the longest
    // compatible existing-dose alternative; disclose its measured duration.
@@ -1244,7 +1243,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     balanced(mixed).takeIf{it.isNotEmpty()}?.let{return it}
     if((mixed.maxOfOrNull{it.i("coordinatedSeconds")}?:0)>(shorter.maxOfOrNull{it.i("coordinatedSeconds")}?:0))shorter=mixed
    }
-   return if(duration>=45)shorter else emptyList()
+   return shorter
   }
   val evidence=if(kind=="strength"&&automaticStrengthCount)
    routineEvidence.forRoutine(effective.i("age"),profile.primaryGoal,profile.rounds) else emptyList()
