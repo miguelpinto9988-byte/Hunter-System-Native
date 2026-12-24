@@ -1,0 +1,36 @@
+name: Hunter - QA rutinas largas sin restricciones
+on:
+  push:
+    branches: [fix/rutinas-largas-143]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        level: [basic, intermediate, advanced]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Android SDK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Reproduce exact generator
+        run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests "com.huntersystem.app.LongRoutineCoverageTest.${{ matrix.level }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: long-routines-${{ matrix.level }}
+          path: |
+            app/build/qa/long-routines-*.txt
+            app/build/test-results/testDebugUnitTest/
