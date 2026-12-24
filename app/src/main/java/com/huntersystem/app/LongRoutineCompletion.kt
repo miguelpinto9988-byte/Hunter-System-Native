@@ -54,7 +54,7 @@ internal object LongRoutineCompletion {
 
     fun complete(planner:Planner,plan:JSONObject,p:JSONObject,minutes:Int,mode:String,
                  category:Category,requestedLevel:Int,date:LocalDate,adaptation:Adaptation,
-                 learnedPace:Map<String,Double>,strain:Boolean):JSONObject?{
+                 learnedPace:Map<String,Double>,strain:Boolean,trace:((String)->Unit)?=null):JSONObject?{
         if(minutes<45||!eligibleProfile(planner,p)||strain||
             adaptation in setOf(Adaptation.RECOVER_ONE,Adaptation.REDUCE_TWO)||
             plan.a("items").length() !in 1..AutomaticTimedCount.MAX)return null
@@ -90,7 +90,7 @@ internal object LongRoutineCompletion {
         var extra=0L
         fun addPhase(rows:MutableList<JSONObject>,phaseUsed:MutableSet<String>,kind:String,existing:Int,ceiling:Int){
             val left=(ceiling-existing-rows.sumOf{it.i("seconds")}).coerceAtLeast(0)
-            var remaining=minOf(left.toLong(),budget-extra,required-extra).toInt()
+            var remaining=if(extra<required)minOf(left.toLong(),budget-extra,maxOf(10L,required-extra)).toInt()else 0
             for(e in phaseMoves){
                 if(remaining<10)break
                 if(!phaseUsed.add(e.id))continue
@@ -142,12 +142,12 @@ internal object LongRoutineCompletion {
         }
         if(extra<required)addPhase(before,usedBefore,"preparation",opening,600)
         if(extra<required)addPhase(cooling,usedAfter,"cooldown",closing,600)
-        if(extra<required || extra>budget)return null
+        if(extra<required || extra>budget){trace?.invoke("LONG_COMPLETION_INSUFFICIENT:$extra/$required prep=${before.sumOf{it.i("seconds")}} cardio=${conditioning.sumOf{it.i("seconds")}} cooldown=${cooling.sumOf{it.i("seconds")}}");return null}
         val result=plan.copyJson().put(BEFORE,arr(before)).put(AFTER,arr(conditioning+cooling))
             .put("longRoutineBalanced",true)
         val rendered=planner.steps(result,p)
         val actual=rendered.sumOf{it.i("seconds").toLong()};val predicted=predicted(rendered)
-        if(actual !in band||predicted !in band)return null
+        if(actual !in band||predicted !in band){trace?.invoke("LONG_COMPLETION_ACTUAL:$actual/$predicted target=$band extra=$extra");return null}
         val clock=TrainingSessionCoordinator.sessionClock(rendered.map{it.s("kind") to it.i("seconds").toLong()})
         return result.put("coordinatedSeconds",actual).put("learnedEstimatedSeconds",if(predicted>actual)predicted else 0)
             .put("minutes",((maxOf(actual,predicted)+59)/60).toInt()).put("coordinatedTimeLimitedByDose",false)

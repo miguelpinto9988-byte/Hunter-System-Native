@@ -51,6 +51,16 @@ class LongRoutineCoverageTest {
     if(row.b("longRoutineBalanced")){
       assertFalse(row.b("coordinatedTimeLimitedByDose"))
       assertTrue(row.a(LongRoutineCompletion.BEFORE).length()+row.a(LongRoutineCompletion.AFTER).length()>0)
+      val original=row.copyJson().apply{remove(LongRoutineCompletion.BEFORE);remove(LongRoutineCompletion.AFTER);remove("longRoutineBalanced")}
+      val originalGuide=planner.steps(original,p)
+      assertEquals(originalGuide.filter{it.s("kind")=="exercise"}.map{it.toString()},guide.filter{it.s("kind")=="exercise"}.map{it.toString()})
+      assertEquals(actual,planner.steps(JSONObject(row.toString()),p).sumOf{it.i("seconds")})
+      // Editing the profile must never keep a stale extra block on a minor or symptomatic profile.
+      for(blocked in listOf(p.copyJson().put("age",17),p.copyJson().put("health",obj("pain" to "strong")))){
+        val extras=LongRoutineCompletion.extras(planner,row,blocked){ex->Rules(catalog).compatible(ex,blocked)}
+        assertTrue(extras.first.isEmpty()&&extras.second.isEmpty())
+      }
+      assertNull(LongRoutineCompletion.complete(planner,original,p,minutes,if(mode=="gym")"gym" else "offline",group,level,date,Adaptation.RECOVER_ONE,emptyMap(),false))
     }
     if(mode=="gym"){
       assertTrue("$label gym movement",ids.any{catalog.byId.getValue(it).gym})

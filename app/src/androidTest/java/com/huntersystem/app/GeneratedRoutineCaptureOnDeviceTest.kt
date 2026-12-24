@@ -145,7 +145,9 @@ class GeneratedRoutineCaptureOnDeviceTest {
             assertEquals(minutes,plan.i("availableMinutes"))
             assertEquals(minutes,store.profile?.i("minutes"))
             val lower=if(minutes==45)2580 else 3300
-            if(seconds<lower)assertTrue(plan.b("coordinatedTimeLimitedByDose"))
+            assertTrue("Real guide $seconds for $minutes",seconds in lower..minutes*60)
+            assertFalse(plan.b("coordinatedTimeLimitedByDose"))
+            assertTrue("Balanced session must explicitly show the complement",plan.b("longRoutineBalanced"))
             compose.onNodeWithTag("routineLibrary").performScrollToNode(hasText(plan.s("name")))
             compose.onAllNodesWithText(plan.s("name")).onFirst().assertIsDisplayed()
             saveScreenshot("basico-sin-equipo-$minutes")

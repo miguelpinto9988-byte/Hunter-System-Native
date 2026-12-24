@@ -438,6 +438,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    categoryEffort==null
   // A first-time timed assignment can try another set of eligible movements.
   // Use the same count, equipment, health filters and dose ceilings.
+  var bestCompatible=firstFit
   val alternative=if(mayTryAlternatives){
    val tried=mutableSetOf(mission.ids.toSet())
    // Try already-compatible movements with more work per safe dose only
@@ -481,7 +482,9 @@ class Planner(val catalog:Catalog,val rules:Rules){
     val rows=other.ids.mapNotNull{dose(it,allowGrowth=false)}
     if(rows.size!=profile.dailyLimit || rows.any{it.has("progressionFromLevel") ||
       it.has("coordinatedTrial") || it.has("coordinatedSetTargets")}) return@mapNotNull null
-    fitTimed(rows,rows)?.takeIf{elapsed(it) in durationBand||optionalOpening(it)>0}
+    fitTimed(rows,rows)?.also{candidate->
+     if(profile.minutes>=45 && usesAutomaticRoutineCount(p) && fits(candidate)&&elapsed(candidate)>elapsed(bestCompatible))bestCompatible=candidate
+    }?.takeIf{elapsed(it) in durationBand||optionalOpening(it)>0}
    }.firstOrNull() ?: run {
     val experience=profile.experience
     val phase=phases[requested]?.phase?:0
@@ -503,7 +506,26 @@ class Planner(val catalog:Catalog,val rules:Rules){
     }
    }
   }else null
-  items.addAll(alternative?:firstFit)
+  // A first-time automatic timed day must retain the longest actual safe
+  // strength block, even when all ordinary choices miss the time band.
+  // Do not change pinned, learned, technical-trial or recovery days.
+  if(alternative==null&&mayTryAlternatives&&profile.minutes>=45&&usesAutomaticRoutineCount(p)){
+   val ranked=safeSource.compatible(profile,requested,rankLevel+1).filter{it.id !in excluded}
+    .mapNotNull{candidate->
+     val e=catalog.byId[candidate.id]?:return@mapNotNull null
+     val row=dose(candidate.id,allowGrowth=false)?:return@mapNotNull null
+     if(row.has("progressionFromLevel")||row.has("coordinatedTrial")||row.has("coordinatedSetTargets"))return@mapNotNull null
+     val simple=row.s("unit",e.unit)=="reps"&&!e.impact&&!e.power&&!e.raw.b("highSkill46")
+     val options=adjustableDoses(e,row,doseProfile,simple,raiseWithinCatalog=simple&&priorConfirmedRepetitions(logs,date,e).isEmpty())
+     val work=options.maxOfOrNull{timedDoseContribution(e,it,p)}?:0
+     row to work
+    }.sortedByDescending{it.second}.distinctBy{it.first.s("id")}.take(profile.dailyLimit).map{it.first}
+   if(ranked.size==profile.dailyLimit){
+    val fittedCandidate=fitTimed(ranked,ranked)
+    if(fittedCandidate!=null&&fits(fittedCandidate)&&elapsed(fittedCandidate)>elapsed(bestCompatible))bestCompatible=fittedCandidate
+   }
+  }
+  items.addAll(alternative?:bestCompatible)
   }
   val mainCountNote = when {
    items.size>=profile.dailyLimit || items.isEmpty() -> ""
@@ -1200,7 +1222,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    fun balanced(rows:List<JSONObject>):List<JSONObject> = rows.mapNotNull { row ->
     checkpoint()
     LongRoutineCompletion.complete(this,row,effective,duration,mode,category,requestedLevel,date,adaptation,
-     learnedPace,feedback(logs,date.toString()).strain)
+     learnedPace,feedback(logs,date.toString()).strain,timedSearchTrace)
    }
    balanced(shorter).takeIf{it.isNotEmpty()}?.let{return it}
    // Gym profiles can also have bodyweight explicitly available. Only
@@ -1409,7 +1431,16 @@ class Planner(val catalog:Catalog,val rules:Rules){
     (if(seconds in band)10_000L else 0L)+seconds+plan.ids.sumOf{id->(learnedPriorities[id]?:0).coerceIn(-12,12)}
    }?:0L}, preferences=preferences,timedVariantCounting=true,
    recentCombinations=recentCombinations,checkpoint=checkpoint,accept={ accept(it) })
-  val ordinary=search(evidencePriorities)
+  // The strict objective-first search has already been exhausted for
+  // shortfall-only retries. Try existing higher-duration safe movements,
+  // without increasing their dose or relaxing eligibility.
+  val shortfallPriorities=if(allowTimedShortfall&&kind=="strength"&&!conservative)
+   evidencePriorities + source.compatible(profile,category,routineLevel.maxTechnical).associate{candidate->
+    val exercise=catalog.byId.getValue(candidate.id)
+    val work=choicesFor(exercise).maxOfOrNull{timedDoseContribution(exercise,it,effective)}?:0
+    candidate.id to ((evidencePriorities[candidate.id]?:0)+(work/2).coerceIn(0,300))
+   }else evidencePriorities
+  val ordinary=search(shortfallPriorities)
   val needsDurationSearch=duration>=45 || category==Category.CENTRAL&&duration>=20
   val ranked=if(ordinary.isEmpty()&&kind=="strength"&&needsDurationSearch&&!conservative){
    val durationPriority=evidencePriorities + source.compatible(profile,category,routineLevel.maxTechnical)
