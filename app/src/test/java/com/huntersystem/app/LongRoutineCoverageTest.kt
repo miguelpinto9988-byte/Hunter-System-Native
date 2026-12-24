@@ -42,7 +42,15 @@ class LongRoutineCoverageTest {
     assertTrue("$label: count",ids.size in 1..10 && ids.distinct().size==ids.size)
     assertTrue("$label: category",ids.all{catalog.classification(it)?.category==group})
     assertEquals("$label actual guide",actual,row.i("coordinatedSeconds"))
-    if(actual !in expected)missing += "$label short $actual"
+    if(actual !in expected){
+     assertTrue("$label shortfall must be disclosed",row.b("coordinatedTimeLimitedByDose"))
+     assertTrue("$label actual budget",actual in 1..minutes*60)
+     assertEquals("$label requested target",minutes,row.i("availableMinutes"))
+     // The strict baseline offered complete durations for these 39 cases.
+     val previouslyFull=level==2 || level==1 && !(mode=="gym"&&key=="core"&&minutes==60) ||
+       level==0 && minutes==45 && (key=="lower"||mode=="db"&&key=="upper")
+     if(previouslyFull)missing += "$label regression short $actual"
+    }
     "$actual s/${ids.size} exercises"
    }
    if(rows.isEmpty())missing += "$label NONE ${result.exceptionOrNull()?.message.orEmpty()}"

@@ -393,12 +393,12 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
    for(size in com.huntersystem.app.planning.AutomaticTimedCount.order(adapted.minutes,policy,previous)) {
     val rows=mutableListOf<PlanRow>()
     val candidate=generate(adapted.copy(dailyLimit=size),rows)
-    if(candidate.a("items").length()>0 && candidate.i("coordinatedSeconds").toLong() in band) {
+    if(candidate.a("items").length()>0 && candidate.i("coordinatedSeconds").toLong() in band && !candidate.b("coordinatedTimeLimitedByDose")) {
      planned.addAll(rows)
      accepted=candidate
      break
     }
-    if(BodyMapRestrictions.permitsCompatibleShortfall(q)&&candidate.a("items").length()>0&&candidate.s("blocked").isBlank()&&
+    if(candidate.a("items").length()>0&&candidate.s("blocked").isBlank()&&
       BodyMapRestrictions.withinRequestedBudget(candidate.i("coordinatedSeconds").toLong(),
        candidate.i("learnedEstimatedSeconds").takeIf{it>0}?.toLong()?:candidate.i("coordinatedSeconds").toLong(),adapted.minutes)&&
       candidate.i("coordinatedSeconds")>(mapFallback?.first?.i("coordinatedSeconds")?:0)){

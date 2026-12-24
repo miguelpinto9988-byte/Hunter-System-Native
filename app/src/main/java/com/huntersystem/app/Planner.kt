@@ -531,7 +531,9 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val wouldDropRequestedExercises=!stop && !limited && items.size != profile.dailyLimit
   val bodyMapCompatiblePlan=BodyMapRestrictions.permitsCompatibleShortfall(p) && items.isNotEmpty() &&
    BodyMapRestrictions.withinRequestedBudget(clock.total,estimate,profile.minutes)
-  if(trainingProfile!=null && profile.mode=="rutinas" && (missesBand || wouldDropRequestedExercises) && !bodyMapCompatiblePlan){
+  val automaticCompatiblePlan=usesAutomaticRoutineCount(p) && kind=="strength" && items.isNotEmpty() &&
+   BodyMapRestrictions.withinRequestedBudget(clock.total,estimate,profile.minutes)
+  if(trainingProfile!=null && profile.mode=="rutinas" && (missesBand || wouldDropRequestedExercises) && !bodyMapCompatiblePlan && !automaticCompatiblePlan){
    return obj("items" to JSONArray(),"effective" to kind,"requested" to kind,
     "progressCategory" to requested.code,"coordinatedAvailableMinutes" to profile.minutes,
     "progressSettingsHash" to mission.profileHash,"progressCatalogHash" to mission.catalogHash,
@@ -1092,7 +1094,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
   history: TrainingHistory? = null, requestedCount: Int? = null,
   learnedPace:Map<String,Double> = emptyMap(),learnedPriorities:Map<String,Int> = emptyMap(),
   timedSearchTrace:((String)->Unit)?=null,availability:((Set<TimedStrengthOption>)->Unit)?=null,
-  automaticStrengthCount:Boolean=false, recentCombinations:List<String> = emptyList(), checkpoint:()->Unit={}): List<JSONObject> {
+  automaticStrengthCount:Boolean=false, recentCombinations:List<String> = emptyList(), checkpoint:()->Unit={},
+  allowTimedShortfall:Boolean=false): List<JSONObject> {
   checkpoint()
   if (duration !in RoutineDurationPolicy.supported || (mode == "gym" && onlyBody)) return emptyList()
   val category = CategoryMapper.normalize(type) ?: return emptyList()
@@ -1174,7 +1177,23 @@ class Planner(val catalog:Catalog,val rules:Rules){
      unseen(nominal).takeIf{it.isNotEmpty()}?.let{return it}
     }
    }
-   return fallback.ifEmpty{bodyMapFallback}
+   if(fallback.isNotEmpty())return fallback
+   if(bodyMapFallback.isNotEmpty())return bodyMapFallback
+   // The requested time is a budget, not a reason to manufacture training.
+   // Only after trying the entire strict count search, keep the longest
+   // compatible existing-dose alternative; disclose its measured duration.
+   var shorter=emptyList<JSONObject>()
+   for(size in AutomaticTimedCount.order(duration,adaptation).sortedDescending()){
+    checkpoint()
+    val candidates=generateRoutineOptions(mode,type,requestedLevel,duration,variation,p,logs,date,avoidImpact,
+     onlyBody,cardioIntervals,cardioContinuous,history,size,learnedPace,learnedPriorities,
+     timedSearchTrace=timedSearchTrace,automaticStrengthCount=true,recentCombinations=recentCombinations,
+     checkpoint=checkpoint,allowTimedShortfall=true)
+     .filter{it.b("coordinatedTimeLimitedByDose") && BodyMapRestrictions.withinRequestedBudget(
+      it.i("coordinatedSeconds").toLong(),it.i("learnedEstimatedSeconds",it.i("coordinatedSeconds")).toLong(),duration)}
+    if((candidates.maxOfOrNull{it.i("coordinatedSeconds")}?:0)>(shorter.maxOfOrNull{it.i("coordinatedSeconds")}?:0))shorter=candidates
+   }
+   return shorter
   }
   val evidence=if(kind=="strength"&&automaticStrengthCount)
    routineEvidence.forRoutine(effective.i("age"),profile.primaryGoal,profile.rounds) else emptyList()
@@ -1196,7 +1215,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val configuredCount=if(kind=="strength") {
    requestedCount?.let{if(automaticStrengthCount)it.coerceIn(1,AutomaticTimedCount.MAX) else timedStrengthCount(duration,it)} ?: timedStrengthCounts(duration).first.takeIf{it>1}
   } else requestedCount?.coerceIn(1,AutomaticTimedCount.MAX)
-  val count=if(bodyMapLimited&&configuredCount!=null){
+  val count=if((bodyMapLimited||allowTimedShortfall)&&configuredCount!=null){
    val technicalCap=minOf(routineLevel.maxTechnical,when(adaptation){
     Adaptation.RECOVER_ONE->1
     Adaptation.REDUCE_TWO->2
@@ -1317,7 +1336,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     }
    }
    val nominalBefore=rendered.sumOf{it.i("seconds").toLong()}
-   val shortfall=bodyMapLimited && BodyMapRestrictions.withinRequestedBudget(nominalBefore,exact,duration) &&
+   val shortfall=(bodyMapLimited||allowTimedShortfall) && BodyMapRestrictions.withinRequestedBudget(nominalBefore,exact,duration) &&
     (exact<band.first || nominalBefore<band.first)
    if(exact !in band && !shortfall)return false
    val reordered=primaryBeforeAccessory(chosenItems,"prefer_main_patterns" in evidenceActions&&!conservative)
@@ -1332,8 +1351,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
    result.put("coordinatedSeconds",nominal)
    if(observeEvidence!=null)observeEvidence(evidence,evidencePriority.filterKeys{it in proposal.ids},orderChanged)
    if(exact>nominal)result.put("learnedEstimatedSeconds",exact)
-   result.put("coordinatedTimeLimitedByDose",exact !in band || (bodyMapLimited && nominal !in band))
-   result.put("bodyMapCompatibleShortfall",shortfall)
+   result.put("coordinatedTimeLimitedByDose",exact !in band || ((bodyMapLimited||allowTimedShortfall) && nominal !in band))
+   result.put("bodyMapCompatibleShortfall",bodyMapLimited&&shortfall)
    val group = when(category) {
     Category.UPPER -> "upper"
     Category.CENTRAL -> "core"
@@ -1348,7 +1367,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    result.put("gymRequirements23", arr(exercises.flatMap { it.gymRequirements }.distinct()))
    result.put("impact", if (exercises.any { it.impact }) "Con saltos" else "Sin saltos")
    result.put("family", "dynamic").put("safe381", true).put("description",
-    if(shortfall)"Opción compatible con tus zonas marcadas. No alcanza el tiempo elegido sin añadir dosis o movimientos excluidos; se informa el tiempo real de la guía." else proposal.explanation)
+    if(shortfall) "Opción compatible con tu perfil. No alcanza el tiempo elegido con la dosis y el catálogo permitidos; se informa el tiempo real de la guía." else proposal.explanation)
    offers[proposal.ids] = result
    return true
   }
