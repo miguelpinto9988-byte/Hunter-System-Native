@@ -95,8 +95,14 @@ check('s.revision.intValue!=requestedRevision' in routines,
       "No se debe incorporar una rutina generada con perfil desactualizado.")
 eligibility = re.search(r"private fun routineEligibleMetadata\(.*?(?=\n internal fun)", planner, re.S)
 selection = eligibility.group(0) if eligibility else ""
-uses_eligibility = ('val metadata=routineEligibleMetadata(mode,effective,avoidImpact,onlyBody)' in planner
+uses_eligibility = ('val metadata=routineEligibleMetadata(mode,effective,avoidImpact,onlyBody,allowGymBodyAssist)' in planner
                    and 'override fun verified() = metadata' in planner)
+# La asistencia corporal es explícita, sólo para un perfil de gimnasio con
+# peso corporal disponible. Mantener la comprobación original de elegibilidad.
+check('allowGymBodyAssist:Boolean=false' in selection and
+      'allowGymBodyAssist&&effective.b("bodyAvailable",true)&&!exercise.gym&&exercise.equipment=="body"' in re.sub(r"\s+", "", selection) and
+      '(!onlyBody||row.equipment.isEmpty())&&rules.compatible(exercise,effective)' in re.sub(r"\s+", "", selection),
+      "La asistencia de peso corporal debe conservar los filtros de equipo y perfil efectivo.")
 check('avoidImpact=avoidImpact' in routines and uses_eligibility and
       '(!avoidImpact||!exercise.impact&&!exercise.power)' in re.sub(r"\s+", "", selection),
       "La fuente de propuestas debe excluir saltos y potencia si se activa ese filtro.")
