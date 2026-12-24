@@ -29,7 +29,8 @@ internal fun guidedCardioRoutines(
     avoidImpact: Boolean,
     onlyBody: Boolean,
     continuous: Boolean,
-    adaptation: Adaptation
+    adaptation: Adaptation,
+    preparedWithinStrengthSession:Boolean=false
 ): List<JSONObject> {
     val catalog = planner.catalog
     val rules = planner.rules
@@ -65,10 +66,11 @@ internal fun guidedCardioRoutines(
             val starter = CardioProgression.warmup(catalog, rules, profile) {
                 it.gym == exercise.gym && (!avoidImpact || !it.impact) &&
                     (!onlyBody || it.equipmentKeys.isEmpty())
-            } ?: return@mapNotNull null
-            val steps = listOf(
-                obj("kind" to "preparation", "id" to starter.id, "seconds" to warmup,
-                    "label" to "Calentamiento progresivo, a ritmo suave · ${starter.name}"),
+            }
+            if(starter==null&&!preparedWithinStrengthSession)return@mapNotNull null
+            val steps = listOfNotNull(
+                starter?.let { obj("kind" to "preparation", "id" to it.id, "seconds" to warmup,
+                    "label" to "Calentamiento progresivo, a ritmo suave · ${it.name}") },
                 obj("kind" to "exercise", "exerciseId" to id, "sets" to rounds,
                     "target" to work, "unit" to "sec", "restSeconds" to recovery),
                 obj("kind" to "cooldown", "label" to "Reduce el ritmo de forma gradual", "seconds" to cooldown)

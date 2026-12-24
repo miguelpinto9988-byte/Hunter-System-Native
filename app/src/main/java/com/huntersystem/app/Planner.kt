@@ -1204,7 +1204,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    }
    if(fallback.isNotEmpty())return fallback
    if(bodyMapFallback.isNotEmpty())return bodyMapFallback
-   if(duration<45)return emptyList()
+   if(duration<45&&mode!="gym")return emptyList()
    // The requested time is a budget, not a reason to manufacture training.
    // Only after trying the entire strict count search, keep the longest
    // compatible existing-dose alternative; disclose its measured duration.
@@ -1244,7 +1244,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     balanced(mixed).takeIf{it.isNotEmpty()}?.let{return it}
     if((mixed.maxOfOrNull{it.i("coordinatedSeconds")}?:0)>(shorter.maxOfOrNull{it.i("coordinatedSeconds")}?:0))shorter=mixed
    }
-   return shorter
+   return if(duration>=45)shorter else emptyList()
   }
   val evidence=if(kind=="strength"&&automaticStrengthCount)
    routineEvidence.forRoutine(effective.i("age"),profile.primaryGoal,profile.rounds) else emptyList()

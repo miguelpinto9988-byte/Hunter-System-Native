@@ -145,6 +145,11 @@ class GeneratedRoutineCaptureOnDeviceTest {
             assertEquals(minutes,plan.i("availableMinutes"))
             assertEquals(minutes,store.profile?.i("minutes"))
             val lower=if(minutes==45)2580 else 3300
+            if(seconds !in lower..minutes*60){
+                val trace=mutableListOf<String>()
+                val check=store.planner.generateRoutineOptions("offline","upper",0,minutes,"default",store.adjusted(),store.logs,java.time.LocalDate.now(),automaticStrengthCount=true,timedSearchTrace={if(trace.size<100)trace+=it})
+                android.util.Log.e("HunterLongRoutineQA","Actual $seconds target $minutes direct=${check.map{it.i("coordinatedSeconds")}} trace=$trace")
+            }
             assertTrue("Real guide $seconds for $minutes",seconds in lower..minutes*60)
             assertFalse(plan.b("coordinatedTimeLimitedByDose"))
             assertTrue("Balanced session must explicitly show the complement",plan.b("longRoutineBalanced"))

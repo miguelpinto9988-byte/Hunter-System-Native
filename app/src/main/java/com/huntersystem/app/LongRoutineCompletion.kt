@@ -79,9 +79,9 @@ internal object LongRoutineCompletion {
             !e.raw.b("requiresSupervision")&&!e.raw.b("highSkill46")&&planner.rules.compatible(e,p)
         val used=base.map{it.s("id")}.filter(String::isNotBlank).toSet()
         val phaseMoves=catalog.activeExercises.filter{e->
-            e.id !in used && safe(e) && e.unit=="sec" &&
+            e.id !in used && safe(e) &&
             ((e.type=="mobility" && e.raw.i("level")==0 && !e.recordsExternalLoad) ||
-             (e.id in gentleCardio && e.type=="cardio"&&(!e.gym||mode=="gym")))
+             (e.id in gentleCardio && e.type=="cardio"&&e.unit=="sec"&&(!e.gym||mode=="gym")))
         }.sortedWith(compareByDescending<Exercise>{it.id in gentleCardio}
             .thenByDescending{TimedRoutineComplements.matches(category,it)}.thenBy{it.id})
             .distinctBy{it.family}
@@ -113,7 +113,8 @@ internal object LongRoutineCompletion {
             val modes=if(mode=="gym")listOf("gym","offline")else listOf("offline")
             val options=mutableListOf<List<JSONObject>>()
             for(m in modes)for(continuous in listOf(true,false)){
-                val offers=guidedCardioRoutines(planner,m,0,25,p,date,true,false,continuous,adaptation)
+                val offers=guidedCardioRoutines(planner,m,0,25,p,date,true,false,continuous,adaptation,
+                    preparedWithinStrengthSession=opening+before.sumOf{it.i("seconds")}>=300)
                 for(offer in offers){
                     val e=catalog.byId[offer.a("items").optJSONObject(0)?.s("id")?:continue]?:continue
                     if(!safe(e)||e.unit!="sec"||CardioProgression.tier(e)!=0)continue

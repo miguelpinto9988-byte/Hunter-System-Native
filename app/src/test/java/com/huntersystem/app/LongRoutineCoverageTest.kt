@@ -11,15 +11,15 @@ class LongRoutineCoverageTest {
  private val planner=Planner(catalog,Rules(catalog))
  private val date=LocalDate.of(2026,12,23)
  private val equipment=catalog.automaticExercises.filter{it.gym}.flatMap{it.gymRequirements+it.equipmentKeys}.distinct()
- private fun checkLevel(level:Int){
+ private fun checkLevel(level:Int,noOptionalMaterials:Boolean=false){
   val missing=mutableListOf<String>()
-  val report=File("build/qa/long-routines-$level.txt").apply{parentFile.mkdirs();writeText("")}
-  for(mode in listOf("body","db","gym")) for(key in listOf("upper","core","lower")) for(minutes in listOf(45,60)){
+  val report=File("build/qa/long-routines-$level-${if(noOptionalMaterials)"no-materials" else "all"}.txt").apply{parentFile.mkdirs();writeText("")}
+  for(mode in if(noOptionalMaterials)listOf("body") else listOf("body","db","gym")) for(key in listOf("upper","core","lower")) for(minutes in listOf(45,60)){
    val group=checkNotNull(CategoryMapper.normalize(key))
    val p=obj("age" to 28,"name" to "Perfil prueba","equipment" to mode,
     "bodyAvailable" to true,"dumbbellsAvailable" to (mode=="db"),"dumbbellWeightsKg" to arr(listOf(2.5,5.0)),
     "gymEquipment23" to arr(if(mode=="gym")equipment else emptyList<String>()),
-    "materials46" to arr(if(mode=="gym")equipment else listOf("mat","wall","chair")),
+    "materials46" to arr(if(mode=="gym")equipment else if(noOptionalMaterials)emptyList<String>() else listOf("mat","wall","chair")),
     "restSeconds" to 60,"experience" to listOf("beginner","intermediate","advanced")[level],
     "difficulty" to listOf("basic","intermediate","advanced")[level],"intensityPreference" to "moderada",
     "trainingScale" to 1.0,"hunterXpRankIndex" to listOf(0,2,4)[level],"goalGroup" to "build",
@@ -76,6 +76,7 @@ class LongRoutineCoverageTest {
   assertTrue(missing.joinToString("\n"),missing.isEmpty())
  }
  @Test fun basic()=checkLevel(0)
+ @Test fun basicNoOptionalMaterials()=checkLevel(0,true)
  @Test fun intermediate()=checkLevel(1)
  @Test fun advanced()=checkLevel(2)
 }
