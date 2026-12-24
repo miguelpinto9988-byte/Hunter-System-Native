@@ -531,7 +531,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val wouldDropRequestedExercises=!stop && !limited && items.size != profile.dailyLimit
   val bodyMapCompatiblePlan=BodyMapRestrictions.permitsCompatibleShortfall(p) && items.isNotEmpty() &&
    BodyMapRestrictions.withinRequestedBudget(clock.total,estimate,profile.minutes)
-  val automaticCompatiblePlan=usesAutomaticRoutineCount(p) && kind=="strength" && items.isNotEmpty() &&
+  val automaticCompatiblePlan=usesAutomaticRoutineCount(p) && kind=="strength" && profile.minutes>=45 && items.isNotEmpty() &&
    BodyMapRestrictions.withinRequestedBudget(clock.total,estimate,profile.minutes)
   if(trainingProfile!=null && profile.mode=="rutinas" && (missesBand || wouldDropRequestedExercises) && !bodyMapCompatiblePlan && !automaticCompatiblePlan){
    return obj("items" to JSONArray(),"effective" to kind,"requested" to kind,
@@ -1179,6 +1179,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    }
    if(fallback.isNotEmpty())return fallback
    if(bodyMapFallback.isNotEmpty())return bodyMapFallback
+   if(duration<45)return emptyList()
    // The requested time is a budget, not a reason to manufacture training.
    // Only after trying the entire strict count search, keep the longest
    // compatible existing-dose alternative; disclose its measured duration.

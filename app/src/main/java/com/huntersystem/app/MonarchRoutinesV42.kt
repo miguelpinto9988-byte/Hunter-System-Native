@@ -486,7 +486,7 @@ fun MonarchRoutineCard(ui:NativeUi,r:JSONObject,p:JSONObject){
             if (r.b("coordinatedTimeLimitedByDose") && minutes<budget)
                 HText(if(r.b("bodyMapCompatibleShortfall"))
                     "Tiempo real de los movimientos compatibles con las zonas marcadas; no se agrega dosis para llenar el tiempo."
-                    else "Queda tiempo libre con la dosis compatible. Si quieres ocupar más tiempo, prueba con más ejercicios.",
+                    else "No se alcanza el tiempo elegido con los ejercicios y las dosis compatibles; la guía muestra su duración real.",
                     size=13,color=c.muted)
             if (budget>0 && minutes>budget)
                 HText("La guía supera el tiempo elegido con tu configuración actual. Genera otra para ajustarla a ese límite.",
