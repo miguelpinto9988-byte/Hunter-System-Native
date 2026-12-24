@@ -43,7 +43,7 @@ class AdditionalRoutineProfileCoverageTest {
     val rank=listOf(0,2,4)[level]
     val xp=(0..100000 step 10).first{RankXp.rankIndex(it)==rank}
     store.state.put("hunterXpV1",obj("baseline" to xp,"awards" to obj()))
-    for(minutes in listOf(10,15,20,30,37,53)){
+    for(minutes in listOf(10,15,20,30,37,39,42,44,53)){
      val missions=minutes==0
      val profile=p.copyJson().put("trainingMode",if(missions)"challenges" else "routines").put("minutes",if(missions)60 else minutes)
      store.state.put("profile",profile)
@@ -63,7 +63,7 @@ class AdditionalRoutineProfileCoverageTest {
       assertTrue("$label budget",seconds in 1..minutes*60)
       assertEquals(label,seconds,proposal.i("coordinatedSeconds"))
       assertEquals(label,minutes,proposal.i("coordinatedAvailableMinutes"))
-      val min=when(minutes){10->480;15->780;20->1080;30->1620;37->2068;53->2964;else->error("invalid")}
+      val min=when(minutes){10->480;15->780;20->1080;30->1620;37->2068;39->2196;42->2388;44->2516;53->2964;else->error("invalid")}
       if(seconds<min)failures+="$label short $seconds"
      }
      assertEquals(label,0,store.logs.length())

@@ -399,7 +399,7 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
      accepted=candidate
      break
     }
-    if((adapted.minutes>=45||BodyMapRestrictions.permitsCompatibleShortfall(q))&&candidate.a("items").length()>0&&candidate.s("blocked").isBlank()&&
+    if((adapted.minutes in com.huntersystem.app.planning.RoutineDurationPolicy.supported||BodyMapRestrictions.permitsCompatibleShortfall(q))&&candidate.a("items").length()>0&&candidate.s("blocked").isBlank()&&
       BodyMapRestrictions.withinRequestedBudget(candidate.i("coordinatedSeconds").toLong(),
        candidate.i("learnedEstimatedSeconds").takeIf{it>0}?.toLong()?:candidate.i("coordinatedSeconds").toLong(),adapted.minutes)&&
       candidate.i("coordinatedSeconds")>(mapFallback?.first?.i("coordinatedSeconds")?:0)){

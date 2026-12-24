@@ -62,9 +62,9 @@ internal object LongRoutineCompletion {
     fun complete(planner:Planner,plan:JSONObject,p:JSONObject,minutes:Int,mode:String,
                  category:Category,requestedLevel:Int,date:LocalDate,adaptation:Adaptation,
                  learnedPace:Map<String,Double>,strain:Boolean,trace:((String)->Unit)?=null):JSONObject?{
-        if(minutes<45||!eligibleProfile(planner,p)||strain||
+        if(minutes !in RoutineDurationPolicy.supported||!eligibleProfile(planner,p)||strain||
             adaptation in setOf(Adaptation.RECOVER_ONE,Adaptation.REDUCE_TWO)||
-            plan.a("items").length() !in 1..AutomaticTimedCount.MAX)return null
+            plan.a("items").length() !in 3..AutomaticTimedCount.MAX)return null
         val base=planner.steps(plan,p)
         if(base.isEmpty())return null
         val band=RoutineDurationPolicy.band(minutes)
@@ -110,10 +110,12 @@ internal object LongRoutineCompletion {
         }
         val opening=base.filter{it.s("kind")=="preparation"}.sumOf{it.i("seconds")}
         val closing=base.filter{it.s("kind")=="cooldown"}.sumOf{it.i("seconds")}
-        addPhase(before,usedBefore,"preparation",opening,300)
-        addPhase(cooling,usedAfter,"cooldown",closing,300)
+        val phaseLimit=if(minutes>=45)600 else minOf(480,minutes*10)
+        val initialPhase=minOf(300,phaseLimit)
+        addPhase(before,usedBefore,"preparation",opening,initialPhase)
+        addPhase(cooling,usedAfter,"cooldown",closing,initialPhase)
         if(extra<required){
-            val maxBlock=minOf(900L,budget-extra)
+            val maxBlock=minOf(900L,budget-extra,minutes*15L)
             val remaining=(required-extra).coerceAtMost(maxBlock)
             // Reuse the established level-zero cardio session options and
             // their authored work/rest intervals, never extrapolate vigorous work.
@@ -148,8 +150,8 @@ internal object LongRoutineCompletion {
                 .thenBy{ kotlin.math.abs(it.sumOf{it.i("seconds")}-remaining) })
             if(chosen!=null){conditioning.addAll(chosen);extra+=chosen.sumOf{it.i("seconds")}}
         }
-        if(extra<required)addPhase(before,usedBefore,"preparation",opening,600)
-        if(extra<required)addPhase(cooling,usedAfter,"cooldown",closing,600)
+        if(extra<required)addPhase(before,usedBefore,"preparation",opening,phaseLimit)
+        if(extra<required)addPhase(cooling,usedAfter,"cooldown",closing,phaseLimit)
         if(extra<required || extra>budget){trace?.invoke("LONG_COMPLETION_INSUFFICIENT:$extra/$required prep=${before.sumOf{it.i("seconds")}} cardio=${conditioning.sumOf{it.i("seconds")}} cooldown=${cooling.sumOf{it.i("seconds")}}");return null}
         val result=plan.copyJson().put(BEFORE,arr(before)).put(AFTER,arr(conditioning+cooling))
             .put("longRoutineBalanced",true)

@@ -14,7 +14,7 @@ class AdditionalRoutineCoverageTest {
  private fun checkLevel(level:Int){
   val missing=mutableListOf<String>()
   val report=File("build/qa/additional-routines-$level.txt").apply{parentFile.mkdirs();writeText("")}
-  for(mode in listOf("body","db","gym")) for(key in listOf("upper","core","lower")) for(minutes in listOf(10,15,20,30,37,53)){
+  for(mode in listOf("body","db","gym")) for(key in listOf("upper","core","lower")) for(minutes in listOf(10,15,20,30,37,39,42,44,53)){
    val group=checkNotNull(CategoryMapper.normalize(key))
    val p=obj("age" to 28,"name" to "Perfil prueba","equipment" to mode,
     "bodyAvailable" to true,"dumbbellsAvailable" to (mode=="db"),"dumbbellWeightsKg" to arr(listOf(2.5,5.0)),
@@ -38,7 +38,7 @@ class AdditionalRoutineCoverageTest {
    val measured=rows.map{row->
     val ids=row.a("items").objects().map{it.s("id")}
     val actual=planner.steps(row,p).sumOf{it.i("seconds")}
-    val expected=when(minutes){10->480..600;15->780..900;20->1080..1200;30->1620..1800;37->2068..2220;53->2964..3180;else->error("Unexpected time")}
+    val expected=when(minutes){10->480..600;15->780..900;20->1080..1200;30->1620..1800;37->2068..2220;39->2196..2340;42->2388..2520;44->2516..2640;53->2964..3180;else->error("Unexpected time")}
     assertTrue("$label: count",ids.size in 1..10 && ids.distinct().size==ids.size)
     assertTrue("$label: category",ids.all{catalog.classification(it)?.category==group})
     assertEquals("$label actual guide",actual,row.i("coordinatedSeconds"))
