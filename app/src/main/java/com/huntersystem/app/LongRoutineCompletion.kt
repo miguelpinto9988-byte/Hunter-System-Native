@@ -52,6 +52,13 @@ internal object LongRoutineCompletion {
         return before to after
     }
 
+    fun playbackBlocker(planner:Planner,day:JSONObject,p:JSONObject):String? {
+        if(!day.b("longRoutineBalanced"))return null
+        val (before,after)=extras(planner,day,p){planner.rules.compatible(it,p)}
+        return if(before.size==day.a(BEFORE).length()&&after.size==day.a(AFTER).length())null
+        else "La parte complementaria de esta sesión ya no es compatible con tu perfil. Revisa las restricciones antes de continuar."
+    }
+
     fun complete(planner:Planner,plan:JSONObject,p:JSONObject,minutes:Int,mode:String,
                  category:Category,requestedLevel:Int,date:LocalDate,adaptation:Adaptation,
                  learnedPace:Map<String,Double>,strain:Boolean,trace:((String)->Unit)?=null):JSONObject?{

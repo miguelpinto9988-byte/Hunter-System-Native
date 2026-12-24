@@ -73,13 +73,14 @@ jobs:
         env:
           MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
         run: |
-          bash gradlew --no-daemon --max-workers=2 -I "$RUNNER_TEMP/coordinator-robolectric.init.gradle" :app:testDebugUnitTest --tests "com.huntersystem.app.LongRoutineProfileCoverageTest" --tests "com.huntersystem.app.RoutineTimeMatrixTest" --tests "com.huntersystem.app.BodyMapGeneratorIntegrationTest" --tests "com.huntersystem.app.NativeStoreTest" --tests "com.huntersystem.app.TimedAssignmentMatrixTest.automaticRoutinesAcrossDurationsUseCatalogAndTheRenderedGuideInBothFormats" --tests "com.huntersystem.app.TimedAssignmentMatrixTest.automaticSixtyMinutesCanUseCompatibleLowerBodyOptions"
+          bash gradlew --no-daemon --max-workers=2 -I "$RUNNER_TEMP/coordinator-robolectric.init.gradle" :app:testDebugUnitTest --tests "com.huntersystem.app.LongRoutineProfileCoverageTest" --tests "com.huntersystem.app.AdditionalRoutineProfileCoverageTest" --tests "com.huntersystem.app.RoutineTimeMatrixTest" --tests "com.huntersystem.app.BodyMapGeneratorIntegrationTest" --tests "com.huntersystem.app.NativeStoreTest" --tests "com.huntersystem.app.TimedAssignmentMatrixTest.automaticRoutinesAcrossDurationsUseCatalogAndTheRenderedGuideInBothFormats" --tests "com.huntersystem.app.TimedAssignmentMatrixTest.automaticSixtyMinutesCanUseCompatibleLowerBodyOptions"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: long-routines-profile-regression
           path: |
             app/build/qa/long-routines-profile.txt
+            app/build/qa/additional-routines-profile.txt
             app/build/test-results/testDebugUnitTest/
   capture-generated-routines:
     runs-on: ubuntu-latest

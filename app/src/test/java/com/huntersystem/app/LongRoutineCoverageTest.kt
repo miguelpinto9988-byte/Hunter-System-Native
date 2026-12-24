@@ -55,10 +55,12 @@ class LongRoutineCoverageTest {
       val originalGuide=planner.steps(original,p)
       assertEquals(originalGuide.filter{it.s("kind")=="exercise"}.map{it.toString()},guide.filter{it.s("kind")=="exercise"}.map{it.toString()})
       assertEquals(actual,planner.steps(JSONObject(row.toString()),p).sumOf{it.i("seconds")})
+      assertNull(LongRoutineCompletion.playbackBlocker(planner,row,p))
       // Editing the profile must never keep a stale extra block on a minor or symptomatic profile.
       for(blocked in listOf(p.copyJson().put("age",17),p.copyJson().put("health",obj("pain" to "strong")))){
         val extras=LongRoutineCompletion.extras(planner,row,blocked){ex->Rules(catalog).compatible(ex,blocked)}
         assertTrue(extras.first.isEmpty()&&extras.second.isEmpty())
+        assertNotNull(LongRoutineCompletion.playbackBlocker(planner,row,blocked))
       }
       assertNull(LongRoutineCompletion.complete(planner,original,p,minutes,if(mode=="gym")"gym" else "offline",group,level,date,Adaptation.RECOVER_ONE,emptyMap(),false))
     }

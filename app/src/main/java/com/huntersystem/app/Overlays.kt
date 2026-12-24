@@ -365,7 +365,7 @@ import kotlin.math.*
  val p=s.adjusted()
  val repository=remember(s){MonarchProgressRepository(s)}
  s.revision.intValue
- val reasons=if(preview)repository.optionalRoutineBlockers(day) else day.a("items").objects().flatMap{item->s.catalog.byId[item.s("id")]?.let{s.rules.missionReasons(it,p,item)}?:listOf("Ejercicio desconocido")}
+ val reasons=(if(preview)repository.optionalRoutineBlockers(day) else day.a("items").objects().flatMap{item->s.catalog.byId[item.s("id")]?.let{s.rules.missionReasons(it,p,item)}?:listOf("Ejercicio desconocido")}) + listOfNotNull(LongRoutineCompletion.playbackBlocker(s.planner,day,p))
  if(reasons.isNotEmpty()){GuidedSessionContent { Heading(if(preview)"No se puede iniciar esta rutina" else "Revisa tu perfil");HNotice(reasons.distinct().joinToString("\n")) };return}
  val stored=if(preview)ui.optionalGuideCursors[sessionKey] else s.state.o("guidedSessions").optJSONObject(date)
  val planIdentity=if(preview)"" else s.guidePlanIdentity(day)
