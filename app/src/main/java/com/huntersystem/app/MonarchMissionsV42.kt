@@ -282,6 +282,7 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
                 HText(duration+if(estimateLearned>0)" · según tu ritmo" else "",
                     size=14,color=if(notificationStyle)c.text else c.muted,bold=notificationStyle)
             }
+            if(day.b("longRoutineBalanced"))HText("La duración incluye preparación, acondicionamiento suave y vuelta a la calma, sin aumentar la dosis de fuerza.", size=13, color=c.muted)
             if(day.b("coordinatedTimeLimitedByDose"))
                 HText("No se usa todo el tiempo disponible con la dosis compatible y los ejercicios de hoy.",
                     size=13,color=c.muted)

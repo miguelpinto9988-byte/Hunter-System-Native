@@ -480,6 +480,8 @@ fun MonarchRoutineCard(ui:NativeUi,r:JSONObject,p:JSONObject){
             HText("◈ ${rows.size} ejercicios",size=15,color=c.muted)
             HText("${rows.sumOf{it.i("sets")}} series",size=15,color=c.muted)
         }
+        if(r.b("longRoutineGymMixed"))HText("Gimnasio · incluye ejercicios sin carga compatibles",size=13,color=c.muted)
+        if(r.b("longRoutineBalanced"))HText("Duración total: fuerza, preparación, cardio suave y vuelta a la calma. La dosis de fuerza no aumenta.",size=13,color=c.muted)
         if (r.has("availableMinutes")) {
             val budget=r.i("availableMinutes")
             HText("Tiempo disponible · $budget min", size=13, color=c.muted)

@@ -64,7 +64,7 @@ class LongRoutineProfileCoverageTest {
       assertEquals(label,seconds,proposal.i("coordinatedSeconds"))
       assertEquals(label,minutes,proposal.i("coordinatedAvailableMinutes"))
       val min=if(minutes==45)2580 else 3300
-      if(seconds<min)assertTrue("$label must disclose shortfall",proposal.b("coordinatedTimeLimitedByDose"))
+      if(seconds<min)failures+="$label short $seconds"
      }
      assertEquals(label,0,store.logs.length())
     }

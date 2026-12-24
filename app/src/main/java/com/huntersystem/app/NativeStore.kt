@@ -240,7 +240,8 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
  internal fun guidePlanIdentity(day:JSONObject):String = hash(arr(listOf(
   day.s("date"),day.s("id"),day.a("items"),day.optJSONObject("sourceSequence"),
   day.b("autoRoutineExtras"),day.s("progressCategory"))+
-  listOfNotNull(day.i("coordinatedWarmupSeconds").takeIf{it>0})).toString()).toString(16)
+  listOfNotNull(day.i("coordinatedWarmupSeconds").takeIf{it>0})+
+  (if(day.b("longRoutineBalanced"))listOf(day.a(LongRoutineCompletion.BEFORE),day.a(LongRoutineCompletion.AFTER)) else emptyList())).toString()).toString(16)
 
  private fun freezeLegacyGuideBeforeEdit(previous:JSONObject){
   val date=today()
@@ -405,7 +406,11 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
      mapFallback=candidate to rows.toList()
     }
    }
-   accepted?:mapFallback?.let{(result,rows)->planned.addAll(rows);result}?:obj("items" to JSONArray(),"effective" to kind,"requested" to kind,
+   accepted?:mapFallback?.let{(result,rows)->
+    planned.addAll(rows)
+    LongRoutineCompletion.complete(planner,result,q,adapted.minutes,if(q.s("equipment")=="gym")"gym" else "offline",
+     category,adapted.experience.ordinal,localDate,policy,pace,planner.feedback(logs,date).strain)?:result
+   }?:obj("items" to JSONArray(),"effective" to kind,"requested" to kind,
     "progressCategory" to category.code,"coordinatedAvailableMinutes" to adapted.minutes,
     "blocked" to "No se encontró una rutina compatible en el rango de ${adapted.minutes} min. Revisa el tiempo, el equipo o el grupo.")
   }
@@ -415,6 +420,8 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
    old.s("mainCountNote")==result.s("mainCountNote") && old.i("coordinatorVersion")==1 &&
    old.o("coordinatedTimeline").toString()==result.o("coordinatedTimeline").toString() &&
    old.i("learnedEstimatedSeconds")==result.i("learnedEstimatedSeconds") &&
+   old.a(LongRoutineCompletion.BEFORE).toString()==result.a(LongRoutineCompletion.BEFORE).toString() &&
+   old.a(LongRoutineCompletion.AFTER).toString()==result.a(LongRoutineCompletion.AFTER).toString() &&
    old.a("items").toString()==result.a("items").toString())
    return old.copyJson().put("progressCatalogHash",result.s("progressCatalogHash"))
     .put("autoRoutineExtras",result.b("autoRoutineExtras"))
@@ -445,7 +452,9 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
    "coordinatedWarmupSeconds" to result.i("coordinatedWarmupSeconds"),
    "learnedEstimatedSeconds" to result.i("learnedEstimatedSeconds"),
    "coordinatedAvailableMinutes" to result.i("coordinatedAvailableMinutes"),
-   "coordinatedTimeLimitedByDose" to result.b("coordinatedTimeLimitedByDose"),"coordinatedTimeline" to result.o("coordinatedTimeline"))
+   "coordinatedTimeLimitedByDose" to result.b("coordinatedTimeLimitedByDose"),"coordinatedTimeline" to result.o("coordinatedTimeline")).apply{
+    if(result.b("longRoutineBalanced"))put("longRoutineBalanced",true).put(LongRoutineCompletion.BEFORE,result.a(LongRoutineCompletion.BEFORE).copyJson()).put(LongRoutineCompletion.AFTER,result.a(LongRoutineCompletion.AFTER).copyJson())
+   }
  }
  private fun removeRetiredItems(day:JSONObject):JSONObject {
   if(activeLog(logs.optJSONObject(day.s("date"))))return day
@@ -632,8 +641,8 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
  fun pain(date:String,notes:String){val l=log(date);require(!l.b("complete"));l.put("pain",true);l.put("notes",notes.take(3000));save()}
  fun assign(routine:JSONObject,date:String){
   require(!routine.s("id").startsWith("monarca-routine-")){"Las rutinas opcionales se ejecutan desde su guía"}
-  require(date>=today()){ "No se pueden sustituir días pasados" };require(!activeLog(logs.optJSONObject(date))){"Este día ya tiene actividad registrada"};val p=adjusted();require(rules.gate(p).ok);val items=routine.a("items").objects();require(items.isNotEmpty()&&items.all{item->catalog.classification(item.s("id"))!=null && catalog.byId[item.s("id")]?.let{e->rules.compatibleWithMission(e,p,item)}==true}){"Revisa compatibilidad y equipo en Perfil"};val d=mutableDay(date);d.put("items",arr(items.map{item->ExerciseUnitRevision.stampCurrent(item,catalog.byId.getValue(item.s("id")))}));d.put("kind",when(routine.s("category")){"Cardio"->"cardio";"Movilidad"->"recovery";"Mixta"->"mixed";else->"strength"});d.put("title",routine.s("name"));d.put("routineId",routine.s("id"));d.put("autoRoutineExtras",routine.b("autoRoutineExtras"));d.put("coordinatedWarmupSeconds",routine.i("coordinatedWarmupSeconds"));d.put("customized",true);d.put("tasks",JSONArray());routine.optJSONObject("sourceSequence")?.let{d.put("sourceSequence",it.copyJson())};val logs=state.o("logs");logs.remove(date);state.put("logs",logs);save()}
- fun customize(date:String,items:List<JSONObject>,tasks:List<String>,title:String){require(date>=today()&&!activeLog(logs.optJSONObject(date))){"No se puede sustituir una sesión con actividad"};require(items.all{catalog.classification(it.s("id"))!=null && catalog.byId[it.s("id")]?.let{e->rules.compatible(e,adjusted())}==true}){"Revisa las restricciones del perfil"};val d=mutableDay(date);d.put("items",arr(items.map{item->ExerciseUnitRevision.stampCurrent(item,catalog.byId.getValue(item.s("id")))}));d.put("tasks",arr(tasks.filter{it.isNotBlank()}.mapIndexed{i,t->obj("id" to "custom-$i","text" to t.take(300),"done" to false)}));d.put("customized",true);d.remove("autoRoutineExtras");d.put("title",title.take(160));d.remove("blocked381");save()}
+  require(date>=today()){ "No se pueden sustituir días pasados" };require(!activeLog(logs.optJSONObject(date))){"Este día ya tiene actividad registrada"};val p=adjusted();require(rules.gate(p).ok);val items=routine.a("items").objects();require(items.isNotEmpty()&&items.all{item->catalog.classification(item.s("id"))!=null && catalog.byId[item.s("id")]?.let{e->rules.compatibleWithMission(e,p,item)}==true}){"Revisa compatibilidad y equipo en Perfil"};val d=mutableDay(date);d.put("items",arr(items.map{item->ExerciseUnitRevision.stampCurrent(item,catalog.byId.getValue(item.s("id")))}));d.put("kind",when(routine.s("category")){"Cardio"->"cardio";"Movilidad"->"recovery";"Mixta"->"mixed";else->"strength"});d.put("title",routine.s("name"));d.put("routineId",routine.s("id"));d.put("autoRoutineExtras",routine.b("autoRoutineExtras"));d.put("coordinatedWarmupSeconds",routine.i("coordinatedWarmupSeconds"));d.put("customized",true);d.remove("longRoutineBalanced");d.remove(LongRoutineCompletion.BEFORE);d.remove(LongRoutineCompletion.AFTER);d.put("tasks",JSONArray());routine.optJSONObject("sourceSequence")?.let{d.put("sourceSequence",it.copyJson())};val logs=state.o("logs");logs.remove(date);state.put("logs",logs);save()}
+ fun customize(date:String,items:List<JSONObject>,tasks:List<String>,title:String){require(date>=today()&&!activeLog(logs.optJSONObject(date))){"No se puede sustituir una sesión con actividad"};require(items.all{catalog.classification(it.s("id"))!=null && catalog.byId[it.s("id")]?.let{e->rules.compatible(e,adjusted())}==true}){"Revisa las restricciones del perfil"};val d=mutableDay(date);d.put("items",arr(items.map{item->ExerciseUnitRevision.stampCurrent(item,catalog.byId.getValue(item.s("id")))}));d.put("tasks",arr(tasks.filter{it.isNotBlank()}.mapIndexed{i,t->obj("id" to "custom-$i","text" to t.take(300),"done" to false)}));d.put("customized",true);d.remove("autoRoutineExtras");d.remove("longRoutineBalanced");d.remove(LongRoutineCompletion.BEFORE);d.remove(LongRoutineCompletion.AFTER);d.put("title",title.take(160));d.remove("blocked381");save()}
  fun fraction(l:JSONObject?):Double{if(l==null)return 0.0;val tasks=l.a("missionTasks").objects();val items=l.a("items").objects();val total=tasks.size+items.size;if(total==0)return 0.0;return (tasks.count{it.b("done")}.toDouble()+items.sumOf{x->if(x.b("archived")||x.s("progressStatus")=="SKIPPED")0.0 else if(MonarchLegacyHistory.completed(x))1.0 else min(1.0,x.a("actual").objects().count{it.b("done")}.toDouble()/max(1,x.i("sets")))} )/total}
  fun stats():JSONObject{val entries=logs.entries().filter{it.first<=today()}.mapNotNull{(d,l)->(l as? JSONObject)?.let{d to it}};val completed=entries.filter{it.second.b("complete")&&
    it.second.a("items").objects().any(MonarchLegacyHistory::completed)};var series=0;var reps=0.0;var seconds=0.0;var volume=0.0;var exercises=0

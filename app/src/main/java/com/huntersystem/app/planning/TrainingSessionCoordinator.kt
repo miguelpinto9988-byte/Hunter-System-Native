@@ -165,7 +165,7 @@ object TrainingSessionCoordinator {
     internal fun sessionClock(steps:List<Pair<String,Long>>):SessionClock {
         val totals=steps.groupBy({it.first},{it.second.coerceAtLeast(0L)})
             .mapValues{it.value.sum()}
-        val work=listOf("exercise","work").sumOf{totals[it]?:0L}
+        val work=listOf("exercise","work","conditioning").sumOf{totals[it]?:0L}
         val rest=totals["rest"]?:0L
         val preparation=listOf("preparation","cooldown").sumOf{totals[it]?:0L}
         return SessionClock(work,rest,preparation,totals.values.sum()-work-rest-preparation)

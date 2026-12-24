@@ -42,14 +42,19 @@ class LongRoutineCoverageTest {
     assertTrue("$label: count",ids.size in 1..10 && ids.distinct().size==ids.size)
     assertTrue("$label: category",ids.all{catalog.classification(it)?.category==group})
     assertEquals("$label actual guide",actual,row.i("coordinatedSeconds"))
-    if(actual !in expected){
-     assertTrue("$label shortfall must be disclosed",row.b("coordinatedTimeLimitedByDose"))
-     assertTrue("$label actual budget",actual in 1..minutes*60)
-     assertEquals("$label requested target",minutes,row.i("availableMinutes"))
-     // The strict baseline offered complete durations for these 39 cases.
-     val previouslyFull=level==2 || level==1 && !(mode=="gym"&&key=="core"&&minutes==60) ||
-       level==0 && minutes==45 && (key=="lower"||mode=="db"&&key=="upper")
-     if(previouslyFull)missing += "$label regression short $actual"
+    if(actual !in expected)missing += "$label short $actual"
+    val guide=planner.steps(row,p)
+    assertTrue("$label guide contains only real active movements",guide.filter{it.s("kind")!="rest"}.all{
+      val ex=catalog.byId[it.s("id")]; ex!=null && Rules(catalog).compatible(ex,p)
+    })
+    assertEquals("$label requested time",minutes,row.i("availableMinutes"))
+    if(row.b("longRoutineBalanced")){
+      assertFalse(row.b("coordinatedTimeLimitedByDose"))
+      assertTrue(row.a(LongRoutineCompletion.BEFORE).length()+row.a(LongRoutineCompletion.AFTER).length()>0)
+    }
+    if(mode=="gym"){
+      assertTrue("$label gym movement",ids.any{catalog.byId.getValue(it).gym})
+      if(ids.any{!catalog.byId.getValue(it).gym})assertTrue(row.b("longRoutineGymMixed"))
     }
     "$actual s/${ids.size} exercises"
    }

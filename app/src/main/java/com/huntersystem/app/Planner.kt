@@ -886,7 +886,9 @@ class Planner(val catalog:Catalog,val rules:Rules){
     "seconds" to seconds,"unit" to "sec","target" to seconds)
   }
   val openingSeconds=if(automatic&&!rules.active(p)&&!rules.gate(p).reduced)day.i("coordinatedWarmupSeconds").takeIf{it in sec..210}?:sec else sec
+  val (longBefore,longAfter)=LongRoutineCompletion.extras(this,day,p,complementAllowed)
   addPhase(opening,"preparation","Calentamiento progresivo",openingSeconds)
+  out.addAll(longBefore)
   if(source!=null){var itemIndex=0;for((bi,b)in source.a("steps").objects().withIndex()){if(b.s("kind")!="exercise"){out+=b.copyJson().put("blockIndex",bi);continue};val e=catalog.byId[b.s("exerciseId")]?:continue;val x=b.copyJson();val unit=b.s("unit",e.unit);for(si in 0 until b.i("sets",1)){out+=obj("kind" to "exercise","id" to e.id,"label" to e.name,"target" to b.i("target"),"unit" to unit,"side" to b.s("side"),"seconds" to if(unit=="sec")b.i("target") else workSeconds(e,x),"itemIndex" to itemIndex,"setIndex" to si,"sets" to b.i("sets"),"blockIndex" to bi);if(b.i("restSeconds")>0&&si<b.i("sets")-1)out+=obj("kind" to "rest","label" to "Descanso","seconds" to b.i("restSeconds").coerceIn(30,90),"blockIndex" to bi)};itemIndex++}}
   else{val rounds=p.s("blockMode22")=="rounds";val sequence=if(rounds)(0 until (items.maxOfOrNull{it.i("sets")}?:0)).flatMap{s->items.withIndex().filter{it.value.i("sets")>s}.map{Triple(it.index,s,it.value)}} else items.withIndex().flatMap{(i,x)->(0 until x.i("sets")).map{Triple(i,it,x)}}
    for((ix,v)in sequence.withIndex()){val (i,s,x)=v;val e=catalog.byId[x.s("id")]?:continue;val prescribed=seriesTarget(x,s);out+=obj("kind" to "exercise","id" to e.id,"label" to e.name,"target" to prescribed,"unit" to x.s("unit",e.unit),"side" to x.s("side"),"seconds" to workSeconds(e,x,prescribed),"itemIndex" to i,"setIndex" to s,"sets" to x.i("sets"),"blockIndex" to i);if(ix<sequence.lastIndex&&(!rounds||sequence[ix+1].second!=s)){
@@ -902,6 +904,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     out+=obj("kind" to "rest","label" to "Descanso","seconds" to restSeconds,"blockIndex" to i)
    }}
   }
+  out.addAll(longAfter)
   addPhase(closing,"cooldown","Cierre suave",if(automatic)30 else sec);return out
  }
  fun minutes(r:JSONObject,p:JSONObject)=ceil(steps(r,p).sumOf{it.n("seconds")}/60).toInt()
@@ -1072,10 +1075,10 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
   return blocked
  }
- private fun routineEligibleMetadata(mode:String,effective:JSONObject,avoidImpact:Boolean,onlyBody:Boolean) =
+ private fun routineEligibleMetadata(mode:String,effective:JSONObject,avoidImpact:Boolean,onlyBody:Boolean,allowGymBodyAssist:Boolean=false) =
   planningSource(effective).verified().filter { row ->
    val exercise=catalog.byId[row.id]?:return@filter false
-   (if(mode=="gym")exercise.gym else !exercise.gym) &&
+   (if(mode=="gym")exercise.gym || allowGymBodyAssist&&effective.b("bodyAvailable",true)&&!exercise.gym&&exercise.equipment=="body" else !exercise.gym) &&
     (!avoidImpact||!exercise.impact&&!exercise.power) &&
     (!onlyBody||row.equipment.isEmpty())&&rules.compatible(exercise,effective)
   }
@@ -1095,7 +1098,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   learnedPace:Map<String,Double> = emptyMap(),learnedPriorities:Map<String,Int> = emptyMap(),
   timedSearchTrace:((String)->Unit)?=null,availability:((Set<TimedStrengthOption>)->Unit)?=null,
   automaticStrengthCount:Boolean=false, recentCombinations:List<String> = emptyList(), checkpoint:()->Unit={},
-  allowTimedShortfall:Boolean=false): List<JSONObject> {
+  allowTimedShortfall:Boolean=false,allowGymBodyAssist:Boolean=false): List<JSONObject> {
   checkpoint()
   if (duration !in RoutineDurationPolicy.supported || (mode == "gym" && onlyBody)) return emptyList()
   val category = CategoryMapper.normalize(type) ?: return emptyList()
@@ -1120,7 +1123,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    // only the eligible movement order can vary between requests.
    return RoutineVariety.preferFresh(plans,recentCombinations,::generatedExerciseSignature)
   }
-  val metadata=routineEligibleMetadata(mode,effective,avoidImpact,onlyBody)
+  val metadata=routineEligibleMetadata(mode,effective,avoidImpact,onlyBody,allowGymBodyAssist)
   val source = object : ActivityRepositoryInterface {
    override val revision = "routine"
    override fun all() = metadata
@@ -1194,6 +1197,31 @@ class Planner(val catalog:Catalog,val rules:Rules){
       it.i("coordinatedSeconds").toLong(),it.i("learnedEstimatedSeconds",it.i("coordinatedSeconds")).toLong(),duration)}
     if((candidates.maxOfOrNull{it.i("coordinatedSeconds")}?:0)>(shorter.maxOfOrNull{it.i("coordinatedSeconds")}?:0))shorter=candidates
    }
+   fun balanced(rows:List<JSONObject>):List<JSONObject> = rows.mapNotNull { row ->
+    checkpoint()
+    LongRoutineCompletion.complete(this,row,effective,duration,mode,category,requestedLevel,date,adaptation,
+     learnedPace,feedback(logs,date.toString()).strain)
+   }
+   balanced(shorter).takeIf{it.isNotEmpty()}?.let{return it}
+   // Gym profiles can also have bodyweight explicitly available. Only
+   // after machine-only search fails, try a clearly labeled mixed strength
+   // block of the same group, with at least one actual gym movement.
+   if(mode=="gym"&&effective.b("bodyAvailable",true)&&!rules.active(effective)&&!rules.reduced(effective)&&
+      adaptation !in setOf(Adaptation.RECOVER_ONE,Adaptation.REDUCE_TWO)){
+    var mixed=emptyList<JSONObject>()
+    for(size in AutomaticTimedCount.order(duration,adaptation).sortedDescending()){
+     checkpoint()
+     val rows=generateRoutineOptions(mode,type,requestedLevel,duration,variation,p,logs,date,avoidImpact,
+      onlyBody,cardioIntervals,cardioContinuous,history,size,learnedPace,learnedPriorities,
+      timedSearchTrace=timedSearchTrace,automaticStrengthCount=true,recentCombinations=recentCombinations,
+      checkpoint=checkpoint,allowTimedShortfall=true,allowGymBodyAssist=true)
+     val complete=rows.filter{it.i("coordinatedSeconds").toLong() in band&&!it.b("coordinatedTimeLimitedByDose")}
+     if(complete.isNotEmpty())return complete
+     if((rows.maxOfOrNull{it.i("coordinatedSeconds")}?:0)>(mixed.maxOfOrNull{it.i("coordinatedSeconds")}?:0))mixed=rows
+    }
+    balanced(mixed).takeIf{it.isNotEmpty()}?.let{return it}
+    if((mixed.maxOfOrNull{it.i("coordinatedSeconds")}?:0)>(shorter.maxOfOrNull{it.i("coordinatedSeconds")}?:0))shorter=mixed
+   }
    return shorter
   }
   val evidence=if(kind=="strength"&&automaticStrengthCount)
@@ -1244,6 +1272,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    },effective,catalog)) else null
   val evidencePriorities=learnedPriorities.toMutableMap().apply {
    evidencePriority.forEach { (id,bonus) -> put(id,(get(id)?:0)+bonus) }
+   if(allowGymBodyAssist)metadata.filter{catalog.byId[it.id]?.gym==true}.forEach{put(it.id,(get(it.id)?:0)+500)}
    if(advanced) metadata.filter{it.category==category}.forEach { m ->
     val bonus=MilitaryTraining.priority(catalog.byId.getValue(m.id),category)
     if(bonus>0)put(m.id,(get(m.id)?:0)+bonus)
@@ -1293,6 +1322,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   fun accept(proposal:RoutineProposal, prepared:List<JSONObject>?=null):Boolean {
    checkpoint()
    val exercises=proposal.ids.map{catalog.byId.getValue(it)}
+   if(allowGymBodyAssist && exercises.none{it.gym})return false
    val key=ProfileSignature.stable("$date|$mode|$type|$requestedLevel|$duration|$variation",proposal.ids.joinToString("|"))
    val result=obj("id" to "monarca-routine-$key", "unifiedPlanning" to true,
     "autoRoutineExtras" to (kind=="strength"),"variedTimedComplements" to (kind=="strength"),"optionalBodyOnly" to onlyBody,
@@ -1365,6 +1395,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    result.put("category", kindLabel(kind)).put("focus3845", type).put("mode3845", mode)
    result.put("level",effectiveLevel).put("requestedLevel",requestedLevel).put("minutes", estimated).put("availableMinutes", duration)
    result.put("gymOnly23", mode == "gym")
+   result.put("longRoutineGymMixed",allowGymBodyAssist&&exercises.any{!it.gym})
    result.put("gymRequirements23", arr(exercises.flatMap { it.gymRequirements }.distinct()))
    result.put("impact", if (exercises.any { it.impact }) "Con saltos" else "Sin saltos")
    result.put("family", "dynamic").put("safe381", true).put("description",
