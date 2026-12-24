@@ -1,0 +1,87 @@
+name: Hunter - QA todos los minutos del perfil
+on:
+  push:
+    branches: [qa/rutinas-perfil-todos-minutos]
+    paths:
+      - "app/**"
+      - ".github/workflows/all-duration-profile-qa.yml"
+permissions:
+  contents: read
+jobs:
+  profile-and-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        level: [basic, intermediate, advanced]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Preparar SDK Android
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Recuperar SDK de pruebas de Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/monarca-robolectric-m2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
+          key: ${{ runner.os }}-monarca-robolectric-android-35-i7
+      - name: Verificar SDK de pruebas antes de ejecutar la matriz
+        shell: bash
+        run: |
+          set -euo pipefail
+          version='15-robolectric-12650502-i7'
+          coordinate="org/robolectric/android-all-instrumented/$version"
+          destination="$RUNNER_TEMP/monarca-robolectric-m2/$coordinate"
+          mkdir -p "$destination"
+          cd "$destination"
+          for extension in pom jar; do
+            item="android-all-instrumented-$version.$extension"
+            if [[ -s "$item" && -s "$item.sha512" ]] && printf '%s  %s\n' "$(awk '{print $1; exit}' "$item.sha512")" "$item" | sha512sum -c -; then
+              continue
+            fi
+            fetched=false
+            for mirror in 'https://maven-central.storage-download.googleapis.com/maven2' 'https://repo.maven.apache.org/maven2'; do
+              if curl -fsSL --retry 2 --retry-delay 4 --max-time 180 "$mirror/$coordinate/$item.sha512" -o "$item.sha512.tmp" &&
+                 curl -fsSL --retry 2 --retry-delay 4 --max-time 180 "$mirror/$coordinate/$item" -o "$item.tmp" &&
+                 printf '%s  %s\n' "$(awk '{print $1; exit}' "$item.sha512.tmp")" "$item.tmp" | sha512sum -c -; then
+                mv "$item.tmp" "$item"
+                mv "$item.sha512.tmp" "$item.sha512"
+                fetched=true
+                break
+              fi
+            done
+            if [[ "$fetched" != true ]]; then
+              echo "::error::No se pudo descargar y verificar el SDK de Robolectric para Android 35"
+              exit 1
+            fi
+          done
+      - name: Configurar el mirror de dependencias para Robolectric
+        run: |
+          cat > "$RUNNER_TEMP/coordinator-robolectric.init.gradle" <<'INIT'
+          allprojects {
+            tasks.withType(Test).configureEach {
+              doFirst { systemProperty "robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2" }
+            }
+          }
+          INIT
+      - name: Validar perfil, misiones y compatibilidad con pruebas previas
+        env:
+          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
+        run: |
+          bash gradlew --no-daemon --max-workers=2 -I "$RUNNER_TEMP/coordinator-robolectric.init.gradle" :app:testDebugUnitTest --tests "com.huntersystem.app.AllDurationProfileCoverageTest.${{ matrix.level }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: all-minutes-profile-${{ matrix.level }}
+          path: |
+            app/build/qa/all-minutes-profile-*.txt
+            app/build/test-results/testDebugUnitTest/
