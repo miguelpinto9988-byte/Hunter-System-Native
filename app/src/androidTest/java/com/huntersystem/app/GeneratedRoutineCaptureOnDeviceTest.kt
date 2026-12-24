@@ -23,7 +23,7 @@ class GeneratedRoutineCaptureOnDeviceTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
 
     private fun initStore(f: File, gym: Boolean, minutes: Int, group: String, wantsProfileDay: Boolean = false,
-                          level: String = "advanced", count: Int = 5): NativeStore {
+                          level: String = "advanced", count: Int = 5, bodyOnly: Boolean = false): NativeStore {
         val s = NativeStore(object : ContextWrapper(inst.targetContext) {
             override fun getFilesDir(): File = f
         })
@@ -33,12 +33,12 @@ class GeneratedRoutineCaptureOnDeviceTest {
         val todayIndex = java.time.LocalDate.now().dayOfWeek.value - 1
         s.saveProfile(obj("name" to "Cazador de prueba", "age" to 30, "height" to 175, "weight" to 75,
             "theme" to "light", "gender" to "unspecified", "animate" to false, "trainingMode" to "routines",
-            "equipment" to if (gym) "gym" else "db", "bodyAvailable" to true, "dumbbellsAvailable" to !gym,
+            "equipment" to if (gym) "gym" else if(bodyOnly) "body" else "db", "bodyAvailable" to true, "dumbbellsAvailable" to (!gym&&!bodyOnly),
             "gymEquipment23" to arr(if (gym) gymMaterials else emptyList<String>()),
             "materials46" to arr(if (gym) gymMaterials else emptyList<String>()),
             "difficulty" to level, "intensityPreference" to "moderada", "goal" to "strength",
             "goalGroup" to "build", "profileObjective" to "strength", "finalTarget" to "strength",
-            "minutes" to minutes, "restSeconds" to 90, "trainingScale" to 1,
+            "minutes" to minutes, "restSeconds" to if(bodyOnly)60 else 90, "trainingScale" to 1,
             "blockMode22" to "exercise", "automaticRoutineCount" to wantsProfileDay, "routineExerciseCount" to count, "dailyMissions" to 3,
             "weeklyCategories" to arr(List(7) { if (it == (todayIndex + if(wantsProfileDay) 0 else 1)%7) groupIndex else 5 })))
         return s
@@ -121,6 +121,39 @@ class GeneratedRoutineCaptureOnDeviceTest {
             saveScreenshot("tiempo-cantidad-automatica")
         } finally { f.deleteRecursively() }
     }
+
+    private fun captureLongRoutine(minutes:Int) {
+        val f=File(inst.targetContext.cacheDir,"qa-routines-long-"+UUID.randomUUID()).apply{mkdirs()}
+        lateinit var ui:NativeUi
+        try {
+            val store=initStore(f,false,minutes,"upper",level="basic",count=10,bodyOnly=true)
+            compose.activityRule.scenario.onActivity { activity ->
+                ui=NativeUi(store)
+                ui.go("routines")
+                activity.setContent { HunterTheme(store) { HunterRoot(ui) } }
+            }
+            compose.onNodeWithText("Biblioteca Hunter").performClick()
+            compose.onNodeWithText("Generar").performClick()
+            compose.waitUntil(65000){compose.runOnIdle{ui.generated["offline"]?.isNotEmpty()==true}}
+            val plan=compose.runOnIdle{ui.generated.getValue("offline").first()}
+            val rows=plan.a("items").objects()
+            val seconds=store.planner.steps(plan,store.adjusted()).sumOf{it.i("seconds")}
+            assertTrue(rows.size in 1..10)
+            assertEquals(rows.size,rows.map{it.s("id")}.distinct().size)
+            assertTrue(seconds in 1..minutes*60)
+            assertEquals(seconds,plan.i("coordinatedSeconds"))
+            assertEquals(minutes,plan.i("availableMinutes"))
+            assertEquals(minutes,store.profile?.i("minutes"))
+            val lower=if(minutes==45)2580 else 3300
+            if(seconds<lower)assertTrue(plan.b("coordinatedTimeLimitedByDose"))
+            compose.onNodeWithTag("routineLibrary").performScrollToNode(hasText(plan.s("name")))
+            compose.onAllNodesWithText(plan.s("name")).onFirst().assertIsDisplayed()
+            saveScreenshot("basico-sin-equipo-$minutes")
+            println("HUNTER_CAPTURE_RESULT=basic-body|$minutes|$seconds|${rows.size}|${plan.b("coordinatedTimeLimitedByDose")}")
+        }finally{f.deleteRecursively()}
+    }
+    @Test fun captureELong45()=captureLongRoutine(45)
+    @Test fun captureFLong60()=captureLongRoutine(60)
 
     @Test fun captureAPlanFromProfile() {
         val f = File(inst.targetContext.cacheDir, "qa-routines-" + UUID.randomUUID()).apply { mkdirs() }

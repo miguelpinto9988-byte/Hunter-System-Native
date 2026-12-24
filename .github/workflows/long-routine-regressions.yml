@@ -1,0 +1,126 @@
+name: Hunter - regresión generadores y Android
+on:
+  push:
+    branches: [fix/rutinas-largas-143]
+    paths:
+      - "app/**"
+      - ".github/workflows/long-routine-regressions.yml"
+permissions:
+  contents: read
+jobs:
+  profile-and-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Preparar SDK Android
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Recuperar SDK de pruebas de Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/monarca-robolectric-m2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
+          key: ${{ runner.os }}-monarca-robolectric-android-35-i7
+      - name: Verificar SDK de pruebas antes de ejecutar la matriz
+        shell: bash
+        run: |
+          set -euo pipefail
+          version='15-robolectric-12650502-i7'
+          coordinate="org/robolectric/android-all-instrumented/$version"
+          destination="$RUNNER_TEMP/monarca-robolectric-m2/$coordinate"
+          mkdir -p "$destination"
+          cd "$destination"
+          for extension in pom jar; do
+            item="android-all-instrumented-$version.$extension"
+            if [[ -s "$item" && -s "$item.sha512" ]] && printf '%s  %s\n' "$(awk '{print $1; exit}' "$item.sha512")" "$item" | sha512sum -c -; then
+              continue
+            fi
+            fetched=false
+            for mirror in 'https://maven-central.storage-download.googleapis.com/maven2' 'https://repo.maven.apache.org/maven2'; do
+              if curl -fsSL --retry 2 --retry-delay 4 --max-time 180 "$mirror/$coordinate/$item.sha512" -o "$item.sha512.tmp" &&
+                 curl -fsSL --retry 2 --retry-delay 4 --max-time 180 "$mirror/$coordinate/$item" -o "$item.tmp" &&
+                 printf '%s  %s\n' "$(awk '{print $1; exit}' "$item.sha512.tmp")" "$item.tmp" | sha512sum -c -; then
+                mv "$item.tmp" "$item"
+                mv "$item.sha512.tmp" "$item.sha512"
+                fetched=true
+                break
+              fi
+            done
+            if [[ "$fetched" != true ]]; then
+              echo "::error::No se pudo descargar y verificar el SDK de Robolectric para Android 35"
+              exit 1
+            fi
+          done
+      - name: Configurar el mirror de dependencias para Robolectric
+        run: |
+          cat > "$RUNNER_TEMP/coordinator-robolectric.init.gradle" <<'INIT'
+          allprojects {
+            tasks.withType(Test).configureEach {
+              doFirst { systemProperty "robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2" }
+            }
+          }
+          INIT
+      - name: Validar perfil, misiones y compatibilidad con pruebas previas
+        env:
+          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
+        run: |
+          bash gradlew --no-daemon --max-workers=2 -I "$RUNNER_TEMP/coordinator-robolectric.init.gradle" :app:testDebugUnitTest --tests "com.huntersystem.app.LongRoutineProfileCoverageTest" --tests "com.huntersystem.app.RoutineTimeMatrixTest" --tests "com.huntersystem.app.BodyMapGeneratorIntegrationTest" --tests "com.huntersystem.app.NativeStoreTest" --tests "com.huntersystem.app.TimedAssignmentMatrixTest.automaticRoutinesAcrossDurationsUseCatalogAndTheRenderedGuideInBothFormats" --tests "com.huntersystem.app.TimedAssignmentMatrixTest.automaticSixtyMinutesCanUseCompatibleLowerBodyOptions"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: long-routines-profile-regression
+          path: |
+            app/build/qa/long-routines-profile.txt
+            app/build/test-results/testDebugUnitTest/
+  capture-generated-routines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Preparar y compilar solo para el emulador
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+          sudo chmod a+rw /dev/kvm
+          bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Generar y capturar las rutinas en Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            mkdir -p "$RUNNER_TEMP/generated-routines"
+            adb shell wm size 600x1080
+            adb shell wm density 190
+            adb install app/build/outputs/apk/debug/app-debug.apk
+            adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell cmd connectivity airplane-mode enable
+            for method in captureELong45 captureFLong60; do adb shell am force-stop com.huntersystem.app && adb shell am instrument -w -e class "com.huntersystem.app.GeneratedRoutineCaptureOnDeviceTest#$method" com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/generated-routines/$method.txt" && cat "$RUNNER_TEMP/generated-routines/$method.txt" && grep -F 'OK (1 test)' "$RUNNER_TEMP/generated-routines/$method.txt" || exit 1; done
+            for image in hunter-generated-basico-sin-equipo-45.png hunter-generated-basico-sin-equipo-60.png; do adb exec-out run-as com.huntersystem.app cat "files/$image" > "$RUNNER_TEMP/generated-routines/$image" && test -s "$RUNNER_TEMP/generated-routines/$image" || exit 1; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hunter-rutinas-capturas-reales
+          path: ${{ runner.temp }}/generated-routines
+          if-no-files-found: ignore
+          retention-days: 5
