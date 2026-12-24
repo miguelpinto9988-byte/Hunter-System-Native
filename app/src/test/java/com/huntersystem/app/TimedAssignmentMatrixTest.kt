@@ -354,10 +354,22 @@ class TimedAssignmentMatrixTest {
                     .put("blockMode22",if(rounds)"rounds" else "exercise")
                 val cases=planner.generateRoutineOptions(flow,key,f.level,minutes,"auto-format",p,JSONObject(),day,
                     automaticStrengthCount=true)
+                // In .142 these four 60-minute basic central cells returned
+                // nothing. They must now deliver an honest compatible option;
+                // the other previously complete cells keep the strict band.
+                val previouslyEmptyLong=minutes==60 && f.level==0 && group==Category.CENTRAL
+                if(previouslyEmptyLong)assertTrue("$flow/$key/$minutes/$rounds: no compatible alternative",cases.isNotEmpty())
                 for(plan in cases){
                     val count=plan.a("items").length()
                     assertTrue("$flow/$key/$minutes", count in 1..10)
-                    validate(planner,p,plan,windows.getValue(minutes),count,group,"$flow/$key/$minutes/$rounds")
+                    val window=windows.getValue(minutes)
+                    val actual=planner.steps(plan,p).sumOf{it.i("seconds")}
+                    val allowed=if(previouslyEmptyLong && actual<window.first){
+                        assertTrue("Shortfall must be explicitly stated",plan.b("coordinatedTimeLimitedByDose"))
+                        assertEquals(minutes,plan.i("availableMinutes"))
+                        1..window.last
+                    }else window
+                    validate(planner,p,plan,allowed,count,group,"$flow/$key/$minutes/$rounds")
                     assertFalse(plan.has("evidenceRefs"))
                     offersFound++
                 }
