@@ -91,8 +91,8 @@ fun MonarchBootScreen(error:String?,animate:Boolean=true,retry:()->Unit){
  * con mosaico y mancuerna sólidos y redondeados para darles presencia al tamaño de navegación.
  */
 @Composable
-private fun MonarchNavGlyph(destination:String,modifier:Modifier,tint:Color){
-    when(destination){
+private fun MonarchNavGlyph(destination:MonarchDestination,modifier:Modifier,tint:Color){
+    when(destination.id){
         "home"->Canvas(modifier){
             val unit=minOf(size.width,size.height)/32f
             translate((size.width-32f*unit)/2f,(size.height-32f*unit)/2f){
@@ -121,7 +121,7 @@ private fun MonarchNavGlyph(destination:String,modifier:Modifier,tint:Color){
                 }
             }
         }
-        else->FitnessIcon(destination,modifier,tint)
+        else->FitnessIcon(destination.id,modifier,tint)
     }
 }
 
@@ -193,7 +193,7 @@ private fun MonarchNavItem(
      Row(item.fillMaxSize().padding(horizontal=9.dp),
          verticalAlignment=Alignment.CenterVertically,
          horizontalArrangement=Arrangement.spacedBy(9.dp)){
-         MonarchNavGlyph(destination.id,Modifier.size(28.dp),tint)
+         MonarchNavGlyph(destination,Modifier.size(28.dp),tint)
          Column(horizontalAlignment=Alignment.CenterHorizontally,
              verticalArrangement=Arrangement.spacedBy(2.dp)){
              HText(destination.title,size=13,bold=selected,color=tint,maxLines=1)
@@ -203,7 +203,7 @@ private fun MonarchNavItem(
  }else Column(item.fillMaxWidth().heightIn(min=57.dp).padding(vertical=3.dp),
      horizontalAlignment=Alignment.CenterHorizontally,
      verticalArrangement=Arrangement.spacedBy(2.dp,Alignment.CenterVertically)){
-     MonarchNavGlyph(destination.id,Modifier.size(28.dp),tint)
+     MonarchNavGlyph(destination,Modifier.size(28.dp),tint)
      HText(destination.title,size=12,bold=selected,color=tint,maxLines=1)
      MonarchNavIndicator(selected,tint,26)
  }
