@@ -3,8 +3,6 @@ package com.huntersystem.app
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,11 +10,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -81,40 +86,126 @@ fun MonarchBootScreen(error:String?,animate:Boolean=true,retry:()->Unit){
     }
 }
 
+/**
+ * Iconografía exclusiva de las barras: preserva los símbolos aprobados de Hunter,
+ * con mosaico y mancuerna sólidos y redondeados para darles presencia al tamaño de navegación.
+ */
+@Composable
+private fun MonarchNavGlyph(destination:MonarchDestination,modifier:Modifier,tint:Color){
+    when(destination.id){
+        "home"->Canvas(modifier){
+            val unit=minOf(size.width,size.height)/32f
+            translate((size.width-32f*unit)/2f,(size.height-32f*unit)/2f){
+                scale(unit,unit,pivot=Offset.Zero){
+                    for(x in listOf(3f,17f)) for(y in listOf(3f,17f)){
+                        drawRoundRect(tint,topLeft=Offset(x,y),size=Size(12f,12f),
+                            cornerRadius=CornerRadius(2.5f))
+                    }
+                }
+            }
+        }
+        "book"->Canvas(modifier){
+            val unit=minOf(size.width,size.height)/32f
+            translate((size.width-32f*unit)/2f,(size.height-32f*unit)/2f){
+                scale(unit,unit,pivot=Offset.Zero){
+                    drawRoundRect(tint,topLeft=Offset(2f,12f),size=Size(4f,8f),
+                        cornerRadius=CornerRadius(1.4f))
+                    drawRoundRect(tint,topLeft=Offset(26f,12f),size=Size(4f,8f),
+                        cornerRadius=CornerRadius(1.4f))
+                    drawRoundRect(tint,topLeft=Offset(10f,13.8f),size=Size(12f,4.4f),
+                        cornerRadius=CornerRadius(1f))
+                    for(x in listOf(5f,20f)){
+                        drawRoundRect(tint,topLeft=Offset(x,6f),size=Size(7f,20f),
+                            cornerRadius=CornerRadius(2.5f))
+                    }
+                }
+            }
+        }
+        else->FitnessIcon(destination.id,modifier,tint)
+    }
+}
+
+/** Sello auténtico del lanzador: conserva sus píxeles y elimina únicamente el fondo exterior. */
+@Composable
+private fun MonarchNavigationCrest(modifier:Modifier){
+    val seal=ImageBitmap.imageResource(R.drawable.launcher_sello_ascenso)
+    // Coordenadas de la imagen original de 512 x 512. Se recortan las dos siluetas
+    // del sello (estrella y escudo) para evitar pintar el fondo azul cuadrado.
+    val clip=remember{
+        Path().apply {
+            moveTo(256f,115f)
+            lineTo(264f,141f)
+            lineTo(288f,151f)
+            lineTo(264f,160f)
+            lineTo(256f,184f)
+            lineTo(248f,160f)
+            lineTo(224f,151f)
+            lineTo(248f,141f)
+            close()
+            moveTo(145f,151f)
+            lineTo(208f,185f)
+            lineTo(212f,223f)
+            lineTo(256f,187f)
+            lineTo(300f,223f)
+            lineTo(304f,185f)
+            lineTo(367f,151f)
+            lineTo(354f,312f)
+            lineTo(256f,385f)
+            lineTo(158f,312f)
+            close()
+        }
+    }
+    Canvas(modifier){
+        val factor=minOf(size.width/224f,size.height/272f)
+        translate((size.width-224f*factor)/2f-144f*factor,
+            (size.height-272f*factor)/2f-114f*factor){
+            scale(factor,factor,pivot=Offset.Zero){
+                clipPath(clip){drawImage(seal)}
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonarchNavIndicator(selected:Boolean,tint:Color,width:Int){
+    // Se reserva el mismo espacio en todos los destinos: no saltan al cambiar de pestaña.
+    Box(Modifier.width(width.dp).height(3.dp).clip(CircleShape)
+        .background(if(selected)tint else Color.Transparent))
+}
+
 @Composable
 private fun MonarchNavItem(
  destination:MonarchDestination,selected:Boolean,horizontalLabel:Boolean=false,onSelect:()->Unit
 ){
  val c=LocalHunter.current
  val tint by animateColorAsState(
-     if(selected)c.accent else c.muted,
+     if(selected)c.accent else if(c.isLight)c.text else c.muted,
      animationSpec=if(LocalMonarchMotion.current.reduced)snap() else tween(180),
      label="nav-tint")
- val shape=RoundedCornerShape(12.dp)
- val interaction=remember{MutableInteractionSource()}
- val pressed by interaction.collectIsPressedAsState()
  val item=Modifier
-     .clip(shape)
-     .background(if(selected)c.selected else Color.Transparent)
-     .then(if(pressed)Modifier.border(1.dp,tint.copy(alpha=.55f),shape)else Modifier)
+     .clip(RoundedCornerShape(10.dp))
      .semantics(mergeDescendants=true){
          contentDescription=destination.title+(if(selected)", seleccionada" else "")
          this.selected=selected
      }
-     .clickable(interactionSource=interaction,indication=LocalIndication.current,
-       role=Role.Tab,onClick=onSelect)
+     .clickable(role=Role.Tab,onClick=onSelect)
  if(horizontalLabel){
-     Row(item.fillMaxSize().padding(horizontal=10.dp),
+     Row(item.fillMaxSize().padding(horizontal=9.dp),
          verticalAlignment=Alignment.CenterVertically,
-         horizontalArrangement=Arrangement.spacedBy(8.dp)){
-         FitnessIcon(destination.id,Modifier.size(22.dp),tint)
-         HText(destination.title,size=13,bold=selected,color=tint,maxLines=1)
+         horizontalArrangement=Arrangement.spacedBy(9.dp)){
+         MonarchNavGlyph(destination,Modifier.size(28.dp),tint)
+         Column(horizontalAlignment=Alignment.CenterHorizontally,
+             verticalArrangement=Arrangement.spacedBy(2.dp)){
+             HText(destination.title,size=13,bold=selected,color=tint,maxLines=1)
+             MonarchNavIndicator(selected,tint,24)
+         }
      }
- }else Column(item.fillMaxWidth().fillMaxHeight().padding(vertical=5.dp),
+ }else Column(item.fillMaxWidth().heightIn(min=57.dp).padding(vertical=3.dp),
      horizontalAlignment=Alignment.CenterHorizontally,
-     verticalArrangement=Arrangement.spacedBy(4.dp,Alignment.CenterVertically)){
-     FitnessIcon(destination.id,Modifier.size(23.dp),tint)
-     HText(destination.title,size=11,bold=selected,color=tint,maxLines=1)
+     verticalArrangement=Arrangement.spacedBy(2.dp,Alignment.CenterVertically)){
+     MonarchNavGlyph(destination,Modifier.size(28.dp),tint)
+     HText(destination.title,size=12,bold=selected,color=tint,maxLines=1)
+     MonarchNavIndicator(selected,tint,26)
  }
 }
 
@@ -122,50 +213,56 @@ private fun MonarchNavItem(
 @Composable
 fun MonarchBottomNavigation(ui:NativeUi){
     val c=LocalHunter.current
-    Row(Modifier.fillMaxWidth()
-        .background(c.panel)
-        .border(.8.dp,c.line.copy(alpha=.68f))
-        .navigationBarsPadding().heightIn(min=67.dp).padding(horizontal=8.dp,vertical=5.dp),
-        verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(3.dp)){
-        for(destination in MonarchNavigation.tabs){
-            Box(Modifier.weight(1f).height(57.dp)){
-                MonarchNavItem(destination,
-                    selected=MonarchNavigation.activeTab(ui.tab)==destination.id,
-                    onSelect={if(ui.tab!=destination.id)ui.go(destination.id)})
+    Column(Modifier.fillMaxWidth().background(c.bg)){
+        Box(Modifier.fillMaxWidth().height(.8.dp).background(c.line.copy(alpha=.68f)))
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().heightIn(min=66.dp)
+            .padding(horizontal=8.dp,vertical=4.dp),
+            verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(3.dp)){
+            for(destination in MonarchNavigation.tabs){
+                Box(Modifier.weight(1f)){
+                    MonarchNavItem(destination,
+                        selected=MonarchNavigation.activeTab(ui.tab)==destination.id,
+                        onSelect={if(ui.tab!=destination.id)ui.go(destination.id)})
+                }
             }
         }
     }
 }
 
 /**
- * Fixed start rail for both horizontal phones and tablets.
- * A short viewport can scroll the rail without scrolling the active destination.
+ * Barra lateral de inicio para teléfonos horizontales y tabletas.
+ * En altura normal distribuye el sello y las cuatro rutas a intervalos iguales;
+ * conserva el desplazamiento independiente para las ventanas excepcionalmente bajas.
  */
 @Composable
 internal fun MonarchSideNavigation(ui:NativeUi,wide:Boolean){
     val c=LocalHunter.current
-    Column(Modifier.width(if(wide)128.dp else 74.dp).fillMaxHeight()
-        .background(c.panel).border(.8.dp,c.line.copy(alpha=.68f))
-        .testTag("hunter-side-navigation").verticalScroll(rememberScrollState())
-        .padding(horizontal=5.dp,vertical=6.dp),
-        verticalArrangement=Arrangement.spacedBy(4.dp),
-        horizontalAlignment=Alignment.CenterHorizontally){
-        Image(
-            painterResource(R.drawable.launcher_sello_ascenso),
-            contentDescription=null,
-            modifier=Modifier.padding(vertical=4.dp).size(if(wide)39.dp else 33.dp)
-                .clip(RoundedCornerShape(9.dp))
-        )
-        for(destination in MonarchNavigation.tabs){
-            Box(Modifier.fillMaxWidth().height(if(wide)53.dp else 50.dp)
-                .testTag("hunter-side-${destination.id}")){
-                MonarchNavItem(destination,
-                    selected=MonarchNavigation.activeTab(ui.tab)==destination.id,
-                    horizontalLabel=wide,
-                    onSelect={if(ui.tab!=destination.id)ui.go(destination.id)})
+    BoxWithConstraints(Modifier.width(if(wide)128.dp else 74.dp).fillMaxHeight()
+        .background(c.bg).testTag("hunter-side-navigation")){
+        val viewportHeight=maxHeight
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .heightIn(min=viewportHeight).padding(horizontal=4.dp,vertical=10.dp),
+            verticalArrangement=Arrangement.SpaceEvenly,
+            horizontalAlignment=Alignment.CenterHorizontally){
+            Box(Modifier.fillMaxWidth().height(if(wide)62.dp else 57.dp),
+                contentAlignment=Alignment.Center){
+                MonarchNavigationCrest(Modifier.size(if(wide)44.dp else 36.dp))
+            }
+            for(destination in MonarchNavigation.tabs){
+                Box(Modifier.fillMaxWidth().heightIn(min=if(wide)62.dp else 57.dp)
+                    .then(if(wide)Modifier.height(62.dp) else Modifier)
+                    .testTag("hunter-side-${destination.id}"),
+                    contentAlignment=Alignment.Center){
+                    MonarchNavItem(destination,
+                        selected=MonarchNavigation.activeTab(ui.tab)==destination.id,
+                        horizontalLabel=wide,
+                        onSelect={if(ui.tab!=destination.id)ui.go(destination.id)})
+                }
             }
         }
+        Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(.8.dp)
+            .background(c.line.copy(alpha=.68f)))
     }
 }
 
