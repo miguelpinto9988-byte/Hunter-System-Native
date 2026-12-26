@@ -181,7 +181,7 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
                         ProfileHeader(step, titleSize)
                         when (step) {
                             0 -> ProfileIdentity(fields, ui.pendingAvatar ?: ui.store.state.s("avatar"), ::field, ui.chooseAvatar)
-                            1 -> ProfileTraining(fields, gear, List(7) { week.getInt(it) }, accessories, registration.capabilityOptions, ::field, ::equipment,
+                            1 -> ProfileTraining(fields, gear, List(7) { week.getInt(it) }, accessories, registration.capabilityOptions, registration, ::field, ::equipment,
                                 { day -> draftJson = JSONObject(draftJson).apply {
                                     val days = getJSONArray("week")
                                     days.put(day, nextSelectableWeekCategory(days.getInt(day)))
@@ -598,7 +598,7 @@ private fun ProfileGoalField(value: String, change: (String) -> Unit) {
 @Composable
 private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int>,
     accessories: List<Pair<String, String>>, capabilityOptions: List<Pair<String, String>>,
-    set: (String, String) -> Unit,
+    registration: ProfileRegistration, set: (String, String) -> Unit,
     equipment: (String, Boolean) -> Unit, cycleDay: (Int) -> Unit, health: () -> Unit) {
     HunterWindowSections(minimumWidth=610, spacing=8, first = {
     var showEquipment by rememberSaveable { mutableStateOf(false) }
@@ -725,7 +725,6 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
     ProfileModule("Indicaciones y restricciones","shield") {
         val p=LocalProfilePalette.current
         val active=fields.s("optionalFiltersEnabled","true")=="true"
-        var expanded by rememberSaveable { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
             .toggleable(value=active,role=Role.Switch,onValueChange={set("optionalFiltersEnabled",it.toString())})
             .semantics { contentDescription="Filtros opcionales" },
@@ -735,16 +734,87 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
             Text(if(active)"ACTIVOS" else "PAUSADOS",color=if(active)p.highlight else p.muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
             Switch(checked=active,onCheckedChange=null)
         }
-        ProfileChoice(if(expanded)"Ocultar" else "Ver o editar",Modifier.fillMaxWidth(),icon=if(expanded)"step2:filters" else "step2:view"){expanded=!expanded}
-        if(expanded){
+        ProfileColumns(minCell=170,cells=listOf({
             ProfileCheck("Evitar saltos e impactos",fields.s("optionalNoImpact")=="true","step2:no-impact"){set("optionalNoImpact",it.toString())}
+        }, {
             ProfileCheck("Evitar carga externa",fields.s("optionalNoLoad")=="true","step2:no-load"){set("optionalNoLoad",it.toString())}
-        }
+        }))
         ProfileNote("Pausar los filtros opcionales no elimina las restricciones de salud ni las zonas marcadas.")
-        ProfileChoice("Mapa corporal y restricciones",Modifier.fillMaxWidth().semantics { contentDescription="Mapa corporal y restricciones" },icon="step2:health",onClick=health)
+        HorizontalDivider(color=p.line)
+        ProfileCheck("Solo ejercicios sentado",registration.healthValues["r_seatedOnly"]=="true","step2:health"){
+            registration.healthValues["r_seatedOnly"]=it.toString()
+        }
+        ProfileRetainedHealth(registration)
+        ProfileChoice("Mapa corporal 3D",Modifier.fillMaxWidth().semantics { contentDescription="Mapa corporal 3D" },icon="step2:health",onClick=health)
     }
     })
 
+}
+
+/**
+ * Do not re-label legacy clinical flags as optional preferences. They remain active when the
+ * optional switch is paused. Only profiles already carrying these flags need this review UI.
+ */
+@Composable
+private fun ProfileRetainedHealth(registration: ProfileRegistration) {
+    val values=registration.healthValues
+    val retained=listOf(
+        "r_noImpact" to "Sin saltos ni impactos",
+        "r_noLoad" to "Sin mancuernas ni carga externa",
+        "r_noFloor" to "Sin ejercicios en el suelo",
+        "r_noOverhead" to "Sin movimientos por encima de la cabeza",
+        "r_noKnee" to "Restricción de rodilla",
+        "r_noWrist" to "Restricción de muñeca",
+        "r_noSpine" to "Restricción de columna"
+    ).filter { (key,_) -> values[key]=="true" }
+    val unlocated=buildList {
+        if(values["pain"] in listOf("mild","moderate","strong"))add("Dolor anterior sin punto")
+        if(values["acute"]=="true")add("Lesión reciente anterior")
+        if(values["special"]=="true")add("Condición especial anterior")
+    }
+    if(retained.isEmpty() && unlocated.isEmpty() && registration.injuries.isEmpty())return
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var confirmation by rememberSaveable { mutableStateOf<String?>(null) }
+    ProfileNote("Tu perfil conserva indicaciones de salud anteriores, incluso si pausas los filtros opcionales.")
+    ProfileChoice(if(expanded)"Cerrar indicaciones anteriores" else "Revisar indicaciones anteriores",
+        Modifier.fillMaxWidth(),icon="step2:health"){
+        expanded=!expanded
+        confirmation=null
+    }
+    if(expanded){
+        ProfileNote("Si una indicación sigue activa, consérvala o regístrala en el mapa. Revisa las indicaciones de tu profesional.")
+        retained.forEach { (key,label) ->
+            ProfileNote(label)
+            ProfileChoice(if(confirmation==key)"Confirmo que ya no se aplica o está registrada" else "Revisar: "+label,
+                Modifier.fillMaxWidth()){
+                if(confirmation==key){values[key]="false";confirmation=null}
+                else confirmation=key
+            }
+        }
+        if(unlocated.isNotEmpty()){
+            ProfileNote(unlocated.joinToString(", "))
+            ProfileChoice(if(confirmation=="legacyHealth")"Confirmo que ya no se aplican o están registradas" else "Revisar datos sin punto",
+                Modifier.fillMaxWidth()){
+                if(confirmation=="legacyHealth"){
+                    if(registration.bodyMapPendingCount()==0 && !registration.bodyMapInvalid){
+                        values["pain"]="none";values["acute"]="false";values["special"]="false";confirmation=null
+                    }
+                } else confirmation="legacyHealth"
+            }
+            if(confirmation=="legacyHealth" && (registration.bodyMapPendingCount()>0 || registration.bodyMapInvalid))
+                ProfileNote("Completa o revisa los puntos del mapa antes de confirmar.")
+        }
+        registration.injuries.toList().forEachIndexed { index,injury ->
+            val key="injury-$index"
+            val label=profileLegacyInjuryZone(injury)
+            ProfileNote("Registro anterior: "+label)
+            ProfileChoice(if(confirmation==key)"Confirmo que ya no se aplica o está registrado" else "Revisar registro: "+label,
+                Modifier.fillMaxWidth()){
+                if(confirmation==key){registration.injuries.remove(injury);confirmation=null}
+                else confirmation=key
+            }
+        }
+    }
 }
 
 @Composable
