@@ -145,11 +145,17 @@ fun MonarchBottomNavigation(ui:NativeUi){
 @Composable
 internal fun MonarchSideNavigation(ui:NativeUi,wide:Boolean){
     val c=LocalHunter.current
-    Column(Modifier.width(if(wide)128.dp else 74.dp).fillMaxHeight()
+    BoxWithConstraints(Modifier.width(if(wide)128.dp else 74.dp).fillMaxHeight()
         .background(c.panel).border(.8.dp,c.line.copy(alpha=.68f))
-        .testTag("hunter-side-navigation").verticalScroll(rememberScrollState())
-        .padding(horizontal=5.dp,vertical=6.dp),
-        verticalArrangement=Arrangement.spacedBy(4.dp),
+        .testTag("hunter-side-navigation")) {
+      val logoHeight=if(wide)47.dp else 41.dp
+      val itemHeight=if(wide)53.dp else 50.dp
+      val requiredHeight=logoHeight + itemHeight * MonarchNavigation.tabs.size + 4.dp * (MonarchNavigation.tabs.size+2)
+      val arrangement=if(maxHeight >= requiredHeight) Arrangement.SpaceEvenly else Arrangement.spacedBy(4.dp)
+      Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+          .padding(horizontal=5.dp,vertical=6.dp),
+        verticalArrangement=arrangement,
         horizontalAlignment=Alignment.CenterHorizontally){
         Image(
             painterResource(R.drawable.launcher_sello_ascenso),
@@ -166,6 +172,7 @@ internal fun MonarchSideNavigation(ui:NativeUi,wide:Boolean){
                     onSelect={if(ui.tab!=destination.id)ui.go(destination.id)})
             }
         }
+      }
     }
 }
 
