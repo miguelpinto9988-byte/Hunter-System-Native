@@ -218,29 +218,32 @@ class ProfileOnDeviceTest {
             capture("2-filtros-pausados")
             switchTap(false,true)
             capture("2-filtros-activos")
-            val entrySelector=By.desc("Mapa corporal y restricciones")
-            val openSelector=By.text("Abrir mapa corporal 3D")
-            // A partially exposed node can be reported before the button has
-            // scrolled past the fixed footer. Require a real visible hit area.
-            repeat(16) {
-                if(!device.hasObject(openSelector)){
-                    val entry=device.findObject(entrySelector)
-                    val bounds=entry?.visibleBounds
-                    if(bounds!=null&&bounds.height()>=32&&bounds.centerY()<device.displayHeight*.84){
-                        device.click(bounds.centerX(),bounds.centerY())
-                        device.wait(Until.hasObject(openSelector),2_000)
-                    }else scrollForm(true)
-                }
+            val entrySelector=By.desc("Mapa corporal 3D")
+            // The optional preferences and seated restriction must be present without a menu.
+            for(label in listOf("Evitar saltos e impactos","Evitar carga externa","Solo ejercicios sentado")){
+                repeat(12){if(!device.hasObject(By.text(label)))scrollForm(true)}
+                awaitText(label)
             }
-            if(!device.hasObject(openSelector))capture("2-mapa-error")
-            awaitText("Abrir mapa corporal 3D")
-            checkNotNull(device.wait(Until.findObject(By.desc("Sin saltos ni impactos")),4_000))
-            checkNotNull(device.wait(Until.findObject(By.desc("Sin mancuernas ni carga externa")),4_000))
-            checkNotNull(device.wait(Until.findObject(By.desc("Solo ejercicios sentado")),4_000))
-            assertTrue("The health dialog must not duplicate the profile switch",!device.hasObject(By.desc("Filtros opcionales")))
+            assertTrue("Optional filters must not need a dropdown",!device.hasObject(By.text("Ver o editar")))
+            assertTrue("No legacy health controls for a fresh profile",!device.hasObject(By.text("Revisar indicaciones anteriores")))
             capture("2-restricciones-oscuro")
-            awaitText("Abrir mapa corporal 3D").click()
-            awaitText("Confirmar zonas (0)")
+            fun openMap(count:Int){
+                val confirm=By.text("Confirmar zonas ($count)")
+                repeat(16){
+                    if(!device.hasObject(confirm)){
+                        val bounds=device.findObject(entrySelector)?.visibleBounds
+                        if(bounds!=null&&bounds.height()>=32&&bounds.centerY()<device.displayHeight*.84){
+                            device.click(bounds.centerX(),bounds.centerY())
+                            device.wait(Until.hasObject(confirm),2_000)
+                        }else scrollForm(true)
+                    }
+                }
+                if(!device.hasObject(confirm))capture("2-mapa-error")
+                awaitText("Confirmar zonas ($count)")
+                assertTrue("The map must open directly without the old intermediate dialog",!device.hasObject(By.text("Abrir mapa corporal 3D")))
+                assertTrue("The map must not duplicate general filters",!device.hasObject(By.text("Sin saltos ni impactos")))
+            }
+            openMap(0)
             // Ready is signalled by the real rendered frame to a native Compose label.
             try {
             checkNotNull(device.wait(Until.findObject(By.text("Mapa listo · toca para marcar")),35_000)){"Viewer did not signal a rendered frame"}
@@ -268,20 +271,24 @@ class ProfileOnDeviceTest {
             awaitText("Confirmar zonas (1)")
             capture("2-mapa-corporal-oscuro")
             awaitText("Confirmar zonas (1)").click()
-            awaitText("Abrir mapa corporal 3D").click()
-            awaitText("Confirmar zonas (1)")
+            assertTrue("Confirmar must return directly to profile",device.wait(Until.gone(By.text("Confirmar zonas (1)")),5_000))
+            openMap(1)
+            checkNotNull(device.wait(Until.findObject(By.text("Mapa listo · toca para marcar")),35_000)){"Viewer did not signal a rendered frame"}
+            awaitText("Limpiar").click()
+            awaitText("Confirmar zonas (0)")
+            device.pressBack()
+            assertTrue("Cancel must close the map",device.wait(Until.gone(By.text("Confirmar zonas (0)")),5_000))
+            // Cancelling discarded the clear: previously confirmed point must remain.
+            openMap(1)
             checkNotNull(device.wait(Until.findObject(By.text("Mapa listo · toca para marcar")),35_000)){"Viewer did not signal a rendered frame"}
             awaitText("Limpiar").click()
             awaitText("Confirmar zonas (0)").click()
+            assertTrue("Confirmar closes the map, with no intermediate dialog",device.wait(Until.gone(By.text("Confirmar zonas (0)")),5_000))
+            assertTrue(!device.hasObject(By.text("Abrir mapa corporal 3D")))
             }catch (failure:Throwable){
                 capture("2-mapa-error")
                 throw failure
             }
-            // Confirmar closes only the map. After dismissing the health window,
-            // the profile may still be scrolled down to the restrictions module.
-            awaitText("Abrir mapa corporal 3D")
-            device.pressBack()
-            assertTrue("Health supplement must close",device.wait(Until.gone(By.text("Abrir mapa corporal 3D")),5_000))
             repeat(16){if(!device.hasObject(By.text("PASO 2 DE 4")))scrollForm(false)}
             awaitText("PASO 2 DE 4")
             awaitText("ATRÁS").click()
