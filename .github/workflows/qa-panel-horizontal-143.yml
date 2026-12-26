@@ -1,0 +1,81 @@
+name: Captura actual del Panel horizontal
+on:
+  push:
+    branches: ['qa/captura-panel-horizontal-143']
+permissions:
+  contents: read
+jobs:
+  capture-panel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Añadir prueba de captura sin cambios de producción
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('app/src/androidTest/java/com/huntersystem/app/GeneratedRoutineCaptureOnDeviceTest.kt')
+          s = p.read_text()
+          test = '''
+              @Test fun captureCurrentHorizontalPanel() {
+                  val f = File(inst.targetContext.cacheDir, "qa-panel-" + UUID.randomUUID()).apply { mkdirs() }
+                  val tag = InstrumentationRegistry.getArguments().getString("captureTag") ?: "horizontal"
+                  try {
+                      val s = initStore(f, false, 30, "upper", wantsProfileDay = true, count = 5)
+                      compose.activityRule.scenario.onActivity { activity ->
+                          assertEquals(android.content.res.Configuration.ORIENTATION_LANDSCAPE, activity.resources.configuration.orientation)
+                          val ui = NativeUi(s)
+                          ui.go("home")
+                          activity.setContent { HunterTheme(s) { HunterRoot(ui) } }
+                      }
+                      compose.waitForIdle()
+                      val device = UiDevice.getInstance(inst)
+                      assertTrue(device.displayWidth > device.displayHeight)
+                      saveScreenshot("panel-" + tag)
+                  } finally { f.deleteRecursively() }
+              }
+          '''
+          p.write_text(s.rstrip()[:-1] + test + '\n}\n')
+          PY
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+          sudo chmod a+rw /dev/kvm
+          bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            mkdir -p "$RUNNER_TEMP/panel-horizontal"
+            adb install app/build/outputs/apk/debug/app-debug.apk
+            adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell settings put system accelerometer_rotation 0
+            adb shell settings put system user_rotation 1
+            adb shell wm size 1080x2400
+            adb shell wm density 420
+            adb shell cmd window user-rotation lock 1
+            sleep 3
+            adb shell am instrument -w -e captureTag celular -e class 'com.huntersystem.app.GeneratedRoutineCaptureOnDeviceTest#captureCurrentHorizontalPanel' com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/panel-horizontal/celular.txt" && cat "$RUNNER_TEMP/panel-horizontal/celular.txt" && grep -F 'OK (1 test)' "$RUNNER_TEMP/panel-horizontal/celular.txt" || exit 1
+            adb exec-out run-as com.huntersystem.app cat files/hunter-generated-panel-celular.png > "$RUNNER_TEMP/panel-horizontal/Hunter_43.12.143_Panel_Horizontal_Celular.png"
+            adb shell am force-stop com.huntersystem.app
+            adb shell wm size 1200x1920
+            adb shell wm density 240
+            sleep 3
+            adb shell am instrument -w -e captureTag tablet -e class 'com.huntersystem.app.GeneratedRoutineCaptureOnDeviceTest#captureCurrentHorizontalPanel' com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/panel-horizontal/tablet.txt" && cat "$RUNNER_TEMP/panel-horizontal/tablet.txt" && grep -F 'OK (1 test)' "$RUNNER_TEMP/panel-horizontal/tablet.txt" || exit 1
+            adb exec-out run-as com.huntersystem.app cat files/hunter-generated-panel-tablet.png > "$RUNNER_TEMP/panel-horizontal/Hunter_43.12.143_Panel_Horizontal_Tablet.png"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hunter-panel-horizontal-143
+          path: ${{ runner.temp }}/panel-horizontal/
+          if-no-files-found: error
