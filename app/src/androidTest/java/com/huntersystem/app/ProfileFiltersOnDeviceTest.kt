@@ -64,4 +64,62 @@ class ProfileFiltersOnDeviceTest {
    assertTrue(blocked.s("blocked381").isNotBlank())
   }finally{sandbox.deleteRecursively()}
  }
+ @Test fun retainedClinicalFlagsSurviveProfilePauseAndMapCancellation(){
+  val context=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+  val sandbox=java.io.File(context.cacheDir,"profile-restrictions-qa-"+java.util.UUID.randomUUID()).apply{mkdirs()}
+  val isolated=object:android.content.ContextWrapper(context){
+   override fun getFilesDir()=sandbox
+  }
+  try{
+   val store=NativeStore(isolated,Catalog(context))
+   fun point(id:String,condition:String="mild")=obj("id" to id,"tri" to 123,"xyz" to arr(listOf(.1,.52,.1)),
+    "condition" to condition,"painLevel" to "", "recent" to false)
+   val first=point("knee_left_anterior")
+   val second=point("wrist_left")
+   store.saveProfile(obj("name" to "QA perfil","age" to 28,"difficulty" to "basic","equipment" to "body",
+    "trainingMode" to "routines","minutes" to 20,"weeklyCategories" to arr(List(7){5}),
+    "optionalFiltersEnabled" to true,"optionalTrainingFilters" to obj("noImpact" to true,"noLoad" to true),
+    "restrictions" to obj("noImpact" to true,"noLoad" to true,"seatedOnly" to true),
+    BodyMapRestrictions.KEY to arr(listOf(first))))
+   val registration=ProfileRegistration(NativeUi(store))
+   assertEquals("true",registration.healthValues["r_noImpact"])
+   assertEquals("true",registration.healthValues["r_noLoad"])
+   assertEquals("true",registration.healthValues["r_seatedOnly"])
+   val cancelled=registration.openBodyMapDraft()
+   cancelled.updateBodyMap("[]")
+   assertEquals(0,cancelled.bodyMapCount())
+   assertEquals(1,registration.bodyMapCount())
+   val edit=registration.openBodyMapDraft()
+   edit.updateBodyMap(arr(listOf(point("wrist_left","pending"))).toString())
+   assertEquals(1,edit.bodyMapPendingCount())
+   try{
+    registration.confirmBodyMapDraft(edit)
+    fail("A map with pending conditions must not be confirmed")
+   }catch(_:IllegalArgumentException){}
+   edit.updateBodyMap(arr(listOf(second)).toString())
+   registration.confirmBodyMapDraft(edit)
+   assertEquals("wrist_left",org.json.JSONArray(registration.bodyMapPayload).getJSONObject(0).s("id"))
+   // Stale draft modifications cannot change an already confirmed profile point.
+   edit.updateBodyMap("[]")
+   cancelled.updateBodyMap(arr(listOf(first)).toString())
+   assertEquals(1,registration.bodyMapCount())
+   val input=registration.initialData().put("confirmed",true)
+   input.o("fields").put("optionalFiltersEnabled","false")
+   val result=checkNotNull(registration.timedDraft(input))
+   assertFalse(result.b("optionalFiltersEnabled"))
+   assertTrue(result.o("optionalTrainingFilters").b("noImpact"))
+   assertTrue(result.o("optionalTrainingFilters").b("noLoad"))
+   assertTrue(result.o("restrictions").b("noImpact"))
+   assertTrue(result.o("restrictions").b("noLoad"))
+   assertTrue(result.o("restrictions").b("seatedOnly"))
+   store.saveProfile(result)
+   val saved=checkNotNull(NativeStore(isolated,Catalog(context)).profile)
+   assertFalse(ProfileOptionalFilters.applies(saved,"noLoad"))
+   assertFalse(JumpPreference.permits(saved))
+   assertTrue(saved.o("restrictions").b("noLoad"))
+   assertTrue(saved.o("restrictions").b("seatedOnly"))
+   assertEquals("wrist_left",BodyMapRestrictions.points(saved).getJSONObject(0).s("id"))
+  }finally{sandbox.deleteRecursively()}
+ }
+
 }
