@@ -37,6 +37,6 @@ adb exec-out run-as "$pkg" cat files/profile-activacion-error.xml > "$report/pro
 adb exec-out run-as "$pkg" cat files/profile-filtros-error.xml > "$report/profile-filtros-error.xml" 2>/dev/null || rm -f "$report/profile-filtros-error.xml"
 adb exec-out run-as "$pkg" cat files/profile-reapertura.xml > "$report/profile-reapertura.xml" 2>/dev/null || rm -f "$report/profile-reapertura.xml"
 run_suite ProfileRoutinePickerOnDeviceTest 1 || result=1
-run_suite ProfileFiltersOnDeviceTest 2 || result=1
+run_suite ProfileFiltersOnDeviceTest 3 || result=1
 run_suite LoadRecommendationOnDeviceTest 3 || result=1
 exit "$result"
