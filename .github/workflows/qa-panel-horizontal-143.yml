@@ -61,17 +61,18 @@ jobs:
             adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell settings put system accelerometer_rotation 0
             adb shell settings put system user_rotation 1
-            adb shell wm size 1080x2400
-            adb shell wm density 420
+            adb shell wm size 600x1080
+            adb shell wm density 190
             adb shell cmd window user-rotation lock 1
-            sleep 3
-            adb shell am instrument -w -e captureTag celular -e class 'com.huntersystem.app.GeneratedRoutineCaptureOnDeviceTest#captureCurrentHorizontalPanel' com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/panel-horizontal/celular.txt" && cat "$RUNNER_TEMP/panel-horizontal/celular.txt" && grep -F 'OK (1 test)' "$RUNNER_TEMP/panel-horizontal/celular.txt" || exit 1
+            adb shell cmd connectivity airplane-mode enable
+            sleep 4
+            adb shell am instrument -w -e captureTag celular -e class 'com.huntersystem.app.GeneratedRoutineCaptureOnDeviceTest#captureCurrentHorizontalPanel' com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/panel-horizontal/celular.txt" ; cat "$RUNNER_TEMP/panel-horizontal/celular.txt"; adb logcat -d -t 300 > "$RUNNER_TEMP/panel-horizontal/logcat-celular.txt"; grep -F 'OK (1 test)' "$RUNNER_TEMP/panel-horizontal/celular.txt" || exit 1
             adb exec-out run-as com.huntersystem.app cat files/hunter-generated-panel-celular.png > "$RUNNER_TEMP/panel-horizontal/Hunter_43.12.143_Panel_Horizontal_Celular.png"
             adb shell am force-stop com.huntersystem.app
-            adb shell wm size 1200x1920
-            adb shell wm density 240
+            adb shell wm size 900x1440
+            adb shell wm density 160
             sleep 3
-            adb shell am instrument -w -e captureTag tablet -e class 'com.huntersystem.app.GeneratedRoutineCaptureOnDeviceTest#captureCurrentHorizontalPanel' com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/panel-horizontal/tablet.txt" && cat "$RUNNER_TEMP/panel-horizontal/tablet.txt" && grep -F 'OK (1 test)' "$RUNNER_TEMP/panel-horizontal/tablet.txt" || exit 1
+            adb shell am instrument -w -e captureTag tablet -e class 'com.huntersystem.app.GeneratedRoutineCaptureOnDeviceTest#captureCurrentHorizontalPanel' com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/panel-horizontal/tablet.txt" ; cat "$RUNNER_TEMP/panel-horizontal/tablet.txt"; adb logcat -d -t 300 > "$RUNNER_TEMP/panel-horizontal/logcat-tablet.txt"; grep -F 'OK (1 test)' "$RUNNER_TEMP/panel-horizontal/tablet.txt" || exit 1
             adb exec-out run-as com.huntersystem.app cat files/hunter-generated-panel-tablet.png > "$RUNNER_TEMP/panel-horizontal/Hunter_43.12.143_Panel_Horizontal_Tablet.png"
       - uses: actions/upload-artifact@v4
         if: always()
