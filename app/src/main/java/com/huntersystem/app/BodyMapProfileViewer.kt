@@ -46,7 +46,7 @@ private const val TAG = "HunterBodyMap"
 /** Native Hunter controls, cards, typography and theme; the isolated WebView draws only the model. */
 @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
 @Composable
-internal fun BodyMapProfileViewer(registration: ProfileRegistration, modifier: Modifier) {
+internal fun BodyMapProfileViewer(draft: BodyMapEditDraft, modifier: Modifier) {
     val theme = LocalHunter.current
     val state = remember { mutableIntStateOf(0) }
     val web = remember { mutableStateOf<WebView?>(null) }
@@ -54,21 +54,21 @@ internal fun BodyMapProfileViewer(registration: ProfileRegistration, modifier: M
     var usedLocalFallback by remember { mutableStateOf(false) }
     var active by remember { mutableIntStateOf(0) }
     var editOpen by remember { mutableStateOf(false) }
-    val registry = remember(registration) {
-        JSONObject(registration.store.catalog.text("bodymap3d/regiones-anatomicas-es.json"))
+    val registry = remember(draft) {
+        JSONObject(draft.catalog.text("bodymap3d/regiones-anatomicas-es.json"))
             .a("regions").objects().associateBy { it.s("id") }
     }
-    val rows = remember(registration.bodyMapPayload) { JSONArray(registration.bodyMapPayload).objects() }
+    val rows = remember(draft.bodyMapPayload) { JSONArray(draft.bodyMapPayload).objects() }
     fun command(action: String, payload: String = "null") {
         web.value?.takeIf { state.intValue == 1 }?.evaluateJavascript(
             "window.hunterBodyMapControl&&window.hunterBodyMapControl("+JSONObject.quote(action)+","+payload+")", null)
     }
     fun replace(points: List<JSONObject>) {
-        registration.updateBodyMap(arr(points).toString())
-        command("replace",registration.bodyMapPayload)
+        draft.updateBodyMap(arr(points).toString())
+        command("replace",draft.bodyMapPayload)
     }
     fun update(index: Int, edit: (JSONObject)->Unit) {
-        val current = JSONArray(registration.bodyMapPayload).objects()
+        val current = JSONArray(draft.bodyMapPayload).objects()
         if(index !in current.indices)return
         replace(current.mapIndexed { i,p -> p.copyJson().also { if(i==index)edit(it) } })
     }
@@ -128,7 +128,7 @@ internal fun BodyMapProfileViewer(registration: ProfileRegistration, modifier: M
                         setSupportMultipleWindows(false);mixedContentMode=WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         blockNetworkLoads=true
                     }
-                    val last=registration.bodyMapPayload
+                    val last=draft.bodyMapPayload
                     val palette=obj("light" to theme.isLight,"bg" to theme.hex("panel"),"text" to theme.hex("text")).toString()
                     fun markReady(){if(state.intValue==0){state.intValue=1;Log.i(TAG,"First model frame rendered")}}
                     addJavascriptInterface(object {
@@ -137,7 +137,7 @@ internal fun BodyMapProfileViewer(registration: ProfileRegistration, modifier: M
                         @JavascriptInterface fun palette():String=palette
                         @JavascriptInterface fun ready(){post { markReady() }}
                         @JavascriptInterface fun changed(payload:String){
-                            if(payload.length<=256_000)post { registration.updateBodyMap(payload) }
+                            if(payload.length<=256_000)post { draft.updateBodyMap(payload) }
                         }
                         @JavascriptInterface fun focus(index:Int){post { if(index>=0){active=index;editOpen=true} }}
                     },"HunterBodyMap")
