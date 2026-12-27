@@ -10,6 +10,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 internal val profileHunterFigures = listOf(
     "hunter-male" to "Cazador Azul",
@@ -44,7 +46,8 @@ internal fun upgradedHunterArtwork(collection: String, gender: String, rank: Str
 
 @Composable
 internal fun BoxScope.HunterCardArtwork(
-    collection: String, gender: String, rank: String, scene: String, surface: Color
+    collection: String, gender: String, rank: String, scene: String, surface: Color,
+    floatingCompanionInset: Dp = 0.dp
 ) {
     val figureLabel = profileHunterFigures.firstOrNull { it.first == collection }?.second ?: "Cazador Monarca"
     val sceneLabel = hunterProfileSceneChoices.firstOrNull { it.first == scene }?.second
@@ -52,7 +55,8 @@ internal fun BoxScope.HunterCardArtwork(
         description = sceneLabel?.let { "Fondo · $it" })
     BoxWithConstraints(Modifier.matchParentSize()) {
         HunterEvolutionImage(collection, gender, rank, profileMonarchHunterArtwork(collection, gender, rank),
-            Modifier.align(Alignment.BottomEnd).width(maxWidth * .67f).fillMaxHeight(), ContentScale.Fit,
+            Modifier.align(Alignment.BottomEnd).width(maxWidth * .67f).fillMaxHeight()
+                .padding(end = floatingCompanionInset.coerceAtMost(maxWidth * .20f)), ContentScale.Fit,
             description = "$figureLabel · rango $rank", alignment = Alignment.BottomEnd)
     }
     Box(Modifier.matchParentSize().background(Brush.horizontalGradient(

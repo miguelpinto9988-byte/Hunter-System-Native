@@ -61,7 +61,17 @@ fun MonarchDashboardHero(ui: NativeUi, stats: JSONObject) {
     val name = profile.s("name", "Cazador").ifBlank { "Cazador" }.take(36)
     val shape=RoundedCornerShape(20.dp)
     Box(Modifier.fillMaxWidth().clip(shape).background(c.panel).monarchOutline(shape)){
-        HunterCardArtwork(appearance.s("collection", "hunter"), profile.s("gender"), rank, selectedScene, c.panel)
+        // Only shift the illustration away from the floating guide; the card and every route
+        // use the full remaining width after the navigation rail, including tablets.
+        val tier=LocalVisualTier.current
+        val companionArtInset=when {
+            !LocalHunterLandscape.current || tier==VisualTier.SAVER -> 0.dp
+            LocalHunterShortLandscape.current -> 50.dp
+            tier==VisualTier.MAX -> 76.dp
+            else -> 62.dp
+        }
+        HunterCardArtwork(appearance.s("collection", "hunter"), profile.s("gender"), rank, selectedScene, c.panel,
+            floatingCompanionInset=companionArtInset)
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
             Column(Modifier.fillMaxWidth(.58f),verticalArrangement=Arrangement.spacedBy(5.dp)){
                 Eyebrow("SISTEMA MONARCA")

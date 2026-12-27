@@ -133,11 +133,6 @@ private fun HunterRootContent(ui:NativeUi,dailyForeground:String?){
         val shortHorizontal=horizontal && maxHeight<480.dp
         val showRail=horizontal && showNavigation
         val railWide=horizontal && maxWidth>=900.dp && !shortHorizontal
-        val companionGap=when {
-            !horizontal || LocalVisualTier.current==VisualTier.SAVER -> 0.dp
-            shortHorizontal -> 79.dp
-            else -> 114.dp
-        }
         CompositionLocalProvider(
             LocalHunterLandscape provides horizontal,
             LocalHunterShortLandscape provides shortHorizontal
@@ -156,7 +151,7 @@ private fun HunterRootContent(ui:NativeUi,dailyForeground:String?){
                                 profileStandalone -> ProfileScreen(ui)
                                 else -> {
                                     MonarchScreenTransition(ui.tab,
-                                        Modifier.fillMaxSize().padding(end=companionGap)
+                                        Modifier.fillMaxSize()
                                     ){route->
                                         saveableScreens.SaveableStateProvider(route){
                                             when(route){
