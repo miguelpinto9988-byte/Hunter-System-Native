@@ -103,8 +103,8 @@ private fun HunterAccentWheelDialog(mode:String,initial:String,onDismiss:()->Uni
  val landscape=LocalHunterLandscape.current
  AlertDialog(onDismissRequest=onDismiss,
   modifier=(if(landscape)Modifier.padding(12.dp).widthIn(max=680.dp).fillMaxWidth() else Modifier)
-   .hunterShards(HunterShardDepth.FRONT).hunterSystemWindowDecoration(colors.accent,colors.isLight),
-  shape=HunterMissionWindowShape,containerColor=colors.panel,
+   .hunterSystemWindowDecoration(colors.accent,colors.isLight).clip(HunterMissionWindowShape).background(colors.panel).hunterShardBackground(window=true),
+  shape=HunterMissionWindowShape,containerColor=Color.Transparent,
   properties=DialogProperties(usePlatformDefaultWidth=!landscape),
   title={HunterCenteredWindowBanner("Rueda de color",size=24)},
   text={

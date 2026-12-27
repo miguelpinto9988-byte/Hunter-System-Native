@@ -11,7 +11,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -34,8 +36,8 @@ private fun HunterAlarmHourDialog(time: LocalTime, onDismiss: () -> Unit, onAppl
  HunterAtmosphereDialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
   Surface(
    modifier=Modifier.padding(horizontal=8.dp,vertical=12.dp).widthIn(max=if(wide)650.dp else 418.dp).fillMaxWidth()
-     .hunterSystemWindowDecoration(colors.accent,colors.isLight),
-   shape=HunterMissionWindowShape,color=colors.panel,contentColor=colors.text
+     .hunterSystemWindowDecoration(colors.accent,colors.isLight).clip(HunterMissionWindowShape).background(colors.panel).hunterShardBackground(window=true),
+   shape=HunterMissionWindowShape,color=Color.Transparent,contentColor=colors.text
   ){
    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical=16.dp),
     horizontalAlignment=Alignment.CenterHorizontally){
@@ -237,8 +239,8 @@ fun HunterAlarmScreen(ui:NativeUi){
  }
  if(deleteId!=null){
   AlertDialog(onDismissRequest={deleteId=null},
-   modifier=Modifier.hunterShards(HunterShardDepth.FRONT).hunterSystemWindowDecoration(colors.accent,colors.isLight),
-   shape=HunterMissionWindowShape,containerColor=colors.panel,
+   modifier=Modifier.hunterSystemWindowDecoration(colors.accent,colors.isLight).clip(HunterMissionWindowShape).background(colors.panel).hunterShardBackground(window=true),
+   shape=HunterMissionWindowShape,containerColor=Color.Transparent,
    title={HunterCenteredWindowBanner("Eliminar alarma")},
    text={HText("Dejará de sonar sin alterar tus misiones ni tus registros.",size=15)},
    confirmButton={TextButton(onClick={

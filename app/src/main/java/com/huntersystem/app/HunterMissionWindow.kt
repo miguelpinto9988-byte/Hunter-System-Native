@@ -80,7 +80,7 @@ internal fun Modifier.hunterSystemWindowDecoration(
 internal fun Modifier.hunterSystemWindowFrame(fill: Color = LocalHunter.current.bg): Modifier =
     // Clip the window content, not the half of the glow that extends outside the rim.
     hunterSystemWindowDecoration().clip(HunterMissionWindowShape).background(fill)
-        .hunterShards(HunterShardDepth.REAR, behindContent = true, ambientLight = true)
+        .hunterShardBackground(window=true)
 
 internal fun Modifier.hunterMissionNotificationRim(accent: Color, light: Boolean): Modifier =
     drawWithContent {

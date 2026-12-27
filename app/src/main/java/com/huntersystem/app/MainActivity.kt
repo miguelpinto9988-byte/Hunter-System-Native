@@ -128,6 +128,7 @@ private fun HunterRootContent(ui:NativeUi,dailyForeground:String?){
         if(store.claimDailyMissionNotice(date)) dailyNoticeDate=date
     }
     BoxWithConstraints(Modifier.fillMaxSize()){
+        HunterFlatBackground(Modifier.matchParentSize())
         val horizontal=hunterUsesSideRail(maxWidth.value,maxHeight.value)
         val shortHorizontal=horizontal && maxHeight<480.dp
         val showRail=horizontal && showNavigation
@@ -142,13 +143,11 @@ private fun HunterRootContent(ui:NativeUi,dailyForeground:String?){
             LocalHunterShortLandscape provides shortHorizontal
         ) {
             Scaffold(
-                modifier=Modifier.hunterShards(HunterShardDepth.FRONT).hunterShards(HunterShardDepth.MIDDLE),
                 containerColor=androidx.compose.ui.graphics.Color.Transparent,
                 contentWindowInsets=if(horizontal) WindowInsets.safeDrawing else ScaffoldDefaults.contentWindowInsets,
                 bottomBar={ if(showNavigation && !showRail) MonarchBottomNavigation(ui) }
             ){insets->
                 Box(Modifier.fillMaxSize().padding(insets)){
-                    HunterFlatBackground(Modifier.matchParentSize().hunterShards(HunterShardDepth.REAR,ambientLight=true))
                     Row(Modifier.fillMaxSize()){
                         if(showRail) MonarchSideNavigation(ui,wide=railWide)
                         Box(Modifier.weight(1f).fillMaxHeight()){

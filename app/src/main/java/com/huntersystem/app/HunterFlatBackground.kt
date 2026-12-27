@@ -14,5 +14,5 @@ import androidx.compose.ui.Modifier
  */
 @Composable
 fun HunterFlatBackground(modifier:Modifier=Modifier) {
-    Box(modifier.background(LocalHunter.current.bg))
+    Box(modifier.background(LocalHunter.current.bg).hunterShardBackground())
 }

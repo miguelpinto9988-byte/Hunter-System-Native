@@ -27,10 +27,11 @@ if old.exists():
     errors.append("Persisten fondos PNG globales")
 if "HunterFlatBackground(Modifier.matchParentSize())" not in main:
     errors.append("La pantalla principal no usa el fondo plano")
-if "HunterFlatBackground(Modifier.matchParentSize())" not in overlay:
-    errors.append("Las ventanas emergentes no usan el fondo plano")
+frame=(source/"HunterMissionWindow.kt").read_text(encoding="utf-8")
+if ".hunterSystemWindowFrame()" not in overlay or ".hunterShardBackground(window=true)" not in frame:
+    errors.append("Las ventanas deben usar el fondo de tema con atmósfera detrás del contenido")
 if "LocalHunter.current.bg" not in flat or "AssetImage(" in flat:
-    errors.append("El fondo no es un color uniforme del tema")
+    errors.append("El fondo no conserva el color del tema sin imágenes")
 for path in source.glob("*.kt"):
     text=path.read_text(encoding="utf-8")
     if "hunter-png/wallpapers/" in text or "HunterRealmWallpaper(" in text:
@@ -38,4 +39,4 @@ for path in source.glob("*.kt"):
 if errors:
     print("\n".join("ERROR: "+e for e in errors))
     sys.exit(1)
-print("OK: fondos globales planos, sin PNG de sombras; tarjetas y misión Monarca intactas")
+print("OK: atmósfera sobre el color de tema, sin PNG de sombras; tarjetas intactas")

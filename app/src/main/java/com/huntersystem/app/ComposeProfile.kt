@@ -160,7 +160,7 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
 
     val palette = ProfilePalette(fields.s("theme") == "dark",fields.s("lightAccent"))
     CompositionLocalProvider(LocalProfilePalette provides palette) {
-        Box(Modifier.fillMaxSize().background(palette.bottom),contentAlignment=Alignment.TopCenter) {
+        Box(Modifier.fillMaxSize().background(palette.bottom).hunterShardBackground(light=!palette.dark,accent=HunterColors(HunterAppearanceV43.tokens(fields.s("theme"),"eclipse",fields.s("lightAccent"))).outlineAccent),contentAlignment=Alignment.TopCenter) {
             val landscape=LocalHunterLandscape.current
             val titleSize=if(landscape)24 else 22
             Column(Modifier.widthIn(max=if(landscape)1120.dp else 680.dp).fillMaxSize()
@@ -839,10 +839,10 @@ private fun CardAppearancePicker(
     val current = options.firstOrNull { it.first == selected }?.second ?: "Opción guardada"
     ProfileChoice("$title\n$current  ⌄", Modifier.fillMaxWidth(), icon = icon) { open = true }
     if (open) AlertDialog(
-        modifier = Modifier.hunterShards(HunterShardDepth.FRONT,light=!p.dark,accent=p.highlight).hunterSystemWindowDecoration(accent=p.highlight,light=!p.dark),
+        modifier = Modifier.hunterSystemWindowDecoration(accent=p.highlight,light=!p.dark).clip(HunterMissionWindowShape).background(p.card).hunterShardBackground(window=true,light=!p.dark,accent=p.highlight),
         shape = HunterMissionWindowShape,
         onDismissRequest = { open = false },
-        containerColor = p.card,
+        containerColor = Color.Transparent,
         title = {
             Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(title,Modifier.fillMaxWidth(),color=p.ink,fontSize=17.sp,
