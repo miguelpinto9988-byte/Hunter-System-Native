@@ -314,7 +314,7 @@ private fun ProfileSupplement(ui:NativeUi,session:ProfileRegistration,mode:Strin
  }
  val store=ui.store
  val landscape=LocalHunterLandscape.current
- Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=!landscape)) {
+ HunterAtmosphereDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=!landscape)) {
   BoxWithConstraints {
   val frame=Modifier.padding(10.dp).widthIn(max=if(landscape)840.dp else 480.dp).fillMaxWidth()
   val contentMaxHeight=(maxHeight-54.dp).coerceIn(1.dp,if(landscape)800.dp else 600.dp)
@@ -348,7 +348,7 @@ private fun ProfileSupplement(ui:NativeUi,session:ProfileRegistration,mode:Strin
 @Composable
 private fun ProfileBodyMapDialog(session:ProfileRegistration,close:()->Unit){
  val draft=remember(session){session.openBodyMapDraft()}
- Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){
+ HunterAtmosphereDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)){
   BoxWithConstraints(Modifier.fillMaxWidth().padding(12.dp),contentAlignment=Alignment.Center){
    Column(Modifier.widthIn(max=800.dp).fillMaxWidth().height(maxHeight*0.96f)
     .hunterSystemWindowFrame().padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){

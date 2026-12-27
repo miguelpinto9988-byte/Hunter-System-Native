@@ -238,7 +238,7 @@ internal fun BodyMapProfileViewer(draft: BodyMapEditDraft, modifier: Modifier) {
     val focused=rows.getOrNull(active)
     if(editOpen&&focused!=null){
         val name=bodyPointName(registry,focused)
-        Dialog(onDismissRequest={editOpen=false}){
+        HunterAtmosphereDialog(onDismissRequest={editOpen=false}){
             Column(Modifier.widthIn(max=480.dp).fillMaxWidth().padding(8.dp).hunterSystemWindowFrame().padding(14.dp)
                 .verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 HunterCenteredWindowBanner("Condición de la zona")

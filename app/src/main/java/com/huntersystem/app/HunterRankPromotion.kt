@@ -47,7 +47,7 @@ internal fun HunterRankPromotionDialog(promotion: HunterRankPromotion, dismiss: 
     LaunchedEffect(timeline) { if (motion) timeline.animateTo(1f, tween(3000, easing = LinearEasing)) }
     val confirm = timeline.value >= .53f
     val shape = HunterMissionWindowShape
-    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    HunterAtmosphereDialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
             val wide = maxWidth >= 570.dp && maxWidth > maxHeight
             val veryShort = maxHeight < 290.dp

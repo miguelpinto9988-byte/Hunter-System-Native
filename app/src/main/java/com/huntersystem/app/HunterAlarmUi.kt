@@ -31,7 +31,7 @@ private fun HunterAlarmHourDialog(time: LocalTime, onDismiss: () -> Unit, onAppl
  val colors=LocalHunter.current
  val wide=LocalHunterLandscape.current
  val state=rememberTimePickerState(initialHour=time.hour,initialMinute=time.minute,is24Hour=false)
- Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
+ HunterAtmosphereDialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
   Surface(
    modifier=Modifier.padding(horizontal=8.dp,vertical=12.dp).widthIn(max=if(wide)650.dp else 418.dp).fillMaxWidth()
      .hunterSystemWindowDecoration(colors.accent,colors.isLight),
@@ -237,7 +237,7 @@ fun HunterAlarmScreen(ui:NativeUi){
  }
  if(deleteId!=null){
   AlertDialog(onDismissRequest={deleteId=null},
-   modifier=Modifier.hunterSystemWindowDecoration(colors.accent,colors.isLight),
+   modifier=Modifier.hunterShards(HunterShardDepth.FRONT).hunterSystemWindowDecoration(colors.accent,colors.isLight),
    shape=HunterMissionWindowShape,containerColor=colors.panel,
    title={HunterCenteredWindowBanner("Eliminar alarma")},
    text={HText("Dejará de sonar sin alterar tus misiones ni tus registros.",size=15)},

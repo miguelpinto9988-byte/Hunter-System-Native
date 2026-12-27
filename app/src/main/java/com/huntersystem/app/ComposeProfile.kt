@@ -839,7 +839,7 @@ private fun CardAppearancePicker(
     val current = options.firstOrNull { it.first == selected }?.second ?: "Opción guardada"
     ProfileChoice("$title\n$current  ⌄", Modifier.fillMaxWidth(), icon = icon) { open = true }
     if (open) AlertDialog(
-        modifier = Modifier.hunterSystemWindowDecoration(accent=p.highlight,light=!p.dark),
+        modifier = Modifier.hunterShards(HunterShardDepth.FRONT,light=!p.dark,accent=p.highlight).hunterSystemWindowDecoration(accent=p.highlight,light=!p.dark),
         shape = HunterMissionWindowShape,
         onDismissRequest = { open = false },
         containerColor = p.card,

@@ -68,7 +68,7 @@ internal fun HunterDailyMissionDialog(
 ) {
     val c = LocalHunter.current
     val shape = HunterMissionWindowShape
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    HunterAtmosphereDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(
             Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center

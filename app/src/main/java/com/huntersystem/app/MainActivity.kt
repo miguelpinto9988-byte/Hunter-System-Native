@@ -98,6 +98,11 @@ class MainActivity:ComponentActivity(){
 }
 @Composable
 fun HunterRoot(ui:NativeUi,dailyForeground:String?=null){
+    HunterShardAtmosphere { HunterRootContent(ui,dailyForeground) }
+}
+
+@Composable
+private fun HunterRootContent(ui:NativeUi,dailyForeground:String?){
     val store=ui.store
     store.revision.intValue
     val hasProfile=store.profile!=null
@@ -137,12 +142,13 @@ fun HunterRoot(ui:NativeUi,dailyForeground:String?=null){
             LocalHunterShortLandscape provides shortHorizontal
         ) {
             Scaffold(
+                modifier=Modifier.hunterShards(HunterShardDepth.FRONT).hunterShards(HunterShardDepth.MIDDLE),
                 containerColor=androidx.compose.ui.graphics.Color.Transparent,
                 contentWindowInsets=if(horizontal) WindowInsets.safeDrawing else ScaffoldDefaults.contentWindowInsets,
                 bottomBar={ if(showNavigation && !showRail) MonarchBottomNavigation(ui) }
             ){insets->
                 Box(Modifier.fillMaxSize().padding(insets)){
-                    HunterFlatBackground(Modifier.matchParentSize())
+                    HunterFlatBackground(Modifier.matchParentSize().hunterShards(HunterShardDepth.REAR,ambientLight=true))
                     Row(Modifier.fillMaxSize()){
                         if(showRail) MonarchSideNavigation(ui,wide=railWide)
                         Box(Modifier.weight(1f).fillMaxHeight()){
