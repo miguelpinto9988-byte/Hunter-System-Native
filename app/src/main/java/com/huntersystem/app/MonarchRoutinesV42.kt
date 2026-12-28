@@ -21,6 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -203,23 +207,60 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,gym:Boolean,
         }
     }
 }
+/** Only the actual glyphs cropped from the approved Generator and Results
+ * artwork are used here, with their panel backgrounds removed. The monochrome
+ * assets take the current Hunter theme tint (light/dark and selected accent).
+ * Other screens retain their existing icon vocabulary. */
+@Composable
+private fun RoutineApprovedIcon(key:String,modifier:Modifier=Modifier,tint:Color=LocalHunter.current.muted){
+    if(key=="dumbbell"){
+        HunterApprovedIcon(HunterApprovedGlyph.EXERCISES,modifier,tint)
+        return
+    }
+    if(key=="clock"){
+        HunterApprovedIcon(HunterApprovedGlyph.CLOCK,modifier,tint)
+        return
+    }
+    val id=when(key){
+        "week_upper"->R.drawable.hunter_routine_approved_upper
+        "week_lower"->R.drawable.hunter_routine_approved_lower
+        "week_core"->R.drawable.hunter_routine_approved_core
+        "week_cardio"->R.drawable.hunter_routine_approved_cardio
+        "week_mobility"->R.drawable.hunter_routine_approved_mobility
+        "settings"->R.drawable.hunter_routine_approved_gear
+        "shield"->R.drawable.hunter_routine_approved_shield
+        "edit"->R.drawable.hunter_routine_approved_pencil
+        "series"->R.drawable.hunter_routine_approved_series
+        "radio_off"->R.drawable.hunter_routine_approved_radio_off
+        "radio_on"->R.drawable.hunter_routine_approved_radio_on
+        "crystal"->R.drawable.hunter_routine_approved_crystal
+        else->return
+    }
+    Image(bitmap=ImageBitmap.imageResource(id=id),contentDescription=null,
+        modifier=modifier,contentScale=ContentScale.Fit,filterQuality=FilterQuality.High,
+        colorFilter=if(key=="crystal")null else ColorFilter.tint(tint))
+}
+
 @Composable
 private fun RoutineChoice(label:String,chosen:Boolean,modifier:Modifier=Modifier,
-                          icon:String?=null,large:Boolean=false,onClick:()->Unit){
+                          icon:String?=null,large:Boolean=false,mark:Boolean=false,compact:Boolean=false,onClick:()->Unit){
     val c=LocalHunter.current
     val shape=RoundedCornerShape(12.dp)
-    Box(modifier.defaultMinSize(minHeight=if(large)86.dp else 48.dp)
+    Box(modifier.defaultMinSize(minHeight=if(large)92.dp else 48.dp)
+        .then(if(compact)Modifier.padding(vertical=4.dp) else Modifier)
         .clip(shape).background(if(chosen)c.selected else c.surface)
         .monarchPressable(shape,active=chosen,role=Role.RadioButton,onClick=onClick)
         .semantics { selected=chosen },contentAlignment=Alignment.Center){
         if(large) Column(Modifier.padding(vertical=8.dp,horizontal=4.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
-            if(icon!=null) HunterPngIcon(icon,Modifier.size(43.dp))
+            if(icon!=null) RoutineApprovedIcon(icon,Modifier.size(50.dp),if(chosen)c.accent else c.muted)
             HText(label,size=14,bold=true,color=if(chosen)c.accent else c.text)
-        }else Row(Modifier.padding(horizontal=7.dp,vertical=8.dp),
+        }else Row(Modifier.padding(horizontal=if(compact)4.dp else 7.dp,vertical=if(compact)5.dp else 8.dp),
             horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
-            if(icon!=null) HunterPngIcon(icon,Modifier.size(22.dp))
-            HText(label,size=14,bold=true,color=if(chosen)c.accent else c.text,
+            if(mark)RoutineApprovedIcon(if(chosen)"radio_on" else "radio_off",
+                Modifier.size(19.dp),if(chosen)c.accent else c.muted)
+            if(icon!=null) RoutineApprovedIcon(icon,Modifier.size(23.dp),if(chosen)c.accent else c.muted)
+            HText(label,size=if(compact)12 else 14,bold=true,color=if(chosen)c.accent else c.text,
                 textAlign=androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
@@ -275,9 +316,27 @@ private fun RoutineExpandableHeader(label:String,expanded:Boolean,icon:String?=n
         .padding(horizontal=3.dp,vertical=6.dp),
         horizontalArrangement=Arrangement.spacedBy(8.dp),
         verticalAlignment=Alignment.CenterVertically){
-        if(icon!=null)HunterPngIcon(icon,Modifier.size(23.dp))
+        if(icon!=null)RoutineApprovedIcon(icon,Modifier.size(24.dp),c.muted)
         HText(label,Modifier.weight(1f),size=16,bold=true)
         HText(if(expanded)"⌃" else "⌄",size=19,color=c.muted,bold=true)
+    }
+}
+
+@Composable
+private fun RoutineOutlinedSection(content:@Composable ColumnScope.()->Unit){
+    val c=LocalHunter.current
+    val shape=RoundedCornerShape(12.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(c.surface).monarchOutline(shape)
+        .padding(horizontal=9.dp),verticalArrangement=Arrangement.spacedBy(4.dp),content=content)
+}
+
+@Composable
+private fun RoutineTextAction(label:String,modifier:Modifier=Modifier,onClick:()->Unit){
+    val c=LocalHunter.current
+    Box(modifier.heightIn(min=48.dp).clickable(role=Role.Button,onClick=onClick),
+        contentAlignment=Alignment.Center){
+        HText(label,size=13,color=c.accent,bold=true,
+            textAlign=androidx.compose.ui.text.style.TextAlign.Center,maxLines=2)
     }
 }
 
@@ -339,7 +398,7 @@ private fun RoutineExpandableHeader(label:String,expanded:Boolean,icon:String?=n
                 }
                 Heading(if(mode=="gym")"Modo gimnasio" else "Biblioteca de rutinas",Modifier.weight(1f),size=27)
             }
-            Row(Modifier.fillMaxWidth().padding(bottom=6.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Row(Modifier.widthIn(max=246.dp).fillMaxWidth().padding(bottom=6.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 RoutineChoice("Generar",tab=="generate",Modifier.weight(1f)){tab="generate"}
                 RoutineChoice("Buscar",tab=="search",Modifier.weight(1f)){tab="search"}
             }
@@ -363,13 +422,15 @@ private fun RoutineExpandableHeader(label:String,expanded:Boolean,icon:String?=n
                                 HSelect("Categoría",category,routineCategories,Modifier.weight(1f)){category=it}
                                 HSelect("Duración",duration,routineDurations,Modifier.weight(1f)){duration=it}
                             }
-                            HunterWindowHeaderDivider()
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),
-                                verticalAlignment=Alignment.CenterVertically){
-                                Box(Modifier.weight(2f)){
-                                    RoutineExpandableHeader("Más filtros",moreFilters){moreFilters=!moreFilters}
+                            RoutineOutlinedSection {
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),
+                                    verticalAlignment=Alignment.CenterVertically){
+                                    Box(Modifier.weight(2f)){
+                                        RoutineExpandableHeader("Más filtros",moreFilters){moreFilters=!moreFilters}
+                                    }
+                                    Box(Modifier.height(24.dp).width(1.dp).background(c.line))
+                                    RoutineTextAction("Limpiar",Modifier.weight(1f)){clearFilters()}
                                 }
-                                HButton("Limpiar",Modifier.weight(1f)){clearFilters()}
                             }
                             if(moreFilters){
                                 HSelect("Impacto y potencia",impact,routineImpact){impact=it}
@@ -378,14 +439,14 @@ private fun RoutineExpandableHeader(label:String,expanded:Boolean,icon:String?=n
                         }
                     }
                     item(key="search-equipment"){
-                        HPanel(padding=9,decor=false){
+                        RoutineOutlinedSection {
                             Row(Modifier.fillMaxWidth().heightIn(min=44.dp)
                                 .clickable(role=Role.Button){equipmentOpen=!equipmentOpen}
                                 .semantics{contentDescription="Editar filtro de equipo"},
                                 horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
                                 HText("Equipo: "+(routineSearchEquipment(mode).firstOrNull{it.first==equipment}?.second?:"Todas"),
                                     Modifier.weight(1f),size=15,bold=true)
-                                HunterPngIcon("edit",Modifier.size(26.dp))
+                                RoutineApprovedIcon("edit",Modifier.size(26.dp),c.accent)
                             }
                             if(equipmentOpen){
                                 RoutineChoices(routineSearchEquipment(mode),equipment,columns=if(mode=="gym")2 else 3){equipment=it;equipmentOpen=false}
@@ -663,13 +724,35 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
             HText("Nivel técnico",size=15,color=c.muted,bold=true)
             RoutineChoices(routineLevels,level){level=it;info=""}
             HText("Tiempo disponible",size=15,color=c.muted,bold=true)
-            val timeOptions=(timedStrengthDurations+listOfNotNull(duration.toIntOrNull())).distinct().sorted()
-            RoutineChoices(timeOptions.map{it.toString() to "$it min"},duration){value->
-                duration=value; info=""; customTime=value; customTimeOpen=false
+            // Match the approved horizontal time strip. All previous presets
+            // remain directly selectable by horizontal scrolling, not hidden
+            // behind a spinner. No time choice is removed or reinterpreted.
+            val mainTimes=listOf(15,30,45,60)
+            val timeOptions=(mainTimes+timedStrengthDurations.filter{it !in mainTimes}+
+                listOfNotNull(duration.toIntOrNull())).distinct()
+            val timeScroll=rememberScrollState()
+            val chosenTime=duration.toIntOrNull()
+            LaunchedEffect(chosenTime,timeScroll.maxValue){
+                if(chosenTime !in mainTimes && timeScroll.maxValue>0)
+                    timeScroll.scrollTo(timeScroll.maxValue)
             }
-            HButton(if(customTimeOpen)"Ocultar tiempo personalizado" else "Personalizar tiempo",
-                Modifier.fillMaxWidth()){
-                customTime=duration;customTimeOpen=!customTimeOpen
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                Row(Modifier.weight(1f).horizontalScroll(timeScroll),
+                    horizontalArrangement=Arrangement.spacedBy(5.dp),
+                    verticalAlignment=Alignment.CenterVertically){
+                    timeOptions.forEach{minutes->
+                        RoutineChoice("$minutes min",duration==minutes.toString(),
+                            Modifier.width(53.dp),compact=true){
+                            duration=minutes.toString();info="";customTime=duration;customTimeOpen=false
+                        }
+                    }
+                }
+                Box(Modifier.height(26.dp).width(1.dp).background(c.line))
+                RoutineTextAction(if(customTimeOpen)"Ocultar tiempo personalizado" else "Personalizar tiempo",
+                    Modifier.width(75.dp)){
+                    customTime=duration;customTimeOpen=!customTimeOpen
+                }
             }
             if(customTimeOpen){
                 HInput(customTime,{customTime=it.filter(Char::isDigit).take(2)},"Minutos (10 a 60)",number=true)
@@ -681,10 +764,10 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
             HText("Equipo de hoy",size=15,color=c.muted,bold=true)
             if(mode=="offline"){
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                    RoutineChoice("Sin equipo",sessionGear=="body",Modifier.weight(1f)){
+                    RoutineChoice("Sin equipo",sessionGear=="body",Modifier.weight(1f),mark=true){
                         sessionGear="body";weightsOpen=false;info=""
                     }
-                    RoutineChoice("Mancuernas",sessionGear=="db",Modifier.weight(1f),"dumbbell"){
+                    RoutineChoice("Mancuernas",sessionGear=="db",Modifier.weight(1f),"dumbbell",mark=true){
                         sessionGear="db";weightsOpen=!weightsConfirmed;info=""
                     }
                 }
@@ -703,7 +786,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
                     }
                 }
             }else{
-                HPanel(decor=false,padding=8){
+                RoutineOutlinedSection {
                     RoutineExpandableHeader(if(gymConfirmed)"Equipo confirmado · ${gymInventory.size} opciones"
                         else "Selecciona el equipo disponible",gymOpen||!gymConfirmed,"dumbbell"){gymOpen=!gymOpen}
                     if(gymOpen||!gymConfirmed){
@@ -731,7 +814,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
                     }
                 }
             }
-            HPanel(decor=false,padding=8){
+            RoutineOutlinedSection {
                 RoutineExpandableHeader("Ajustes extra",extras,"settings"){extras=!extras}
                 if(extras){
                     HunterWindowHeaderDivider()
@@ -749,7 +832,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
                 }
             }
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                HunterPngIcon("shield",Modifier.size(24.dp))
+                RoutineApprovedIcon("shield",Modifier.size(24.dp),c.accent)
                 HText("Se respetan tus restricciones de salud.",size=14,color=c.accent,bold=true)
             }
             if(info.isNotBlank())HText(info,size=13,color=c.muted)
@@ -782,7 +865,7 @@ private fun RoutineRewardButton(xp:Int,modifier:Modifier=Modifier,onClick:()->Un
         contentAlignment=Alignment.Center){
         Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(7.dp)){
-            HunterPngIcon("crystal",Modifier.size(28.dp))
+            RoutineApprovedIcon("crystal",Modifier.size(34.dp))
             HText("Completa rutina y encuesta",Modifier.weight(1f),size=13,bold=true)
             HText("+$xp XP",size=19,color=c.accent,bold=true)
             HText("→",size=20,color=c.accent,bold=true)
@@ -816,8 +899,17 @@ fun MonarchRoutineCard(ui:NativeUi,r:JSONObject,p:JSONObject){
                 maxLines=2,textAlign=androidx.compose.ui.text.style.TextAlign.End)
         }
         Heading(r.s("name","Secuencia de entrenamiento"),size=22)
-        HText("$minutes min  ·  ${rows.size} ejercicios  ·  ${rows.sumOf{it.i("sets")}} series",
-            size=14,color=c.muted,bold=true)
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            listOf("clock" to "$minutes min","dumbbell" to "${rows.size} ejercicios",
+                "series" to "${rows.sumOf{it.i("sets")}} series").forEach{(icon,label)->
+                Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    RoutineApprovedIcon(icon,Modifier.size(17.dp),c.muted)
+                    HText(label,size=13,color=c.muted,bold=true,maxLines=2)
+                }
+            }
+        }
         if(r.b("longRoutineGymMixed"))HText("Gimnasio · incluye ejercicios sin carga compatibles",size=13,color=c.muted)
         if(r.b("longRoutineBalanced"))HText("Duración total: fuerza, preparación, cardio suave y vuelta a la calma. La dosis de fuerza no aumenta.",size=13,color=c.muted)
         if (r.has("availableMinutes")) {
