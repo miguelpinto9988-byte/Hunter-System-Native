@@ -1,0 +1,37 @@
+name: Hunter · QA rediseños unificados
+on:
+  push:
+    branches: [qa/redisenos-unificados-146]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  combined:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compilar aplicación interna y pruebas
+        run: bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Pruebas focalizadas de rediseños
+        run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests 'com.huntersystem.app.MonarchBossChallengeTest' --tests 'com.huntersystem.app.MissionCustomEditorTest' --tests 'com.huntersystem.app.MissionDirectRecordUiTest' --tests 'com.huntersystem.app.MissionGlobalSurveyUiTest' --tests 'com.huntersystem.app.UnifiedProgressHubTest' --tests 'com.huntersystem.app.MissionCalendarNavigationTest' --tests 'com.huntersystem.app.ComposeSmokeTest'
+      - name: Guardar resultados focalizados
+        if: always()
+        run: mkdir -p app/build/qa && cp -r app/build/test-results/testDebugUnitTest app/build/qa/focused || true
+      - name: Suite completa JVM
+        if: success()
+        run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hunter-redesign-qa
+          path: |
+            app/build/qa/
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 7
