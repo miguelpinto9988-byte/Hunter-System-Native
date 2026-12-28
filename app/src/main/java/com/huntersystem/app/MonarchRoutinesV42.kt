@@ -239,6 +239,20 @@ private fun RoutineChoice(label:String,chosen:Boolean,modifier:Modifier=Modifier
 }
 
 @Composable
+private fun RoutineTimeChoice(minutes:Int,chosen:Boolean,modifier:Modifier=Modifier,onClick:()->Unit){
+    val c=LocalHunter.current
+    val shape=RoundedCornerShape(12.dp)
+    Box(modifier.heightIn(min=44.dp).clip(shape)
+        .background(if(chosen)c.selected else c.surface)
+        .monarchPressable(shape,active=chosen,role=Role.RadioButton,onClick=onClick)
+        .semantics{selected=chosen},
+        contentAlignment=Alignment.Center){
+        HText("$minutes min",size=11,bold=true,color=if(chosen)c.accent else c.text,
+            textAlign=androidx.compose.ui.text.style.TextAlign.Center,maxLines=1)
+    }
+}
+
+@Composable
 private fun RoutineChoices(options:List<Pair<String,String>>,chosen:String,columns:Int=3,onChoose:(String)->Unit){
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         options.chunked(columns).forEach { row ->
@@ -731,36 +745,65 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
             HText("Nivel técnico",size=15,color=c.muted,bold=true)
             RoutineChoices(routineLevels,level){level=it;info=""}
             HText("Tiempo disponible",size=15,color=c.muted,bold=true)
-            // Match the approved horizontal time strip. All previous presets
-            // remain directly selectable by horizontal scrolling, not hidden
-            // behind a spinner. No time choice is removed or reinterpreted.
+            // Keep the approved compact strip without partially clipping a
+            // time tile. Extra presets and a custom value remain available.
             val mainTimes=listOf(15,30,45,60)
             val timeOptions=(mainTimes+timedStrengthDurations.filter{it !in mainTimes}+
                 listOfNotNull(duration.toIntOrNull())).distinct()
-            val timeScroll=rememberScrollState()
-            val chosenTime=duration.toIntOrNull()
-            LaunchedEffect(chosenTime,timeScroll.maxValue){
-                if(chosenTime !in mainTimes && timeScroll.maxValue>0)
-                    timeScroll.scrollTo(timeScroll.maxValue)
+            val chooseTime:(Int)->Unit={minutes->
+                duration=minutes.toString();info="";customTime=duration;customTimeOpen=false
             }
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-                horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                Row(Modifier.weight(1f).horizontalScroll(timeScroll),
-                    horizontalArrangement=Arrangement.spacedBy(5.dp),
-                    verticalAlignment=Alignment.CenterVertically){
-                    timeOptions.forEach{minutes->
-                        RoutineChoice("$minutes min",duration==minutes.toString(),
-                            Modifier.width(53.dp),compact=true){
-                            duration=minutes.toString();info="";customTime=duration;customTimeOpen=false
+            val toggleCustomTime:()->Unit={customTime=duration;customTimeOpen=!customTimeOpen}
+            val customModifier=Modifier.testTag("routine-custom-time")
+                .semantics{contentDescription=if(customTimeOpen)"Ocultar tiempo personalizado" else "Personalizar tiempo"}
+            BoxWithConstraints(Modifier.fillMaxWidth()){
+                val fontScale=androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val fullWidth=(39*timeOptions.size+80+3*(timeOptions.size+1)+1).dp*fontScale
+                val primaryWidth=(39*mainTimes.size+80+3*(mainTimes.size+1)+1).dp*fontScale
+                if(maxWidth>=fullWidth){
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(3.dp)){
+                        timeOptions.forEach{minutes->
+                            RoutineTimeChoice(minutes,duration==minutes.toString(),Modifier.weight(1f)){chooseTime(minutes)}
+                        }
+                        Box(Modifier.height(26.dp).width(1.dp).background(c.line))
+                        RoutineTextAction(if(customTimeOpen)"Ocultar" else "Personalizar",
+                            customModifier.width((80*fontScale).dp),maxLines=1,onClick=toggleCustomTime)
+                    }
+                }else{
+                    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        if(maxWidth>=primaryWidth){
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                                horizontalArrangement=Arrangement.spacedBy(3.dp)){
+                                mainTimes.forEach{minutes->
+                                    RoutineTimeChoice(minutes,duration==minutes.toString(),Modifier.weight(1f)){chooseTime(minutes)}
+                                }
+                                Box(Modifier.height(26.dp).width(1.dp).background(c.line))
+                                RoutineTextAction(if(customTimeOpen)"Ocultar" else "Personalizar",
+                                    customModifier.width((80*fontScale).dp),maxLines=1,onClick=toggleCustomTime)
+                            }
+                            val extraTimes=timeOptions.filter{it !in mainTimes}
+                            if(extraTimes.isNotEmpty()) Row(Modifier.fillMaxWidth(),
+                                horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                extraTimes.forEach{minutes->
+                                    RoutineTimeChoice(minutes,duration==minutes.toString(),
+                                        Modifier.widthIn(min=(48*fontScale).dp)){chooseTime(minutes)}
+                                }
+                            }
+                        }else{
+                            val columns=(maxWidth.value/(52*fontScale)).toInt().coerceIn(1,4)
+                            timeOptions.chunked(columns).forEach{row->
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                                    row.forEach{minutes->
+                                        RoutineTimeChoice(minutes,duration==minutes.toString(),Modifier.weight(1f)){chooseTime(minutes)}
+                                    }
+                                    repeat(columns-row.size){Spacer(Modifier.weight(1f))}
+                                }
+                            }
+                            RoutineTextAction(if(customTimeOpen)"Ocultar" else "Personalizar",
+                                customModifier.fillMaxWidth(),onClick=toggleCustomTime)
                         }
                     }
-                }
-                Box(Modifier.height(26.dp).width(1.dp).background(c.line))
-                RoutineTextAction(if(customTimeOpen)"Ocultar" else "Personalizar",
-                    Modifier.widthIn(min=82.dp).testTag("routine-custom-time")
-                        .semantics{contentDescription=if(customTimeOpen)"Ocultar tiempo personalizado" else "Personalizar tiempo"},
-                    maxLines=1){
-                    customTime=duration;customTimeOpen=!customTimeOpen
                 }
             }
             if(customTimeOpen){
