@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -11,7 +12,10 @@ import androidx.compose.ui.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.graphics.Color
@@ -29,19 +33,27 @@ import kotlin.math.*
 @Composable fun OverlayRoot(ui:NativeUi,overlay:Overlay){val c=LocalHunter.current;HunterAtmosphereDialog(onDismissRequest={ui.back()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
  val landscape=LocalHunterLandscape.current
  val guided=overlay.type=="session"
+ // Only the routine detail adopts the approved auto-height window. Other
+ // routes, including the guided workout itself, keep their existing sizing.
+ val autoHeight=overlay.type=="routine"
  BoxWithConstraints(contentAlignment=Alignment.Center){
  val short=landscape && maxHeight<480.dp
  val side=if(short)8.dp else 16.dp
  val edge=if(short)4.dp else 10.dp
- val shell=if(landscape){
-    Modifier.padding(horizontal=side,vertical=edge)
+ val shell=when {
+    autoHeight->Modifier.padding(horizontal=if(short)side else 12.dp,vertical=edge)
+     .widthIn(max=(if(landscape)hunterWindowWidthLimit(overlay.type) else 760).dp)
+     .fillMaxWidth()
+     .heightIn(max=(maxHeight*.96f-edge*2).coerceAtLeast(1.dp))
+    landscape->Modifier.padding(horizontal=side,vertical=edge)
      .widthIn(max=hunterWindowWidthLimit(overlay.type).dp).fillMaxWidth()
      .heightIn(max=(maxHeight-edge*2).coerceAtLeast(1.dp))
      .then(if(guided)Modifier.fillMaxHeight() else Modifier)
- }else Modifier.fillMaxWidth().fillMaxHeight(.96f).padding(horizontal=10.dp,vertical=8.dp)
+    else->Modifier.fillMaxWidth().fillMaxHeight(.96f).padding(horizontal=10.dp,vertical=8.dp)
+ }
  Box(shell.hunterSystemWindowFrame()){
- val inset=if(short)10.dp else if(landscape)20.dp else 16.dp
- Column((if(!landscape||guided)Modifier.fillMaxSize() else Modifier.fillMaxWidth()).padding(inset)){
+ val inset=if(short)10.dp else if(autoHeight)12.dp else if(landscape)20.dp else 16.dp
+ Column((if((!landscape&&!autoHeight)||guided)Modifier.fillMaxSize() else Modifier.fillMaxWidth()).padding(inset)){
  if(overlay.type=="session"){
   GuidedSessionToolbar(onBack={ui.back()},onClose={ui.stack.clear()})
  }else if(overlay.type=="monarch-boss"||overlay.type=="monarch-boss-exercise"){
@@ -64,9 +76,9 @@ import kotlin.math.*
   key(overlay.type,overlay.data.toString()){SessionPlayer(ui,overlay.data)}
  }else{
  val scroll = if(overlay.type.startsWith("monarch-boss")) key(overlay.type,overlay.data.toString()) { rememberScrollState() } else rememberScrollState()
- Column(Modifier.weight(1f,fill=!landscape).fillMaxWidth().verticalScroll(scroll)
-    .padding(top=if(short)8.dp else 18.dp,bottom=if(short)10.dp else 20.dp),
-    verticalArrangement=Arrangement.spacedBy(if(short)10.dp else 16.dp)){key(overlay.type,overlay.data.toString()){when(overlay.type){
+ Column(Modifier.weight(1f,fill=!landscape&&!autoHeight).fillMaxWidth().verticalScroll(scroll)
+    .padding(top=if(short||autoHeight)8.dp else 18.dp,bottom=if(short||autoHeight)10.dp else 20.dp),
+    verticalArrangement=Arrangement.spacedBy(if(short||autoHeight)10.dp else 16.dp)){key(overlay.type,overlay.data.toString()){when(overlay.type){
  "exercise"->ExerciseDetail(ui,overlay.data.s("id"),overlay.data.b("originalCatalog"))
  "monarch-boss"->MonarchBossScreen(ui,overlay.data)
  "monarch-boss-exercise"->MonarchBossExercise(ui,overlay.data)
@@ -197,7 +209,8 @@ import kotlin.math.*
 @Composable fun RoutineDetail(ui:NativeUi,id:String) {
  val s=ui.store
  val r=ui.routine(id)?:return
- val p=s.adjusted()
+ val c=LocalHunter.current
+ val p=routineExecutionProfile(s.adjusted(),r)
  val day=LocalDate.now()
  val rows=r.a("items").objects()
  s.revision.intValue
@@ -206,42 +219,113 @@ import kotlin.math.*
  val marks=OptionalRoutineExecution.selected(s,day,r)
  val reasons=repository.optionalRoutineBlockers(r)
  val eligible=reasons.isEmpty()
- Eyebrow(r.s("category"))
- Heading(r.s("name"),size=35)
- HText(r.s("description"),size=17,color=LocalHunter.current.muted)
- HText("≈ ${s.planner.minutes(r,p)} min · ${rows.size} ejercicios",size=16)
+ val required=OptionalRoutineExecution.requiredPrimaryIndices(r)
+ val completed=required.count{it in marks}
+ val ready=eligible&&!finished&&OptionalRoutineExecution.allPrimaryDone(s,day,r)
+ val reward=optionalRoutineRewardPreview(s,r)
+ val earned=s.state.o("hunterXpV1").o("awards").o("optional:$day:${r.s("id")}").i("xp")
+ val status=when {
+    finished->"COMPLETADA"
+    !eligible->"REVISAR SEGURIDAD"
+    ready->"LISTA PARA FINALIZAR"
+    marks.isNotEmpty()->"EN CURSO"
+    else->"PENDIENTE"
+ }
+ HPanel(padding=10,decor=false) {
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
+        verticalAlignment=Alignment.CenterVertically) {
+        Eyebrow(r.s("category").uppercase(),Modifier.weight(1f))
+        HunterMissionStatus(status,warning=!eligible&&!finished)
+    }
+    Heading(r.s("name"),size=22)
+    HText("≈ ${s.planner.minutes(r,p)} min · ${rows.size} ejercicios",size=17,bold=true)
+    when {
+        finished&&earned>0->HText("Recompensa obtenida: +$earned XP",size=16,bold=true,color=c.accent)
+        finished->HText("Rutina registrada · sin XP adicional",size=14,color=c.muted)
+        reward!=null&&reward>0&&eligible->HText("Recompensa: +$reward XP",size=16,bold=true,color=c.accent)
+        else->HText("Sin XP adicional disponible",size=14,color=c.muted)
+    }
+    HText("$completed de ${required.size} "+
+        (if(required.size==rows.size)"realizados" else "principales realizados"),
+        size=15,bold=true,color=c.accent)
+    if(r.b("coordinatedTimeLimitedByDose")||r.b("bodyMapCompatibleShortfall"))
+        r.s("description").takeIf{it.isNotBlank()}?.let{HText(it,size=13,color=c.muted)}
+ }
  val phase=if(r.b("unifiedPlanning"))null else s.planner.phase(rows,p)
- if(phase!=null)HPanel(onClick={ui.open("exercise",obj("id" to phase.id))},padding=15){
-  HText("Calentamiento progresivo · ${phase.name}",bold=true)
-  HText("${s.planner.phaseSeconds(p)} s",size=15)
+ // Warm-up and cooldown retain the actual planner-prescribed phase and duration.
+ if(phase!=null)HPanel(onClick={ui.open("exercise",obj("id" to phase.id))},padding=10,decor=false){
+    HText("Calentamiento progresivo · ${phase.name}",size=15,bold=true)
+    HText("${s.planner.phaseSeconds(p)} s",size=13,color=c.muted)
+ }
+ Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+    horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+    Box(Modifier.width(3.dp).height(36.dp).clip(RoundedCornerShape(2.dp)).background(c.accent))
+    Column(Modifier.weight(1f)) {
+        Heading("Ejercicios de la rutina",size=21)
+        HText("Toca un ejercicio para ver su ficha · Marca al completar",size=13,color=c.muted)
+    }
  }
  val visible=rows.withIndex().filter{s.catalog.byId[it.value.s("id")]!=null}
- HunterWindowCards(visible.size,minimumWidth=650) { row ->
-  val (index,x)=visible[row]
-  val e=s.catalog.byId.getValue(x.s("id"))
-  HPanel(padding=16){
-   Heading(e.name,size=26)
-   HText("${x.i("sets")} × ${x.i("target")} ${if(x.s("unit",e.unit)=="sec")"segundos" else "repeticiones"}${if(e.sides)" por lado" else ""} · ${x.i("rest",s.planner.rest(p))} s descanso",
-       size=16,color=LocalHunter.current.muted)
-   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-       horizontalArrangement=Arrangement.spacedBy(8.dp)){
-    Checkbox(checked=index in marks,enabled=eligible&&!finished&&!x.b("archived")&&x.s("progressStatus")!="SKIPPED",
-        modifier=Modifier.testTag("routine-exercise-done-$index").semantics { contentDescription="Realizado: ${e.name}" },
-        onCheckedChange={done->ui.attempt{OptionalRoutineExecution.mark(s,day,r,index,done)}})
-    HText("Realizado",size=15)
-    Spacer(Modifier.weight(1f))
-    HButton("Ver",Modifier.testTag("routine-exercise-view-$index")){ui.open("exercise",obj("id" to e.id))}
-   }
-  }
+ val rests=visible.map{it.value.i("rest",s.planner.rest(p))}.distinct()
+ val commonRest=rests.singleOrNull()
+ if(commonRest!=null)HText("Descanso: $commonRest s",size=14,bold=true)
+ else if(visible.isNotEmpty())HText("Descanso indicado por ejercicio",size=14,color=c.muted)
+ HPanel(padding=8,decor=false) {
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        HText("Ejercicio",Modifier.weight(1f),size=12,color=c.muted)
+        val timed=visible.any{(_,item)->item.s("unit",s.catalog.byId.getValue(item.s("id")).unit)=="sec"}
+        HText(if(timed)"Series × reps/s" else "Series × reps",Modifier.width(90.dp),
+            size=12,color=c.muted,textAlign=TextAlign.Center)
+        HText("Hecho",Modifier.width(48.dp),size=12,color=c.muted,textAlign=TextAlign.Center)
+    }
+    visible.forEach{(index,item)->
+        val e=s.catalog.byId.getValue(item.s("id"))
+        val checked=index in marks
+        val enabled=eligible&&!finished&&!item.b("archived")&&item.s("progressStatus")!="SKIPPED"
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                MissionCompactExerciseName(e,Modifier.fillMaxWidth().testTag("routine-exercise-view-$index")){
+                    ui.open("exercise",obj("id" to e.id))
+                }
+                if(commonRest==null)HText("Descanso: ${item.i("rest",s.planner.rest(p))} s",
+                    size=12,color=c.muted)
+                if(item.b("archived"))HText(item.s("archiveReason","Ejercicio archivado"),
+                    size=12,color=c.muted)
+                else if(item.s("progressStatus")=="SKIPPED")HText("Omitido",size=12,color=c.muted)
+            }
+            HText(compactMissionDose(item,e),Modifier.width(90.dp).padding(horizontal=3.dp),
+                size=14,bold=true,textAlign=TextAlign.Center)
+            // The one right-hand checkbox uses the original optional-routine marks.
+            // It never adds series or load evidence to the daily mission log.
+            val shape=RoundedCornerShape(6.dp)
+            Box(Modifier.size(48.dp)
+                .toggleable(value=checked,enabled=enabled,role=Role.Checkbox,
+                    onValueChange={done->ui.attempt{OptionalRoutineExecution.mark(s,day,r,index,done)}})
+                .testTag("routine-exercise-done-$index")
+                .semantics {
+                    contentDescription="Realizado: ${e.name}"
+                    stateDescription=if(checked)"Completado" else "Pendiente"
+                },contentAlignment=Alignment.Center) {
+                Box(Modifier.size(24.dp).clip(shape)
+                    .background(if(checked)c.accent else c.input)
+                    .monarchOutline(shape,active=checked,enabled=enabled),
+                    contentAlignment=Alignment.Center) {
+                    if(checked)HText("✓",size=18,color=c.onAccent,bold=true)
+                }
+            }
+        }
+    }
  }
  if(phase!=null)HNotice("Cierre suave · ${phase.name} · ${s.planner.phaseSeconds(p)} s")
  if(reasons.isNotEmpty())HNotice("No se puede iniciar esta rutina:\n"+reasons.joinToString("\n"){"· $it"})
- HButton("Ver sesión paso a paso",Modifier.fillMaxWidth()){ui.open("session",obj("routineId" to id))}
+ HButton("Ver sesión paso a paso",Modifier.fillMaxWidth(),primary=!ready&&!finished){
+    ui.open("session",obj("routineId" to id))
+ }
  if(finished)HNotice("✓ Rutina y encuesta final registradas.")
- else if(eligible && OptionalRoutineExecution.allPrimaryDone(s,day,r))
-  HButton("Finalizar rutina · encuesta",Modifier.fillMaxWidth(),primary=true){
-   ui.open("progress-survey",obj("scope" to "routine","date" to day.toString(),"routine" to r.copyJson(),"guidedExecution" to true))
-  }
+ else if(ready)HButton("Finalizar rutina · encuesta",Modifier.fillMaxWidth(),primary=true){
+    ui.open("progress-survey",obj("scope" to "routine","date" to day.toString(),"routine" to r.copyJson(),"guidedExecution" to true))
+ }
 }
 @Composable fun AssignRoutine(ui:NativeUi,id:String){val r=ui.routine(id)?:return;var date by remember{mutableStateOf(today())};Heading("Usar esta rutina",size=35);HText(r.s("name"),bold=true);HText("Los ejercicios y cantidades mostrados se copiarán a la fecha elegida.",size=17,color=LocalHunter.current.muted);HSelect("Fecha",date,(0L..20L).map{val d=plus(today(),it);d to "$d${if(it==0L)" · Hoy" else ""}"}){date=it};for(x in r.a("items").objects())HText("${ui.store.catalog.byId[x.s("id")]?.name} · ${x.i("sets")} × ${x.i("target")}",size=16);HButton("Confirmar asignación",Modifier.fillMaxWidth(),primary=true){ui.attempt{ui.store.assign(r,date);ui.stack.clear();ui.go("plan");ui.message("Rutina asignada a $date")}}}
 @Composable fun ColumnScope.SessionPlayer(ui:NativeUi,data:JSONObject){
@@ -250,7 +334,7 @@ import kotlin.math.*
  val preview=data.has("routineId")
  val sessionKey=if(preview)"$date|${data.s("routineId")}" else date
  val day=if(preview)ui.routine(data.s("routineId"))?:return else s.day(date)
- val p=s.adjusted()
+ val p=if(preview)routineExecutionProfile(s.adjusted(),day) else s.adjusted()
  val repository=remember(s){MonarchProgressRepository(s)}
  s.revision.intValue
  val reasons=(if(preview)repository.optionalRoutineBlockers(day) else day.a("items").objects().flatMap{item->s.catalog.byId[item.s("id")]?.let{s.rules.missionReasons(it,p,item)}?:listOf("Ejercicio desconocido")}) + listOfNotNull(LongRoutineCompletion.playbackBlocker(s.planner,day,p))
