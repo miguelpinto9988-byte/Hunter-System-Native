@@ -221,7 +221,10 @@ class ComposeSmokeTest {
    compose.onNodeWithText("$count ejercicios principales",substring=true).assertDoesNotExist()
    compose.onNodeWithText("planificados",substring=true).assertDoesNotExist()
    mainItems.forEach{
-    compose.onAllNodesWithText(store.catalog.byId.getValue(it.s("id")).name).onFirst().assertExists()
+    val name=store.catalog.byId.getValue(it.s("id")).name
+    // Variant subtitles are visually separated, but the full catalogue name
+    // must remain exposed on the tappable exercise-details row.
+    compose.onNodeWithContentDescription("Ver ficha: $name").assertExists()
    }
   }
  }

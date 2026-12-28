@@ -446,22 +446,27 @@ private fun MonarchMissionExercise(
             MissionCompactExerciseName(e,Modifier.weight(1f)) {
                 ui.open("exercise",obj("id" to e.id))
             }
-            HText(compactMissionDose(item,e),Modifier.width(90.dp).padding(horizontal=3.dp),
-                size=14,bold=true,textAlign=TextAlign.Center)
+            // The visible checkbox remains on the right. Extend its touch target over
+            // the adjacent dose cell; this avoids an inaccessible narrow target when
+            // the floating companion temporarily overlaps the lower-right corner.
+            // The name is still a wholly independent detail action.
             val shape=RoundedCornerShape(6.dp)
-            // The name opens the exercise sheet; only this right-hand checkbox marks the mission.
-            Box(Modifier.size(48.dp)
+            Row(Modifier.width(138.dp).heightIn(min=48.dp)
                 .toggleable(value=checked,enabled=!readOnly&&!inactive,role=Role.Checkbox,
                     onValueChange={ui.attempt{s.toggleMission(date,index)}})
                 .semantics {
                     contentDescription="Marcar ejercicio como realizado: ${e.name}"
                     stateDescription=if(checked)"Completado" else "Pendiente"
-                },contentAlignment=Alignment.Center) {
-                Box(Modifier.size(24.dp).clip(shape)
-                    .background(if(checked)colors.accent else colors.input)
-                    .monarchOutline(shape,active=checked,enabled=!readOnly&&!inactive),
-                    contentAlignment=Alignment.Center) {
-                    if(checked)HText("✓",size=18,color=colors.onAccent,bold=true)
+                },verticalAlignment=Alignment.CenterVertically) {
+                HText(compactMissionDose(item,e),Modifier.width(90.dp).padding(horizontal=3.dp),
+                    size=14,bold=true,textAlign=TextAlign.Center)
+                Box(Modifier.size(48.dp),contentAlignment=Alignment.Center) {
+                    Box(Modifier.size(24.dp).clip(shape)
+                        .background(if(checked)colors.accent else colors.input)
+                        .monarchOutline(shape,active=checked,enabled=!readOnly&&!inactive),
+                        contentAlignment=Alignment.Center) {
+                        if(checked)HText("✓",size=18,color=colors.onAccent,bold=true)
+                    }
                 }
             }
         }
