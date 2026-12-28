@@ -103,7 +103,7 @@ fun SessionRecord(ui:NativeUi,date:String) {
     }
     if(!closed){
         val ready=s.canFinish(date)
-        if(!ready)HText("Antes de finalizar, confirma los ejercicios y tareas realizados o marca como omitido lo que no hiciste.",
+        if(!ready)HText("Antes de finalizar, confirma los ejercicios y tareas realizados. Si necesitas detenerte por molestias, utiliza el botón de abajo.",
             size=13,color=c.muted)
         HButton("Completar sesión · encuesta final",Modifier.fillMaxWidth(),primary=true,
             enabled=ready&&editing==null){

@@ -688,7 +688,30 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
  fun assign(routine:JSONObject,date:String){
   require(!routine.s("id").startsWith("monarca-routine-")){"Las rutinas opcionales se ejecutan desde su guía"}
   require(date>=today()){ "No se pueden sustituir días pasados" };require(!activeLog(logs.optJSONObject(date))){"Este día ya tiene actividad registrada"};val p=adjusted();require(rules.gate(p).ok);val items=routine.a("items").objects();require(items.isNotEmpty()&&items.all{item->catalog.classification(item.s("id"))!=null && catalog.byId[item.s("id")]?.let{e->rules.compatibleWithMission(e,p,item)}==true}){"Revisa compatibilidad y equipo en Perfil"};val d=mutableDay(date);d.put("items",arr(items.map{item->ExerciseUnitRevision.stampCurrent(item,catalog.byId.getValue(item.s("id")))}));d.put("kind",when(routine.s("category")){"Cardio"->"cardio";"Movilidad"->"recovery";"Mixta"->"mixed";else->"strength"});d.put("title",routine.s("name"));d.put("routineId",routine.s("id"));d.put("autoRoutineExtras",routine.b("autoRoutineExtras"));d.put("coordinatedWarmupSeconds",routine.i("coordinatedWarmupSeconds"));d.put("customized",true);d.remove("longRoutineBalanced");d.remove(LongRoutineCompletion.BEFORE);d.remove(LongRoutineCompletion.AFTER);d.put("tasks",JSONArray());routine.optJSONObject("sourceSequence")?.let{d.put("sourceSequence",it.copyJson())};val logs=state.o("logs");logs.remove(date);state.put("logs",logs);save()}
- fun customize(date:String,items:List<JSONObject>,tasks:List<String>,title:String){require(date>=today()&&!activeLog(logs.optJSONObject(date))){"No se puede sustituir una sesión con actividad"};require(items.all{catalog.classification(it.s("id"))!=null && catalog.byId[it.s("id")]?.let{e->rules.compatible(e,adjusted())}==true}){"Revisa las restricciones del perfil"};val d=mutableDay(date);
+ /**
+  * Replace only a pristine log created by opening Registro, not actual history.
+  * A guided cursor, XP award/legacy credit, or any changed/unknown log field
+  * is evidence to preserve. JSON comparison ignores key insertion order only.
+  */
+ internal fun canCustomizeMission(date:String):Boolean {
+  if(date<today())return false
+  val current=logs.optJSONObject(date)
+  if(activeLog(current)||state.o("guidedSessions").has(date))return false
+  val ledger=state.o("hunterXpV1")
+  val rewardKey="daily:$date"
+  if(ledger.o("awards").has(rewardKey)||ledger.o("legacyOpenCredits").i(rewardKey)>0)return false
+  if(current==null)return true
+  return sameUnstartedJson(current,createLogFromDay(date,day(date)))
+ }
+ private fun sameUnstartedJson(a:Any?,b:Any?):Boolean = when {
+  a is JSONObject && b is JSONObject -> a.length()==b.length()&&
+    a.entries().all{(key,value)->b.has(key)&&sameUnstartedJson(value,b.opt(key))}
+  a is JSONArray && b is JSONArray -> a.length()==b.length()&&
+    (0 until a.length()).all{sameUnstartedJson(a.opt(it),b.opt(it))}
+  a is Number && b is Number -> a.toDouble()==b.toDouble()
+  else -> a==b
+ }
+ fun customize(date:String,items:List<JSONObject>,tasks:List<String>,title:String){require(canCustomizeMission(date)){"No se puede sustituir una sesión con actividad"};require(items.all{catalog.classification(it.s("id"))!=null && catalog.byId[it.s("id")]?.let{e->rules.compatible(e,adjusted())}==true}){"Revisa las restricciones del perfil"};val d=mutableDay(date);
   // A manually populated rest day is an intentional workout for this date only.
   // Keep the user's title, other days/profile, and the existing safety/log gates.
   if(d.s("kind")=="rest"&&items.isNotEmpty()){
@@ -702,7 +725,12 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
    })
    if(category!=null)d.put("progressCategory",category.code) else d.remove("progressCategory")
   }
-  d.put("items",arr(items.map{item->ExerciseUnitRevision.stampCurrent(item,catalog.byId.getValue(item.s("id")))}));d.put("tasks",arr(tasks.filter{it.isNotBlank()}.mapIndexed{i,t->obj("id" to "custom-$i","text" to t.take(300),"done" to false)}));d.put("customized",true);d.remove("autoRoutineExtras");d.remove("longRoutineBalanced");d.remove(LongRoutineCompletion.BEFORE);d.remove(LongRoutineCompletion.AFTER);d.put("title",title.take(160));d.remove("blocked381");save()}
+  d.put("items",arr(items.map{item->ExerciseUnitRevision.stampCurrent(item,catalog.byId.getValue(item.s("id")))}));d.put("tasks",arr(tasks.filter{it.isNotBlank()}.mapIndexed{i,t->obj("id" to "custom-$i","text" to t.take(300),"done" to false)}));d.put("customized",true);d.remove("autoRoutineExtras");d.remove("longRoutineBalanced");d.remove(LongRoutineCompletion.BEFORE);d.remove(LongRoutineCompletion.AFTER);d.put("title",title.take(160));d.remove("blocked381");
+  // The old snapshot is provably the initial empty log; the new plan will
+  // create its own log lazily on the next explicit recording action.
+  val pendingLogs=state.o("logs")
+  if(pendingLogs.has(date)){pendingLogs.remove(date);state.put("logs",pendingLogs)}
+  save()}
  fun fraction(l:JSONObject?):Double{if(l==null)return 0.0;val tasks=l.a("missionTasks").objects();val items=l.a("items").objects();val total=tasks.size+items.size;if(total==0)return 0.0;return (tasks.count{it.b("done")}.toDouble()+items.sumOf{x->if(x.b("archived")||x.s("progressStatus")=="SKIPPED")0.0 else if(MonarchLegacyHistory.completed(x))1.0 else min(1.0,x.a("actual").objects().count{it.b("done")}.toDouble()/max(1,x.i("sets")))} )/total}
  fun stats():JSONObject{val entries=logs.entries().filter{it.first<=today()}.mapNotNull{(d,l)->(l as? JSONObject)?.let{d to it}};val completed=entries.filter{it.second.b("complete")&&
    it.second.a("items").objects().any(MonarchLegacyHistory::completed)};var series=0;var reps=0.0;var seconds=0.0;var volume=0.0;var exercises=0

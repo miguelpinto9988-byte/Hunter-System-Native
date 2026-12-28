@@ -78,7 +78,7 @@ private fun MissionEditorIconButton(symbol: String, label: String, modifier: Mod
 internal fun MissionCustomEditor(ui: NativeUi, data: JSONObject) {
     val store = ui.store
     val date = data.s("date", today())
-    if (date < today() || store.activeLog(store.logs.optJSONObject(date))) {
+    if (!store.canCustomizeMission(date)) {
         HNotice("Este día ya tiene actividad o pertenece al pasado. Sus registros se conservan.")
         return
     }
@@ -198,20 +198,34 @@ internal fun MissionCustomEditor(ui: NativeUi, data: JSONObject) {
                         val canIncrease = nextSets > draftSets && next.i("sets") >= nextSets
                         Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 5.dp),
                             verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.Top) {
-                                Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    HText("Series", size = 16, color = colors.muted)
-                                    MissionSetStepper(draftSets, canIncrease,
-                                        onDecrease = { draftSets = (draftSets - 1).coerceAtLeast(1) },
-                                        onIncrease = { if (canIncrease) draftSets = nextSets })
-                                }
-                                HInput(draftTarget, { value ->
-                                    if (value.length <= 3 && value.all { it in '0'..'9' }) {
-                                        draftTarget = value; inputError = ""
+                            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                val seriesField:@Composable (Modifier)->Unit={ modifier->
+                                    Column(modifier,verticalArrangement=Arrangement.spacedBy(5.dp)){
+                                        HText("Series",size=16,color=colors.muted)
+                                        MissionSetStepper(draftSets,canIncrease,
+                                            onDecrease={draftSets=(draftSets-1).coerceAtLeast(1)},
+                                            onIncrease={if(canIncrease)draftSets=nextSets})
                                     }
-                                }, if (unit == "sec") "Segundos" else "Repeticiones",
-                                    Modifier.weight(1f).testTag("missionCustomTarget"), number = true)
+                                }
+                                val targetField:@Composable (Modifier)->Unit={ modifier->
+                                    HInput(draftTarget,{value->
+                                        if(value.length<=3&&value.all{it in '0'..'9'}){
+                                            draftTarget=value;inputError=""
+                                        }
+                                    },if(unit=="sec")"Segundos" else "Repeticiones",
+                                        modifier.testTag("missionCustomTarget"),number=true)
+                                }
+                                // Preserve 48dp +/- touch targets, even on a very narrow
+                                // viewport or a tablet column split. Never squeeze three cells.
+                                if(maxWidth>=300.dp)Row(Modifier.fillMaxWidth(),
+                                    horizontalArrangement=Arrangement.spacedBy(8.dp),
+                                    verticalAlignment=Alignment.Top){
+                                    seriesField(Modifier.weight(1.15f))
+                                    targetField(Modifier.weight(1f))
+                                }else Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+                                    seriesField(Modifier.fillMaxWidth())
+                                    targetField(Modifier.fillMaxWidth())
+                                }
                             }
                             if (!canIncrease) HText("El límite de series de este ejercicio respeta las reglas de seguridad.",
                                 size = 12, color = colors.muted)

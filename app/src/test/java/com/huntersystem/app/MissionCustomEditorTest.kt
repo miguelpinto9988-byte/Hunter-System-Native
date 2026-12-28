@@ -151,6 +151,65 @@ class MissionCustomEditorTest {
     }
 
     @Test(timeout=120000)
+    fun replacingPristineRegisterRebuildsOnlyThatDateButPreservesActualOrUndoEvidence(){
+        val profile=store.adjusted()
+        val candidates=store.catalog.activeExercises.filter{
+            missionPickerCategory(store.catalog,it)==Category.UPPER&&
+                missionPickerBlockedReason(store,it,profile,emptySet())==null
+        }.take(2)
+        assertEquals(2,candidates.size)
+        val first=missionCustomDose(store,candidates[0],store.planner.libraryDose(candidates[0],profile,"strength"))
+        val second=missionCustomDose(store,candidates[1],store.planner.libraryDose(candidates[1],profile,"strength"))
+        val date=today()
+        compose.runOnIdle {
+            store.customize(date,listOf(first),emptyList(),"Primera misión")
+            val original=store.log(date)
+            assertEquals(first.s("id"),original.a("items").getJSONObject(0).s("id"))
+            assertTrue("Opening Registro only creates a pristine pending snapshot",store.canCustomizeMission(date))
+            store.customize(date,listOf(second),emptyList(),"Nueva misión")
+            assertFalse("Old pristine snapshot is invalidated",store.logs.has(date))
+            val replacement=store.log(date)
+            assertEquals(second.s("id"),replacement.a("items").getJSONObject(0).s("id"))
+            assertTrue(replacement.a("items").getJSONObject(0).a("actual").objects().none{it.b("done")})
+            store.toggleRecordedSet(date,0,0)
+            val completed=store.logs.o(date).toString()
+            assertFalse(store.canCustomizeMission(date))
+            assertTrue(runCatching{store.customize(date,listOf(first),emptyList(),"No sustituir")}.isFailure)
+            assertEquals(completed,store.logs.o(date).toString())
+            store.toggleRecordedSet(date,0,0)
+            val undo=store.logs.o(date).toString()
+            assertFalse("Undo snapshot is history, not a pristine log",store.canCustomizeMission(date))
+            assertTrue(runCatching{store.customize(date,listOf(first),emptyList(),"No eliminar recuperación")}.isFailure)
+            assertEquals(undo,store.logs.o(date).toString())
+            assertEquals(second.s("id"),store.day(date).a("items").getJSONObject(0).s("id"))
+        }
+    }
+
+    @Test(timeout=120000)
+    @Config(sdk=[35], qualifiers="w320dp-h640dp-mdpi")
+    fun narrowEditorKeepsStepperTouchTargetsRatherThanClippingControls(){
+        val profile=store.adjusted()
+        val exercise=store.catalog.activeExercises.first{
+            missionPickerBlockedReason(store,it,profile,emptySet())==null
+        }
+        val kind=when(exercise.type){"cardio"->"cardio";"mobility"->"recovery";else->"strength"}
+        val dose=missionCustomDose(store,exercise,store.planner.libraryDose(exercise,profile,kind))
+        compose.runOnIdle{
+            store.customize(today(),listOf(dose),emptyList(),"Misión QA estrecha")
+            ui.open("custom",obj("date" to today()))
+        }
+        compose.onNodeWithTag("missionCustomEdit-0").performScrollTo().performClick()
+        val minus=compose.onNodeWithContentDescription("Reducir series").performScrollTo()
+        val plus=compose.onNodeWithContentDescription("Aumentar series")
+        val mb=minus.getUnclippedBoundsInRoot()
+        val pb=plus.getUnclippedBoundsInRoot()
+        assertTrue((mb.right-mb.left).value>=48f)
+        assertTrue((pb.right-pb.left).value>=48f)
+        compose.onNodeWithTag("missionCustomTarget").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("missionCustomDone").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test(timeout=120000)
     fun seriesUseExerciseSafetyInsteadOfTheOldFixedFour() {
         val profile = store.adjusted()
         val catalog = store.catalog

@@ -160,7 +160,7 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,gym:Boolean,
         Box(Modifier.fillMaxWidth().height(cardHeight)){
             Box(Modifier.matchParentSize().padding(top=10.dp,bottom=4.dp).clip(shape)
                 .background(Color(0xFF0C1220))){
-                AssetImage(asset,Modifier.matchParentSize(),scale=ContentScale.Crop,alignment=Alignment.CenterEnd)
+                AssetImage(asset,Modifier.matchParentSize(),scale=ContentScale.Crop,alignment=Alignment.CenterEnd,filterQuality=FilterQuality.High)
                 Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
                     0f to Color(0xF20B101A),0.43f to Color(0xD00B101A),0.67f to Color(0x250B101A),1f to Color.Transparent)))
                 Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.58f).padding(start=23.dp,end=3.dp),
@@ -174,7 +174,7 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,gym:Boolean,
             // The isolated original metallic border follows the live card
             // bounds. The underlying illustration and native text are separate.
             AssetImage(if(gym)"ui46/routine-gym-frame.webp" else "ui46/routine-library-frame.webp",
-                Modifier.matchParentSize(),scale=ContentScale.FillBounds)
+                Modifier.matchParentSize(),scale=ContentScale.FillBounds,filterQuality=FilterQuality.High)
         }
     }
 }
@@ -927,7 +927,7 @@ private fun RoutineRewardButton(xp:Int,modifier:Modifier=Modifier,onClick:()->Un
             HText("→",size=20,color=c.accent,bold=true)
         }
         AssetImage("ui46/routine-reward-frame.webp",Modifier.matchParentSize(),
-            scale=ContentScale.FillBounds)
+            scale=ContentScale.FillBounds,filterQuality=FilterQuality.High)
     }
 }
 

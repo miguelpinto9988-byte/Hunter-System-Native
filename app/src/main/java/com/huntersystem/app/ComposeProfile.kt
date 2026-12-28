@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -258,7 +259,7 @@ private fun ProfileArt(path: String, modifier: Modifier, scale: ContentScale = C
     val image = remember(path, context) {
         runCatching { context.assets.open(path).use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
     }
-    if (image != null) Image(image, null, modifier, alignment = alignment, contentScale = scale)
+    if (image != null) Image(image, null, modifier, alignment = alignment, contentScale = scale, filterQuality = FilterQuality.High)
 }
 
 @Composable
