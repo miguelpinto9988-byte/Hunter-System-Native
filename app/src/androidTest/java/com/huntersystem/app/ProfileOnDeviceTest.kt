@@ -25,8 +25,10 @@ class ProfileOnDeviceTest {
     fun freshInstallActivatesNativeProfileAndPersistsAfterRecreation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val device = UiDevice.getInstance(instrumentation)
+        val targetPackage = instrumentation.targetContext.packageName
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            fun awaitText(label: String) = checkNotNull(device.wait(Until.findObject(By.text(label)), 25_000)) {
+            scenario.onActivity { it.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+            fun awaitText(label: String) = checkNotNull(device.wait(Until.findObject(By.pkg(targetPackage).text(label)), 25_000)) {
                 "Missing Compose control: $label"
             }
             fun capture(name: String) {
@@ -109,16 +111,26 @@ class ProfileOnDeviceTest {
                 assertEquals("A real keyboard must not shrink the app: $fieldLabel", beforeKeyboard, contentSize())
                 capture(captureName)
                 if (verifyEntry) {
-                    val focusedEdit = By.clazz("android.widget.EditText").focused(true)
+                    val focusedEdit = By.pkg(targetPackage).clazz("android.widget.EditText").focused(true)
                     val focused = checkNotNull(device.wait(Until.findObject(focusedEdit), 4_000))
                     val shown = focused.visibleBounds
                     val available = visibleFrame()
                     android.util.Log.i("HunterProfile", "Lower input: rect=$shown, visible window=$available")
                     assertTrue("The lower input must stay visible above the keyboard: $shown; available: $available",
                         shown.height() > 26 && shown.bottom <= available.bottom + 3)
-                    assertTrue("Failed to type a digit in the lower field", device.pressKeyCode(KeyEvent.KEYCODE_7))
-                    val readBack = device.wait(Until.findObject(By.clazz("android.widget.EditText").focused(true).textContains("7")), 4_000)
-                    assertTrue("Typed digit did not reach the focused decimal field", readBack != null)
+                    val typedDigit = By.pkg(targetPackage).clazz("android.widget.EditText").focused(true).textContains("7")
+                    // On a physical phone an IME may briefly steal input focus. Retry only
+                    // while the intended app field is focused; do not write into another app.
+                    repeat(2) {
+                        if (!device.hasObject(typedDigit)) {
+                            checkNotNull(device.wait(Until.findObject(focusedEdit), 4_000)) {
+                                "Focused decimal field no longer belongs to the QA application"
+                            }
+                            assertTrue("Failed to type a digit in the lower field", device.pressKeyCode(KeyEvent.KEYCODE_7))
+                            device.wait(Until.findObject(typedDigit), 4_000)
+                        }
+                    }
+                    assertTrue("Typed digit did not reach the focused decimal field", device.hasObject(typedDigit))
                 }
                 android.util.Log.i("HunterProfile", "Keyboard verified: $fieldLabel; size=$beforeKeyboard")
                 device.pressBack()
@@ -132,6 +144,7 @@ class ProfileOnDeviceTest {
             checkKeyboard("Edad en años", "1-teclado") { editableFields().getOrNull(1) }
             val weightLabel = "Peso (kg) · Opcional"
             fun scrollForm(forward: Boolean) {
+                check(device.currentPackageName == targetPackage) { "Profile test left the target application" }
                 val low = device.displayHeight * 3 / 5
                 val high = device.displayHeight * 2 / 5
                 device.swipe(device.displayWidth * 3 / 4, if (forward) low else high,
@@ -328,6 +341,7 @@ class ProfileOnDeviceTest {
             awaitText("ENTRAR AL SISTEMA").click()
             awaitText("Ejercicios")
             scenario.recreate()
+            scenario.onActivity { it.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             // An eligible daily-mission dialog intentionally covers navigation on
             // the first launch after creating a profile. Verify and dismiss it,
             // then prove recreation restored the dashboard rather than onboarding.
