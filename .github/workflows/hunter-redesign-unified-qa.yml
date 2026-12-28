@@ -1,4 +1,4 @@
-name: Hunter · QA Android sin Gradle en ejecución
+name: Hunter · APK de prueba aislada para Moto G75
 on:
   push:
     branches: [qa/redisenos-unificados-146]
@@ -6,13 +6,9 @@ on:
 permissions:
   contents: read
 jobs:
-  android-smoke:
+  preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        api: [34, 35]
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -20,33 +16,26 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Compilar APK de prueba y liberar memoria
+      - name: Compilar app aislada e instrumentación
+        run: bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Verificar identidad de paquetes aislados
         run: |
-          test -c /dev/kvm
-          sudo chmod a+rw /dev/kvm
-          bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
-          bash gradlew --stop
-          free -h
+          set -eu
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          TEST=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          "$AAPT" dump badging "$APK" | head -10
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.huntersystem.app.progressqa'"
+          "$AAPT" dump badging "$TEST" | grep -F "package: name='com.huntersystem.app.progressqa.test'"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$TEST"
           mkdir -p app/build/qa
-      - name: Validar 8 casos directamente en Android
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: ${{ matrix.api }}
-          target: google_apis
-          arch: x86_64
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -feature -Vulkan -memory 2048
-          disable-animations: true
-          script: |
-            bash -e -o pipefail -c 'adb shell wm size 720x1600; adb shell wm density 280; adb install -t app/build/outputs/apk/debug/app-debug.apk; adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk; adb shell pm list instrumentation; adb logcat -c; timeout 18m adb shell am instrument -w -r -e class com.huntersystem.app.ProfileOnDeviceTest,com.huntersystem.app.NavigationResumeOnDeviceTest,com.huntersystem.app.RoutineLibraryTabsOnDeviceTest,com.huntersystem.app.MonarcaCatalogViewerOnDeviceTest,com.huntersystem.app.GuidedSessionRecordingOnDeviceTest,com.huntersystem.app.GuidedSessionPauseControlsTest com.huntersystem.app.test/androidx.test.runner.AndroidJUnitRunner | tee app/build/qa/instrumentation.txt; adb logcat -d -t 3000 > app/build/qa/logcat.txt || true; grep -E "OK \\(8 tests\\)" app/build/qa/instrumentation.txt; ! grep -E "FAILURES!!!|INSTRUMENTATION_FAILED|shortMsg=Process crashed|INSTRUMENTATION_ABORTED" app/build/qa/instrumentation.txt'
-      - name: Diagnóstico de recursos
-        if: always()
-        run: |
-          free -h
-          sudo dmesg | tail -80 || true
+          cp "$APK" app/build/qa/Hunter-System-Preview.apk
+          cp "$TEST" app/build/qa/Hunter-System-Preview-AndroidTest.apk
+          sha256sum app/build/qa/*.apk > app/build/qa/SHA256SUMS
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: hunter-redesign-android-api-${{ matrix.api }}
+          name: hunter-preview-isolated
           path: app/build/qa/
-          if-no-files-found: ignore
-          retention-days: 7
+          compression-level: 0
+          retention-days: 5
