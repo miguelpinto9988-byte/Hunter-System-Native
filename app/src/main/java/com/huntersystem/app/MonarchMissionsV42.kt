@@ -244,7 +244,7 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
         val tasks=(log?.a("missionTasks")?:day.a("tasks")).objects()
         val style=missionDayStyle(s,date,day)
         val readOnly=date!=today()||log?.b("complete")==true||log?.b("pain")==true
-        val canCustomize=date>=today()&&!s.activeLog(log)
+        val canCustomize=s.canCustomizeMission(date)
         val completed = items.count(MonarchLegacyHistory::completed)
         val skipped = items.count { it.s("progressStatus") == "SKIPPED" }
         val summary = com.huntersystem.app.planning.ProgressSummary(

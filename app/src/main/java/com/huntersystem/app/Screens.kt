@@ -20,6 +20,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -350,7 +351,7 @@ fun ExercisesScreen(ui: NativeUi) {
                                         horizontalAlignment=Alignment.CenterHorizontally,
                                         verticalArrangement=Arrangement.Center){
                                         if(id.isBlank()) HunterApprovedIcon(HunterApprovedGlyph.PANEL,Modifier.size(25.dp),if(chosen)c.accent else c.muted)
-                                        else Icon(painterResource(icon),contentDescription=null,modifier=Modifier.size(25.dp),tint=if(chosen)c.accent else c.muted)
+                                        else Image(bitmap=ImageBitmap.imageResource(id=icon),contentDescription=null,modifier=Modifier.size(25.dp),contentScale=ContentScale.Fit,colorFilter=ColorFilter.tint(if(chosen)c.accent else c.muted),filterQuality=FilterQuality.High)
                                         HText(label,size=11,bold=true,color=if(chosen)c.accent else c.text,
                                             textAlign=TextAlign.Center)
                                     }

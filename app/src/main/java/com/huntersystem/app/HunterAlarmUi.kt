@@ -6,6 +6,9 @@ import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -22,6 +25,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
@@ -31,8 +35,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -363,6 +370,53 @@ private fun HunterAlarmTone(tone:String,onSelect:(String)->Unit){
 }
 
 @Composable
+private fun HunterAlarmNoteField(detail:String,changeDetail:(String)->Unit){
+    val c=LocalHunter.current
+    val shape=RoundedCornerShape(HunterDesignSystem.Dimensions.cornerField)
+    val interaction=remember{MutableInteractionSource()}
+    val focused by interaction.collectIsFocusedAsState()
+    Column(Modifier.fillMaxWidth().testTag("alarm-note"),
+        verticalArrangement=Arrangement.spacedBy(5.dp)){
+        HText("Nota (opcional)",size=16,color=c.muted)
+        BasicTextField(value=detail,onValueChange=changeDetail,
+            modifier=Modifier.fillMaxWidth().heightIn(min=60.dp).clip(shape)
+                .background(c.input).monarchOutline(shape,focused=focused).padding(12.dp),
+            textStyle=TextStyle(fontFamily=FitnessSans,fontSize=16.sp,color=c.text,
+                lineHeight=22.sp,fontWeight=FontWeight.Bold),
+            singleLine=false,maxLines=4,cursorBrush=SolidColor(c.accent),
+            interactionSource=interaction,decorationBox={input->
+                Box(Modifier.fillMaxWidth()){
+                    if(detail.isEmpty())HText("Agregar una nota…",size=14,color=c.muted)
+                    input()
+                }
+            })
+    }
+}
+
+@Composable
+private fun HunterAlarmDeleteAction(delete:()->Unit){
+    val c=LocalHunter.current
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(role=Role.Button,onClick=delete)
+        .testTag("alarm-delete"),horizontalArrangement=Arrangement.Center,
+        verticalAlignment=Alignment.CenterVertically){
+        Canvas(Modifier.size(20.dp)){
+            val x=size.width/24f;val y=size.height/24f
+            val stroke=1.7.dp.toPx()
+            val path=Path().apply{
+                moveTo(5*x,7*y);lineTo(19*x,7*y)
+                moveTo(8*x,7*y);lineTo(9*x,3*y);lineTo(15*x,3*y);lineTo(16*x,7*y)
+                moveTo(7*x,7*y);lineTo(8*x,21*y);lineTo(16*x,21*y);lineTo(17*x,7*y)
+                moveTo(10*x,10*y);lineTo(10*x,17*y)
+                moveTo(14*x,10*y);lineTo(14*x,17*y)
+            }
+            drawPath(path,c.accent,style=Stroke(width=stroke,cap=StrokeCap.Round))
+        }
+        Spacer(Modifier.width(8.dp))
+        HText("Eliminar alarma",size=15,color=c.accent,bold=true)
+    }
+}
+
+@Composable
 private fun HunterAlarmEditor(
     editId:String?,title:String,time:LocalTime,days:List<Int>,tone:String,detail:String,
     changeTitle:(String)->Unit,chooseTime:()->Unit,toggleDay:(Int)->Unit,changeTone:(String)->Unit,
@@ -382,16 +436,15 @@ private fun HunterAlarmEditor(
                 Column(Modifier.fillMaxWidth().heightIn(max=maxBody).verticalScroll(rememberScrollState()),
                     verticalArrangement=Arrangement.spacedBy(10.dp)){
                     HunterWindowSections(minimumWidth=570,first = {
-                        HInput(title,changeTitle,"Nombre de la alarma",Modifier.testTag("alarm-name"))
+                        HInput(title,changeTitle,"Nombre",Modifier.testTag("alarm-name"))
                         HunterDigitalAlarmFace(time,Modifier.testTag("alarm-change-time"),onClick=chooseTime)
                         HunterAlarmDayPicker(days,toggleDay)
                     },second = {
+                        if(!wide)HunterWindowHeaderDivider()
                         HunterAlarmTone(tone,changeTone)
-                        HInput(detail,changeDetail,"Nota (opcional)",Modifier.testTag("alarm-note"),multiline=true)
+                        HunterAlarmNoteField(detail,changeDetail)
                     })
-                    if(editId!=null){
-                        HButton("Eliminar alarma",Modifier.fillMaxWidth().testTag("alarm-delete")){delete()}
-                    }
+                    if(editId!=null)HunterAlarmDeleteAction(delete)
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     HButton("Cancelar",Modifier.weight(1f)){cancel()}
