@@ -35,7 +35,7 @@ class RoutineLibraryTabsOnDeviceTest {
                     })
                     store.saveProfile(obj("name" to "Cazador", "age" to 30, "height" to 175, "weight" to 75,
                         "gender" to "male", "theme" to "blue", "difficulty" to "intermediate", "experience" to "regular",
-                        "equipment" to "db", "frequency" to 3, "load" to 0, "goal" to "strength", "goalGroup" to "build",
+                        "equipment" to "db", "dumbbellsAvailable" to true, "dumbbellWeightsKg" to arr(listOf(5.0)), "frequency" to 3, "load" to 0, "goal" to "strength", "goalGroup" to "build",
                         "finalGoal" to "Aumentar mi fuerza", "finalTarget" to "strength", "minutes" to 60,
                         "routineExerciseCount" to 3, "dailyMissions" to 5, "trainingScale" to 1,
                         "animate" to false, "bench" to true, "step" to true,
@@ -50,11 +50,11 @@ class RoutineLibraryTabsOnDeviceTest {
                 val homeTitle = title.getUnclippedBoundsInRoot()
                 val homeProfile = profile.getUnclippedBoundsInRoot()
                 for (library in listOf("Biblioteca Hunter", "Modo gimnasio")) {
-                    compose.onNodeWithText(library).performClick()
+                    compose.onNodeWithTag("routine-entry-$library").performClick()
                     compose.onNodeWithTag("routineLibrary").assertIsDisplayed()
                     assertEquals("Título en $library", homeTitle, title.getUnclippedBoundsInRoot())
                     assertEquals("Perfil en $library", homeProfile, profile.getUnclippedBoundsInRoot())
-                    compose.onNodeWithText("VOLVER AL CENTRO", substring = true).performClick()
+                    compose.onNodeWithContentDescription("Volver al centro").performClick()
                 }
                 compose.onNodeWithText("Biblioteca Hunter").performClick()
                 val scroll=compose.onNodeWithTag("routineLibrary")
@@ -62,7 +62,7 @@ class RoutineLibraryTabsOnDeviceTest {
                     scroll.performScrollToNode(hasText(label,substring=substring))
                 }
                 compose.onNodeWithText("Buscar").performClick()
-                expose("Buscar por nombre")
+                scroll.performScrollToNode(hasTestTag("routineSearch"))
                 compose.onNode(hasSetTextAction()).performTextInput("zz-rutina-inexistente-zz")
                 compose.onNodeWithText("0 rutinas encontradas").assertExists()
                 compose.onNodeWithText("Generar").performClick()
@@ -72,7 +72,7 @@ class RoutineLibraryTabsOnDeviceTest {
                 expose(result)
                 compose.onAllNodesWithText(result).onFirst().assertExists()
                 compose.onNodeWithText("Buscar").performClick()
-                expose("Buscar por nombre")
+                scroll.performScrollToNode(hasTestTag("routineSearch"))
                 compose.onNode(hasSetTextAction()).assertTextContains("zz-rutina-inexistente-zz")
                 compose.onNodeWithText("0 rutinas encontradas").assertExists()
                 compose.onAllNodesWithText(result).assertCountEquals(0)

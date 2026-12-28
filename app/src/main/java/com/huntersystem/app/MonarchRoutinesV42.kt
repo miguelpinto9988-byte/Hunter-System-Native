@@ -327,7 +327,7 @@ private fun RoutineExpandableHeader(label:String,expanded:Boolean,icon:String?=n
     }
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) {
         Column(Modifier.widthIn(max=960.dp).fillMaxWidth().fillMaxHeight()
-            .padding(start=16.dp,top=14.dp,end=16.dp)){
+            .padding(start=18.dp,top=if(LocalHunterLandscape.current)12.dp else 20.dp,end=18.dp)){
             Header(ui)
             Row(Modifier.fillMaxWidth().padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(9.dp)){
