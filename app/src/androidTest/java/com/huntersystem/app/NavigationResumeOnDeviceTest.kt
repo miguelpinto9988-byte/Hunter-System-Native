@@ -66,6 +66,7 @@ class NavigationResumeOnDeviceTest {
         fun countSets()=s.logs.o(date).a("items").objects().sumOf{it.a("actual").objects().count{set->set.b("done")}}
         var expectedSeconds = -1
         ActivityScenario.launch(MainActivity::class.java).use{ scenario ->
+            device.wait(Until.findObject(By.text("Ahora no")), 2_000)?.click()
             locate(By.text("Ver rutina de hoy")).click()
             locate(By.textContains("MISIÓN SELECCIONADA"))
             locate(By.textContains("INICIAR SESIÓN GUIADA")).click()
@@ -140,6 +141,7 @@ class NavigationResumeOnDeviceTest {
         val mission=By.textContains("MISIÓN SELECCIONADA")
         val dashboard=By.text("Ver rutina de hoy")
         ActivityScenario.launch(MainActivity::class.java).use{
+            device.wait(Until.findObject(By.text("Ahora no")), 2_000)?.click()
             locate(dashboard).click()
             locate(mission)
         }
