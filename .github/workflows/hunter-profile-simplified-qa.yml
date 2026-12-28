@@ -28,8 +28,8 @@ jobs:
           yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
           for n in 1 2 3; do
-            if "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'system-images;android-35;google_apis;x86_64' &&
-              test -s "$SDK_ROOT/system-images/android-35/google_apis/x86_64/system.img"; then break; fi
+            if "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'system-images;android-34;google_apis;x86_64' &&
+              test -s "$SDK_ROOT/system-images/android-34/google_apis/x86_64/system.img"; then break; fi
             test "$n" -lt 3 || exit 1
             sleep "$((15*n))"
           done
@@ -42,15 +42,15 @@ jobs:
         env:
           HUNTER_PROFILE_ALREADY_BUILT: '1'
         with:
-          api-level: 35
+          api-level: 34
           target: google_apis
           arch: x86_64
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -feature -Vulkan -memory 3072 -cores 2
           disable-animations: true
           script: |
             adb shell wm size 720x1600
             adb shell wm density 280
-            bash tools/test_profile_android.sh
+            timeout --signal=TERM --kill-after=20s 15m bash tools/test_profile_android.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
