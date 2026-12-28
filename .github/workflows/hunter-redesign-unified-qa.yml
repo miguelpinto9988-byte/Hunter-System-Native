@@ -1,4 +1,4 @@
-name: Hunter · QA correcciones de revisión física
+name: Hunter · QA contraste visual y limpieza
 on:
   push:
     branches: [qa/redisenos-unificados-146]
@@ -18,6 +18,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Compilar aplicación interna y pruebas
         run: bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Comprobar rutas vigentes y limpieza de interfaces antiguas
+        run: |
+          python3 tools/check_profile_redesign_v43.py
+          python3 tools/check_v42_phase6.py
       - name: Pruebas focalizadas de rediseños
         run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests 'com.huntersystem.app.MonarchBossChallengeTest' --tests 'com.huntersystem.app.MissionCustomEditorTest' --tests 'com.huntersystem.app.MissionDirectRecordUiTest' --tests 'com.huntersystem.app.MissionGlobalSurveyUiTest' --tests 'com.huntersystem.app.UnifiedProgressHubTest' --tests 'com.huntersystem.app.MissionCalendarNavigationTest' --tests 'com.huntersystem.app.ComposeSmokeTest' --tests 'com.huntersystem.app.HunterAlarmUiTest' --tests 'com.huntersystem.app.HunterAlarmsTest' --tests 'com.huntersystem.app.OptionalRoutineExecutionTest' --tests 'com.huntersystem.app.OptionalRoutineEntryTest' --tests 'com.huntersystem.app.RankXpTest' --tests 'com.huntersystem.app.CatalogV4120Test' --tests 'com.huntersystem.app.CatalogRedesignTest' --tests 'com.huntersystem.app.RetiredTrainerFeedTest' --tests 'com.huntersystem.app.RoutineLibraryRedesignTest' --tests 'com.huntersystem.app.RoutineDetailRedesignUiTest'
       - name: Guardar resultados focalizados

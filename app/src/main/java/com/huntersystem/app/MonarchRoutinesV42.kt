@@ -9,9 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Switch
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -104,9 +101,14 @@ private fun routineReasons(s:NativeStore,r:JSONObject,p:JSONObject):List<String>
     }
     return rs.distinct()
 }
-private fun routineMinutes(s:NativeStore,r:JSONObject,p:JSONObject)=
-    if(r.s("id").startsWith("monarca-routine-")) s.planner.minutes(r,routineExecutionProfile(p,r))
-    else (if(r.has("minutes")) r.i("minutes") else s.planner.minutes(r,p)).coerceAtLeast(0)
+/** Display the actual prescribed guided duration, not the catalog's old
+ * declared metadata or a learned pace prediction. All routine surfaces and
+ * duration filters use this same value. Existing generation/fit logic is unchanged. */
+internal fun routineDisplayMinutes(s:NativeStore,r:JSONObject,p:JSONObject):Int =
+    s.planner.minutes(r,routineExecutionProfile(p,r)).coerceAtLeast(0)
+
+internal fun routineLearnedMinutes(r:JSONObject):Int =
+    ((r.i("learnedEstimatedSeconds").coerceAtLeast(0).toLong()+59)/60).toInt()
 
 /** Centro de rutinas: dos bibliotecas con arte propio y marcos vectoriales adaptables. */
 @Composable fun MonarchRoutinesScreen(ui:NativeUi){
@@ -152,7 +154,7 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,gym:Boolean,
     }}
     BoxWithConstraints(Modifier.fillMaxWidth().testTag(if(gym)"routine-entry-Modo gimnasio" else "routine-entry-Biblioteca Hunter")
         .semantics(mergeDescendants = true) { contentDescription="$title, $subtitle. Abrir biblioteca." }
-        .monarchPressable(shape,role=Role.Button,onClick=onClick)){
+        .clickable(role=Role.Button,onClick=onClick)){
         val cardHeight=(maxWidth*0.56f).coerceIn(176.dp,270.dp)
         val compact=maxWidth<320.dp
         Box(Modifier.fillMaxWidth().height(cardHeight)){
@@ -169,41 +171,10 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,gym:Boolean,
                 HText("→",Modifier.align(Alignment.BottomEnd).padding(end=20.dp,bottom=10.dp),
                     size=28,color=color,bold=true)
             }
-            // Canvas is drawn at the real card size; no screenshot or fixed raster border.
-            Canvas(Modifier.matchParentSize()){
-                val w=size.width; val h=size.height; val top=10.dp.toPx(); val bottom=h-4.dp.toPx()
-                val edge=minOf(w,bottom-top)*0.085f
-                fun outline(inset:Float):Path=Path().apply{
-                    val l=inset;val r=w-inset;val t=top+inset;val b=bottom-inset
-                    val cut=(edge-inset*0.4f).coerceAtLeast(3.dp.toPx())
-                    moveTo(l+cut,t);lineTo(r-cut,t);lineTo(r,t+cut);lineTo(r,b-cut)
-                    lineTo(r-cut,b);lineTo(l+cut,b);lineTo(l,b-cut);lineTo(l,t+cut);close()
-                }
-                drawPath(outline(2.dp.toPx()),Color(0xFF121D35),style=Stroke(6.dp.toPx()))
-                drawPath(outline(2.dp.toPx()),color.copy(alpha=0.72f),style=Stroke(1.7.dp.toPx()))
-                drawPath(outline(6.dp.toPx()),color.copy(alpha=0.42f),style=Stroke(1.dp.toPx()))
-                drawPath(outline(9.dp.toPx()),Color.White.copy(alpha=0.15f),style=Stroke(0.7.dp.toPx()))
-                val rail=if(gym)0.20f else 0.30f
-                drawLine(Brush.horizontalGradient(listOf(Color.Transparent,color,Color.White,color,Color.Transparent)),
-                    Offset(w*0.08f,top+3.dp.toPx()),Offset(w*(0.08f+rail),top+3.dp.toPx()),strokeWidth=2.dp.toPx())
-                drawLine(color,Offset(w*(1f-0.08f-rail),bottom-3.dp.toPx()),Offset(w*0.92f,bottom-3.dp.toPx()),strokeWidth=2.dp.toPx())
-                val cx=w/2f; val badge=18.dp.toPx()
-                val gem=Path().apply{
-                    if(gym){moveTo(cx-badge*1.6f,top);lineTo(cx-badge,top-7.dp.toPx());lineTo(cx+badge,top-7.dp.toPx());lineTo(cx+badge*1.6f,top);lineTo(cx,top+badge*1.1f);lineTo(cx-badge*1.6f,top)}
-                    else{moveTo(cx,0f);lineTo(cx+badge*1.6f,top);lineTo(cx,top+badge*1.25f);lineTo(cx-badge*1.6f,top)}
-                    close()
-                }
-                drawPath(gem,Color(0xFF101A2B))
-                drawPath(gem,color,style=Stroke(1.7.dp.toPx()))
-                val cy=top+2.dp.toPx()
-                if(gym){
-                    drawLine(color,Offset(cx-9.dp.toPx(),cy),Offset(cx+9.dp.toPx(),cy),strokeWidth=2.dp.toPx())
-                    for(d in listOf(-1,1))drawLine(color,Offset(cx+d*6.dp.toPx(),cy-5.dp.toPx()),Offset(cx+d*6.dp.toPx(),cy+5.dp.toPx()),strokeWidth=3.dp.toPx())
-                }else{
-                    val emblem=Path().apply{moveTo(cx,cy+7.dp.toPx());lineTo(cx-7.dp.toPx(),cy+1.dp.toPx());lineTo(cx-7.dp.toPx(),cy-6.dp.toPx());lineTo(cx,cy-2.dp.toPx());lineTo(cx+7.dp.toPx(),cy-6.dp.toPx());lineTo(cx+7.dp.toPx(),cy+1.dp.toPx());close()}
-                    drawPath(emblem,color,style=Stroke(1.5.dp.toPx()))
-                }
-            }
+            // The isolated original metallic border follows the live card
+            // bounds. The underlying illustration and native text are separate.
+            AssetImage(if(gym)"ui46/routine-gym-frame.webp" else "ui46/routine-library-frame.webp",
+                Modifier.matchParentSize(),scale=ContentScale.FillBounds)
         }
     }
 }
@@ -243,11 +214,12 @@ private fun RoutineApprovedIcon(key:String,modifier:Modifier=Modifier,tint:Color
 
 @Composable
 private fun RoutineChoice(label:String,chosen:Boolean,modifier:Modifier=Modifier,
-                          icon:String?=null,large:Boolean=false,mark:Boolean=false,compact:Boolean=false,onClick:()->Unit){
+                          icon:String?=null,large:Boolean=false,mark:Boolean=false,compact:Boolean=false,
+                          short:Boolean=false,onClick:()->Unit){
     val c=LocalHunter.current
     val shape=RoundedCornerShape(12.dp)
-    Box(modifier.defaultMinSize(minHeight=if(large)92.dp else 48.dp)
-        .then(if(compact)Modifier.padding(vertical=4.dp) else Modifier)
+    Box(modifier.defaultMinSize(minHeight=if(large)92.dp else if(short)44.dp else 48.dp)
+        .then(if(compact||short)Modifier.padding(vertical=3.dp) else Modifier)
         .clip(shape).background(if(chosen)c.selected else c.surface)
         .monarchPressable(shape,active=chosen,role=Role.RadioButton,onClick=onClick)
         .semantics { selected=chosen },contentAlignment=Alignment.Center){
@@ -255,7 +227,7 @@ private fun RoutineChoice(label:String,chosen:Boolean,modifier:Modifier=Modifier
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
             if(icon!=null) RoutineApprovedIcon(icon,Modifier.size(50.dp),if(chosen)c.accent else c.muted)
             HText(label,size=14,bold=true,color=if(chosen)c.accent else c.text)
-        }else Row(Modifier.padding(horizontal=if(compact)4.dp else 7.dp,vertical=if(compact)5.dp else 8.dp),
+        }else Row(Modifier.padding(horizontal=if(compact)4.dp else 7.dp,vertical=if(compact||short)5.dp else 8.dp),
             horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
             if(mark)RoutineApprovedIcon(if(chosen)"radio_on" else "radio_off",
                 Modifier.size(19.dp),if(chosen)c.accent else c.muted)
@@ -271,7 +243,7 @@ private fun RoutineChoices(options:List<Pair<String,String>>,chosen:String,colum
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         options.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                row.forEach{(id,label)->RoutineChoice(label,chosen==id,Modifier.weight(1f)){onChoose(id)}}
+                row.forEach{(id,label)->RoutineChoice(label,chosen==id,Modifier.weight(1f),short=true){onChoose(id)}}
                 repeat(columns-row.size){Spacer(Modifier.weight(1f))}
             }
         }
@@ -331,12 +303,30 @@ private fun RoutineOutlinedSection(content:@Composable ColumnScope.()->Unit){
 }
 
 @Composable
-private fun RoutineTextAction(label:String,modifier:Modifier=Modifier,onClick:()->Unit){
+private fun RoutineTextAction(label:String,modifier:Modifier=Modifier,maxLines:Int=2,onClick:()->Unit){
     val c=LocalHunter.current
     Box(modifier.heightIn(min=48.dp).clickable(role=Role.Button,onClick=onClick),
         contentAlignment=Alignment.Center){
         HText(label,size=13,color=c.accent,bold=true,
-            textAlign=androidx.compose.ui.text.style.TextAlign.Center,maxLines=2)
+            textAlign=androidx.compose.ui.text.style.TextAlign.Center,maxLines=maxLines)
+    }
+}
+
+@Composable
+private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)->Boolean,onToggle:(String)->Unit){
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+        val columns=if(maxWidth>=292.dp)2 else 1
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(2.dp)){
+            options.filter{it.first!="cardio"}.chunked(columns).forEach{row->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    row.forEach{(id,label)->HCheck(label,checked(id),Modifier.weight(1f)){onToggle(id)}}
+                    repeat(columns-row.size){Spacer(Modifier.weight(1f))}
+                }
+            }
+            options.firstOrNull{it.first=="cardio"}?.let{(id,label)->
+                HCheck(label,checked(id)){onToggle(id)}
+            }
+        }
     }
 }
 
@@ -367,13 +357,16 @@ private fun RoutineTextAction(label:String,modifier:Modifier=Modifier,onClick:()
                 .filter{it.b("gymOnly23")== (mode=="gym") &&
                     it.a("items").objects().all { item -> s.catalog.classification(item.s("id")) != null }}
         }
+        val durationCache=remember(base,revision,p){mutableMapOf<String,Int>()}
         remember(base,revision,n,category,duration,equipment,impact,query,safeOnly){
             val needle=normalize(query)
             base.filter{r->
                 r.i("level")==n &&
                 (category.isBlank()||r.s("category")==category) &&
                 (needle.isBlank()||normalize(r.s("name")).contains(needle)) &&
-                (duration.isBlank()||durationOk(routineMinutes(s,r,p),duration)) &&
+                (duration.isBlank()||durationOk(durationCache.getOrPut(r.s("id")){
+                    routineDisplayMinutes(s,r,p)
+                },duration)) &&
                 equipmentOk(r,s,equipment) && (impact=="all"||impactOk(r,s,impact)) &&
                 (!safeOnly||routineReasons(s,r,p).isEmpty())
             }
@@ -388,19 +381,21 @@ private fun RoutineTextAction(label:String,modifier:Modifier=Modifier,onClick:()
         Column(Modifier.widthIn(max=960.dp).fillMaxWidth().fillMaxHeight()
             .padding(start=18.dp,top=if(LocalHunterLandscape.current)12.dp else 20.dp,end=18.dp)){
             Header(ui)
-            Row(Modifier.fillMaxWidth().padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically,
-                horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                val backShape=RoundedCornerShape(12.dp)
-                Box(Modifier.size(48.dp).clip(backShape).background(c.surface)
-                    .monarchPressable(backShape,role=Role.Button){ui.library=""}
+            Row(Modifier.fillMaxWidth().padding(vertical=2.dp),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                val backShape=RoundedCornerShape(10.dp)
+                Box(Modifier.size(48.dp).clickable(role=Role.Button){ui.library=""}
                     .semantics{contentDescription="Volver al centro"},contentAlignment=Alignment.Center){
-                    HunterApprovedIcon(HunterApprovedGlyph.BACK,Modifier.size(20.dp),c.text)
+                    Box(Modifier.size(36.dp).clip(backShape).background(c.surface).monarchOutline(backShape),
+                        contentAlignment=Alignment.Center){
+                        HunterApprovedIcon(HunterApprovedGlyph.BACK,Modifier.size(20.dp),c.text)
+                    }
                 }
                 Heading(if(mode=="gym")"Modo gimnasio" else "Biblioteca de rutinas",Modifier.weight(1f),size=27)
             }
             Row(Modifier.widthIn(max=246.dp).fillMaxWidth().padding(bottom=6.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                RoutineChoice("Generar",tab=="generate",Modifier.weight(1f)){tab="generate"}
-                RoutineChoice("Buscar",tab=="search",Modifier.weight(1f)){tab="search"}
+                RoutineChoice("Generar",tab=="generate",Modifier.weight(1f),short=true){tab="generate"}
+                RoutineChoice("Buscar",tab=="search",Modifier.weight(1f),short=true){tab="search"}
             }
             LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("routineLibrary"),
                 state=if(tab=="generate")generatedScroll else searchScroll,
@@ -425,8 +420,12 @@ private fun RoutineTextAction(label:String,modifier:Modifier=Modifier,onClick:()
                             RoutineOutlinedSection {
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),
                                     verticalAlignment=Alignment.CenterVertically){
-                                    Box(Modifier.weight(2f)){
-                                        RoutineExpandableHeader("Más filtros",moreFilters){moreFilters=!moreFilters}
+                                    Row(Modifier.weight(2f).heightIn(min=48.dp)
+                                        .clickable(role=Role.Button){moreFilters=!moreFilters},
+                                        verticalAlignment=Alignment.CenterVertically,
+                                        horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                        HText(if(moreFilters)"⌃" else "⌄",size=17,color=c.muted,bold=true)
+                                        HText("Más filtros",size=15,bold=true)
                                     }
                                     Box(Modifier.height(24.dp).width(1.dp).background(c.line))
                                     RoutineTextAction("Limpiar",Modifier.weight(1f)){clearFilters()}
@@ -444,7 +443,7 @@ private fun RoutineTextAction(label:String,modifier:Modifier=Modifier,onClick:()
                                 .clickable(role=Role.Button){equipmentOpen=!equipmentOpen}
                                 .semantics{contentDescription="Editar filtro de equipo"},
                                 horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
-                                HText("Equipo: "+(routineSearchEquipment(mode).firstOrNull{it.first==equipment}?.second?:"Todas"),
+                                HText("Equipo de hoy: "+(routineSearchEquipment(mode).firstOrNull{it.first==equipment}?.second?:"Todas"),
                                     Modifier.weight(1f),size=15,bold=true)
                                 RoutineApprovedIcon("edit",Modifier.size(26.dp),c.accent)
                             }
@@ -458,6 +457,14 @@ private fun RoutineTextAction(label:String,modifier:Modifier=Modifier,onClick:()
                         HNotice("No hay resultados con los filtros seleccionados. Prueba otra duración, equipamiento o nivel.")
                     }
                     items(list,key={ "library-${it.s("id")}" }){r->MonarchRoutineCard(ui,r,p)}
+                }
+                // The approved companion remains visible below the content,
+                // never above a button, time control, card or scrolling surface.
+                item(key="library-companion"){
+                    Box(Modifier.fillMaxWidth().padding(top=10.dp).testTag("routine-library-companion"),
+                        contentAlignment=Alignment.CenterEnd){
+                        FloatingCompanion(ui)
+                    }
                 }
             }
         }
@@ -714,10 +721,10 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
                 }
             }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                RoutineChoice("Cardio",selected=="cardio",Modifier.weight(1f),"week_cardio"){
+                RoutineChoice("Cardio",selected=="cardio",Modifier.weight(1f),"week_cardio",short=true){
                     selected="cardio";info=""
                 }
-                RoutineChoice("Movilidad",selected=="mobility",Modifier.weight(1f),"week_mobility"){
+                RoutineChoice("Movilidad",selected=="mobility",Modifier.weight(1f),"week_mobility",short=true){
                     selected="mobility";info=""
                 }
             }
@@ -749,8 +756,10 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
                     }
                 }
                 Box(Modifier.height(26.dp).width(1.dp).background(c.line))
-                RoutineTextAction(if(customTimeOpen)"Ocultar tiempo personalizado" else "Personalizar tiempo",
-                    Modifier.width(75.dp)){
+                RoutineTextAction(if(customTimeOpen)"Ocultar" else "Personalizar",
+                    Modifier.widthIn(min=82.dp).testTag("routine-custom-time")
+                        .semantics{contentDescription=if(customTimeOpen)"Ocultar tiempo personalizado" else "Personalizar tiempo"},
+                    maxLines=1){
                     customTime=duration;customTimeOpen=!customTimeOpen
                 }
             }
@@ -764,10 +773,10 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
             HText("Equipo de hoy",size=15,color=c.muted,bold=true)
             if(mode=="offline"){
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                    RoutineChoice("Sin equipo",sessionGear=="body",Modifier.weight(1f),mark=true){
+                    RoutineChoice("Sin equipo",sessionGear=="body",Modifier.weight(1f),mark=true,short=true){
                         sessionGear="body";weightsOpen=false;info=""
                     }
-                    RoutineChoice("Mancuernas",sessionGear=="db",Modifier.weight(1f),"dumbbell",mark=true){
+                    RoutineChoice("Mancuernas",sessionGear=="db",Modifier.weight(1f),"dumbbell",mark=true,short=true){
                         sessionGear="db";weightsOpen=!weightsConfirmed;info=""
                     }
                 }
@@ -791,13 +800,12 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
                         else "Selecciona el equipo disponible",gymOpen||!gymConfirmed,"dumbbell"){gymOpen=!gymOpen}
                     if(gymOpen||!gymConfirmed){
                         HText("Fuerza",size=14,color=c.accent,bold=true)
-                        gymOptions.filter{it.first !in routineCardioGear}.forEach{(id,label)->
-                            HCheck(label,id in gymInventory){toggleGym(id)}
-                        }
+                        RoutineGymChecks(gymOptions.filter{it.first !in routineCardioGear},
+                            checked={it in gymInventory},onToggle=::toggleGym)
                         HText("Cardio",size=14,color=c.accent,bold=true)
-                        gymOptions.filter{it.first in routineCardioGear}.forEach{(id,label)->
-                            HCheck(label,id in gymInventory || id!="cardio"&&"cardio" in gymInventory){toggleGym(id)}
-                        }
+                        RoutineGymChecks(gymOptions.filter{it.first in routineCardioGear},
+                            checked={id->id in gymInventory || id!="cardio"&&"cardio" in gymInventory},
+                            onToggle=::toggleGym)
                         RoutineToggle("También tengo mancuernas",gymDumbbells){
                             gymDumbbells=it;gymConfirmed=false
                         }
@@ -833,9 +841,13 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
             }
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 RoutineApprovedIcon("shield",Modifier.size(24.dp),c.accent)
-                HText("Se respetan tus restricciones de salud.",size=14,color=c.accent,bold=true)
+                HText("Adaptada a tu perfil",
+                    Modifier.semantics{contentDescription="Adaptada a tu perfil. Se respetan tus restricciones de salud."},
+                    size=14,color=c.accent,bold=true)
             }
-            if(info.isNotBlank())HText(info,size=13,color=c.muted)
+            // Loading, invalid equipment and genuine empty/error cases retain
+            // their explanation; avoid repeating a success count over result cards.
+            if(info.isNotBlank()&&ui.generated[mode].isNullOrEmpty())HText(info,size=13,color=c.muted)
         }
     }
 }
@@ -860,7 +872,7 @@ private fun RoutineRewardButton(xp:Int,modifier:Modifier=Modifier,onClick:()->Un
     }}
     Box(modifier.fillMaxWidth().heightIn(min=58.dp).clip(shape)
         .background(Brush.horizontalGradient(listOf(c.accent.copy(alpha=.19f),c.surface,c.accent.copy(alpha=.24f))))
-        .monarchPressable(shape,active=true,role=Role.Button,onClick=onClick)
+        .clickable(role=Role.Button,onClick=onClick)
         .semantics(mergeDescendants=true){contentDescription="Ver secuencia. Hasta $xp XP al completar la rutina y su encuesta."},
         contentAlignment=Alignment.Center){
         Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically,
@@ -870,6 +882,8 @@ private fun RoutineRewardButton(xp:Int,modifier:Modifier=Modifier,onClick:()->Un
             HText("+$xp XP",size=19,color=c.accent,bold=true)
             HText("→",size=20,color=c.accent,bold=true)
         }
+        AssetImage("ui46/routine-reward-frame.webp",Modifier.matchParentSize(),
+            scale=ContentScale.FillBounds)
     }
 }
 
@@ -881,7 +895,8 @@ fun MonarchRoutineCard(ui:NativeUi,r:JSONObject,p:JSONObject){
     val reasons=remember(r,revision,p){routineReasons(s,r,p)}
     val valid=reasons.isEmpty()
     val rows=r.a("items").objects()
-    val minutes=remember(r,p) { maxOf(routineMinutes(s,r,p),(r.i("learnedEstimatedSeconds")+59)/60) }
+    val minutes=remember(r,p){routineDisplayMinutes(s,r,p)}
+    val learnedMinutes=remember(r){routineLearnedMinutes(r)}
     val equipment=remember(r){routineEquipmentLabel(s,r)}
     val reward=remember(r,revision){optionalRoutineRewardPreview(s,r)}?.takeIf{valid&&it>0}
     val tag=r.s("focus3845")
@@ -894,11 +909,11 @@ fun MonarchRoutineCard(ui:NativeUi,r:JSONObject,p:JSONObject){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),
             verticalAlignment=Alignment.CenterVertically){
             HText(r.s("category","RUTINA").uppercase(),Modifier.weight(1f),size=12,color=tint,bold=true)
-            HText(if(valid)equipment else "REVISAR SALUD",Modifier.weight(2f),
-                size=12,color=if(valid)c.muted else routineGroupColors.getValue("lower"),bold=true,
+            HText(if(valid)"✓ $equipment" else "REVISAR SALUD",Modifier.weight(2f),
+                size=12,color=if(valid){if(c.isLight)Color(0xFF047857) else Color(0xFF35D6A2)} else routineGroupColors.getValue("lower"),bold=true,
                 maxLines=2,textAlign=androidx.compose.ui.text.style.TextAlign.End)
         }
-        Heading(r.s("name","Secuencia de entrenamiento"),size=22)
+        Heading(r.s("name","Secuencia de entrenamiento"),size=20)
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(8.dp)){
             listOf("clock" to "$minutes min","dumbbell" to "${rows.size} ejercicios",
@@ -906,10 +921,12 @@ fun MonarchRoutineCard(ui:NativeUi,r:JSONObject,p:JSONObject){
                 Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.spacedBy(4.dp)){
                     RoutineApprovedIcon(icon,Modifier.size(17.dp),c.muted)
-                    HText(label,size=13,color=c.muted,bold=true,maxLines=2)
+                    HText(label,modifier=if(icon=="clock")Modifier.testTag("routine-result-minutes-${r.s("id")}") else Modifier,
+                        size=13,color=c.muted,bold=true,maxLines=2)
                 }
             }
         }
+        if(learnedMinutes>minutes)HText("Según tu ritmo: ≈ $learnedMinutes min",size=12,color=c.muted)
         if(r.b("longRoutineGymMixed"))HText("Gimnasio · incluye ejercicios sin carga compatibles",size=13,color=c.muted)
         if(r.b("longRoutineBalanced"))HText("Duración total: fuerza, preparación, cardio suave y vuelta a la calma. La dosis de fuerza no aumenta.",size=13,color=c.muted)
         if (r.has("availableMinutes")) {
@@ -920,8 +937,8 @@ fun MonarchRoutineCard(ui:NativeUi,r:JSONObject,p:JSONObject){
                     "Tiempo real de los movimientos compatibles con las zonas marcadas; no se agrega dosis para llenar el tiempo."
                     else "No se alcanza el tiempo elegido con los ejercicios y las dosis compatibles; la guía muestra su duración real.",
                     size=13,color=c.muted)
-            if (budget>0 && minutes>budget)
-                HText("La guía supera el tiempo elegido con tu configuración actual. Genera otra para ajustarla a ese límite.",
+            if (budget>0 && maxOf(minutes,learnedMinutes)>budget)
+                HText("El tiempo real o estimado por tu ritmo supera el elegido. Genera otra para ajustarla a ese límite.",
                     size=13,color=c.muted)
         }
         HunterWindowHeaderDivider()

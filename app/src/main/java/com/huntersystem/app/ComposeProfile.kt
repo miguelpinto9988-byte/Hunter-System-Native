@@ -445,18 +445,28 @@ private fun ProfilePicker(title: String, options: List<Pair<String, String>>, va
         val current = if (hideNames) "Elegir retrato" else options.toMap()[value] ?: "Opción guardada"
         if (compact) {
             val shape = RoundedCornerShape(7.dp)
+            // A compact paired field must not divide its already narrow text space
+            // between label and value. Keep both aligned as two readable lines.
+            val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val stackedTitle = inlineTitle && maxWidth < (320 * fontScale).dp
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(p.top)
                 .border(1.dp, p.line, shape)
                 .then(if(differentiated) Modifier.testTag("profile-picker:$title")
                     .semantics { stateDescription = if(open) "Desplegado" else "Cerrado" } else Modifier)
                 .clickable(role = Role.Button) { open = true }
-                .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                .padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 val choiceIndex = options.indexOfFirst { it.first == value }
                 optionIcons.getOrNull(choiceIndex)?.takeIf { it.startsWith("step2:") }?.let { currentIcon ->
                     ProfileStepTwoOrLegacyIcon(currentIcon,p.highlight,17,dark=p.dark)
                     Spacer(Modifier.width(6.dp))
                 }
-                if (inlineTitle) {
+                if (stackedTitle) {
+                    Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                        Text(title, color=p.ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                        Text(current, color=p.ink,fontSize=12.sp)
+                    }
+                    Spacer(Modifier.width(6.dp))
+                } else if (inlineTitle) {
                     Text(title, Modifier.weight(1f), color=p.ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
                     Text(current, color=p.ink,fontSize=12.sp,textAlign=TextAlign.End,modifier=Modifier.weight(1f))
                     Spacer(Modifier.width(6.dp))
@@ -648,7 +658,9 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
                     customOpen=false
                 } else ProfileNote("Elige un número entero entre 10 y 60.")
             }
-            ProfileColumns(cells = listOf({
+            // Two compact cards at normal widths; narrow or enlarged-text layouts
+            // keep the full-width fields rather than splitting words into fragments.
+            ProfileColumns(minCell=255,cells = listOf({
                 ProfileCompactPicker("Descanso", rests, fields.s("restSeconds"), "clock", optionFamily="rest") { set("restSeconds", it) }
             }, {
                 ProfileCompactPicker("Organización", formats, fields.s("blockMode22"), "cycle", optionFamily="organization") { set("blockMode22", it) }
@@ -709,7 +721,7 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
             Text(if(active)"ACTIVOS" else "PAUSADOS",color=if(active)p.highlight else p.muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
             Switch(checked=active,onCheckedChange=null)
         }
-        ProfileColumns(minCell=170,cells=listOf({
+        ProfileColumns(minCell=220,cells=listOf({
             ProfileCheck("Evitar saltos e impactos",fields.s("optionalNoImpact")=="true","step2:no-impact",enabled=active){set("optionalNoImpact",it.toString())}
         }, {
             ProfileCheck("Evitar carga externa",fields.s("optionalNoLoad")=="true","step2:no-load",enabled=active){set("optionalNoLoad",it.toString())}
@@ -849,18 +861,38 @@ private fun ProfileQuickEquipment(fields:JSONObject,gear:JSONObject,registration
             val common=(listOf(2.0,4.0,6.0)+selected).distinct().sorted()
             fun weights(next:List<Double>){set("dumbbellWeights",next.distinct().sorted().joinToString(", "){if(it%1.0==0.0)it.toLong().toString() else it.toString()})}
             ProfileNote("¿Qué pesos tienes? (kg por mancuerna)")
-            common.chunked(3).forEach{row->
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                    row.forEach{kg->
-                        val active=kg in selected
-                        val title=if(kg%1.0==0.0)"${kg.toLong()} kg" else "$kg kg"
-                        ProfileChoice(title,Modifier.weight(1f),active){weights(if(active)selected-kg else selected+kg)}
+            BoxWithConstraints(Modifier.fillMaxWidth()){
+                val scale=LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val columns=if(maxWidth>= (320*scale).dp)4 else 3
+                val options=common.map{it as Double?}+listOf<Double?>(null)
+                Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    options.chunked(columns).forEach{row->
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                            row.forEach{kg->
+                                if(kg==null){
+                                    ProfileChoice(if(addWeight)"Cancelar" else "+ Otro peso",Modifier.weight(1f),addWeight){
+                                        addWeight=!addWeight;weightText=""
+                                    }
+                                }else{
+                                    val active=kg in selected
+                                    val label=if(kg%1.0==0.0)"${kg.toLong()} kg" else "$kg kg"
+                                    val chip=RoundedCornerShape(7.dp)
+                                    Row(Modifier.weight(1f).heightIn(min=44.dp).clip(chip)
+                                        .background(if(active)p.highlight.copy(alpha=.13f) else p.top)
+                                        .border(if(active)2.dp else 1.dp,if(active)p.highlight else p.line,chip)
+                                        .selectable(active,role=Role.Checkbox){weights(if(active)selected-kg else selected+kg)}
+                                        .padding(4.dp),verticalAlignment=Alignment.CenterVertically,
+                                        horizontalArrangement=Arrangement.Center){
+                                        Text(label,color=p.ink,fontWeight=FontWeight.Bold,fontSize=11.sp,textAlign=TextAlign.Center)
+                                        if(active){Spacer(Modifier.width(4.dp));Text("✓",color=p.highlight,fontWeight=FontWeight.Bold,fontSize=12.sp)}
+                                    }
+                                }
+                            }
+                            repeat(columns-row.size){Spacer(Modifier.weight(1f))}
+                        }
                     }
-                    if(row.size<3)repeat(3-row.size){Spacer(Modifier.weight(1f))}
                 }
             }
-            Text(if(addWeight)"Cancelar otro peso" else "+ Otro peso",Modifier.fillMaxWidth().heightIn(min=40.dp)
-                .clickable{addWeight=!addWeight;weightText=""}.padding(vertical=8.dp),color=p.highlight,fontWeight=FontWeight.Bold,fontSize=12.sp)
             if(addWeight){
                 ProfileInput("Peso por mancuerna (kg)","Ej. 7.5",weightText,KeyboardType.Decimal){weightText=it.take(24)}
                 val kg=weightText.replace(',','.').toDoubleOrNull()
@@ -927,16 +959,39 @@ private fun ProfileGearDialog(screen:String,gear:JSONObject,registration:Profile
                 Column(Modifier.fillMaxWidth().heightIn(max=height).verticalScroll(rememberScrollState()),
                     verticalArrangement=Arrangement.spacedBy(8.dp)){
                     if(screen=="choose"){
-                        ProfileNote("Elige qué quieres ajustar")
+                        Text("Elige qué quieres ajustar",Modifier.fillMaxWidth(),textAlign=TextAlign.Center,
+                            color=p.ink,fontSize=14.sp)
                         ProfileGearEntry("Sin equipo / Casa","entry-home"){navigate("home")}
                         ProfileGearEntry("Gimnasio","entry-gym"){navigate("gym")}
                     }else{
                         val groups=profileGearGroups(registration,gear,screen=="gym")
-                        key(screen){var expanded by rememberSaveable{mutableStateOf<String?>(null)}
-                            groups.forEach{group->ProfileGearGroupCard(group,gear,expanded==group.id,
+                        key(screen){
+                            var expanded by rememberSaveable{mutableStateOf<String?>(null)}
+                            var additional by rememberSaveable{mutableStateOf(false)}
+                            val primary=groups.filter{it.wholeGroup}
+                            val secondary=groups.filterNot{it.wholeGroup}
+                            primary.forEach{group->ProfileGearGroupCard(group,gear,expanded==group.id,
                                 {expanded=if(expanded==group.id)null else group.id},change)}
+                            // Las tres fichas aprobadas son las únicas opciones principales.
+                            // El material específico, las habilidades y la intensidad siguen
+                            // disponibles, sin llenar la pantalla inicial de más tarjetas.
+                            val configured=secondary.sumOf{profileGroupCount(gear,it)}
+                                +(if(gear.b("moderatePlan"))1 else 0)
+                            Row(Modifier.fillMaxWidth().heightIn(min=44.dp).clickable(role=Role.Button){
+                                additional=!additional
+                            }.semantics{stateDescription=if(additional)"Desplegado" else "Cerrado"}
+                                .testTag("profile-equipment-additional").padding(horizontal=8.dp,vertical=5.dp),
+                                verticalAlignment=Alignment.CenterVertically){
+                                Text("Más opciones",Modifier.weight(1f),color=p.highlight,fontWeight=FontWeight.Bold,fontSize=12.sp)
+                                if(configured>0)Text("$configured seleccionadas",color=p.muted,fontSize=11.sp)
+                                Text(if(additional)"⌃" else "⌄",Modifier.padding(start=8.dp),color=p.highlight,fontSize=16.sp)
+                            }
+                            if(additional){
+                                secondary.forEach{group->ProfileGearGroupCard(group,gear,expanded==group.id,
+                                    {expanded=if(expanded==group.id)null else group.id},change)}
+                                ProfileCheck("Permitir intensidad moderada en el plan",gear.b("moderatePlan"),"step2:cardio"){change("moderatePlan",it)}
+                            }
                         }
-                        ProfileCheck("Permitir intensidad moderada en el plan",gear.b("moderatePlan"),"step2:cardio"){change("moderatePlan",it)}
                     }
                 }
                 FrameAction("LISTO",Modifier.fillMaxWidth().testTag("profile-detail-done"),true,onClick=done)
@@ -968,25 +1023,29 @@ private fun ProfileGearGroupCard(group:ProfileGearGroup,gear:JSONObject,expanded
     Column(Modifier.fillMaxWidth().clip(shape).background(p.top)
         .border(if(count>0)2.dp else 1.dp,if(count>0)p.highlight else p.line,shape).padding(7.dp),
         verticalArrangement=Arrangement.spacedBy(5.dp)){
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-            Row(Modifier.weight(1f).heightIn(min=56.dp).clickable(role=Role.Button,onClick=toggleExpand)
-                .testTag("profile-group-open:${group.id}"),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                ProfileGearPicture(group.art,Modifier.size(60.dp,54.dp))
-                Column(Modifier.weight(1f)){
-                    Text(group.label,color=p.ink,fontSize=14.sp,fontWeight=FontWeight.Bold)
-                    ProfileNote(group.description)
-                }
-                Text(if(expanded)"⌃" else "⌄",color=p.highlight,fontSize=16.sp)
+        Row(Modifier.fillMaxWidth().heightIn(min=72.dp).clickable(role=Role.Button,onClick=toggleExpand)
+            .testTag("profile-group-open:${group.id}"),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            ProfileGearPicture(group.art,Modifier.size(65.dp,60.dp))
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                Text(group.label,color=p.ink,fontSize=14.sp,fontWeight=FontWeight.Bold)
+                ProfileNote(group.description)
+                if(!group.wholeGroup || count in 1 until group.items.size)
+                    Text("$count/${group.items.size}",color=p.highlight,fontWeight=FontWeight.Bold,fontSize=11.sp)
             }
-            if(group.wholeGroup)Box(Modifier.size(44.dp).clickable(role=Role.Checkbox){profileChangeGroup(gear,group,change)}
-                .semantics { contentDescription="Seleccionar grupo ${group.label}";stateDescription="$count de ${group.items.size}" }
-                .testTag("profile-detail-group:${group.id}"),contentAlignment=Alignment.Center){
-                ProfileGearMark(all,count in 1 until group.items.size)
-            } else Text("$count/${group.items.size}",color=p.muted,fontSize=11.sp)
+            // Circle selects the entire group; the arrow below opens its contents.
+            // Tapping anywhere else on the card also opens, so no arrow action is hidden.
+            Column(Modifier.width(44.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                if(group.wholeGroup)Box(Modifier.size(44.dp).clickable(role=Role.Checkbox){profileChangeGroup(gear,group,change)}
+                    .semantics { contentDescription="Seleccionar grupo ${group.label}";stateDescription="$count de ${group.items.size}" }
+                    .testTag("profile-detail-group:${group.id}"),contentAlignment=Alignment.Center){
+                    ProfileGearMark(all,count in 1 until group.items.size)
+                }
+                Text(if(expanded)"⌃" else "⌄",color=p.highlight,fontSize=17.sp,
+                    modifier=Modifier.heightIn(min=24.dp))
+            }
         }
         if(expanded){
-            ProfileNote("$count/${group.items.size} seleccionados")
             // Compact controls inside one group rather than a separate card per piece.
             group.items.chunked(2).forEach{row->
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){

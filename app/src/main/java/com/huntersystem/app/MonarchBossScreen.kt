@@ -129,11 +129,11 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
     }else{
         Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                Heading("Objetivos del desafío",Modifier.weight(1f),size=26)
+                Heading("Objetivos del desafío",Modifier.weight(1f),size=22)
                 HText(offer.goals.size.toString(),size=15,bold=true,color=LocalHunter.current.accent)
             }
             HText(if(showRun&&status==BossStatus.ACTIVE) "Toca un ejercicio para ver su demostración y registrar tu avance."
-                else "Metas acumuladas durante los cinco días.",size=14,color=LocalHunter.current.muted)
+                else "Metas acumuladas durante los cinco días.",size=12,color=LocalHunter.current.muted)
             HPanel(decor=false,padding=8){
                 offer.goals.forEachIndexed { index,goal ->
                     if(index>0) HunterWindowHeaderDivider()
@@ -148,7 +148,7 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         MonarchExerciseBadge(remember(exercise) { monarchExerciseIcon(exercise) })
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
-                            HText(exercise?.name?:goal.id,bold=true,size=16)
+                            HText(exercise?.name?:goal.id,bold=true,size=14)
                             if(legacyCompound) HText("Ficha combinada del desafío anterior",
                                 size=12,color=LocalHunter.current.muted)
                             else exercise?.let { e ->
@@ -162,7 +162,7 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
                             Row(verticalAlignment=Alignment.CenterVertically,
                                 horizontalArrangement=Arrangement.spacedBy(4.dp)){
                                 HText(if(showRun) "${goal.format(goal.count)} / ${goal.format(goal.target)}"
-                                    else goal.format(goal.target),size=14,bold=true,textAlign=TextAlign.End)
+                                    else goal.format(goal.target),size=13,bold=true,textAlign=TextAlign.End)
                                 HText(if(showRun&&status==BossStatus.ACTIVE&&!legacyCompound) "+" else "›",
                                     size=19,color=LocalHunter.current.accent)
                             }
@@ -365,7 +365,7 @@ private fun MonarchBossBanner(
 ) {
     val frame=RoundedCornerShape(15.dp)
     val dashboard=openMission!=null
-    val sizing=if(dashboard) Modifier.heightIn(min=145.dp) else Modifier.height(if(compact)145.dp else 205.dp)
+    val sizing=if(dashboard) Modifier.heightIn(min=145.dp) else Modifier.height(if(compact)145.dp else 142.dp)
     val touch=if(openMission==null) Modifier else Modifier.clickable(role=Role.Button,onClick=openMission)
     Box(Modifier.fillMaxWidth().then(sizing).clip(frame).monarchOutline(frame).then(touch)){
         key(boss) {
@@ -378,9 +378,9 @@ private fun MonarchBossBanner(
             .56f to Color.Transparent,1f to if(dashboard)Color(0xC2081324) else Color(0x69091221))))
         Column(Modifier.align(Alignment.BottomStart).padding(15.dp)){
             HText(if(dashboard)"DESAFÍO ACTIVO" else "JEFE MONARCA",size=13,bold=true,color=bossBlue)
-            val titleSize=if(boss==MonarchBoss.TUSK) 30 else if(compact) 36 else 48
+            val titleSize=if(dashboard || compact) { if(boss==MonarchBoss.TUSK)30 else 36 } else 26
             HText(boss.title,size=titleSize,bold=true,color=bossGold)
-            HText(boss.encounter,size=17,color=Color(0xFFF3F6FD))
+            HText(boss.encounter,size=if(dashboard||compact)17 else 14,color=Color(0xFFF3F6FD))
             if(dashboard){
                 HText("Toca cualquier parte de la tarjeta para abrir la misión",
                     Modifier.padding(top=4.dp),size=13,color=Color(0xFFDFEBFF))

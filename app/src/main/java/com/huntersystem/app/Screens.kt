@@ -169,13 +169,13 @@ private val SolarHeaderTypeface = FontFamily(Font(R.font.solar_leveling_v10))
     })
  }
 }
-@Composable fun SceneColumn(ui:NativeUi,showHeader:Boolean=true,content:@Composable ColumnScope.()->Unit){
+@Composable fun SceneColumn(ui:NativeUi,showHeader:Boolean=true,spacing:Int?=null,content:@Composable ColumnScope.()->Unit){
  val scroll=rememberSaveable(ui.tab,ui.library,saver=ScrollState.Saver){ScrollState(0)}
  val horizontal=LocalHunterLandscape.current
  Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter){
   Column(Modifier.widthIn(max=if(horizontal)1180.dp else 960.dp).fillMaxWidth().fillMaxHeight()
     .verticalScroll(scroll).padding(horizontal=18.dp,vertical=if(horizontal)12.dp else 20.dp),
-    verticalArrangement=Arrangement.spacedBy(if(horizontal)14.dp else 20.dp)){
+    verticalArrangement=Arrangement.spacedBy((spacing?:if(horizontal)14 else 20).dp)){
     if(showHeader)Header(ui)
     content()
     Spacer(Modifier.height(25.dp))
@@ -206,7 +206,6 @@ fun HomeScreen(ui:NativeUi) {
  Box(Modifier.fillMaxWidth().height(420.dp)){Box(Modifier.fillMaxWidth().height(350.dp).align(Alignment.BottomCenter).clip(RoundedCornerShape(9.dp)).monarchOutline(RoundedCornerShape(9.dp))){AssetImage("ui33/scene-$rank-$scene.webp",Modifier.fillMaxSize(),ContentScale.Crop);Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(c.input,c.input.copy(alpha=.85f),c.input.copy(alpha=.25f)))))};AssetImage(art,Modifier.align(Alignment.TopEnd).offset(x=3.dp).fillMaxWidth(.58f).fillMaxHeight(),ContentScale.Crop,alignment=Alignment.TopCenter)
  Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(350.dp).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Eyebrow("SISTEMA EN LÍNEA");Eyebrow("RANGO ${rank.uppercase()}")};HText("${p.s("name","Cazador")} · ${s.catalog.editorial.o("goalPlans").o(p.s("finalTarget","general")).s("name","Tu siguiente nivel")}",Modifier.fillMaxWidth(.64f),size=14);Heading("SUPERA\nTUS LÍMITES.",size=46);HText("Una misión a la vez. Tu próximo nivel empieza hoy.",Modifier.fillMaxWidth(.60f),size=16,color=c.muted);Spacer(Modifier.weight(1f));Column(Modifier.fillMaxWidth(.65f),verticalArrangement=Arrangement.spacedBy(5.dp)){HText("NIVEL ${stats.i("level",1).toString().padStart(2,'0')}",bold=true,size=16);HText("RANGO ${rank.uppercase()} · ${s.catalog.design.a("ranks").objects().firstOrNull{it.s("key")==rank.uppercase()}?.s("name")?.uppercase()}",size=12);HProgress((stats.i("xp")%300)/300f);HText("${stats.i("xp")%300} / 300 XP",size=13,color=c.muted)}}
 }}
-@Composable fun MissionCompanion(ui:NativeUi){HPanel(padding=12,onClick={ui.open("coach")}){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){AssetImage("ui33/companion-${companionKey(ui.store.profile)}.webp",Modifier.width(67.dp).height(88.dp));Column{Eyebrow("IA DE MISIÓN");Heading(companionName(ui.store.profile),size=26);HText("La misma IA que elegiste en Perfil",size=14,color=LocalHunter.current.muted)}}}}
 @Composable fun AcademyTile(ui:NativeUi){HPanel(onClick={ui.open("academy")}){Eyebrow("EL CONOCIMIENTO TAMBIÉN SUBE DE NIVEL");Heading("Explorar la academia ↗",size=28);HText("Técnica, descanso y preparación en casa",size=16,color=LocalHunter.current.muted)}}
 @Composable fun GoalsPanel(ui:NativeUi){val s=ui.store;HPanel{Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Heading("Tus objetivos",size=29);HText("Ver todos ↗",Modifier.clickable{ui.go("objectives")},size=16,color=LocalHunter.current.accent)};val goals=s.state.a("goals").objects();if(goals.isEmpty())HText("Crea una meta y márcala cuando la hayas terminado.",size=16,color=LocalHunter.current.muted);for(g in goals.take(5))Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){HunterPngIcon(hunterGoalPngKey(g.s("title",g.s("text"))),Modifier.size(50.dp));Box(Modifier.weight(1f)){HCheck(g.s("title",g.s("text")),today() in g.a("dates").strings()){ui.attempt{s.toggleGoal(g.s("id"))}}}};HButton("+ Añadir objetivo"){ui.open("goal-edit")}}}
 @Composable fun ObjectivesScreen(ui:NativeUi){val s=ui.store;SceneColumn(ui){TopTabs(ui);MonarchSectionHeading("OBJETIVOS PERSONALES","Cada meta cuenta.");GoalsPanel(ui);val goals=s.state.a("goals").objects();HunterWindowCards(goals.size){index->val g=goals[index];HPanel{HunterPngIcon(hunterGoalPngKey(g.s("title",g.s("text"))),Modifier.size(62.dp));Heading(g.s("title",g.s("text")),size=28);HText(goalTimingLabel(g),size=15);HCheck("Completado hoy",today() in g.a("dates").strings()){s.toggleGoal(g.s("id"))};HButton("Editar objetivo"){ui.open("goal-edit",g)};HButton("Eliminar"){ui.open("delete-goal",g)}}}}}
@@ -216,12 +215,8 @@ fun HomeScreen(ui:NativeUi) {
 @Composable fun MissionContent(ui:NativeUi,date:String) {
     MonarchMissionContent(ui,date,notificationStyle=true)
 }
-@Composable fun CalendarPanel(ui:NativeUi) { MonarchMissionsCalendar(ui) }
-/** Fachadas de compatibilidad: navegación existente apuntando a rutinas Monarca V42.5. */
+/** Entrada de navegación al Centro de rutinas. */
 @Composable fun RoutinesScreen(ui:NativeUi){MonarchRoutinesScreen(ui)}
-@Composable fun RoutineLibrary(ui:NativeUi,mode:String){MonarchRoutinesLibrary(ui,mode)}
-@Composable fun RoutineGenerator(ui:NativeUi,mode:String){MonarchRoutinesLibrary(ui,mode)}
-@Composable fun RoutineTile(ui:NativeUi,r:JSONObject){MonarchRoutineCard(ui,r,ui.store.adjusted())}
 @Composable
 @OptIn(ExperimentalComposeUiApi::class)
 fun ExercisesScreen(ui: NativeUi) {
@@ -268,12 +263,12 @@ fun ExercisesScreen(ui: NativeUi) {
     }
     val c=LocalHunter.current
     val categories=listOf(
-        Triple("","Todas","panel"),
-        Triple("tren_superior","Superior","week_upper"),
-        Triple("tren_inferior","Inferior","week_lower"),
-        Triple("tren_central","Central","week_core"),
-        Triple("cardio","Cardio","week_cardio"),
-        Triple("movilidad","Movilidad","week_mobility")
+        Triple("","Todas",R.drawable.hunter_icon_home),
+        Triple("tren_superior","Superior",R.drawable.hunter_routine_approved_upper),
+        Triple("tren_inferior","Inferior",R.drawable.hunter_routine_approved_lower),
+        Triple("tren_central","Central",R.drawable.hunter_routine_approved_core),
+        Triple("cardio","Cardio",R.drawable.hunter_routine_approved_cardio),
+        Triple("movilidad","Movilidad",R.drawable.hunter_routine_approved_mobility)
     )
     val activeFilterCount=listOf(focus!=CatalogFocus.ALL,group.isNotBlank(),
         difficulty.isNotBlank(),gear.isNotBlank(),restricted).count{it}
@@ -286,18 +281,18 @@ fun ExercisesScreen(ui: NativeUi) {
             .map(store.catalog::equipmentLabel).joinToString(" · ")
             .ifBlank { "Sin equipo declarado" }
         val open = { ui.open("exercise", obj("id" to exercise.id,"originalCatalog" to true)) }
-        Row(modifier.fillMaxWidth().heightIn(min=60.dp).padding(horizontal=7.dp,vertical=4.dp),
+        Row(modifier.fillMaxWidth().heightIn(min=56.dp).padding(horizontal=7.dp,vertical=2.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
             Column(Modifier.weight(1f).clickable(role=Role.Button,onClick=open)
-                .padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                HText(exercise.name,size=16,bold=true)
+                .padding(vertical=2.dp),verticalArrangement=Arrangement.spacedBy(1.dp)) {
+                HText(exercise.name,size=15,bold=true)
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     Box(Modifier.clip(RoundedCornerShape(6.dp)).background(c.selected)
                         .padding(horizontal=6.dp,vertical=3.dp)){
-                        HText(levelLabel,size=11,color=c.accent,bold=true)
+                        HText(levelLabel,size=10,color=c.accent,bold=true)
                     }
-                    HText(equipment,Modifier.weight(1f),size=12,color=c.muted)
+                    HText("·  "+equipment,Modifier.weight(1f),size=11,color=c.muted)
                 }
                 val warnings=listOfNotNull("Potencia".takeIf{exercise.isExplosiveMovement},
                     "Impacto".takeIf{exercise.impact},"Por tiempo".takeIf{exercise.unit=="sec"},
@@ -313,10 +308,13 @@ fun ExercisesScreen(ui: NativeUi) {
                     }
                 }
             }
-            Box(Modifier.size(48.dp).clip(searchShape).background(c.input).monarchOutline(searchShape)
+            Box(Modifier.size(48.dp)
                 .clickable(role=Role.Button,onClick=open).testTag("view-demo-${exercise.id}")
                 .semantics{contentDescription="Abrir ejercicio: ${exercise.name}"},contentAlignment=Alignment.Center){
-                HunterApprovedIcon(HunterApprovedGlyph.PLAY,Modifier.size(20.dp),c.accent)
+                Box(Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).monarchOutline(RoundedCornerShape(9.dp),active=true),
+                    contentAlignment=Alignment.Center){
+                    HunterApprovedIcon(HunterApprovedGlyph.PLAY,Modifier.size(18.dp),c.text)
+                }
             }
         }
     }
@@ -351,7 +349,8 @@ fun ExercisesScreen(ui: NativeUi) {
                                         .padding(horizontal=2.dp,vertical=5.dp),
                                         horizontalAlignment=Alignment.CenterHorizontally,
                                         verticalArrangement=Arrangement.Center){
-                                        HunterPngIcon(icon,Modifier.size(25.dp))
+                                        if(id.isBlank()) HunterApprovedIcon(HunterApprovedGlyph.PANEL,Modifier.size(25.dp),if(chosen)c.accent else c.muted)
+                                        else Icon(painterResource(icon),contentDescription=null,modifier=Modifier.size(25.dp),tint=if(chosen)c.accent else c.muted)
                                         HText(label,size=11,bold=true,color=if(chosen)c.accent else c.text,
                                             textAlign=TextAlign.Center)
                                     }
@@ -399,10 +398,13 @@ fun ExercisesScreen(ui: NativeUi) {
                 firstSection=false
                 item(key="catalog-category-$code"){
                     Heading(label,size=23)
-                    if(guide)HText("Toca un ejercicio para ver su demostración",size=12,color=c.muted)
+                    if(guide)Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        HText("ⓘ",size=16,color=c.accent)
+                        Text("Toca un ejercicio para ver su demostración",fontSize=12.sp,fontStyle=androidx.compose.ui.text.font.FontStyle.Italic,color=c.muted)
+                    }
                 }
                 // Keep lazy rendering: only small blocks of a long category are materialized.
-                items(rows.chunked(if(grid)8 else 6),key={"catalog-exercise-block-${it.first().id}"}){block->
+                items(rows.chunked(if(grid)8 else 5),key={"catalog-exercise-block-${it.first().id}"}){block->
                     HPanel(padding=5,decor=false){
                         val pairs=block.chunked(if(grid)2 else 1)
                         pairs.forEachIndexed{index,pair->
@@ -423,7 +425,7 @@ fun ExercisesScreen(ui: NativeUi) {
             properties=DialogProperties(usePlatformDefaultWidth=false)){
             BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
                 val limit=(maxHeight*.88f).coerceAtLeast(1.dp)
-                Box(Modifier.padding(16.dp).widthIn(max=520.dp).fillMaxWidth()
+                Box(Modifier.padding(16.dp).widthIn(max=350.dp).fillMaxWidth()
                     .heightIn(max=limit).hunterSystemWindowFrame()){
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp),
                         verticalArrangement=Arrangement.spacedBy(9.dp)){
@@ -449,12 +451,16 @@ fun ExercisesScreen(ui: NativeUi) {
                                 store.catalog.originalEquipmentOptions,Modifier.weight(1f)){gear=it}
                         }
                         Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
-                            HText("Aplicar mis restricciones",Modifier.weight(1f),size=15)
                             Switch(checked=restricted,onCheckedChange={restricted=it})
+                            Spacer(Modifier.width(8.dp))
+                            HText("Aplicar mis restricciones",Modifier.weight(1f),size=14)
                         }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            HButton("Limpiar",Modifier.weight(1f)){
+                            Box(Modifier.weight(1f).heightIn(min=48.dp).clickable(role=Role.Button){
                                 focus=CatalogFocus.ALL;group="";difficulty="";gear="";restricted=false
+                            },contentAlignment=Alignment.Center){
+                                Text("Limpiar",color=c.accent,fontSize=15.sp,fontWeight=FontWeight.Bold,
+                                    textDecoration=androidx.compose.ui.text.style.TextDecoration.Underline)
                             }
                             HButton("Listo",Modifier.weight(1f),primary=true){showFilters=false}
                         }

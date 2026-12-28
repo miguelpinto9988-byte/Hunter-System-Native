@@ -274,18 +274,3 @@ fun MonarchTechnicalSection(ui: NativeUi, date: String) {
         }
     }
 }
-
-/** El XP de entrenamiento se acredita al completar la sesión, sin una segunda acción. */
-@Composable
-fun MonarchRoutineParticipation(ui: NativeUi) {
-    val s = ui.store
-    val revision = s.revision.intValue
-    val repo = remember(s) { MonarchProgressRepository(s) }
-    val xp = remember(revision) { s.hunterXp() }
-    HPanel(padding = 14) {
-        Eyebrow("PARTICIPACIÓN DE RUTINAS")
-        HText("$xp XP acumulada · Rango ${RankXp.rank(xp)}", size = 13)
-        val dates = remember(revision) { repo.routineDates() }
-        if (dates.isNotEmpty()) HText("Fechas recientes · " + dates.take(5).joinToString(), size = 12)
-    }
-}

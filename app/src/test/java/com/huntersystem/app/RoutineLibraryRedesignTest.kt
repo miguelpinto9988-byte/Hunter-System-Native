@@ -79,8 +79,9 @@ class RoutineLibraryRedesignTest {
         choose("Intermedio")
         choose("45 min")
         compose.onNodeWithText("Cantidad de ejercicios").assertDoesNotExist()
-        list().performScrollToNode(hasText("Personalizar tiempo"))
-        choice("Personalizar tiempo").performClick()
+        list().performScrollToNode(hasTestTag("routine-custom-time"))
+        compose.onNodeWithTag("routine-custom-time").assertTextContains("Personalizar")
+            .assert(hasContentDescription("Personalizar tiempo")).performClick()
         list().performScrollToNode(hasSetTextAction())
         compose.onNode(hasSetTextAction()).performTextReplacement("37")
         choice("Aplicar tiempo").performScrollTo().performClick()
@@ -151,6 +152,62 @@ class RoutineLibraryRedesignTest {
         list().performScrollToNode(hasText("1 rutinas encontradas"))
         list().performScrollToNode(hasText("QA catálogo corporal"))
         compose.runOnIdle{assertEquals(before,s.profile!!.toString())}
+    }
+
+    @Test(timeout=120000)
+    fun catalogCardFilterAndDetailUseMeasuredPrescriptionNotHistoricalMetadata() {
+        // The exact routine seen on device has 32 min in the historical catalog.
+        // Duration should be derived from current guided steps, even if health
+        // makes execution unavailable, and the library must still be browseable.
+        val s=store(true)
+        val r=s.catalog.trainingRoutines.first{it.s("id")=="own18-legs-0-brief-body"}
+        assertEquals(32,r.i("minutes"))
+        val before=r.toString()
+        val expected=s.planner.minutes(r,s.adjusted())
+        assertNotEquals(r.i("minutes"),expected)
+        assertEquals(expected,routineDisplayMinutes(s,r,s.adjusted()))
+        open(s)
+        choice("Buscar").performClick()
+        list().performScrollToNode(hasTestTag("routineSearch"))
+        compose.onNodeWithTag("routineSearch").performTextReplacement(r.s("name"))
+        choose("Básico")
+        val metric="routine-result-minutes-${r.s("id")}"
+        list().performScrollToNode(hasTestTag(metric))
+        compose.onNodeWithTag(metric).assertTextContains("$expected min")
+        // Historical >30-minute duration must not match a shorter real guide.
+        val categorySelector=hasText("Todas  ▾")
+        list().performScrollToNode(categorySelector)
+        compose.onAllNodes(categorySelector).onLast().performClick()
+        if(expected<=30){
+            compose.onNodeWithText("Más de 30").performClick()
+            list().performScrollToNode(hasText("0 rutinas encontradas"))
+            list().performScrollToNode(hasText("Más de 30  ▾"))
+            compose.onNodeWithText("Más de 30  ▾").performClick()
+            compose.onNodeWithText("Todas").performClick()
+        }else{
+            compose.onNodeWithText("Todas").performClick()
+        }
+        val entry="routine-result-open-${r.s("id")}"
+        list().performScrollToNode(hasTestTag(entry))
+        compose.onNodeWithTag(entry).performClick()
+        compose.onNodeWithTag("routine-detail-minutes").assertTextContains("≈ $expected min")
+        assertEquals(before,r.toString())
+    }
+
+    @Test(timeout=120000)
+    fun libraryCompanionIsOnlyInsideTheScrollContent() {
+        val s=store(true)
+        val ui=open(s)
+        // The footer is a separate LazyColumn item, never an overlay on
+        // the generator's controls, in both library modes.
+        list().performScrollToNode(hasTestTag("routine-custom-time"))
+        compose.onNodeWithTag("routine-custom-time").assertExists().performClick()
+        compose.onNodeWithText("Aplicar tiempo").performScrollTo().assertExists()
+        list().performScrollToNode(hasTestTag("routine-library-companion"))
+        compose.onNodeWithTag("routine-library-companion").assertExists()
+        compose.onAllNodes(hasContentDescription("Abrir guía de",substring=true) and
+            !hasAnyAncestor(hasTestTag("routine-library-companion"))).assertCountEquals(0)
+        compose.runOnIdle{assertEquals("offline",ui.library)}
     }
 
     @Test fun snapshotUsesExplicitEquipmentAndRetainsCurrentHealthRestrictions() {

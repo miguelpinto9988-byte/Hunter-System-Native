@@ -18,6 +18,9 @@ def check(condition: bool, message: str) -> None:
 
 routines = (src / "MonarchRoutinesV42.kt").read_text(encoding="utf-8")
 screens = (src / "Screens.kt").read_text(encoding="utf-8")
+activity = (src / "MainActivity.kt").read_text(encoding="utf-8")
+equipment_session = (src / "RoutineSessionEquipment.kt").read_text(encoding="utf-8")
+bridge = (src / "MonarchPlanningBridge.kt").read_text(encoding="utf-8")
 planner = (src / "Planner.kt").read_text(encoding="utf-8")
 rules = (src / "Rules.kt").read_text(encoding="utf-8")
 store = (src / "NativeStore.kt").read_text(encoding="utf-8")
@@ -49,29 +52,45 @@ for name in ("MonarchRoutinesScreen", "MonarchRoutinesLibrary",
              "impactOk", "routineReasons"):
     check("fun " + name + "(" in routines, "Componente ausente: " + name)
 
-check("MonarchRoutinesScreen(ui)" in screens
-      and "MonarchRoutinesLibrary(ui,mode)" in screens,
-      "No se enlazó la pantalla original a rutinas Monarca.")
-check("fun RoutineGenerator(ui:NativeUi,mode:String){MonarchRoutinesLibrary(ui,mode)}" in screens
+# There is exactly one live UI path, with one shared implementation for
+# offline and gym. The obsolete Compose aliases are not entry points.
+canonical_route = ('"routines"->RoutinesScreen(ui)' in activity
+                   and "fun RoutinesScreen(ui:NativeUi){MonarchRoutinesScreen(ui)}" in screens)
+direct_route = '"routines"->MonarchRoutinesScreen(ui)' in activity
+check(canonical_route or direct_route,
+      "No existe una ruta canónica al centro Monarca.")
+app_ui_sources = "\n".join(path.read_text(encoding="utf-8")
+                           for path in src.rglob("*.kt"))
+check(not re.search(r'fun\s+Routine(?:Library|Generator|Tile)\s*\(\s*ui\s*:', app_ui_sources),
+      "Quedan aliases Compose obsoletos de la biblioteca o el generador.")
+check("MonarchRoutinesLibrary(ui,mode)" in routines
+      and 'ui.library="offline"' in routines and 'ui.library="gym"' in routines
       and 'val controls=automaticRoutineControls(ui,mode,tab=="generate" && ui.stack.isEmpty())' in routines
       and "controls()" in routines and "LaunchedEffect(active,key)" in routines
-      and "GENERAR RUTINAS COMPATIBLES" not in routines,
-      "El acceso anterior debe delegar en la biblioteca y su generador compartido.")
+      and "GENERAR RUTINAS COMPATIBLES" not in routines
+      and "Cantidad de ejercicios" not in routines,
+      "Ambas bibliotecas deben usar el mismo generador automático sin el selector antiguo.")
+check('RoutineApprovedIcon' in routines and 'HunterPngIcon(' not in routines,
+      "La biblioteca no debe reutilizar los iconos pixel-art que se reemplazaron.")
 check('ui.open("routine",obj("id" to r.s("id")))' in routines,
       "Se perdió la ruta a detalle de rutina.")
 overlays = (src / "Overlays.kt").read_text(encoding="utf-8")
 check('ui.open("routine-editor")' not in routines
       and '"custom","routine-editor"->CustomEditor' in overlays,
       "El acceso redundante debe ocultarse sin eliminar el editor ni su ruta histórica.")
-check('ui.open("creator"' in routines and 'ui.open("sources")' in routines,
-      "Se perdieron referencias de entrenadores y fuentes.")
+check('ui.open("creator"' not in routines and 'ui.open("sources")' not in routines
+      and '"creator"->' not in overlays and '"sources"->' not in overlays
+      and 'Entrenadores de referencia' not in routines,
+      "No se debe restaurar el panel ni las rutas retiradas de entrenadores y fuentes.")
 
 check('routineLevels' in routines and 'routineDurations' in routines
       and 'routineCategories' in routines and 'routineEquipment' in routines
       and 'routineImpact' in routines,
       "Faltan filtros de nivel, duración, categoría, equipo o impacto.")
-check('safeOnly' in routines and 's.rules.reasons(e,p)' in routines,
-      "Falta filtro de compatibilidad con lesiones y restricciones.")
+check('safeOnly' in routines and 's.rules.optionalRoutineReasons(e,p)' in routines
+      and 'routineReasons(s,r,p).isEmpty()' in routines
+      and 'store.rules.optionalRoutineReasons(it, adjusted)' in bridge,
+      "La consulta voluntaria debe conservar filtros de seguridad y revalidarlos al ejecutar.")
 check('s.rules.gate(s.adjusted())' in routines,
       "El generador debe bloquear los perfiles no aptos.")
 check('p.o("restrictions").copyJson().put("noImpact",true)' in planner and 'optionalImpactLimited' in planner,
@@ -80,8 +99,47 @@ check('optionalRoutineProfile(p,onlyBody,specializedCardio,avoidImpact)' in plan
       'put("equipment","body").put("dumbbellsAvailable",false)' in planner and
       '.put("gymEquipment23",arr(emptyList<String>()))' in planner,
       "El filtro sin material debe reducir equipo disponible.")
-check('s.profile?.s("equipment")!="gym"' in routines,
-      "Modo gimnasio no debe generar si el perfil no declara gimnasio.")
+# Equipment is chosen for the session and must not rewrite the saved
+# profile or bypass injury/clinical filters. A legacy dumbbell preference
+# lacking actual weights does not block bodyweight proposals.
+check('s.profile?.s("equipment")!="gym"' not in routines
+      and 'gymConfirmed&&gymInventory.isNotEmpty()' in routines
+      and 'sessionGear=="db"->selectedWeights.isNotEmpty()' in routines
+      and 'savedWeights.isNotEmpty() || !savedProfile.b("bodyAvailable",true)' in routines
+      and 'Confirmar equipo de hoy' in routines and 'Confirmar pesos' in routines
+      and 'sessionRoutineProfile(s.adjusted().copyJson(),mode,sessionGear' in routines
+      and 'gymEquipment=if(mode=="gym")gymInventory else emptyList(),dumbbellWeights=selectedWeights' in routines
+      and 'if(mode=="gym")"gym"elseequipment' in re.sub(r'\s+', '', equipment_session),
+      "El material se confirma para la sesión; no puede depender de una categoría guardada ni inventar cargas.")
+check('val p = base.copyJson()' in equipment_session
+      and 'dumbbellWeights.mapNotNull(ConfirmedLoadPolicy::kilos)' in equipment_session
+      and 'val explicit = gymEquipment.distinct().filter { it in known }' in equipment_session
+      and 'put("gymEquipment23", arr(explicit))' in equipment_session
+      and 'it == "space" || it in explicit' in equipment_session
+      and 'put("dumbbellsAvailable", weights.isNotEmpty())' in equipment_session
+      and 'put("gymEquipment23", arr(emptyList<String>()))' in equipment_session
+      and 'filter { it == "space" }' in equipment_session
+      and 'put("bench", false).put("step", false)' in equipment_session
+      and 'saveProfile(' not in routines and 'saveProfile(' not in equipment_session,
+      "El inventario de sesión debe copiar el perfil, validar cargas y excluir material no confirmado.")
+fields = re.search(r'private val routineSessionEquipmentFields = listOf\((.*?)\)', equipment_session, re.S)
+equipment_fields = set(re.findall(r'"([^"]+)"', fields.group(1))) if fields else set()
+check(equipment_fields == {"equipment", "bodyAvailable", "dumbbellsAvailable",
+                           "dumbbellWeightsKg", "gymEquipment23", "materials46", "bench", "step"}
+      and '.map{stampRoutineSessionEquipment(it,p)}' in routines
+      and 'return base.copyJson().apply' in equipment_session
+      and 'routineExecutionProfile(p,day)' in planner
+      and 'routineExecutionProfile(s.adjusted(),r)' in overlays
+      and 'routineExecutionProfile(store.adjusted(),routine)' in bridge,
+      "La instantánea solo puede restaurar equipo, nunca condiciones clínicas del pasado.")
+check('optionalRoutineRewardPreview(s,r)' in routines
+      and 'OptionalRoutineExecution.finished(s, date, routine)' in equipment_session
+      and 'optionalRoutineBlockers(routine).isNotEmpty()' in equipment_session
+      and 'RankXp.reward(s.hunterXp(), routine.i("level"), primary)' in equipment_session
+      and 'awardHunterXp(' not in equipment_session
+      and 'store.awardHunterXp("optional:$day:$id", routine.i("level"), count)' in bridge,
+      "El XP mostrado es una estimación segura; el crédito real exige la finalización original.")
+
 
 check('s.planner.generateRoutineOptions(mode,category,requestedLevel' in routines,
       "La generación debe reutilizar Planner con la categoría y el nivel solicitados.")

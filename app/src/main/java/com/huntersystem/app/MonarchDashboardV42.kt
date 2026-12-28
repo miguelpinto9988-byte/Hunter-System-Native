@@ -220,9 +220,6 @@ fun MonarchDashboardShortcuts(ui:NativeUi) {
         },
         MonarchShortcut("Academia", "Aprende y mejora", "book") {
             it.open("academy")
-        },
-        MonarchShortcut("Recordatorios", "Configura tus avisos", "home") {
-            it.open("reminders")
         }
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

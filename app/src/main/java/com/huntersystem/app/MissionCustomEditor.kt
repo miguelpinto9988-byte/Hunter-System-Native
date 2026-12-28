@@ -2,6 +2,10 @@ package com.huntersystem.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,11 +14,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.huntersystem.app.planning.Category
 import com.huntersystem.app.planning.CategoryMapper
@@ -133,11 +143,13 @@ internal fun MissionCustomEditor(ui: NativeUi, data: JSONObject) {
     HunterWindowSections(minimumWidth = 700, firstFraction = .65f, first = {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(3.dp).height(28.dp).clip(RoundedCornerShape(2.dp)).background(colors.accent))
             Heading("Ejercicios · ${items.size}", Modifier.weight(1f), size = 22)
             HButton("+ Añadir ejercicio", Modifier.testTag("missionCustomAdd")) {
                 if (finishEdit()) { movingIndex = null; picker = true }
             }
         }
+        HunterWindowHeaderDivider()
         if (items.isEmpty()) HNotice("Añade los ejercicios que quieras realizar.")
         else HPanel(decor = false, padding = 8) {
             for ((index, item) in items.withIndex()) {
@@ -155,7 +167,9 @@ internal fun MissionCustomEditor(ui: NativeUi, data: JSONObject) {
                             HText(name.substringBefore(" · "), size = 15, bold = true)
                             if (subtitle.isNotBlank()) HText(subtitle, size = 13, color = colors.accent)
                         }
-                        HText("${item.i("sets")} × ${item.i("target")}${if (unit == "sec") " s" else ""}",
+                        val displayedSets=if(editingIndex==index)draftSets else item.i("sets")
+                        val displayedTarget=if(editingIndex==index)draftTarget.toIntOrNull()?:item.i("target") else item.i("target")
+                        HText("$displayedSets × $displayedTarget${if (unit == "sec") " s" else ""}",
                             size = 14, bold = true)
                         if (exercise != null) MissionEditorIconButton("✎", "Editar $name",
                             Modifier.testTag("missionCustomEdit-$index")) { edit(index) }
@@ -219,7 +233,11 @@ internal fun MissionCustomEditor(ui: NativeUi, data: JSONObject) {
             }
         }
     }, second = {
-        Heading("Objetivos personales", size = 22)
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Box(Modifier.width(3.dp).height(28.dp).clip(RoundedCornerShape(2.dp)).background(colors.accent))
+            Heading("Objetivos personales", size = 22)
+        }
         if (tasks.isNotEmpty()) HPanel(decor = false, padding = 8) {
             tasks.forEachIndexed { index, task ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -296,6 +314,10 @@ private fun MissionExercisePicker(
     val revision = store.revision.intValue
     val profile = remember(revision) { store.adjusted() }
     val entries = remember(store.catalog, category, query) { missionPickerEntries(store.catalog, category, query) }
+    val availability=remember(entries,profile) {
+        entries.associate { it.id to missionPickerBlockedReason(store,it,profile,emptySet()) }
+    }
+    val ordered=remember(entries,availability){entries.sortedBy{availability[it.id]!=null}}
 
     HunterAtmosphereDialog(onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = true)) {
@@ -308,10 +330,8 @@ private fun MissionExercisePicker(
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     FitnessWindowToolbar("Añadir ejercicio", onBack = onDismiss, onClose = onDismiss)
                     LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("missionCustomCatalog"),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        item {
-                            HInput(query, { query = it }, "Buscar ejercicio", Modifier.testTag("missionCustomSearch"))
-                        }
+                        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        item { MissionPickerSearch(query,{query=it}) }
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 missionPickerCategories.chunked(3).forEach { row ->
@@ -328,18 +348,17 @@ private fun MissionExercisePicker(
                         item {
                             HText("${entries.size} ejercicios · Añade los compatibles con tu perfil",
                                 size = 14, color = colors.accent)
+                            HunterWindowHeaderDivider()
                             if (entries.isEmpty()) HNotice("No hay ejercicios que coincidan con esta búsqueda.")
                         }
-                        items(entries, key = { it.id }) { exercise ->
-                            val blocked = remember(exercise, profile, selected) {
-                                missionPickerBlockedReason(store, exercise, profile, selected)
-                            }
+                        items(ordered, key = { it.id }) { exercise ->
+                            val blocked = if(exercise.id in selected)"Ya añadido" else availability[exercise.id]
                             val equipment = exercise.equipmentKeys
                                 .filter { it != "gym" || exercise.equipmentKeys.size == 1 }
                                 .map(store.catalog::equipmentLabel).joinToString(" · ").ifBlank { "Peso corporal" }
-                            val level = listOf("Inicial", "Intermedio", "Avanzado")[
+                            val level = listOf("Básico", "Intermedio", "Avanzado")[
                                 (CardioProgression.placementLevel(exercise) ?: exercise.raw.i("level")).coerceIn(0, 2)]
-                            HPanel(decor = false, padding = 9) {
+                            Column(Modifier.fillMaxWidth().background(colors.panel).padding(horizontal=9.dp,vertical=5.dp)) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Column(Modifier.weight(1f)) {
@@ -347,11 +366,18 @@ private fun MissionExercisePicker(
                                         HText("$equipment · $level", size = 13, color = colors.muted)
                                         if (blocked != null) HText(blocked, size = 12, color = colors.muted)
                                     }
-                                    HButton(if (exercise.id in selected) "✓" else "+",
-                                        Modifier.semantics { contentDescription = "Añadir ${exercise.name}" }
-                                            .testTag("missionCatalogAdd-${exercise.id}"),
-                                        enabled = blocked == null) { onAdd(exercise) }
+                                    val shape=RoundedCornerShape(50)
+                                    Box(Modifier.size(48.dp).clip(shape).background(colors.input)
+                                        .monarchOutline(shape,enabled=blocked==null)
+                                        .clickable(enabled=blocked==null,role=Role.Button){onAdd(exercise)}
+                                        .semantics{contentDescription="Añadir ${exercise.name}"}
+                                        .testTag("missionCatalogAdd-${exercise.id}"),
+                                        contentAlignment=Alignment.Center){
+                                        HText(if(exercise.id in selected)"✓" else "+",size=20,bold=true,
+                                            color=if(blocked==null)colors.accent else colors.muted)
+                                    }
                                 }
+                                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
                             }
                         }
                     }
@@ -360,4 +386,34 @@ private fun MissionExercisePicker(
             }
         }
     }
+}
+
+
+@Composable
+private fun MissionPickerSearch(query:String,onChange:(String)->Unit){
+    val c=LocalHunter.current
+    val shape=RoundedCornerShape(12.dp)
+    val interactions=remember{MutableInteractionSource()}
+    val focused by interactions.collectIsFocusedAsState()
+    BasicTextField(query,onChange,Modifier.fillMaxWidth().heightIn(min=48.dp).clip(shape)
+        .background(c.input).monarchOutline(shape,focused=focused)
+        .semantics{contentDescription="Buscar ejercicio"}.testTag("missionCustomSearch"),
+        singleLine=true,textStyle=TextStyle(fontFamily=FitnessSans,fontWeight=FontWeight.Bold,
+            fontSize=16.sp,color=c.text),cursorBrush=SolidColor(c.accent),interactionSource=interactions,
+        decorationBox={inner->
+            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(horizontal=12.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                Canvas(Modifier.size(20.dp)){
+                    val radius=size.minDimension*.30f
+                    val center=Offset(size.width*.41f,size.height*.41f)
+                    drawCircle(c.muted,radius,center,style=Stroke(2.dp.toPx()))
+                    drawLine(c.muted,Offset(center.x+radius*.72f,center.y+radius*.72f),
+                        Offset(size.width*.88f,size.height*.88f),strokeWidth=2.dp.toPx())
+                }
+                Box(Modifier.weight(1f)){
+                    if(query.isBlank())HText("Buscar ejercicio",size=16,color=c.muted)
+                    inner()
+                }
+            }
+        })
 }

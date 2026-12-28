@@ -166,9 +166,16 @@ private fun HunterRootContent(ui:NativeUi,dailyForeground:String?){
                                             }
                                         }
                                     }
-                                    FloatingCompanion(ui,Modifier.align(Alignment.BottomEnd)
-                                        .padding(end=if(horizontal)7.dp else 14.dp,
-                                            bottom=if(horizontal)4.dp else 12.dp))
+                                    // Interactive lists, calendar and routine libraries must
+                                    // never be covered by a separate clickable companion layer.
+                                    // Panel and the routine center keep their approved companion.
+                                    val interactiveSurface=ui.tab in setOf("plan","book","stats") ||
+                                        (ui.tab=="routines" && ui.library.isNotBlank())
+                                    if(!interactiveSurface){
+                                        FloatingCompanion(ui,Modifier.align(Alignment.BottomEnd)
+                                            .padding(end=if(horizontal)7.dp else 14.dp,
+                                                bottom=if(horizontal)4.dp else 12.dp))
+                                    }
                                 }
                             }
                         }
