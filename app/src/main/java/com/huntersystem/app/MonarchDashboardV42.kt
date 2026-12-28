@@ -90,7 +90,21 @@ fun MonarchDashboardHero(ui: NativeUi, stats: JSONObject) {
 fun MonarchDashboardWelcome(ui: NativeUi) {
     val first = ui.store.profile?.s("name", "Cazador")
         ?.trim()?.substringBefore(" ")?.take(24).orEmpty().ifBlank { "Cazador" }
-    Heading("Bienvenido, $first", size = 24)
+    val c=LocalHunter.current
+    val shape=RoundedCornerShape(20.dp)
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        Heading("Bienvenido, $first", Modifier.weight(1f), size = 24)
+        Row(Modifier.defaultMinSize(minHeight=48.dp).clip(shape)
+            .background(c.panel).monarchOutline(shape,active=true)
+            .clickable(role=Role.Button){ui.open("reminders")}
+            .padding(horizontal=12.dp,vertical=8.dp),
+            horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
+            androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.hunter_icon_bell),
+                contentDescription=null,modifier=Modifier.size(22.dp),tint=c.accent)
+            HText("Avisos",size=15,bold=true)
+        }
+    }
 }
 
 @Composable
