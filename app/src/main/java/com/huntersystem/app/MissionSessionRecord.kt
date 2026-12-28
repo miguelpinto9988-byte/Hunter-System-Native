@@ -3,8 +3,7 @@ package com.huntersystem.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,7 +22,8 @@ import org.json.JSONObject
 /**
  * Explicit manual recording, independent of mission checkboxes. Number buttons
  * confirm only the chosen planned series, never another one. A weighted
- * exercise asks for actual load rather than silently applying a recommendation.
+ * exercise can be marked with unknown load (0, no load evidence); the pencil
+ * records real kg separately and never substitutes a recommendation.
  */
 @Composable
 fun SessionRecord(ui:NativeUi,date:String) {
@@ -39,6 +39,7 @@ fun SessionRecord(ui:NativeUi,date:String) {
     val recorded=active.sumOf{(_,item)->item.a("actual").objects().count{it.b("done")}.coerceAtMost(item.i("sets").coerceAtLeast(0)).toLong()}
     var editing by rememberSaveable(date){mutableStateOf<Int?>(null)}
     var requestedSet by rememberSaveable(date){mutableStateOf<Int?>(null)}
+    var refreshSet by remember(date){mutableStateOf<Int?>(null)}
     Eyebrow("REGISTRO DETALLADO · $date")
     HPanel(padding=12,decor=false) {
         Heading("$recorded de $total series registradas",size=22)
@@ -50,7 +51,8 @@ fun SessionRecord(ui:NativeUi,date:String) {
         visible.forEachIndexed { row,(i,item) ->
             if(row>0)Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
             val e=s.catalog.byId.getValue(item.s("id"))
-            val canEdit=!closed&&!item.b("archived")
+            val compatible=s.rules.compatibleWithMission(e,s.adjusted(),item)
+            val canEdit=!closed&&!item.b("archived")&&compatible
             val expanded=editing==i&&canEdit
             Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
                 CompactRecordRow(ui,e,item,canEdit,expanded,i,
@@ -59,24 +61,23 @@ fun SessionRecord(ui:NativeUi,date:String) {
                         editing=if(expanded)null else i
                     },
                     onSeries={si->
-                        // A completed series opens the editor (deliberate correction/undo).
-                        // Weighted exercise confirmation must use an explicit actual load.
-                        val done=item.a("actual").optJSONObject(si)?.b("done")==true
-                        if(done||guidedExerciseNeedsLoad(e)||expanded) {
-                            editing=i
-                            requestedSet=si
-                        } else {
-                            ui.attempt {
-                                s.confirmSet(date,i,si,s.planner.seriesTarget(item,si).toDouble(),0.0)
-                            }
+                        // Every number is a direct toggle. A number confirms the
+                        // planned dose, not an unconfirmed actual external load.
+                        // No load context is created by confirmSet with unknown kg=0.
+                        ui.attempt {
+                            s.toggleRecordedSet(date,i,si)
+                            // Keep any other pending pencil edits intact.
+                            if(expanded)refreshSet=si
                         }
                     }
                 )
                 if(item.b("archived"))HText(item.s("archiveReason","Ejercicio archivado"),size=13,color=c.muted)
+                else if(!compatible&&!closed)HText("Revisa las restricciones del perfil antes de registrar.",size=13,color=c.muted)
                 if(expanded)key(i) {
                     InlineExerciseRecordEditor(ui,date,i,item,e,requestedSet,
                         onRequestConsumed={requestedSet=null},
-                        onDone={editing=null;requestedSet=null})
+                        onDone={editing=null;requestedSet=null;refreshSet=null},
+                        refreshSet=refreshSet,onRefreshConsumed={refreshSet=null})
                 }
             }
         }
@@ -101,14 +102,48 @@ private fun CompactRecordRow(
     ui.store.revision.intValue
     val sets=item.i("sets").coerceAtLeast(0)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // The horizontal layout retains readable labels and 48dp targets; narrow screens
-        // use the same controls on a second line instead of squeezing exercise names.
-        val horizontal=maxWidth>=310.dp&&sets<=3
-        val nameArea:@Composable (Modifier)->Unit={m->
+        val controlWidth=(sets*52-4+(if(editable)52 else 0)).coerceAtLeast(48).dp
+        val horizontal=maxWidth>=controlWidth+150.dp
+        val exerciseName:@Composable (Modifier)->Unit={m->
             Column(m) {
                 MissionCompactExerciseName(e,Modifier.fillMaxWidth()) { ui.open("exercise",obj("id" to e.id)) }
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-                    HText(compactMissionDose(item,e),Modifier.weight(1f),size=14,bold=true)
+                HText(compactMissionDose(item,e),size=14,bold=true)
+            }
+        }
+        val controls:@Composable (Modifier)->Unit={m->
+            BoxWithConstraints(m) {
+                // A dedicated row of 48dp hit areas, never a horizontally
+                // scrolling gesture container. Keep the pencil beside row one.
+                val available=maxWidth-(if(editable)52.dp else 0.dp)
+                val columns=((available.value+4f)/52f).toInt().coerceAtLeast(1)
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top,
+                    horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        (0 until sets).chunked(columns).forEach { group->
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp,Alignment.End),
+                                verticalAlignment=Alignment.CenterVertically) {
+                                for(si in group) {
+                                    val done=item.a("actual").optJSONObject(si)?.b("done")==true
+                                    val shape=RoundedCornerShape(9.dp)
+                                    Box(Modifier.size(48.dp).clip(shape)
+                                        .background(if(done)c.accent else c.input)
+                                        .monarchOutline(shape,active=done,enabled=editable)
+                                        .toggleable(value=done,enabled=editable,role=Role.Checkbox,
+                                            onValueChange={onSeries(si)})
+                                        .semantics {
+                                            contentDescription="Serie ${si+1} de ${e.name}"
+                                            stateDescription=if(done)"Registrada; tocar para desmarcar" else "Pendiente"
+                                        }
+                                        .testTag("recordSet-$index-$si"),contentAlignment=Alignment.Center) {
+                                        Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                                            HText((si+1).toString(),size=16,bold=true,color=if(done)c.onAccent else if(editable)c.text else c.muted)
+                                            if(done)HText("✓",size=12,bold=true,color=c.onAccent)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if(editable) {
                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(9.dp))
                             .monarchOutline(RoundedCornerShape(9.dp),active=expanded)
@@ -121,36 +156,16 @@ private fun CompactRecordRow(
                 }
             }
         }
-        val series:@Composable ()->Unit={
-            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                for(si in 0 until sets) {
-                    val done=item.a("actual").optJSONObject(si)?.b("done")==true
-                    val shape=RoundedCornerShape(9.dp)
-                    Box(Modifier.size(48.dp).clip(shape)
-                        .background(if(done)c.accent else c.input)
-                        .monarchOutline(shape,active=done,enabled=editable)
-                        .clickable(enabled=editable,role=Role.Button,onClick={onSeries(si)})
-                        .semantics {
-                            contentDescription="Serie ${si+1} de ${e.name}"
-                            stateDescription=if(done)"Registrada; tocar para ajustar" else "Pendiente"
-                        }
-                        .testTag("recordSet-$index-$si"),contentAlignment=Alignment.Center) {
-                        Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                            HText((si+1).toString(),size=16,bold=true,color=if(done)c.onAccent else if(editable)c.text else c.muted)
-                            if(done)HText("✓",size=12,bold=true,color=c.onAccent)
-                        }
-                    }
-                }
-            }
-        }
-        if(horizontal)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
-            nameArea(Modifier.weight(1f))
-            series()
-        }else Column {
-            nameArea(Modifier.fillMaxWidth())
-            Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.CenterEnd){series()}
+        if(horizontal)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp),
+            verticalAlignment=Alignment.CenterVertically) {
+            exerciseName(Modifier.weight(1f))
+            controls(Modifier.width(controlWidth))
+        } else Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
+            exerciseName(Modifier.fillMaxWidth())
+            controls(Modifier.fillMaxWidth())
         }
     }
+
 }
 
 private data class ManualSeriesDraft(
@@ -172,7 +187,7 @@ private fun readDraft(s:NativeStore,item:JSONObject,e:Exercise,index:Int):Manual
         index,
         formatExerciseLoad(a.n("value",s.planner.seriesTarget(item,index).toDouble())),
         // A planned or recommended weight is not an actual weight.
-        if(saved&&e.recordsExternalLoad)formatExerciseLoad(a.n("kg")) else "",
+        if(saved&&e.recordsExternalLoad&&a.n("kg")>0)formatExerciseLoad(a.n("kg")) else "",
         if(saved)NativeLoadReferences.recordedEquipment(a).orEmpty() else NativeLoadReferences.rememberedEquipment(item),
         if(saved)NativeLoadReferences.recordedStep(a)?.let(::formatExerciseLoad).orEmpty() else "",
         saved,saved
@@ -202,8 +217,8 @@ private fun validateDraft(item:JSONObject,e:Exercise,draft:ManualSeriesDraft):Se
     }
     val load=if(!e.recordsExternalLoad||draft.kg.isBlank())0.0 else decimal(draft.kg)
     require(load!=null&&load in 0.0..200.0) {"Revisa la carga utilizada de la serie ${index+1}"}
-    if(guidedExerciseNeedsLoad(e) && (!draft.saved||draft.loadEdited||original.n("kg")>0))
-        require(load>0){"Indica la carga realmente utilizada en la serie ${index+1}"}
+    if(e.recordsExternalLoad && draft.kg.isNotBlank())
+        require(load>0){"Indica una carga real positiva o deja el peso sin registrar en la serie ${index+1}"}
     val equipment=draft.machine.takeIf{unit!=null&&(draft.loadEdited||NativeLoadReferences.recordedContext(original,e,draft.machine))}
     val next=draft.nextKg.takeIf{unit==LoadContextUnit.GYM&&it.isNotBlank()}?.let {
         decimal(it)?:error("Revisa el otro peso disponible de la serie ${index+1}")
@@ -227,7 +242,8 @@ private fun validateDraft(item:JSONObject,e:Exercise,draft:ManualSeriesDraft):Se
 private fun InlineExerciseRecordEditor(
     ui:NativeUi,date:String,itemIndex:Int,item:JSONObject,e:Exercise,
     requestedSet:Int?,onRequestConsumed:()->Unit,onDone:()->Unit,
-    onlySet:Int?=null,showReferenceByDefault:Boolean=false
+    onlySet:Int?=null,showReferenceByDefault:Boolean=false,
+    refreshSet:Int?=null,onRefreshConsumed:()->Unit={}
 ) {
     val s=ui.store
     val c=LocalHunter.current
@@ -247,6 +263,12 @@ private fun InlineExerciseRecordEditor(
     }
     fun select(index:Int) {
         change(index){d->if(d.selected)d else d.copy(selected=true,modified=true)}
+    }
+    LaunchedEffect(refreshSet) {
+        refreshSet?.let { index->
+            if(index in indices)drafts[index]=readDraft(s,item,e,index)
+            onRefreshConsumed()
+        }
     }
     LaunchedEffect(requestedSet) {
         requestedSet?.let { select(it); onRequestConsumed() }
@@ -281,9 +303,9 @@ private fun InlineExerciseRecordEditor(
                     if(e.recordsExternalLoad) {
                         HInput(d.kg,{v->change(index){it.copy(kg=v,modified=true,loadEdited=true)}},
                             when(loadUnit) {
-                                LoadContextUnit.DUMBBELL->"Carga real · kg por mancuerna"
-                                LoadContextUnit.GYM->"Carga real · kg del equipo"
-                                null->"Carga real · kg"
+                                LoadContextUnit.DUMBBELL->"Carga real (opcional) · kg por mancuerna"
+                                LoadContextUnit.GYM->"Carga real (opcional) · kg del equipo"
+                                null->"Carga real (opcional) · kg"
                             },Modifier.fillMaxWidth().testTag("recordKg-$itemIndex-$index"),number=true)
                         if(loadUnit==LoadContextUnit.GYM){
                             HInput(d.machine,{v->change(index){old->

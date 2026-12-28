@@ -498,7 +498,53 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
   save()
  }
  fun toggleTask(date:String,index:Int){val l=log(date);require(!l.b("complete")&&!l.b("pain"));val x=l.a("missionTasks").getJSONObject(index);x.put("done",!x.b("done"));save()}
- fun confirmSet(date:String,itemIndex:Int,setIndex:Int,value:Double,kg:Double,done:Boolean=true,loadEquipment:String?=null,nextAvailableKg:Double?=null){val l=log(date);require(!l.b("complete")&&!l.b("pain")){"La sesión está cerrada"};val x=l.a("items").getJSONObject(itemIndex);require(!x.b("archived")){x.s("archiveReason")};val e=catalog.byId[x.s("id")]?:error("Ejercicio desconocido");require(rules.compatibleWithMission(e,adjusted(),x)){"Revisa la compatibilidad del ejercicio en Perfil"};require(value.isFinite()&&value>0&&value<=if(x.s("unit",e.unit)=="sec")3600 else 300);require(kg.isFinite()&&kg in 0.0..200.0);val actual=x.a("actual");require(setIndex in 0 until x.i("sets"));val record=obj("done" to done,"value" to value,"kg" to if(e.recordsExternalLoad)kg else 0);NativeLoadReferences.record(record,e,loadEquipment,nextAvailableKg);actual.put(setIndex,record);x.put("actual",actual);if(done&&x.s("progressStatus")=="SKIPPED")x.put("progressStatus","PENDING");save()}
+ /**
+  * Direct completion toggle. Keep the previous explicitly recorded series in
+  * an inactive undo snapshot, not as current load/volume evidence. Re-marking
+  * restores that exact dose/context; a new mark records planned dose and unknown kg.
+  */
+ internal fun toggleRecordedSet(date:String,itemIndex:Int,setIndex:Int) {
+  val item=log(date).a("items").getJSONObject(itemIndex)
+  val e=catalog.byId[item.s("id")]?:error("Ejercicio desconocido")
+  val existing=item.a("actual").optJSONObject(setIndex)
+  val done=existing?.b("done")==true
+  val snapshot=if(done)null else existing?.optJSONObject("manualSeriesUndoV1")
+  val retained=snapshot?.takeIf{
+   it.b("done")&&it.n("value")>0&&it.n("value")<=(if(item.s("unit",e.unit)=="sec")3600.0 else 300.0)
+  }?.takeIf{it.n("kg") in 0.0..200.0}
+  confirmSet(date,itemIndex,setIndex,
+   retained?.n("value")?:planner.seriesTarget(item,setIndex).toDouble(),
+   if(e.recordsExternalLoad)retained?.n("kg")?:0.0 else 0.0,
+   done=!done,retainToggleActual=true)
+ }
+ fun confirmSet(date:String,itemIndex:Int,setIndex:Int,value:Double,kg:Double,done:Boolean=true,
+                loadEquipment:String?=null,nextAvailableKg:Double?=null,retainToggleActual:Boolean=false){
+  val l=log(date)
+  require(!l.b("complete")&&!l.b("pain")){"La sesión está cerrada"}
+  val x=l.a("items").getJSONObject(itemIndex)
+  require(!x.b("archived")){x.s("archiveReason")}
+  val e=catalog.byId[x.s("id")]?:error("Ejercicio desconocido")
+  require(rules.compatibleWithMission(e,adjusted(),x)){"Revisa la compatibilidad del ejercicio en Perfil"}
+  require(value.isFinite()&&value>0&&value<=if(x.s("unit",e.unit)=="sec")3600 else 300)
+  require(kg.isFinite()&&kg in 0.0..200.0)
+  val actual=x.a("actual")
+  require(setIndex in 0 until x.i("sets"))
+  val previous=actual.optJSONObject(setIndex)
+  val retained=if(retainToggleActual&&done)previous?.optJSONObject("manualSeriesUndoV1")?.takeIf{
+   it.b("done")&&it.n("value")==value&&it.n("kg")==kg
+  }else null
+  val record=retained?.copyJson()?.apply{remove("manualSeriesUndoV1")}
+   ?:obj("done" to done,"value" to value,"kg" to if(e.recordsExternalLoad)kg else 0)
+  if(retainToggleActual&&!done&&previous?.b("done")==true){
+   val snapshot=previous.copyJson().apply{remove("manualSeriesUndoV1")}
+   record.put("manualSeriesUndoV1",snapshot)
+  }
+  NativeLoadReferences.record(record,e,loadEquipment,nextAvailableKg)
+  actual.put(setIndex,record)
+  x.put("actual",actual)
+  if(done&&x.s("progressStatus")=="SKIPPED")x.put("progressStatus","PENDING")
+  save()
+ }
  /** Completa únicamente las series pendientes del ejercicio que muestra la guía. */
  @Synchronized internal fun completeGuidedExercise(date:String,itemIndex:Int,expectedId:String,confirmedKg:Double?, paceMillis:Long?=null, paceSetIndex:Int?=null){
   require(date==today()){"El registro guiado solo está disponible para hoy"}

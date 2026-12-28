@@ -51,6 +51,10 @@ class RoutineLibraryRedesignTest {
     private fun list()=compose.onNodeWithTag("routineLibrary")
     private fun choice(text:String)=compose.onNodeWithText(text)
     private fun choose(text:String):SemanticsNodeInteraction {
+        if(text.matches(Regex("\\d+ min"))){
+            list().performScrollToNode(hasText("Tiempo disponible"))
+            return choice(text).performScrollTo().assertIsDisplayed().performClick().assertIsSelected()
+        }
         list().performScrollToNode(hasText(text))
         return choice(text).performClick().assertIsSelected()
     }
