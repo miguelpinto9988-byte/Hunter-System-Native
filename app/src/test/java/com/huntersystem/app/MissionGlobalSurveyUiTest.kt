@@ -47,6 +47,10 @@ class MissionGlobalSurveyUiTest {
         compose.onNodeWithText("Guardar observación", ignoreCase = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("Marcar ejercicio como realizado: $name").performScrollTo().performClick()
         compose.runOnIdle {
+            assertTrue("The visible checkbox must mark the mission, not open the companion: " +
+                "stack=${ui.stack.map{it.type}} log=${store.logs.optJSONObject(day)}",
+                store.canFinish(day))
+            assertTrue("The checkbox must not open another overlay",ui.stack.isEmpty())
             // A proven volume rating recorded previously stays intact with a global-only survey.
             val previous = obj("id" to "previous-volume", "date" to day,
                 "category" to "upper", "variantId" to item.s("id"), "typeId" to "press",

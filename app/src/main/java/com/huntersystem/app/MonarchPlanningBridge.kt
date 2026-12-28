@@ -657,7 +657,7 @@ class MonarchProgressRepository(
         if (routine.s("id").isBlank()) return listOf("Rutina no disponible.")
         val items = routine.a("items").objects()
         if (items.isEmpty()) return listOf("Esta rutina no tiene ejercicios.")
-        val adjusted = store.adjusted()
+        val adjusted = routineExecutionProfile(store.adjusted(),routine)
         return items.flatMap { item ->
             store.catalog.byId[item.s("id")]?.let { store.rules.optionalRoutineReasons(it, adjusted) }
                 ?: listOf("Ejercicio desconocido")

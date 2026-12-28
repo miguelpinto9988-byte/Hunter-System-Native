@@ -876,10 +876,11 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
  }
  fun steps(day:JSONObject,p:JSONObject):List<JSONObject>{
+  val sessionProfile=routineExecutionProfile(p,day)
   val renderedProfile=if(day.s("id").startsWith("monarca-routine-"))
-   optionalRoutineProfile(p,day.b("optionalBodyOnly"),
+   optionalRoutineProfile(sessionProfile,day.b("optionalBodyOnly"),
     day.b("cardioIntervals")||day.b("cardioContinuous"),day.b("optionalImpactLimited"))
-  else p
+  else sessionProfile
   return guidedSteps(day,renderedProfile)
  }
  private fun guidedSteps(day:JSONObject,p:JSONObject,

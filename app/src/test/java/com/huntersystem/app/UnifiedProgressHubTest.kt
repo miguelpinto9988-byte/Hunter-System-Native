@@ -54,6 +54,14 @@ class UnifiedProgressHubTest {
         }
     }
 
+    @Test(timeout=90000) fun welcomeShortcutOpensRemindersWithoutDuplicatingMissionHeader(){
+        compose.runOnIdle{ui.go("home")}
+        compose.onAllNodesWithText("Avisos").assertCountEquals(1)
+        compose.onNodeWithText("Avisos").performScrollTo().performClick()
+        compose.runOnIdle{assertEquals("reminders",ui.stack.last().type);ui.back();ui.go("plan")}
+        compose.onNodeWithText("Avisos").assertDoesNotExist()
+    }
+
     @Test(timeout=90000) fun preparationRowsRetainOriginalDestinations(){
         compose.runOnIdle{ui.go("plan")}
         compose.onNodeWithText("Consultar acompañante").performScrollTo().performClick()

@@ -15,8 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 internal fun hunterWindowWidthLimit(type: String): Int = when (type) {
-    "delete-goal", "confirm-import", "saved", "pain", "creator-refresh" -> 560
-    "assign", "goal-edit", "review", "sources", "guide" -> 760
+    "delete-goal", "confirm-import", "saved", "pain" -> 560
+    "assign", "goal-edit", "review", "guide" -> 760
     "series", "progress-survey" -> 860
     else -> 1120
 }
