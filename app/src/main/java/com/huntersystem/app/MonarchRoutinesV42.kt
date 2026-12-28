@@ -418,8 +418,13 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
     val strengthGroup=selected in strengthGroups
     val savedProfile=remember(revision){s.adjusted()}
     val savedWeights=remember(revision){NativeLoadReferences.declaredDumbbellWeights(savedProfile)}
+    // A legacy profile may allow dumbbells but contain no actual weights. If
+    // bodyweight training is available, offer an immediately usable starting
+    // point rather than blocking automatic proposals on an undefined load.
+    // Explicitly choosing dumbbells still requires the user's confirmed weights.
     var sessionGear by rememberSaveable(mode){mutableStateOf(if(mode=="gym")"gym"
-        else if(savedProfile.b("dumbbellsAvailable",savedProfile.s("equipment")=="db"))"db" else "body")}
+        else if(savedProfile.b("dumbbellsAvailable",savedProfile.s("equipment")=="db") &&
+            (savedWeights.isNotEmpty() || !savedProfile.b("bodyAvailable",true))) "db" else "body")}
     var weightsText by rememberSaveable(mode){mutableStateOf(savedWeights.joinToString(", "){if(it%1.0==0.0)it.toLong().toString() else it.toString()})}
     var weightsConfirmed by rememberSaveable(mode){mutableStateOf(savedWeights.isNotEmpty())}
     var weightsOpen by rememberSaveable(mode){mutableStateOf(false)}
@@ -762,7 +767,7 @@ private fun routineEquipmentLabel(s:NativeStore,r:JSONObject):String {
 }
 
 @Composable
-private fun RoutineRewardButton(xp:Int,onClick:()->Unit){
+private fun RoutineRewardButton(xp:Int,modifier:Modifier=Modifier,onClick:()->Unit){
     val c=LocalHunter.current
     val shape=remember{GenericShape{size,_->
         val cut=minOf(size.height*.22f,size.width*.06f)
@@ -770,7 +775,7 @@ private fun RoutineRewardButton(xp:Int,onClick:()->Unit){
         lineTo(size.width,size.height-cut);lineTo(size.width-cut,size.height)
         lineTo(cut,size.height);lineTo(0f,size.height-cut);lineTo(0f,cut);close()
     }}
-    Box(Modifier.fillMaxWidth().heightIn(min=58.dp).clip(shape)
+    Box(modifier.fillMaxWidth().heightIn(min=58.dp).clip(shape)
         .background(Brush.horizontalGradient(listOf(c.accent.copy(alpha=.19f),c.surface,c.accent.copy(alpha=.24f))))
         .monarchPressable(shape,active=true,role=Role.Button,onClick=onClick)
         .semantics(mergeDescendants=true){contentDescription="Ver secuencia. Hasta $xp XP al completar la rutina y su encuesta."},
@@ -843,7 +848,8 @@ fun MonarchRoutineCard(ui:NativeUi,r:JSONObject,p:JSONObject){
                 size=13,color=c.muted)
         }
         val open={ui.open("routine",obj("id" to r.s("id")))}
-        if(reward!=null)RoutineRewardButton(reward,open)
-        else HButton("Ver secuencia  →",Modifier.fillMaxWidth()){open()}
+        val entry=Modifier.fillMaxWidth().testTag("routine-result-open-${r.s("id")}")
+        if(reward!=null)RoutineRewardButton(reward,entry,open)
+        else HButton("Ver secuencia  →",entry){open()}
     }
 }

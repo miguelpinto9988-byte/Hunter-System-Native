@@ -237,19 +237,30 @@ class ComposeSmokeTest {
   val scroll=compose.onNodeWithTag("routineLibrary")
   compose.onNodeWithText("Cantidad de ejercicios").assertDoesNotExist()
   compose.onNodeWithText("GENERAR RUTINAS COMPATIBLES",substring=true).assertDoesNotExist()
-  compose.waitUntil(35000) {
-   compose.onAllNodesWithText("ejercicios principales.",substring=true).fetchSemanticsNodes().isNotEmpty() &&
-     ui.generated["offline"]?.isNotEmpty()==true
-  }
+  // The legacy fixture declares equipment=db but no actual load. Bodyweight
+  // remains available and automatically selected; never invent a weight.
+  scroll.performScrollToNode(hasText("Sin equipo"))
+  compose.onNodeWithText("Sin equipo").assertIsSelected()
+  compose.waitUntil(35000) { compose.runOnIdle{ui.generated["offline"]?.isNotEmpty()==true} }
   val routine=compose.runOnIdle{ui.generated.getValue("offline").first()}
   val position=routine.a("items").length()
   assertTrue(position in 1..10)
   assertTrue(store.planner.steps(routine,store.adjusted()).sumOf{it.i("seconds")} in 480..600)
   assertFalse(routine.has("evidenceRefs"))
-  val end=routine.a("items").objects().last()
-  val name=store.catalog.byId.getValue(end.s("id")).name
-  scroll.performScrollToNode(hasText("$position. $name"))
-  compose.onAllNodesWithText("$position. $name").onFirst().assertExists()
+  val inventory=routineExecutionProfile(store.adjusted(),routine)
+  Assert.assertEquals("body",inventory.s("equipment"))
+  assertFalse(inventory.b("dumbbellsAvailable"))
+  // Compact results preview three movements. The full, exact generated
+  // sequence must remain accessible from that result, including the last row.
+  val entry="routine-result-open-${routine.s("id")}"
+  scroll.performScrollToNode(hasTestTag(entry))
+  compose.onNodeWithTag(entry).performClick()
+  compose.runOnIdle{Assert.assertEquals(routine.s("id"),ui.stack.last().data.s("id"))}
+  for((index,row) in routine.a("items").objects().withIndex()){
+   val name=store.catalog.byId.getValue(row.s("id")).name
+   compose.onNodeWithTag("routine-exercise-view-$index").performScrollTo().assertExists()
+   compose.onAllNodesWithContentDescription("Ver ficha: $name").onFirst().assertExists()
+  }
  }
  @Test(timeout=90000) fun advancedProfileAutomaticallyPlansStrength(){
   compose.runOnIdle {
@@ -276,7 +287,7 @@ class ComposeSmokeTest {
    scroll.performScrollToNode(hasText(label,substring=substring))
   }
   compose.onNodeWithText("Buscar").performClick()
-  expose("Buscar por nombre")
+  scroll.performScrollToNode(hasTestTag("routineSearch"))
   compose.onNode(hasSetTextAction()).performTextInput("zz-busqueda-independiente-zz")
   compose.onNodeWithText("0 rutinas encontradas").assertExists()
   compose.onNodeWithText("Generar").performClick()
@@ -286,15 +297,16 @@ class ComposeSmokeTest {
   val generated=compose.runOnIdle{ui.generated.getValue("offline").first().s("name")}
   expose(generated)
   compose.onNodeWithText("Buscar").performClick()
-  expose("Buscar por nombre")
+  scroll.performScrollToNode(hasTestTag("routineSearch"))
   compose.onNode(hasSetTextAction()).assertTextContains("zz-busqueda-independiente-zz")
   compose.onNodeWithText("0 rutinas encontradas").assertExists()
   compose.onNodeWithText(generated).assertDoesNotExist()
   compose.onNodeWithText("Generar").performClick()
   expose(generated)
   compose.onNodeWithText(generated).assertExists()
-  expose("Tren superior",substring=true)
-  compose.onNodeWithText("Tren superior  ▾").assertExists()
+  expose("Superior")
+  compose.onNodeWithText("Superior").assertExists()
+  compose.onNodeWithText("Tren superior  ▾").assertDoesNotExist()
  }
  @Test(timeout=90000) fun generatedRoutineAssignmentPreservesDisplayedItems(){
   // El diseño Monarca 42 cambió la selección visual; ejercitamos el generador real y la asignación.

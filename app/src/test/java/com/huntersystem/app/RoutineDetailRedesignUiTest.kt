@@ -67,7 +67,7 @@ class RoutineDetailRedesignUiTest {
         val shortFrame=compose.onNodeWithTag("routine-detail-frame",useUnmergedTree=true)
             .getUnclippedBoundsInRoot()
         assertTrue("Short detail should wrap content rather than fill the screen: $shortFrame",
-            shortFrame.height.value < 760f)
+            (shortFrame.bottom - shortFrame.top).value < 760f)
         val view=compose.onNodeWithTag("routine-exercise-view-0")
         val done=compose.onNodeWithTag("routine-exercise-done-0")
         view.assertIsDisplayed()
@@ -86,7 +86,8 @@ class RoutineDetailRedesignUiTest {
         val longFrame=compose.onNodeWithTag("routine-detail-frame",useUnmergedTree=true)
             .getUnclippedBoundsInRoot()
         assertTrue("Long content should increase frame height but remain within the display: $longFrame",
-            longFrame.height.value>shortFrame.height.value && longFrame.height.value<=851f)
+            (longFrame.bottom - longFrame.top) > (shortFrame.bottom - shortFrame.top) &&
+                (longFrame.bottom - longFrame.top).value <= 851f)
         compose.onNodeWithTag("routine-exercise-done-13").performScrollTo().assertIsDisplayed()
     }
 
