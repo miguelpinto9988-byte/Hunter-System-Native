@@ -232,7 +232,8 @@ class ProfileOnDeviceTest {
                 repeat(16){
                     if(!device.hasObject(confirm)){
                         val bounds=device.findObject(entrySelector)?.visibleBounds
-                        if(bounds!=null&&bounds.height()>=32&&bounds.centerY()<device.displayHeight*.84){
+                        val footer=device.findObject(By.text("SIGUIENTE"))?.visibleBounds?.top ?: device.displayHeight
+                        if(bounds!=null&&bounds.height()>=32&&bounds.bottom<=footer){
                             device.click(bounds.centerX(),bounds.centerY())
                             device.wait(Until.hasObject(confirm),2_000)
                         }else scrollForm(true)
