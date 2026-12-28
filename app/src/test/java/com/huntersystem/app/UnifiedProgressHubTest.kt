@@ -80,7 +80,7 @@ class UnifiedProgressHubTest {
         compose.onNodeWithText("30 DÍAS").performScrollTo().performClick().assertIsSelected()
         compose.onNodeWithText("90 DÍAS").performScrollTo().performClick().assertIsSelected()
         compose.onNodeWithText("7 DÍAS").performScrollTo().performClick().assertIsSelected()
-        compose.onNodeWithText("SESIONES").performScrollTo().performClick().assertIsSelected()
+        compose.onNode(hasText("SESIONES") and hasClickAction()).performScrollTo().performClick().assertIsSelected()
         compose.onNodeWithText("Sesiones por modalidad").performScrollTo().performClick()
         compose.onNodeWithText("Movilidad y recuperación").assertExists()
         compose.onNodeWithText("Sesiones por modalidad").performScrollTo().performClick()

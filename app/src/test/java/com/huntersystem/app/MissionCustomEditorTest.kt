@@ -140,9 +140,10 @@ class MissionCustomEditorTest {
             assertFalse(store.logs.has(date))
             ui.open("mission",obj("date" to date))
         }
-        compose.onNodeWithText("Mi entrenamiento manual").assertExists()
-        compose.onNodeWithText("Descanso programado",substring=true).assertDoesNotExist()
-        compose.onNodeWithContentDescription("Iniciar sesión guiada").performScrollTo().assertIsDisplayed().performClick()
+        val missionFrame=hasAnyAncestor(hasTestTag("mission-detail-frame"))
+        compose.onNode(hasText("Mi entrenamiento manual") and missionFrame).assertExists()
+        compose.onNode(hasText("Descanso programado",substring=true) and missionFrame).assertDoesNotExist()
+        compose.onNode(hasContentDescription("Iniciar sesión guiada") and missionFrame).performScrollTo().assertIsDisplayed().performClick()
         compose.runOnIdle {
             assertEquals("session",ui.stack.last().type)
             assertEquals(date,ui.stack.last().data.s("date"))

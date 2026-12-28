@@ -190,7 +190,7 @@ class RoutineLibraryRedesignTest {
         val entry="routine-result-open-${r.s("id")}"
         list().performScrollToNode(hasTestTag(entry))
         compose.onNodeWithTag(entry).performClick()
-        compose.onNodeWithTag("routine-detail-minutes").assertTextContains("≈ $expected min")
+        compose.onNodeWithTag("routine-detail-minutes").assertTextContains("≈ $expected min · ", substring=true)
         assertEquals(before,r.toString())
     }
 
