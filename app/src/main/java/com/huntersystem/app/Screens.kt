@@ -5,6 +5,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -261,104 +266,198 @@ fun ExercisesScreen(ui: NativeUi) {
                 }
         }.groupBy(::categoryCode)
     }
-    val exerciseCard: @Composable (Exercise,Modifier) -> Unit = { exercise, modifier ->
-        HPanel(modifier = modifier, padding = 18) {
-            val levelLabel = levels[(CardioProgression.placementLevel(exercise)
-                ?: exercise.raw.i("level")).coerceIn(0, 2)]
-            val equipment = exercise.equipmentKeys
-                .filter { it != "gym" || exercise.equipmentKeys.size == 1 }
-                .map(store.catalog::equipmentLabel).joinToString(" · ")
-                .ifBlank { "Sin equipo declarado" }
-            Eyebrow("$levelLabel · $equipment")
-            Heading(exercise.name, size = 27)
-            val trainingCategory = store.catalog.classification(exercise.id)?.category
-            if (store.profile?.s("difficulty") == "advanced" && MilitaryTraining.includes(exercise, trainingCategory)) {
-                HText(MilitaryTraining.description(exercise), size = 14, color = LocalHunter.current.accent)
-                if (exercise.id in setOf("pushup", "new46-pullup", "curlup", "home-hopforward30")) {
-                    MilitaryTraining.reference(trainingCategory)?.let {
-                        HText("Referencia de admisión EMCH 2027 · Nota 12. $it Son marcas de prueba, independientes de tus series.", size = 14)
+    val c=LocalHunter.current
+    val categories=listOf(
+        Triple("","Todas","panel"),
+        Triple("tren_superior","Superior","week_upper"),
+        Triple("tren_inferior","Inferior","week_lower"),
+        Triple("tren_central","Central","week_core"),
+        Triple("cardio","Cardio","week_cardio"),
+        Triple("movilidad","Movilidad","week_mobility")
+    )
+    val activeFilterCount=listOf(focus!=CatalogFocus.ALL,group.isNotBlank(),
+        difficulty.isNotBlank(),gear.isNotBlank(),restricted).count{it}
+    val searchShape=RoundedCornerShape(12.dp)
+    val exerciseRow: @Composable (Exercise,Modifier) -> Unit = { exercise, modifier ->
+        val levelLabel = levels[(CardioProgression.placementLevel(exercise)
+            ?: exercise.raw.i("level")).coerceIn(0,2)]
+        val equipment = exercise.equipmentKeys
+            .filter { it != "gym" || exercise.equipmentKeys.size == 1 }
+            .map(store.catalog::equipmentLabel).joinToString(" · ")
+            .ifBlank { "Sin equipo declarado" }
+        val open = { ui.open("exercise", obj("id" to exercise.id,"originalCatalog" to true)) }
+        Row(modifier.fillMaxWidth().heightIn(min=60.dp).padding(horizontal=7.dp,vertical=4.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.weight(1f).clickable(role=Role.Button,onClick=open)
+                .padding(vertical=4.dp),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                HText(exercise.name,size=16,bold=true)
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(c.selected)
+                        .padding(horizontal=6.dp,vertical=3.dp)){
+                        HText(levelLabel,size=11,color=c.accent,bold=true)
+                    }
+                    HText(equipment,Modifier.weight(1f),size=12,color=c.muted)
+                }
+                val warnings=listOfNotNull("Potencia".takeIf{exercise.isExplosiveMovement},
+                    "Impacto".takeIf{exercise.impact},"Por tiempo".takeIf{exercise.unit=="sec"},
+                    "Pendiente de validación".takeIf{exercise.validationBlocked})
+                if(warnings.isNotEmpty())HText(warnings.joinToString(" · "),size=11,color=c.muted)
+                val trainingCategory=store.catalog.classification(exercise.id)?.category
+                if(store.profile?.s("difficulty")=="advanced"&&MilitaryTraining.includes(exercise,trainingCategory)){
+                    HText(MilitaryTraining.description(exercise),size=12,color=c.accent)
+                    if(exercise.id in setOf("pushup","new46-pullup","curlup","home-hopforward30")){
+                        MilitaryTraining.reference(trainingCategory)?.let{
+                            HText("Referencia de admisión EMCH 2027 · Nota 12. $it Son marcas de prueba, independientes de tus series.",size=12)
+                        }
                     }
                 }
             }
-            if (exercise.validationBlocked)
-                HText("PENDIENTE DE VALIDACIÓN", size = 13,
-                    color = LocalHunter.current.accent, bold = true)
-            val tags = listOfNotNull("Potencia".takeIf { exercise.isExplosiveMovement },
-                "Impacto".takeIf { exercise.impact },
-                if (exercise.unit == "sec") "Por tiempo" else "Por repeticiones")
-            HText(tags.joinToString(" · "), size = 15, color = LocalHunter.current.muted)
-            HButton("Ver demostración", Modifier.fillMaxWidth()
-                .testTag("view-demo-${exercise.id}").semantics {
-                    contentDescription = "Abrir ejercicio: ${exercise.name}"
-                }) { ui.open("exercise", obj("id" to exercise.id, "originalCatalog" to true)) }
+            Box(Modifier.size(48.dp).clip(searchShape).background(c.input).monarchOutline(searchShape)
+                .clickable(role=Role.Button,onClick=open).testTag("view-demo-${exercise.id}")
+                .semantics{contentDescription="Abrir ejercicio: ${exercise.name}"},contentAlignment=Alignment.Center){
+                HunterApprovedIcon(HunterApprovedGlyph.PLAY,Modifier.size(20.dp),c.accent)
+            }
         }
     }
     val horizontal=LocalHunterLandscape.current
     BoxWithConstraints(Modifier.fillMaxSize()){
         val grid=hunterUsesLandscapeColumns(horizontal,maxWidth.value-36f)
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp)
-            .semantics { testTagsAsResourceId = true }.testTag("exerciseCatalog"),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            contentPadding = PaddingValues(top = if(horizontal)12.dp else 20.dp, bottom = 30.dp)) {
-            item { Header(ui) }
-            item {
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal=18.dp)
+            .semantics{testTagsAsResourceId=true}.testTag("exerciseCatalog"),
+            verticalArrangement=Arrangement.spacedBy(11.dp),
+            contentPadding=PaddingValues(top=if(horizontal)12.dp else 20.dp,bottom=30.dp)){
+            item{Header(ui)}
+            item{
                 Eyebrow("MONARCA ECLIPSE · V41.20")
-                Heading("Catálogo de ejercicios")
-                val count = sections.values.sumOf { it.size }
-                val countLabel = when(count) { 0 -> "0 ejercicios"; 1 -> "1 ficha"; else -> "$count fichas" }
-                HText(countLabel, size = 14, color = LocalHunter.current.muted)
+                Heading("Catálogo de ejercicios",size=30)
+                val count=sections.values.sumOf{it.size}
+                HText(when(count){0->"0 ejercicios";1->"1 ficha";else->"$count fichas"},size=14,color=c.muted)
             }
-            item {
-                val filterLabel=if(showFilters)"Ocultar filtros" else "Más filtros"
-                val categories=listOf("" to "Todas las categorías") +
-                    trainingCategoryLabels.map{(key,name)->key.code to name}
-                if(grid) Row(
-                    Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),
-                    verticalAlignment=Alignment.Bottom
-                ){
-                    HInput(query,{query=it},"Buscar ejercicio",Modifier.weight(1.2f))
-                    HSelect("Categoría",category,categories,Modifier.weight(1f)){category=it;group=""}
-                    HButton(filterLabel,Modifier.weight(.7f)){showFilters=!showFilters}
-                }else Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    HInput(query,{query=it},"Buscar ejercicio")
-                    HSelect("Categoría",category,categories,Modifier.fillMaxWidth()){category=it;group=""}
-                    HButton(filterLabel,Modifier.fillMaxWidth()){showFilters=!showFilters}
-                }
-            }
-            if (showFilters) item {
-                HSelect("Tipo de ejercicio", focus.name,
-                    CatalogFocus.entries.filter { it != CatalogFocus.MOBILITY }.map { it.name to it.label },
-                    Modifier.fillMaxWidth()) { selected ->
-                    focus = CatalogFocus.valueOf(selected)
-                    group = ""
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    HSelect("Familia", group, listOf(all) + families.map { it to it },
-                        Modifier.weight(1f)) { group = it }
-                    HSelect("Nivel", difficulty, listOf(all) + levels.mapIndexed { index, label ->
-                        index.toString() to label
-                    }, Modifier.weight(1f)) { difficulty = it }
-                }
-                HSelect("Equipo", gear, listOf(all, "body" to "Sin equipo declarado") +
-                    store.catalog.originalEquipmentOptions, Modifier.fillMaxWidth()) { gear = it }
-                HCheck("Aplicar mis restricciones", restricted) { restricted = !restricted }
-            }
-            if (sections.isEmpty()) item { HNotice("No se encontraron ejercicios con estos filtros.") }
-            for ((code, label) in trainingCategoryLabels.map { (key, name) -> key.code to name } +
-                ("" to "Otros ejercicios")) {
-                val rows = sections[code].orEmpty()
-                if (rows.isEmpty()) continue
-                item(key = "catalog-category-$code") { Heading(label, size = 24) }
-                if(grid){
-                    items(rows.chunked(2), key = { "catalog-exercise-row-${it.first().id}" }) { pair ->
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp)){
-                            pair.forEach { exercise -> exerciseCard(exercise,Modifier.weight(1f)) }
-                            if(pair.size==1) Spacer(Modifier.weight(1f))
+            item{
+                BoxWithConstraints(Modifier.fillMaxWidth()){
+                    val columns=if(maxWidth<348.dp)3 else 6
+                    Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
+                        categories.chunked(columns).forEach{choices->
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                                choices.forEach{(id,label,icon)->
+                                    val chosen=category==id
+                                    val shape=RoundedCornerShape(10.dp)
+                                    Column(Modifier.weight(1f).heightIn(min=54.dp)
+                                        .clip(shape).background(if(chosen)c.selected else c.input)
+                                        .monarchOutline(shape,active=chosen)
+                                        .clickable(role=Role.RadioButton){category=id;group=""}
+                                        .semantics{selected=chosen}
+                                        .padding(horizontal=2.dp,vertical=5.dp),
+                                        horizontalAlignment=Alignment.CenterHorizontally,
+                                        verticalArrangement=Arrangement.Center){
+                                        HunterPngIcon(icon,Modifier.size(25.dp))
+                                        HText(label,size=11,bold=true,color=if(chosen)c.accent else c.text,
+                                            textAlign=TextAlign.Center)
+                                    }
+                                }
+                            }
                         }
                     }
-                }else{
-                    items(rows,key={ "catalog-exercise-${it.id}" }){ exercise ->
-                        exerciseCard(exercise,Modifier)
+                }
+            }
+            item{
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),
+                    verticalAlignment=Alignment.CenterVertically){
+                    BasicTextField(value=query,onValueChange={query=it},
+                        modifier=Modifier.weight(1f).heightIn(min=48.dp).clip(searchShape)
+                            .background(c.input).monarchOutline(searchShape)
+                            .semantics{contentDescription="Buscar ejercicio"},
+                        textStyle=TextStyle(fontFamily=FitnessSans,fontSize=16.sp,color=c.text,fontWeight=FontWeight.Bold),
+                        cursorBrush=SolidColor(c.accent),singleLine=true,decorationBox={input->
+                            Row(Modifier.padding(horizontal=11.dp,vertical=10.dp),
+                                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                                HunterApprovedIcon(HunterApprovedGlyph.SEARCH,Modifier.size(22.dp),c.muted)
+                                Box(Modifier.weight(1f)){
+                                    if(query.isBlank())HText("Buscar ejercicio",size=15,color=c.muted)
+                                    input()
+                                }
+                            }
+                        })
+                    Box(Modifier.size(48.dp).clip(searchShape).background(if(activeFilterCount>0)c.selected else c.input)
+                        .monarchOutline(searchShape,active=activeFilterCount>0)
+                        .clickable(role=Role.Button){showFilters=true}
+                        .semantics{contentDescription="Más filtros"},contentAlignment=Alignment.Center){
+                        HunterApprovedIcon(HunterApprovedGlyph.FILTERS,Modifier.size(24.dp),c.accent)
+                        if(activeFilterCount>0)Box(Modifier.align(Alignment.TopEnd).padding(3.dp)
+                            .size(15.dp).clip(RoundedCornerShape(8.dp)).background(c.accent),
+                            contentAlignment=Alignment.Center){HText("$activeFilterCount",size=10,color=c.onAccent,bold=true)}
+                    }
+                }
+            }
+            if(sections.isEmpty())item{HNotice("No se encontraron ejercicios con estos filtros.")}
+            var firstSection=true
+            for((code,label) in trainingCategoryLabels.map{(key,name)->key.code to name}+("" to "Otros ejercicios")){
+                val rows=sections[code].orEmpty()
+                if(rows.isEmpty())continue
+                val guide=firstSection
+                firstSection=false
+                item(key="catalog-category-$code"){
+                    Heading(label,size=23)
+                    if(guide)HText("Toca un ejercicio para ver su demostración",size=12,color=c.muted)
+                }
+                // Keep lazy rendering: only small blocks of a long category are materialized.
+                items(rows.chunked(if(grid)8 else 6),key={"catalog-exercise-block-${it.first().id}"}){block->
+                    HPanel(padding=5,decor=false){
+                        val pairs=block.chunked(if(grid)2 else 1)
+                        pairs.forEachIndexed{index,pair->
+                            if(index>0)HunterWindowHeaderDivider()
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),
+                                verticalAlignment=Alignment.CenterVertically){
+                                pair.forEach{exercise->exerciseRow(exercise,Modifier.weight(1f))}
+                                if(grid&&pair.size==1)Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if(showFilters){
+        HunterAtmosphereDialog(onDismissRequest={showFilters=false},
+            properties=DialogProperties(usePlatformDefaultWidth=false)){
+            BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
+                val limit=(maxHeight*.88f).coerceAtLeast(1.dp)
+                Box(Modifier.padding(16.dp).widthIn(max=520.dp).fillMaxWidth()
+                    .heightIn(max=limit).hunterSystemWindowFrame()){
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp),
+                        verticalArrangement=Arrangement.spacedBy(9.dp)){
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                            horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            HunterApprovedIcon(HunterApprovedGlyph.FILTERS,Modifier.size(22.dp),c.accent)
+                            Heading("Filtros",Modifier.weight(1f),size=23)
+                            Box(Modifier.size(48.dp).clickable(role=Role.Button){showFilters=false}
+                                .semantics{contentDescription="Cerrar filtros"},contentAlignment=Alignment.Center){
+                                FitnessIcon("close",Modifier.size(20.dp),c.muted)
+                            }
+                        }
+                        HunterWindowHeaderDivider()
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            HSelect("Tipo",focus.name,CatalogFocus.entries.filter{it!=CatalogFocus.MOBILITY}
+                                .map{it.name to it.label},Modifier.weight(1f)){focus=CatalogFocus.valueOf(it);group=""}
+                            HSelect("Familia",group,listOf(all)+families.map{it to it},Modifier.weight(1f)){group=it}
+                        }
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            HSelect("Nivel",difficulty,listOf(all)+levels.mapIndexed{index,label->index.toString() to label},
+                                Modifier.weight(1f)){difficulty=it}
+                            HSelect("Equipo",gear,listOf(all,"body" to "Sin equipo declarado")+
+                                store.catalog.originalEquipmentOptions,Modifier.weight(1f)){gear=it}
+                        }
+                        Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
+                            HText("Aplicar mis restricciones",Modifier.weight(1f),size=15)
+                            Switch(checked=restricted,onCheckedChange={restricted=it})
+                        }
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            HButton("Limpiar",Modifier.weight(1f)){
+                                focus=CatalogFocus.ALL;group="";difficulty="";gear="";restricted=false
+                            }
+                            HButton("Listo",Modifier.weight(1f),primary=true){showFilters=false}
+                        }
                     }
                 }
             }
@@ -366,3 +465,4 @@ fun ExercisesScreen(ui: NativeUi) {
     }
 }
 @Composable fun ProgressScreen(ui:NativeUi){ MonarchProgressScreen(ui) }
+
