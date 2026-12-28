@@ -214,6 +214,7 @@ internal fun alarmNotificationMessage(note: String, random: Random = Random.Defa
 /** Recibe alarmas incluso con la aplicación cerrada; reprograma tras reinicio y cambio horario. */
 class HunterAlarmReceiver:BroadcastReceiver(){
  override fun onReceive(context:Context,intent:Intent){
+  if(intent.action==Intent.ACTION_MY_PACKAGE_REPLACED)cancelLegacyCreatorFeed(context)
   val pending=goAsync()
   // NativeStore exposes mutable JSON owned by the UI thread. Alarm migration
   // and reads must use the same thread as session checkpoints.

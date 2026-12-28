@@ -23,7 +23,7 @@ internal object NativeNavigationSnapshot {
     private val restorableTypes = setOf(
         "exercise", "monarch-boss", "monarch-boss-exercise", "mission", "mission-calendar", "progress-stats",
         "progress-survey", "record", "series", "session", "routine", "assign", "custom", "routine-editor",
-        "academy", "guide", "body", "sources", "creator", "creator-refresh", "coach",
+        "academy", "guide", "body", "coach",
         "reminders", "goal-edit", "delete-goal", "saved", "pain", "history", "review"
     )
 

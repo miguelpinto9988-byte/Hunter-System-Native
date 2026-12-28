@@ -6,6 +6,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -82,7 +87,7 @@ private fun routineMinutes(s:NativeStore,r:JSONObject,p:JSONObject)=
     if(r.s("id").startsWith("monarca-routine-")) s.planner.minutes(r,p)
     else (if(r.has("minutes")) r.i("minutes") else s.planner.minutes(r,p)).coerceAtLeast(0)
 
-/** Panel principal de bibliotecas y material de referencia. */
+/** Centro de rutinas: dos bibliotecas con arte propio y marcos vectoriales adaptables. */
 @Composable fun MonarchRoutinesScreen(ui:NativeUi){
     val s=ui.store
     val libraryState = rememberSaveableStateHolder()
@@ -96,64 +101,87 @@ private fun routineMinutes(s:NativeStore,r:JSONObject,p:JSONObject)=
     SceneColumn(ui){
         Eyebrow("SISTEMA MONARCA  /  ENTRENAMIENTO")
         Heading("Centro de rutinas",size=36)
-        HText("Elige una secuencia de la biblioteca o genera una sesión adaptada a tu perfil, totalmente sin conexión.",
-            size=16,color=LocalHunter.current.muted)
         val hunterLibrary: @Composable () -> Unit = {
             MonarchRoutineModeCard(
-                title="Biblioteca Hunter",subtitle="$normal rutinas originales · sin conexión",
-                tag="01  /  ENTRENAR SIN EQUIPO DE GIMNASIO",
-                count="$normal",color=routineGroupColors.getValue("upper")
+                title="Biblioteca Hunter",subtitle="$normal rutinas · Sin conexión",
+                gym=false,color=Color(0xFF49B9FF),asset="ui46/routine-library.webp"
             ){ui.library="offline"}
         }
         val gymLibrary: @Composable () -> Unit = {
             MonarchRoutineModeCard(
-                title="Modo gimnasio",subtitle="$gym rutinas especializadas · equipamiento configurable",
-                tag="02  /  ENTRENAMIENTO CON MÁQUINAS Y PESAS",
-                count="$gym",color=routineGroupColors.getValue("core")
+                title="Modo Gimnasio",subtitle="$gym rutinas · Máquinas y pesas",
+                gym=true,color=Color(0xFFB68BFF),asset="ui46/routine-gym.webp"
             ){ui.library="gym"}
         }
         if(LocalHunterLandscape.current) HunterLandscapePair(hunterLibrary,gymLibrary)
-        else {
+        else Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(26.dp)){
             hunterLibrary()
             gymLibrary()
         }
-        Heading("Entrenadores de referencia",size=27)
-        for((idx,ch)in s.catalog.editorial.a("channels").objects().withIndex()){
-            HPanel(onClick={ui.open("creator",obj("key" to ch.s("key")))},padding=16) {
-                Row(verticalAlignment=Alignment.CenterVertically,
-                    horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                    HText((idx+1).toString().padStart(2,'0'),size=23,
-                        color=LocalHunter.current.accent,bold=true)
-                    Column(Modifier.weight(1f)){
-                        HText(ch.s("name"),size=19,bold=true)
-                        HText("Material de referencia y enlaces originales  ↗",
-                            size=14,color=LocalHunter.current.muted)
-                    }
-                }
-            }
-        }
-        HNotice("Las secuencias generadas aquí son diseños originales de Hunter System. No se reproducen automáticamente rutinas completas de terceros.")
-        HButton("FUENTES Y PUBLICACIONES  ↗"){ui.open("sources")}
     }
 }
 @Composable
-private fun MonarchRoutineModeCard(title:String,subtitle:String,tag:String,count:String,
-    color:Color,onClick:()->Unit){
-    val c=LocalHunter.current
-    val shape=RoundedCornerShape(23.dp)
-    Box(Modifier.fillMaxWidth().testTag("routine-entry-$title").clip(shape)
-        .background(Brush.linearGradient(listOf(c.surface,c.panel,c.input)))
+private fun MonarchRoutineModeCard(title:String,subtitle:String,gym:Boolean,
+    color:Color,asset:String,onClick:()->Unit){
+    val shape=remember(gym){GenericShape { size,_ ->
+        val c= minOf(size.width,size.height)*0.085f
+        moveTo(c,0f);lineTo(size.width-c,0f);lineTo(size.width,c)
+        lineTo(size.width,size.height-c);lineTo(size.width-c,size.height)
+        lineTo(c,size.height);lineTo(0f,size.height-c);lineTo(0f,c);close()
+    }}
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag(if(gym)"routine-entry-Modo gimnasio" else "routine-entry-Biblioteca Hunter")
         .semantics(mergeDescendants = true) { contentDescription="$title, $subtitle. Abrir biblioteca." }
-        .monarchPressable(shape,role=Role.Button,onClick=onClick)
-        .padding(21.dp)){
-        Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-            HText(tag,size=12,color=color,bold=true)
-            Heading(title,size=29)
-            HText(subtitle,size=15,color=c.muted)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
-                verticalAlignment=Alignment.CenterVertically){
-                HText("EXPLORAR SESIONES",size=14,color=c.accent,bold=true)
-                HText("→",size=28,color=color,bold=true)
+        .monarchPressable(shape,role=Role.Button,onClick=onClick)){
+        val cardHeight=(maxWidth*0.56f).coerceIn(176.dp,270.dp)
+        val compact=maxWidth<320.dp
+        Box(Modifier.fillMaxWidth().height(cardHeight)){
+            Box(Modifier.matchParentSize().padding(top=10.dp,bottom=4.dp).clip(shape)
+                .background(Color(0xFF0C1220))){
+                AssetImage(asset,Modifier.matchParentSize(),scale=ContentScale.Crop,alignment=Alignment.CenterEnd)
+                Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
+                    0f to Color(0xF20B101A),0.43f to Color(0xD00B101A),0.67f to Color(0x250B101A),1f to Color.Transparent)))
+                Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.58f).padding(start=23.dp,end=3.dp),
+                    verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    HText(title,size=if(compact)24 else 28,color=Color.White,bold=true)
+                    HText(subtitle,size=if(compact)12 else 13,color=Color(0xFFDFE6F7),bold=true)
+                }
+                HText("→",Modifier.align(Alignment.BottomEnd).padding(end=20.dp,bottom=10.dp),
+                    size=28,color=color,bold=true)
+            }
+            // Canvas is drawn at the real card size; no screenshot or fixed raster border.
+            Canvas(Modifier.matchParentSize()){
+                val w=size.width; val h=size.height; val top=10.dp.toPx(); val bottom=h-4.dp.toPx()
+                val edge=minOf(w,bottom-top)*0.085f
+                fun outline(inset:Float):Path=Path().apply{
+                    val l=inset;val r=w-inset;val t=top+inset;val b=bottom-inset
+                    val cut=(edge-inset*0.4f).coerceAtLeast(3.dp.toPx())
+                    moveTo(l+cut,t);lineTo(r-cut,t);lineTo(r,t+cut);lineTo(r,b-cut)
+                    lineTo(r-cut,b);lineTo(l+cut,b);lineTo(l,b-cut);lineTo(l,t+cut);close()
+                }
+                drawPath(outline(2.dp.toPx()),Color(0xFF121D35),style=Stroke(6.dp.toPx()))
+                drawPath(outline(2.dp.toPx()),color.copy(alpha=0.72f),style=Stroke(1.7.dp.toPx()))
+                drawPath(outline(6.dp.toPx()),color.copy(alpha=0.42f),style=Stroke(1.dp.toPx()))
+                drawPath(outline(9.dp.toPx()),Color.White.copy(alpha=0.15f),style=Stroke(0.7.dp.toPx()))
+                val rail=if(gym)0.20f else 0.30f
+                drawLine(Brush.horizontalGradient(listOf(Color.Transparent,color,Color.White,color,Color.Transparent)),
+                    Offset(w*0.08f,top+3.dp.toPx()),Offset(w*(0.08f+rail),top+3.dp.toPx()),strokeWidth=2.dp.toPx())
+                drawLine(color,Offset(w*(1f-0.08f-rail),bottom-3.dp.toPx()),Offset(w*0.92f,bottom-3.dp.toPx()),strokeWidth=2.dp.toPx())
+                val cx=w/2f; val badge=18.dp.toPx()
+                val gem=Path().apply{
+                    if(gym){moveTo(cx-badge*1.6f,top);lineTo(cx-badge,top-7.dp.toPx());lineTo(cx+badge,top-7.dp.toPx());lineTo(cx+badge*1.6f,top);lineTo(cx,top+badge*1.1f);lineTo(cx-badge*1.6f,top)}
+                    else{moveTo(cx,0f);lineTo(cx+badge*1.6f,top);lineTo(cx,top+badge*1.25f);lineTo(cx-badge*1.6f,top)}
+                    close()
+                }
+                drawPath(gem,Color(0xFF101A2B))
+                drawPath(gem,color,style=Stroke(1.7.dp.toPx()))
+                val cy=top+2.dp.toPx()
+                if(gym){
+                    drawLine(color,Offset(cx-9.dp.toPx(),cy),Offset(cx+9.dp.toPx(),cy),strokeWidth=2.dp.toPx())
+                    for(d in listOf(-1,1))drawLine(color,Offset(cx+d*6.dp.toPx(),cy-5.dp.toPx()),Offset(cx+d*6.dp.toPx(),cy+5.dp.toPx()),strokeWidth=3.dp.toPx())
+                }else{
+                    val emblem=Path().apply{moveTo(cx,cy+7.dp.toPx());lineTo(cx-7.dp.toPx(),cy+1.dp.toPx());lineTo(cx-7.dp.toPx(),cy-6.dp.toPx());lineTo(cx,cy-2.dp.toPx());lineTo(cx+7.dp.toPx(),cy-6.dp.toPx());lineTo(cx+7.dp.toPx(),cy+1.dp.toPx());close()}
+                    drawPath(emblem,color,style=Stroke(1.5.dp.toPx()))
+                }
             }
         }
     }

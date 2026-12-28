@@ -331,12 +331,6 @@ private fun ProfileSupplement(ui:NativeUi,session:ProfileRegistration,mode:Strin
      }, second = {
      HButton("Exportar copia de seguridad",Modifier.fillMaxWidth()){ui.export()}
      HButton("Restaurar copia",Modifier.fillMaxWidth()){ui.import()}
-     HCheck("Actualizar entrenadores automáticamente",store.state.b("creatorAuto",true)){
-      val enabled=!store.state.b("creatorAuto",true)
-      store.state.put("creatorAuto",enabled);store.save()
-      CreatorFeedNative.schedule(store.context,enabled)
-     }
-     HButton("Fuentes y publicaciones",Modifier.fillMaxWidth()){close();ui.open("sources")}
      })
     HButton("Cerrar",Modifier.fillMaxWidth(),onClick=close)
    }

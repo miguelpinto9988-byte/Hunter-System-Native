@@ -72,8 +72,6 @@ internal fun fitnessWindowLabel(type:String):String=when(type){
     "academy"->"Academia"
     "guide"->"Guía de entrenamiento"
     "body"->"Biblioteca corporal"
-    "sources"->"Fuentes"
-    "creator","creator-refresh"->"Recursos del creador"
     "coach"->"Acompañante"
     "reminders"->"Recordatorios"
     "goal-edit","delete-goal"->"Objetivos"
