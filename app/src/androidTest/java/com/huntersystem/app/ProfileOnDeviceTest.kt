@@ -148,7 +148,7 @@ class ProfileOnDeviceTest {
             awaitText("SIGUIENTE").click()
             awaitText("PASO 2 DE 4")
             awaitText("Rutinas").click()
-            awaitText("Tiempo disponible")
+            checkNotNull(device.wait(Until.findObject(By.textContains("Tiempo disponible")),25_000))
             assertTrue("Routine quantity must no longer be a profile control",
                 !device.hasObject(By.text("Cantidad de ejercicios")))
             capture("2-claro")
@@ -350,3 +350,4 @@ class ProfileOnDeviceTest {
         }
     }
 }
+

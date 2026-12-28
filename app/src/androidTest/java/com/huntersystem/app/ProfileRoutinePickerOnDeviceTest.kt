@@ -19,6 +19,7 @@ class ProfileRoutinePickerOnDeviceTest {
 
     @Test fun durationPickerAndEquipmentWorkWithoutFixedExerciseCount() {
         val workspace = java.util.concurrent.atomic.AtomicReference<File>()
+        val testedStore = java.util.concurrent.atomic.AtomicReference<NativeStore>()
         try {
             compose.activityRule.scenario.onActivity { activity ->
                 val files = File(activity.cacheDir, "profile-picker-" + UUID.randomUUID()).apply { mkdirs() }
@@ -29,7 +30,10 @@ class ProfileRoutinePickerOnDeviceTest {
                 // Seed only valid identity and defaults. The real registration
                 // renders and changes its own draft in the running Android app.
                 store.saveProfile(obj("name" to "Prueba Android", "age" to 28, "trainingMode" to "routines",
-                    "minutes" to 30, "difficulty" to "basic", "blockMode22" to "rounds", "restSeconds" to 60))
+                    "minutes" to 30, "difficulty" to "basic", "blockMode22" to "rounds", "restSeconds" to 60,
+                    "equipment" to "body", "bodyAvailable" to true, "dumbbellsAvailable" to false, "load" to 0,
+                    "materials46" to org.json.JSONArray(), "gymEquipment23" to org.json.JSONArray(), "dumbbellWeightsKg" to org.json.JSONArray()))
+                testedStore.set(store)
                 val ui = NativeUi(store)
                 val registration = ProfileRegistration(ui)
                 activity.setContent { HunterTheme(store) {
@@ -64,16 +68,55 @@ class ProfileRoutinePickerOnDeviceTest {
             }
             select(15)
             select(10)
-            val showEquipment = compose.onNodeWithText("Ver equipo")
-            val hideEquipment = compose.onNodeWithText("Cerrar equipo")
-            val bodyWeight = compose.onNodeWithText("Peso corporal / sin equipo")
-            compose.onNodeWithText("Equipamiento disponible").assertDoesNotExist()
-            bodyWeight.assertDoesNotExist()
-            showEquipment.performScrollTo().performClick()
-            bodyWeight.performScrollTo().assertIsDisplayed()
-            hideEquipment.performScrollTo().performClick()
-            bodyWeight.assertDoesNotExist()
-            showEquipment.assertExists()
+            // The quick selector is directly visible with no mandatory expansion.
+            val body=compose.onNodeWithTag("profile-gear:body")
+            body.performScrollTo().assertIsDisplayed().assertIsOn()
+            compose.onNodeWithTag("profile-gear:db").performScrollTo().performClick()
+            compose.onNodeWithText("2 kg").performScrollTo().performClick()
+            compose.onNodeWithText("4 kg").performScrollTo().performClick()
+            compose.onNodeWithTag("profile-gear:gym").performScrollTo().performClick()
+            compose.onNodeWithTag("profile-group:gym-basic").performScrollTo().performClick()
+            compose.onNodeWithTag("profile-group:gym-cardio").performScrollTo().performClick()
+
+            compose.onNodeWithTag("profile-personalize-equipment").performScrollTo().performClick()
+            compose.onNodeWithTag("profile-entry-home").performScrollTo().performClick()
+            compose.onNodeWithTag("profile-detail-group:home").performScrollTo().performClick()
+            compose.onNodeWithTag("profile-group-open:home").performScrollTo().performClick()
+            compose.onNodeWithTag("profile-item:mat").performScrollTo().assertIsOn()
+            compose.onNodeWithTag("profile-item:chair").performScrollTo().assertIsOn()
+            compose.onNodeWithTag("profile-item:wall").performScrollTo().performClick().assertIsOff()
+            compose.onNodeWithTag("profile-detail-done").assertIsDisplayed().performClick()
+            compose.onNodeWithTag("profile-personalize-equipment").performScrollTo().performClick()
+            compose.onNodeWithTag("profile-entry-gym").performScrollTo().performClick()
+            compose.onNodeWithTag("profile-group-open:gym-cardio").performScrollTo().performClick()
+            compose.onNodeWithTag("profile-item:gym_bike").performScrollTo().assertIsOn()
+            compose.onNodeWithTag("profile-item:gym_rower").performScrollTo().performClick().assertIsOff()
+            compose.onNodeWithTag("profile-detail-done").assertIsDisplayed().performClick()
+
+            // Navigate and save through the same four-step editor, preserving
+            // the existing registration/storage code and independent flags.
+            compose.onNodeWithText("SIGUIENTE").performClick()
+            compose.onNodeWithTag("profile-gallery-character").performScrollTo().performClick()
+            compose.onNodeWithTag("profile-character:hunter-female").performScrollTo().performClick()
+            compose.onNodeWithText("APLICAR").performClick()
+            compose.onNodeWithTag("profile-gallery-scene").performScrollTo().performClick()
+            compose.onNodeWithTag("profile-scene:biblioteca-lunar").performScrollTo().performClick()
+            compose.onNodeWithText("APLICAR").performClick()
+            compose.onNodeWithText("SIGUIENTE").performClick()
+            compose.onNodeWithText("He revisado mi información y deseo activar mi perfil de cazador.")
+                .performScrollTo().performClick()
+            compose.onNodeWithText("GUARDAR CAMBIOS").performClick()
+            compose.waitUntil(timeoutMillis=90000){testedStore.get()?.profile?.s("equipment")=="gym"}
+            val saved=checkNotNull(testedStore.get().profile)
+            assertTrue(saved.b("bodyAvailable")&&saved.b("dumbbellsAvailable"))
+            assertTrue(saved.a("dumbbellWeightsKg").length()==2)
+            val materials=saved.a("materials46").strings()
+            assertTrue("mat" in materials&&"chair" in materials&&"wall" !in materials)
+            val machines=saved.a("gymEquipment23").strings()
+            assertTrue("bike" in machines&&"rower" !in machines&&"cardio" !in machines)
+            assertTrue("machine" in machines&&"cable" in machines&&"barbell" in machines&&"bench" in machines)
+
         } finally { workspace.get()?.deleteRecursively() }
     }
 }
+

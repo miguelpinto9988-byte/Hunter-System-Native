@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import org.json.JSONObject
 import com.huntersystem.app.planning.RoutineDurationPolicy
 
@@ -181,7 +182,7 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
                         ProfileHeader(step, titleSize)
                         when (step) {
                             0 -> ProfileIdentity(fields, ui.pendingAvatar ?: ui.store.state.s("avatar"), ::field, ui.chooseAvatar)
-                            1 -> ProfileTraining(fields, gear, List(7) { week.getInt(it) }, accessories, registration.capabilityOptions, registration, ::field, ::equipment,
+                            1 -> ProfileTraining(fields, gear, List(7) { week.getInt(it) }, registration, ::field, ::equipment,
                                 { day -> draftJson = JSONObject(draftJson).apply {
                                     val days = getJSONArray("week")
                                     days.put(day, nextSelectableWeekCategory(days.getInt(day)))
@@ -382,11 +383,12 @@ private fun ProfileColumns(minCell: Int = 120, cells: List<@Composable () -> Uni
 private fun ProfileCompactPicker(title: String, options: List<Pair<String, String>>, value: String,
     icon: String, optionFamily: String? = null, disabled:Set<String> = emptySet(), select: (String) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        ProfileNote(title)
+        val inlineTitle = optionFamily in setOf("minutes", "rest", "organization", "missions")
+        if (!inlineTitle) ProfileNote(title)
         val optionIcons = optionFamily?.let { family ->
             options.map { (id,_) -> profileStepTwoIcon(family,id) }
         }.orEmpty()
-        ProfilePicker(title,options,value,icon,Modifier.fillMaxWidth(),optionIcons=optionIcons,compact=true,disabled=disabled,select=select)
+        ProfilePicker(title,options,value,icon,Modifier.fillMaxWidth(),optionIcons=optionIcons,compact=true,inlineTitle=inlineTitle,disabled=disabled,select=select)
     }
 }
 
@@ -435,7 +437,7 @@ private fun ProfileChoices(options: List<Pair<String, String>>, value: String, i
 private fun ProfilePicker(title: String, options: List<Pair<String, String>>, value: String, icon: String,
     modifier: Modifier = Modifier, artwork: ((String) -> String)? = null, hideNames: Boolean = false,
     optionIcons: List<String> = emptyList(), swatches: List<Color> = emptyList(), compact: Boolean = false,
-    disabled:Set<String> = emptySet(), select: (String) -> Unit) {
+    inlineTitle:Boolean = false, disabled:Set<String> = emptySet(), select: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val p = LocalProfilePalette.current
     val differentiated = compact && optionIcons.any { it.startsWith("step2:") }
@@ -454,7 +456,11 @@ private fun ProfilePicker(title: String, options: List<Pair<String, String>>, va
                     ProfileStepTwoOrLegacyIcon(currentIcon,p.highlight,17,dark=p.dark)
                     Spacer(Modifier.width(6.dp))
                 }
-                Text(current, Modifier.weight(1f), color = p.ink, fontSize = 12.sp)
+                if (inlineTitle) {
+                    Text(title, Modifier.weight(1f), color=p.ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                    Text(current, color=p.ink,fontSize=12.sp,textAlign=TextAlign.End,modifier=Modifier.weight(1f))
+                    Spacer(Modifier.width(6.dp))
+                } else Text(current, Modifier.weight(1f), color = p.ink, fontSize = 12.sp)
                 Text("⌄", color = p.muted)
             }
         } else {
@@ -466,6 +472,11 @@ private fun ProfilePicker(title: String, options: List<Pair<String, String>>, va
             else Modifier.widthIn(max=270.dp)
         DropdownMenu(expanded = open, onDismissRequest = { open = false },
             modifier = menuLayout.background(p.card)) {
+            if(differentiated) {
+                Text(title,Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=9.dp),
+                    color=p.ink,fontWeight=FontWeight.Bold,fontSize=16.sp)
+                HorizontalDivider(color=p.line)
+            }
             options.forEachIndexed { index, (id, label) ->
                 DropdownMenuItem(
                     text = {
@@ -483,7 +494,11 @@ private fun ProfilePicker(title: String, options: List<Pair<String, String>>, va
                     trailingIcon = if (id == value && !hideNames) ({ Text("✓", color = p.highlight) }) else null,
                     modifier = when {
                         hideNames -> Modifier.semantics { contentDescription = "Silueta ${index + 1}" }
-                        differentiated -> Modifier.testTag("profile-option:$title:$id")
+                        differentiated -> Modifier.padding(horizontal=6.dp,vertical=2.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(if(id==value)p.highlight.copy(alpha=.12f) else p.top)
+                            .border(if(id==value)2.dp else 1.dp,if(id==value)p.highlight else p.line,RoundedCornerShape(7.dp))
+                            .testTag("profile-option:$title:$id")
                         else -> Modifier
                     },
                     enabled = id !in disabled,
@@ -551,8 +566,7 @@ private fun ProfileIdentity(fields: JSONObject, photo: String, set: (String, Str
     }, {
         ProfileIdentityField("Peso (kg) · Opcional", "Ej. 70", "weight", fields.s("weight"), KeyboardType.Decimal) { set("weight", it) }
     }))
-    ProfileNote("Género")
-    ProfileChoices(gender, fields.s("gender"), emptyList()) { set("gender", it) }
+    ProfileCompactPicker("Género", gender, fields.s("gender"), "person") { set("gender", it) }
     }
     }, second = {
     ProfileModule("Fotografía del perfil", "camera") {
@@ -562,7 +576,7 @@ private fun ProfileIdentity(fields: JSONObject, photo: String, set: (String, Str
             else Avatar(photo, fields.s("name"), avatar)
             Column(Modifier.weight(1f)) {
                 Text("Foto de perfil",color=LocalProfilePalette.current.ink,fontSize=13.sp,fontWeight=FontWeight.Bold)
-                ProfileNote("Opcional")
+                ProfileNote(if(photo.isBlank())"Foto predeterminada" else "Opcional")
             }
             ProfileChoice("Elegir foto", onClick = pickPhoto)
         }
@@ -597,11 +611,9 @@ private fun ProfileGoalField(value: String, change: (String) -> Unit) {
 
 @Composable
 private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int>,
-    accessories: List<Pair<String, String>>, capabilityOptions: List<Pair<String, String>>,
     registration: ProfileRegistration, set: (String, String) -> Unit,
     equipment: (String, Boolean) -> Unit, cycleDay: (Int) -> Unit, health: () -> Unit) {
     HunterWindowSections(minimumWidth=610, spacing=8, first = {
-    var showEquipment by rememberSaveable { mutableStateOf(false) }
     ProfileModule("Nivel y objetivo", "heart") {
         ProfileChoices(levels, fields.s("difficulty"), emptyList()) { set("difficulty", it) }
         if (fields.s("difficulty") == "advanced") {
@@ -621,10 +633,11 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
             var customMinutes by rememberSaveable { mutableStateOf(currentMinutes) }
             ProfileCompactPicker("Tiempo disponible", quickTimes, currentMinutes, "clock",
                 optionFamily="minutes") { set("minutes",it); customOpen=false }
-            ProfileChoice(if(customOpen)"Ocultar tiempo personalizado" else "Tiempo personalizado",Modifier.fillMaxWidth()){
-                customMinutes=currentMinutes
-                customOpen=!customOpen
-            }
+            Text(if(customOpen)"Ocultar tiempo personalizado" else "+ Tiempo personalizado",
+                Modifier.fillMaxWidth().heightIn(min=38.dp).clickable(role=Role.Button){
+                    customMinutes=currentMinutes
+                    customOpen=!customOpen
+                }.padding(vertical=8.dp),color=LocalProfilePalette.current.highlight,fontSize=11.sp,fontWeight=FontWeight.Bold)
             if(customOpen){
                 ProfileInput("Minutos (10 a 60)","Ej. 37",customMinutes,KeyboardType.Number) {
                     customMinutes=it.filter(Char::isDigit).take(2)
@@ -645,46 +658,8 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
             ProfileCompactPicker("Cantidad de misiones", missions, fields.s("dailyMissions"), "flag", optionFamily="missions") { set("dailyMissions", it) }
             ProfileNote("Las misiones pueden incluir actividades ligeras, aprendizaje y descansos.")
         }
-        val p = LocalProfilePalette.current
-        val equipmentShape = RoundedCornerShape(7.dp)
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(equipmentShape)
-            .background(p.highlight.copy(alpha = .13f)).border(1.dp, p.highlight, equipmentShape)
-            .semantics { stateDescription = if (showEquipment) "Desplegado" else "Cerrado" }
-            .clickable(role = Role.Button) { showEquipment = !showEquipment }
-            .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            ProfileStepTwoOrLegacyIcon("step2:accessories",p.highlight,18,dark=p.dark)
-            Spacer(Modifier.width(7.dp))
-            Text(if (showEquipment) "Cerrar equipo" else "Ver equipo", Modifier.weight(1f),
-                color = p.highlight, fontSize = 12.sp)
-            Text(if (showEquipment) "⌃" else "⌄", color = p.highlight)
-        }
-        if (showEquipment) {
-            ProfileNote("Equipamiento disponible")
-            gearChoices.forEach { (id, label) ->
-                ProfileCheck(label, gear.b(id), profileStepTwoIcon("equipment",id)) { equipment(id, it) }
-            }
-            if (gear.b("db")) ProfileInput("Pesos disponibles (kg), separados por comas", "2, 4, 6",
-                fields.s("dumbbellWeights")) { set("dumbbellWeights", it) }
-            if (gear.b("gym")) gymOptions.forEach { (id, label) ->
-                ProfileCheck(label, gear.b("gym_$id"), profileStepTwoIcon("equipment",id)) {
-                    equipment("gym_$id", it)
-                }
-            }
-            var showAccessories by rememberSaveable { mutableStateOf(false) }
-            ProfileChoice(if (showAccessories) "Ocultar complementos" else "Ver complementos",
-                Modifier.fillMaxWidth(), icon = "step2:accessories") { showAccessories = !showAccessories }
-            if (showAccessories) accessories.forEach { (id, label) ->
-                ProfileCheck(label, gear.b(id), "step2:accessories") { equipment(id, it) }
-            }
-            ProfileCheck("Permitir intensidad moderada en el plan", gear.b("moderatePlan"), "step2:cardio") { equipment("moderatePlan", it) }
-            var showCapabilities by rememberSaveable { mutableStateOf(false) }
-            ProfileChoice(if (showCapabilities) "Ocultar habilidades" else "Habilidades de entrenamiento",
-                Modifier.fillMaxWidth(), icon = "step2:skill") { showCapabilities = !showCapabilities }
-            if (showCapabilities) capabilityOptions.forEach { (id, label) ->
-                ProfileCheck(label, gear.b("cap_$id"), "step2:skill") { equipment("cap_$id", it) }
-            }
-        }
     }
+    ProfileQuickEquipment(fields,gear,registration,set,equipment)
     }, second = {
     ProfileModule("Planificación semanal", "calendar") {
         val p=LocalProfilePalette.current
@@ -735,9 +710,9 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
             Switch(checked=active,onCheckedChange=null)
         }
         ProfileColumns(minCell=170,cells=listOf({
-            ProfileCheck("Evitar saltos e impactos",fields.s("optionalNoImpact")=="true","step2:no-impact"){set("optionalNoImpact",it.toString())}
+            ProfileCheck("Evitar saltos e impactos",fields.s("optionalNoImpact")=="true","step2:no-impact",enabled=active){set("optionalNoImpact",it.toString())}
         }, {
-            ProfileCheck("Evitar carga externa",fields.s("optionalNoLoad")=="true","step2:no-load"){set("optionalNoLoad",it.toString())}
+            ProfileCheck("Evitar carga externa",fields.s("optionalNoLoad")=="true","step2:no-load",enabled=active){set("optionalNoLoad",it.toString())}
         }))
         ProfileNote("Pausar los filtros opcionales no elimina las restricciones de salud ni las zonas marcadas.")
         HorizontalDivider(color=p.line)
@@ -749,6 +724,290 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
     }
     })
 
+}
+
+// Presentation-only grouping: the existing draft keys remain independently selectable.
+// A group toggle explicitly selects every listed item; partial selection never invents equipment.
+private data class ProfileGearItem(val key:String,val label:String,val art:String?=null)
+private data class ProfileGearGroup(val id:String,val label:String,val description:String,val art:String,val items:List<ProfileGearItem>,val wholeGroup:Boolean=true)
+
+private val profileGymBasic = ProfileGearGroup("gym-basic","Gimnasio básico","Máquinas, poleas, barras y bancos","gym",listOf(
+    ProfileGearItem("gym_machine","Máquinas guiadas","gym"),ProfileGearItem("gym_cable","Poleas","gym"),
+    ProfileGearItem("gym_barbell","Barras","bench"),ProfileGearItem("gym_bench","Banco","bench")))
+private val profileGymCardio = ProfileGearGroup("gym-cardio","Cardio","Bicicleta, remo, elíptica, AirBike y SkiErg","cardio",listOf(
+    ProfileGearItem("gym_bike","Bicicleta estática","cardio"),ProfileGearItem("gym_rower","Máquina de remo","rower"),
+    ProfileGearItem("gym_elliptical","Elíptica","cardio"),ProfileGearItem("gym_airbike","Bicicleta de aire","cardio"),
+    ProfileGearItem("gym_skierg","SkiErg")))
+private val profileGymSpecial = ProfileGearGroup("gym-special","Equipo especializado","Smith, rack y barra hexagonal","smith",listOf(
+    ProfileGearItem("gym_smith","Máquina Smith","smith"),ProfileGearItem("rack","Rack con seguros","smith"),
+    ProfileGearItem("trapbar","Barra hexagonal")))
+
+private fun profileGearGroups(registration:ProfileRegistration, gear:JSONObject, gym:Boolean):List<ProfileGearGroup> {
+    val type=if(gym)"gym" else if(gear.b("db"))"db" else "body"
+    val available=(materials+registration.accessoryOptions(type)).distinctBy{it.first}.toMap()
+    fun items(vararg pairs:Triple<String,String,String?>)=pairs.mapNotNull{(key,label,art)->
+        if(key in available)ProfileGearItem(key,label,art) else null
+    }
+    val groups=if(gym)listOf(
+        profileGymBasic,profileGymCardio,profileGymSpecial.copy(items=profileGymSpecial.items.filter{it.key=="gym_smith"||it.key in available})
+    ) else listOf(
+        ProfileGearGroup("home","Equipo de casa","Colchoneta, silla, pared y escalón","mat",items(
+            Triple("mat","Colchoneta","mat"),Triple("chair","Silla estable","chair"),
+            Triple("wall","Pared firme",null),Triple("step","Escalón estable","step"))),
+        ProfileGearGroup("calisthenics","Calistenia","Barra de dominadas, paralelas y anillas","bar",items(
+            Triple("pullbar","Barra de dominadas","bar"),Triple("parallels","Paralelas","bar"),
+            Triple("rings","Anillas",null))),
+        ProfileGearGroup("bands","Bandas","Banda elástica y anclaje seguro","band",items(
+            Triple("band","Banda elástica","band"),Triple("anchor","Anclaje seguro",null)))
+    )
+    val shown=groups.flatMap{it.items}.map{it.key}.toSet()
+    val more=available.filterKeys{it !in shown}.map{(key,label)->ProfileGearItem(key,label,when(key){"bench","inclinebench","sealbench4120"->"bench";"mat"->"mat";"chair"->"chair";"step"->"step";else->null})}
+    // All previous additional materials and skills are still accessible, in one optional group.
+    val skills=registration.capabilityOptions.map{(id,label)->ProfileGearItem("cap_$id",label)}
+    return groups.filter{it.items.isNotEmpty()}+listOfNotNull(
+        more.takeIf{it.isNotEmpty()}?.let{ProfileGearGroup("other-$type","Otros equipos","Equipo adicional que tengas disponible","bench",it,wholeGroup=false)},
+        skills.takeIf{it.isNotEmpty()}?.let{ProfileGearGroup("skills","Habilidades de entrenamiento","Marca solo las que ya realizas con control","body",it,wholeGroup=false)}
+    )
+}
+
+private fun profileGearSelected(gear:JSONObject,key:String):Boolean =
+    gear.b(key)||(key in profileGymCardio.items.map{it.key} && gear.b("gym_cardio"))
+
+private fun profileGroupCount(gear:JSONObject, group:ProfileGearGroup)=group.items.count{profileGearSelected(gear,it.key)}
+
+private fun profileChangeGroup(gear:JSONObject,group:ProfileGearGroup,change:(String,Boolean)->Unit) {
+    if(!group.wholeGroup)return
+    val checked=profileGroupCount(gear,group)==group.items.size
+    if(group.id=="gym-cardio")change("gym_cardio",!checked)
+    group.items.forEach{change(it.key,!checked)}
+    if(!checked&&group.id.startsWith("gym-"))change("gym",true)
+}
+
+private fun profileChangeItem(gear:JSONObject,item:ProfileGearItem,change:(String,Boolean)->Unit) {
+    val checked=profileGearSelected(gear,item.key)
+    // Older profiles with "all cardio" active are displayed as all individual
+    // choices. When refining one machine, retain the others and clear the all flag.
+    if(item.key in profileGymCardio.items.map{it.key} && gear.b("gym_cardio")){
+        profileGymCardio.items.forEach{change(it.key,true)}
+        change("gym_cardio",false)
+    }
+    change(item.key,!checked)
+    if(!checked&&item.key.startsWith("gym_"))change("gym",true)
+}
+
+@Composable
+private fun ProfileGearPicture(art:String,modifier:Modifier=Modifier) {
+    ProfileArt("profile-equipment/$art.webp",modifier,ContentScale.Fit)
+}
+
+@Composable
+private fun ProfileGearMark(checked:Boolean,partial:Boolean=false) {
+    val p=LocalProfilePalette.current
+    Box(Modifier.size(19.dp).clip(CircleShape)
+        .background(if(checked||partial)p.highlight else Color.Transparent)
+        .border(1.2.dp,if(checked||partial)p.highlight else p.line,CircleShape),
+        contentAlignment=Alignment.Center){
+        if(checked||partial)Text(if(partial)"−" else "✓",color=p.onAccent,fontSize=12.sp,fontWeight=FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun ProfileGearTile(key:String,title:String,gear:JSONObject,modifier:Modifier=Modifier,change:(String,Boolean)->Unit) {
+    val p=LocalProfilePalette.current
+    val active=gear.b(key)
+    val shape=RoundedCornerShape(9.dp)
+    Column(modifier.heightIn(min=110.dp).clip(shape).background(if(active)p.highlight.copy(alpha=.13f) else p.top)
+        .border(if(active)2.dp else 1.dp,if(active)p.highlight else p.line,shape)
+        .toggleable(active,role=Role.Checkbox,onValueChange={change(key,it)})
+        .semantics { contentDescription=title }.testTag("profile-gear:$key").padding(6.dp),
+        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
+        Box(Modifier.fillMaxWidth().height(58.dp)){
+            ProfileGearPicture(key,Modifier.fillMaxSize().padding(5.dp))
+            Box(Modifier.align(Alignment.TopEnd)){ProfileGearMark(active)}
+        }
+        Text(title,color=p.ink,fontSize=11.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center,lineHeight=14.sp)
+    }
+}
+
+@Composable
+private fun ProfileQuickEquipment(fields:JSONObject,gear:JSONObject,registration:ProfileRegistration,
+    set:(String,String)->Unit,equipment:(String,Boolean)->Unit){
+    val p=LocalProfilePalette.current
+    var addWeight by rememberSaveable{mutableStateOf(false)}
+    var weightText by rememberSaveable{mutableStateOf("")}
+    var detail by rememberSaveable{mutableStateOf<String?>(null)}
+    var detailJson by rememberSaveable{mutableStateOf("{}")}
+    ProfileModule("Equipo disponible","dumbbell"){
+        // Independent flags: a person may train with body weight, dumbbells and gym equipment.
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            listOf("body" to "Sin equipo","db" to "Mancuernas","gym" to "Gimnasio").forEach{(id,label)->
+                ProfileGearTile(id,label,gear,Modifier.weight(1f),equipment)
+            }
+        }
+        if(gear.b("db")){
+            val selected=runCatching { parseDumbbellWeights(fields.s("dumbbellWeights")) }.getOrElse { emptyList() }
+            val common=(listOf(2.0,4.0,6.0)+selected).distinct().sorted()
+            fun weights(next:List<Double>){set("dumbbellWeights",next.distinct().sorted().joinToString(", "){if(it%1.0==0.0)it.toLong().toString() else it.toString()})}
+            ProfileNote("¿Qué pesos tienes? (kg por mancuerna)")
+            common.chunked(3).forEach{row->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    row.forEach{kg->
+                        val active=kg in selected
+                        val title=if(kg%1.0==0.0)"${kg.toLong()} kg" else "$kg kg"
+                        ProfileChoice(title,Modifier.weight(1f),active){weights(if(active)selected-kg else selected+kg)}
+                    }
+                    if(row.size<3)repeat(3-row.size){Spacer(Modifier.weight(1f))}
+                }
+            }
+            Text(if(addWeight)"Cancelar otro peso" else "+ Otro peso",Modifier.fillMaxWidth().heightIn(min=40.dp)
+                .clickable{addWeight=!addWeight;weightText=""}.padding(vertical=8.dp),color=p.highlight,fontWeight=FontWeight.Bold,fontSize=12.sp)
+            if(addWeight){
+                ProfileInput("Peso por mancuerna (kg)","Ej. 7.5",weightText,KeyboardType.Decimal){weightText=it.take(24)}
+                val kg=weightText.replace(',','.').toDoubleOrNull()
+                if(kg!=null&&kg.isFinite()&&kg>0)ProfileChoice("Añadir peso",Modifier.fillMaxWidth()){
+                    weights(selected+kg);addWeight=false;weightText=""
+                }
+            }
+        }
+        if(gear.b("gym")){
+            val groups=profileGearGroups(registration,gear,true).take(3)
+            groups.forEach{group->
+                val count=profileGroupCount(gear,group)
+                Row(Modifier.fillMaxWidth().heightIn(min=47.dp).clip(RoundedCornerShape(6.dp))
+                    .clickable(role=Role.Checkbox){profileChangeGroup(gear,group,equipment)}
+                    .semantics { stateDescription="$count de ${group.items.size}" }
+                    .testTag("profile-group:${group.id}").padding(4.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    ProfileGearMark(count==group.items.size,count in 1 until group.items.size)
+                    Column(Modifier.weight(1f)){
+                        Text(group.label,color=p.ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                        ProfileNote(group.description)
+                    }
+                }
+            }
+        }
+        Text("Personalizar equipo",Modifier.fillMaxWidth().heightIn(min=42.dp).clickable(role=Role.Button){
+            detailJson=gear.toString();detail="choose"
+        }.testTag("profile-personalize-equipment").padding(vertical=9.dp),textAlign=TextAlign.Center,
+            color=p.highlight,fontWeight=FontWeight.Bold,fontSize=12.sp)
+    }
+    detail?.let{screen->
+        val staged=JSONObject(detailJson)
+        fun change(key:String,value:Boolean){
+            detailJson=JSONObject(detailJson).apply{
+                put(key,value)
+                if(screen=="gym"&&value&&!key.startsWith("cap_")&&key!="moderatePlan")put("gym",true)
+            }.toString()
+        }
+        ProfileGearDialog(screen,staged,registration,::change,{detail=it},{
+            val saved=JSONObject(detailJson)
+            saved.keys().forEach{key->if(saved.b(key)!=gear.b(key))equipment(key,saved.b(key))}
+            detail=null
+        },{detail=null})
+    }
+}
+
+@Composable
+private fun ProfileGearDialog(screen:String,gear:JSONObject,registration:ProfileRegistration,
+    change:(String,Boolean)->Unit,navigate:(String)->Unit,done:()->Unit,cancel:()->Unit) {
+    val p=LocalProfilePalette.current
+    val title=when(screen){"home"->"Equipo de casa";"gym"->"Gimnasio";else->"Personalizar equipo"}
+    val landscape=LocalHunterLandscape.current
+    HunterAtmosphereDialog(onDismissRequest=cancel,properties=DialogProperties(usePlatformDefaultWidth=false)){
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(14.dp),contentAlignment=Alignment.Center){
+            val height=(maxHeight-116.dp).coerceIn(70.dp,if(landscape)700.dp else 680.dp)
+            Column(Modifier.widthIn(max=if(landscape)680.dp else 460.dp).fillMaxWidth()
+                .hunterSystemWindowFrame().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Text("‹",Modifier.size(44.dp).clickable(role=Role.Button){if(screen=="choose")cancel() else navigate("choose")},
+                        color=p.highlight,fontSize=28.sp,textAlign=TextAlign.Center)
+                    Text(title,Modifier.weight(1f),fontSize=20.sp,fontWeight=FontWeight.Bold,color=p.ink,textAlign=TextAlign.Center)
+                    Spacer(Modifier.width(44.dp))
+                }
+                Column(Modifier.fillMaxWidth().heightIn(max=height).verticalScroll(rememberScrollState()),
+                    verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    if(screen=="choose"){
+                        ProfileNote("Elige qué quieres ajustar")
+                        ProfileGearEntry("Sin equipo / Casa","entry-home"){navigate("home")}
+                        ProfileGearEntry("Gimnasio","entry-gym"){navigate("gym")}
+                    }else{
+                        val groups=profileGearGroups(registration,gear,screen=="gym")
+                        key(screen){var expanded by rememberSaveable{mutableStateOf<String?>(null)}
+                            groups.forEach{group->ProfileGearGroupCard(group,gear,expanded==group.id,
+                                {expanded=if(expanded==group.id)null else group.id},change)}
+                        }
+                        ProfileCheck("Permitir intensidad moderada en el plan",gear.b("moderatePlan"),"step2:cardio"){change("moderatePlan",it)}
+                    }
+                }
+                FrameAction("LISTO",Modifier.fillMaxWidth().testTag("profile-detail-done"),true,onClick=done)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileGearEntry(title:String,art:String,open:()->Unit){
+    val p=LocalProfilePalette.current
+    val shape=RoundedCornerShape(12.dp)
+    Box(Modifier.fillMaxWidth().heightIn(min=145.dp).aspectRatio(1.85f).clip(shape)
+        .background(p.card).border(1.5.dp,p.highlight,shape).clickable(role=Role.Button,onClick=open)
+        .testTag(if(art=="entry-home")"profile-entry-home" else "profile-entry-gym")){
+        ProfileArt("profile-equipment/$art.webp",Modifier.matchParentSize(),ContentScale.Crop)
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent,.52f to Color.Transparent,1f to Color.Black.copy(alpha=.86f))))
+        Text(title,Modifier.align(Alignment.BottomStart).padding(12.dp),color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun ProfileGearGroupCard(group:ProfileGearGroup,gear:JSONObject,expanded:Boolean,toggleExpand:()->Unit,
+    change:(String,Boolean)->Unit){
+    val p=LocalProfilePalette.current
+    val count=profileGroupCount(gear,group)
+    val all=count==group.items.size
+    val shape=RoundedCornerShape(9.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(p.top)
+        .border(if(count>0)2.dp else 1.dp,if(count>0)p.highlight else p.line,shape).padding(7.dp),
+        verticalArrangement=Arrangement.spacedBy(5.dp)){
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+            Row(Modifier.weight(1f).heightIn(min=56.dp).clickable(role=Role.Button,onClick=toggleExpand)
+                .testTag("profile-group-open:${group.id}"),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                ProfileGearPicture(group.art,Modifier.size(60.dp,54.dp))
+                Column(Modifier.weight(1f)){
+                    Text(group.label,color=p.ink,fontSize=14.sp,fontWeight=FontWeight.Bold)
+                    ProfileNote(group.description)
+                }
+                Text(if(expanded)"⌃" else "⌄",color=p.highlight,fontSize=16.sp)
+            }
+            if(group.wholeGroup)Box(Modifier.size(44.dp).clickable(role=Role.Checkbox){profileChangeGroup(gear,group,change)}
+                .semantics { contentDescription="Seleccionar grupo ${group.label}";stateDescription="$count de ${group.items.size}" }
+                .testTag("profile-detail-group:${group.id}"),contentAlignment=Alignment.Center){
+                ProfileGearMark(all,count in 1 until group.items.size)
+            } else Text("$count/${group.items.size}",color=p.muted,fontSize=11.sp)
+        }
+        if(expanded){
+            ProfileNote("$count/${group.items.size} seleccionados")
+            // Compact controls inside one group rather than a separate card per piece.
+            group.items.chunked(2).forEach{row->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    row.forEach{item->
+                        val checked=profileGearSelected(gear,item.key)
+                        Row(Modifier.weight(1f).heightIn(min=50.dp).clip(RoundedCornerShape(7.dp))
+                            .border(1.dp,if(checked)p.highlight else p.line,RoundedCornerShape(7.dp))
+                            .toggleable(checked,role=Role.Checkbox,onValueChange={profileChangeItem(gear,item,change)})
+                            .testTag("profile-item:${item.key}").padding(5.dp),
+                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                            if(item.art!=null)ProfileGearPicture(item.art,Modifier.size(26.dp))
+                            else ProfileStepTwoOrLegacyIcon(profileStepTwoIcon(if(item.key.startsWith("cap_"))"capability" else "equipment",item.key.removePrefix("gym_").removePrefix("cap_")),p.highlight,18,dark=p.dark)
+                            Text(item.label,Modifier.weight(1f),color=p.ink,fontSize=11.sp,lineHeight=14.sp)
+                            ProfileGearMark(checked)
+                        }
+                    }
+                    if(row.size==1)Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -818,58 +1077,92 @@ private fun ProfileRetainedHealth(registration: ProfileRegistration) {
 }
 
 @Composable
-private fun ProfileCheck(label: String, checked: Boolean, icon: String?, change: (Boolean) -> Unit) {
+private fun ProfileCheck(label: String, checked: Boolean, icon: String?, enabled:Boolean=true, change: (Boolean) -> Unit) {
     val p = LocalProfilePalette.current
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        .toggleable(checked, role = Role.Checkbox, onValueChange = change),
+        .toggleable(checked, enabled=enabled, role = Role.Checkbox, onValueChange = change),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Checkbox(checked, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = p.highlight, uncheckedColor = p.line))
+        Checkbox(checked, onCheckedChange = null, enabled=enabled, colors = CheckboxDefaults.colors(checkedColor = p.highlight, uncheckedColor = p.line))
         if (icon != null) ProfileStepTwoOrLegacyIcon(icon,p.highlight,20,dark=p.dark)
-        Text(label, color = p.ink, fontSize = 12.sp)
+        Text(label, color = if(enabled)p.ink else p.muted, fontSize = 12.sp)
     }
 }
 
 @Composable
 private fun CardAppearancePicker(
     title: String, options: List<Pair<String, String>>, selected: String, icon: String,
-    artwork: (String) -> String, onSelect: (String) -> Unit
+    artwork: (String) -> String, portrait:Boolean, rank:String, onSelect: (String) -> Unit
 ) {
-    var open by remember { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(false) }
+    var pending by rememberSaveable { mutableStateOf(selected) }
     val p = LocalProfilePalette.current
     val current = options.firstOrNull { it.first == selected }?.second ?: "Opción guardada"
-    ProfileChoice("$title\n$current  ⌄", Modifier.fillMaxWidth(), icon = icon) { open = true }
-    if (open) AlertDialog(
-        modifier = Modifier.hunterSystemWindowDecoration(accent=p.highlight,light=!p.dark).clip(HunterMissionWindowShape).background(p.card).hunterShardBackground(window=true,light=!p.dark,accent=p.highlight),
-        shape = HunterMissionWindowShape,
-        onDismissRequest = { open = false },
-        containerColor = Color.Transparent,
-        title = {
-            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text(title,Modifier.fillMaxWidth(),color=p.ink,fontSize=17.sp,
-                    fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
-                Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+    ProfileModule(title,icon){
+        Row(Modifier.fillMaxWidth().heightIn(min=70.dp).clip(RoundedCornerShape(8.dp)).background(p.top)
+            .border(1.dp,p.line,RoundedCornerShape(8.dp)).clickable(role=Role.Button){pending=selected;open=true}
+            .testTag(if(portrait)"profile-gallery-character" else "profile-gallery-scene").padding(5.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+            ProfileArt(artwork(selected),Modifier.width(98.dp).height(67.dp).clip(RoundedCornerShape(5.dp)),
+                if(portrait)ContentScale.Fit else ContentScale.Crop)
+            Column(Modifier.weight(1f)){
+                Text(current,color=p.ink,fontSize=14.sp,fontWeight=FontWeight.Bold)
+                if(portrait)ProfileNote("Rango $rank")
             }
-        },
-        text = {
-            Column(Modifier.fillMaxWidth().heightIn(max = 330.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                options.forEach { (id, label) ->
-                    val shape = RoundedCornerShape(9.dp)
-                    val active = id == selected
-                    Row(Modifier.fillMaxWidth().clip(shape).background(p.top)
-                        .border(if (active) 2.dp else 1.dp, if (active) p.highlight else p.line, shape)
-                        .selectable(active, role = Role.RadioButton) { onSelect(id); open = false }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(9.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        ProfileArt(artwork(id), Modifier.size(50.dp, 48.dp), ContentScale.Fit)
-                        Text(label, Modifier.weight(1f), color = p.ink, fontSize = 14.sp)
+            Text("›",color=p.highlight,fontSize=22.sp)
+        }
+    }
+    if(open)HunterAtmosphereDialog(onDismissRequest={open=false},properties=DialogProperties(usePlatformDefaultWidth=false)){
+        val landscape=LocalHunterLandscape.current
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(12.dp),contentAlignment=Alignment.Center){
+            val maxContent=(maxHeight-118.dp).coerceIn(80.dp,if(landscape)670.dp else 600.dp)
+            Column(Modifier.widthIn(max=if(landscape)680.dp else 460.dp).fillMaxWidth()
+                .hunterSystemWindowFrame().padding(11.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Column(Modifier.weight(1f)){
+                        Text(title,color=p.ink,fontSize=17.sp,fontWeight=FontWeight.Bold)
+                        if(portrait)ProfileNote("Rango $rank")
+                    }
+                    Text("×",Modifier.size(44.dp).clickable(role=Role.Button){open=false},
+                        color=p.highlight,fontSize=26.sp,textAlign=TextAlign.Center)
+                }
+                Column(Modifier.fillMaxWidth().heightIn(max=maxContent).verticalScroll(rememberScrollState()),
+                    verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    if(portrait)options.chunked(2).forEach{row->
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                            row.forEach{(id,label)->
+                                val active=id==pending
+                                val shape=RoundedCornerShape(9.dp)
+                                Column(Modifier.weight(1f).clip(shape).background(p.top)
+                                    .border(if(active)2.dp else 1.dp,if(active)p.highlight else p.line,shape)
+                                    .selectable(active,role=Role.RadioButton){pending=id}.testTag("profile-character:$id").padding(5.dp),
+                                    horizontalAlignment=Alignment.CenterHorizontally){
+                                    Box(Modifier.fillMaxWidth().height(84.dp)){
+                                        ProfileArt(artwork(id),Modifier.fillMaxSize(),ContentScale.Fit)
+                                        Box(Modifier.align(Alignment.TopEnd)){ProfileGearMark(active)}
+                                    }
+                                    Text(label,color=p.ink,fontSize=12.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+                                }
+                            }
+                            if(row.size==1)Spacer(Modifier.weight(1f))
+                        }
+                    }else options.forEach{(id,label)->
+                        val active=id==pending
+                        val shape=RoundedCornerShape(9.dp)
+                        Box(Modifier.fillMaxWidth().height(82.dp).clip(shape)
+                            .border(if(active)2.dp else 1.dp,if(active)p.highlight else p.line,shape)
+                            .selectable(active,role=Role.RadioButton){pending=id}.testTag("profile-scene:$id")){
+                            ProfileArt(artwork(id),Modifier.matchParentSize(),ContentScale.Crop)
+                            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to Color.Black.copy(alpha=.8f),.55f to Color.Transparent)))
+                            Text(label,Modifier.align(Alignment.BottomStart).padding(9.dp),
+                                color=Color.White,fontSize=13.sp,fontWeight=FontWeight.Bold)
+                            Box(Modifier.align(Alignment.TopEnd).padding(8.dp)){ProfileGearMark(active)}
+                        }
                     }
                 }
+                FrameAction("APLICAR",Modifier.fillMaxWidth(),true,onClick={onSelect(pending);open=false})
             }
-        },
-        confirmButton = { TextButton(onClick = { open = false }) { Text("Cerrar", color = p.highlight) } }
-    )
+        }
+    }
 }
 
 @Composable
@@ -901,18 +1194,9 @@ private fun ProfileAppearance(fields: JSONObject, rank: String,
     }
     ProfileModule("Apariencia", "frame") {
         ProfileChoices(listOf("light" to "Claro", "dark" to "Oscuro"), fields.s("theme"), emptyList()) { set("theme", it) }
-        HunterLightAccentPicker(fields.s("theme"),fields.s("lightAccent")){
+        HunterLightAccentPicker(fields.s("theme"),fields.s("lightAccent"),compact=true){
             set("lightAccent",it)
         }
-        ProfileColumns(cells = listOf({
-            CardAppearancePicker("Personaje de la tarjeta", profileHunterFigures, fields.s("collection"), "person", figureArt) {
-                set("collection", it)
-            }
-        }, {
-            CardAppearancePicker("Fondo de tarjeta", scenes, fields.s("scene"), "landscape", sceneArt) {
-                set("scene", it)
-            }
-        }))
     }
     }, second = {
     ProfileModule("Vista previa del cazador", "frame") {
@@ -929,6 +1213,13 @@ private fun ProfileAppearance(fields: JSONObject, rank: String,
             }
 
         }
+    }
+    CardAppearancePicker("Personaje de la tarjeta",profileHunterFigures,fields.s("collection"),"person",figureArt,true,rank){
+        set("collection",it)
+    }
+    Spacer(Modifier.height(4.dp))
+    CardAppearancePicker("Fondo de tarjeta",scenes,fields.s("scene"),"landscape",sceneArt,false,rank){
+        set("scene",it)
     }
     if (settings != null) ProfileChoice("Ajustes de la aplicación", Modifier.fillMaxWidth(), icon = "frame", onClick = settings)
     })
@@ -975,7 +1266,7 @@ private fun ProfileReview(fields: JSONObject, gear: JSONObject, week: List<Int>,
         companionDisplayNames[fields.s("companionCharacter")] ?: "Acompañante sin indicar",
         "${label("collection", profileHunterFigures)} · ${label("scene", scenes)}"))
     ProfileModule("", "check") {
-        ProfileCheck("He revisado mi información y deseo activar mi perfil de cazador.", confirmed, null, confirm)
+        ProfileCheck("He revisado mi información y deseo activar mi perfil de cazador.", confirmed, null, change=confirm)
     }
 }
 
@@ -1006,3 +1297,4 @@ private fun ProfileSummary(title: String, icon: String, lines: List<String>, sum
         }
     }
 }
+

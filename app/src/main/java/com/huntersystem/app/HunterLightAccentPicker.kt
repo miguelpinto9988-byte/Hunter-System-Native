@@ -32,14 +32,17 @@ private val accentLabels=listOf("Azul","Rosa","Violeta","Verde","Ámbar")
 private val exactHex=Regex("#[0-9A-Fa-f]{6}")
 
 @Composable
-internal fun HunterLightAccentPicker(mode:String,selected:String,onSelect:(String)->Unit){
+internal fun HunterLightAccentPicker(mode:String,selected:String,onSelect:(String)->Unit) = HunterLightAccentPicker(mode,selected,false,onSelect)
+
+@Composable
+internal fun HunterLightAccentPicker(mode:String,selected:String,compact:Boolean,onSelect:(String)->Unit){
  val choice=HunterAppearanceV43.normalizeLightAccent(selected)
  val palette=HunterColors(HunterAppearanceV43.tokens(mode,"eclipse",choice))
  var wheelOpen by rememberSaveable{mutableStateOf(false)}
  val foreground=LocalHunter.current
  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
   HText("Color de acento",size=16,bold=true)
-  HText("Cambia los botones, contornos e indicadores en el tema claro y el oscuro.",size=13,color=foreground.muted)
+  if(!compact)HText("Cambia los botones, contornos e indicadores en el tema claro y el oscuro.",size=13,color=foreground.muted)
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
    HunterAppearanceV43.outlines.forEachIndexed{index,swatch->
     val active=choice==swatch.id
@@ -51,10 +54,10 @@ internal fun HunterLightAccentPicker(mode:String,selected:String,onSelect:(Strin
     }
    }
   }
-  HButton(if(choice.startsWith("#"))"Color personalizado · $choice" else "Elegir en la rueda de color",Modifier.fillMaxWidth()){
+  HButton(if(choice.startsWith("#"))"Color personalizado · $choice" else if(compact)"Color personalizado" else "Elegir en la rueda de color",Modifier.fillMaxWidth()){
    wheelOpen=true
   }
-  CompositionLocalProvider(LocalHunter provides palette){
+  if(!compact)CompositionLocalProvider(LocalHunter provides palette){
    Row(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
     .background(palette.panel).border(1.dp,palette.outlineAccent,androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
     .padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
@@ -151,3 +154,4 @@ private fun HunterAccentWheelDialog(mode:String,initial:String,onDismiss:()->Uni
   }},
   dismissButton={HButton("Cancelar",onClick=onDismiss)})
 }
+
