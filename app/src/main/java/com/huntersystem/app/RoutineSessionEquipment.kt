@@ -40,6 +40,8 @@ internal fun sessionRoutineProfile(
             val explicit = gymEquipment.distinct().filter { it in known }
             p.put("equipment", "gym").put("gymEquipment23", arr(explicit))
                 .put("bench", "bench" in explicit)
+                .put("step", false)
+                .put("materials46", arr(base.a("materials46").strings().filter { it == "space" || it in explicit }))
                 .put("dumbbellsAvailable", weights.isNotEmpty())
                 .put("dumbbellWeightsKg", arr(weights))
         }

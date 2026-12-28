@@ -51,7 +51,7 @@ import kotlin.math.*
      .then(if(guided)Modifier.fillMaxHeight() else Modifier)
     else->Modifier.fillMaxWidth().fillMaxHeight(.96f).padding(horizontal=10.dp,vertical=8.dp)
  }
- Box(shell.hunterSystemWindowFrame()){
+ Box(shell.hunterSystemWindowFrame().then(if(autoHeight)Modifier.testTag("routine-detail-frame") else Modifier)){
  val inset=if(short)10.dp else if(autoHeight)12.dp else if(landscape)20.dp else 16.dp
  Column((if((!landscape&&!autoHeight)||guided)Modifier.fillMaxSize() else Modifier.fillMaxWidth()).padding(inset)){
  if(overlay.type=="session"){
