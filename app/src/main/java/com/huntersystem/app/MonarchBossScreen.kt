@@ -278,12 +278,13 @@ private fun MonarchBossPickerDialog(
                             .selectable(selected=active,role=Role.RadioButton,onClick={onSelect(boss)})
                             .testTag("boss-picker-option:${boss.name}")){
                             val thumbWidth=(maxWidth*.29f).coerceIn(65.dp,110.dp)
+                            val wideBossRow=maxWidth>=365.dp
                             Row(Modifier.fillMaxWidth().heightIn(min=72.dp).padding(4.dp),
                                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                 MonarchBossThumbnail(boss,Modifier.width(thumbWidth).height(70.dp))
                                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
                                     HText(boss.title,size=17,bold=true)
-                                    if(maxWidth>=365.dp){
+                                    if(wideBossRow){
                                         Row(verticalAlignment=Alignment.CenterVertically,
                                             horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                             MonarchBossDifficulty(boss)
