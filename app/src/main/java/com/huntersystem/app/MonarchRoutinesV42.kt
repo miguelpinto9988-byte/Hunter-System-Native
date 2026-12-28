@@ -757,10 +757,11 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
             val customModifier=Modifier.testTag("routine-custom-time")
                 .semantics{contentDescription=if(customTimeOpen)"Ocultar tiempo personalizado" else "Personalizar tiempo"}
             BoxWithConstraints(Modifier.fillMaxWidth()){
+                val availableWidth=maxWidth
                 val fontScale=androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
                 val fullWidth=(39*timeOptions.size+80+3*(timeOptions.size+1)+1).dp*fontScale
                 val primaryWidth=(39*mainTimes.size+80+3*(mainTimes.size+1)+1).dp*fontScale
-                if(maxWidth>=fullWidth){
+                if(availableWidth>=fullWidth){
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(3.dp)){
                         timeOptions.forEach{minutes->
@@ -772,7 +773,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
                     }
                 }else{
                     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                        if(maxWidth>=primaryWidth){
+                        if(availableWidth>=primaryWidth){
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
                                 horizontalArrangement=Arrangement.spacedBy(3.dp)){
                                 mainTimes.forEach{minutes->
@@ -791,7 +792,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
                                 }
                             }
                         }else{
-                            val columns=(maxWidth.value/(52*fontScale)).toInt().coerceIn(1,4)
+                            val columns=(availableWidth.value/(52*fontScale)).toInt().coerceIn(1,4)
                             timeOptions.chunked(columns).forEach{row->
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                                     row.forEach{minutes->
