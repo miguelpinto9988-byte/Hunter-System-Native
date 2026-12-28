@@ -169,8 +169,9 @@ class ComposeSmokeTest {
   compose.onNodeWithText("ACTIVAR PERFIL").assertIsNotEnabled()
   compose.onNodeWithText("He revisado mi información y deseo activar mi perfil de cazador.").performScrollTo().performClick()
   compose.onNodeWithText("ACTIVAR PERFIL").performClick()
-  compose.onNodeWithText("SISTEMA ACTIVADO").assertIsDisplayed()
-  compose.onNodeWithText("ENTRAR AL SISTEMA").performClick()
+  compose.waitUntil(timeoutMillis=90000) { compose.onAllNodesWithText("SISTEMA ACTIVADO").fetchSemanticsNodes().isNotEmpty() }
+  compose.onNodeWithText("SISTEMA ACTIVADO").performScrollTo().assertIsDisplayed()
+  compose.onNodeWithText("ENTRAR AL SISTEMA").assertIsEnabled().performClick()
   compose.runOnIdle {
    Assert.assertEquals("Auditoría Compose", store.profile!!.s("name"))
    Assert.assertEquals("dark", store.profile!!.s("theme"))

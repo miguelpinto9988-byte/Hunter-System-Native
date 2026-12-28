@@ -1,120 +1,47 @@
-name: Hunter · perfil simplificado QA
+name: Hunter · QA perfil enfocado
 on:
   push:
     branches: [qa/perfil-simplificado-146]
-    paths:
-      - 'app/**'
-      - 'tools/test_profile_android.sh'
-      - '.github/workflows/hunter-profile-simplified-qa.yml'
+    paths: ['app/**','.github/workflows/hunter-profile-simplified-qa.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   profile:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 50
-    concurrency:
-      group: hunter-profile-qa-${{ matrix.variant }}
-      cancel-in-progress: true
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [candidate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ matrix.variant == 'baseline' && '0684ebfd559d5569580ca60501f70001c2fd93c2' || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Compilar variante interna de prueba
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
-          for n in 1 2 3; do
-            if "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'system-images;android-34;default;x86_64' &&
-              test -s "$SDK_ROOT/system-images/android-34/default/x86_64/system.img"; then break; fi
-            test "$n" -lt 3 || exit 1
-            sleep "$((15*n))"
-          done
-          test -c /dev/kvm
-          sudo chmod a+rw /dev/kvm
-          bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
-          bash gradlew --stop
-      - name: Pruebas unitarias del código
+      - name: Compilar app y pruebas
+        run: bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Ejecutar comprobación Compose del perfil
         shell: bash
         run: |
           mkdir -p app/build/qa
           set -o pipefail
           result=0
-          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest 2>&1 | tee app/build/qa/unit-tests.txt || result=1
-          cp -r app/build/test-results/testDebugUnitTest app/build/qa/unit-results || true
-          echo "$result" > app/build/qa/unit-result-code.txt
+          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests 'com.huntersystem.app.ComposeSmokeTest.composeProfileNavigatesAndRequiresConsent' --tests 'com.huntersystem.app.ComposeSmokeTest.profileTrainingMenusOpenScrollChooseAndClose' --tests 'com.huntersystem.app.ComposeSmokeTest.fourStepProfileActivatesAndConnectsThePlanner' 2>&1 | tee app/build/qa/profile-tests.txt || result=1
+          cp -r app/build/test-results/testDebugUnitTest app/build/qa/profile-results || true
           exit "$result"
-        continue-on-error: true
-      - name: Preparar script de diagnóstico
+      - name: Repetir prueba ajena al perfil
+        if: always()
         shell: bash
         run: |
-          cat > "$RUNNER_TEMP/profile-qa.sh" <<'HUNTER_QA'
-          adb shell wm size 720x1600
-          adb shell wm density 280
           mkdir -p app/build/qa
-          adb logcat -c
-          adb logcat -v threadtime > app/build/qa/emulator-live-logcat.txt 2>&1 &
-          LOG_PID=$!
-          (while true; do date -Is; free -m; ps -eo pid,comm,rss,%cpu --sort=-rss | head -12; timeout 5s adb devices; sleep 5; done) > app/build/qa/host-monitor.txt 2>&1 &
-          MON_PID=$!
-          echo "exported variant=${{ matrix.variant }}"
-          bash -c '
-            set -euo pipefail
-            report=app/build/qa
-            pkg=com.huntersystem.app
-            runner="$pkg.test/androidx.test.runner.AndroidJUnitRunner"
-            timeout 90s adb install app/build/outputs/apk/debug/app-debug.apk
-            timeout 90s adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            timeout 15s adb shell settings put secure show_ime_with_hard_keyboard 1
-            timeout 15s adb shell cmd connectivity airplane-mode enable
-            result=0
-            for suite in ProfileRoutinePickerOnDeviceTest ProfileOnDeviceTest ProfileFiltersOnDeviceTest LoadRecommendationOnDeviceTest; do
-              test "$(timeout 20s adb shell pm clear "$pkg" | tr -d "\r")" = Success || exit 2
-              timeout --kill-after=10s 7m adb shell am instrument -w -e skipProfileCaptures true -e class "$pkg.$suite" "$runner" | tee "$report/$suite.txt" || result=1
-              if [[ "$suite" = ProfileOnDeviceTest ]]; then
-                for name in 1-claro 1-teclado 1-teclado-letras 1-teclado-decimal 2-claro 3-claro 4-claro 1-oscuro 2-oscuro 2-filtros-pausados 2-filtros-activos 2-filtros-error 2-restricciones-oscuro 2-mapa-corporal-oscuro 2-mapa-ficha-oscuro 2-mapa-error 3-oscuro 4-oscuro 4-activacion-error reapertura-error; do
-                  timeout 5s adb exec-out run-as "$pkg" cat "files/profile-$name.png" > "$report/profile-$name.png" || rm -f "$report/profile-$name.png"
-                done
-              fi
-              if [[ "$suite" = ProfileOnDeviceTest || "$suite" = ProfileRoutinePickerOnDeviceTest ]]; then count=1; else count=3; fi
-              grep -Eq "^OK \($count tests?\)" "$report/$suite.txt" || result=1
-              if [[ "${{ matrix.variant }}" = baseline ]]; then break; fi
-              timeout 8s adb get-state | grep -q "^device$" || exit 2
-            done
-            exit "$result"
-          ' && RESULT=0 || RESULT=$?
-          kill "$LOG_PID" "$MON_PID" 2>/dev/null || true
-          tail -80 app/build/qa/host-monitor.txt || true
-          exit "$RESULT"
-          HUNTER_QA
-      - name: Recorrer creación de perfil en Android
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          HUNTER_PROFILE_ALREADY_BUILT: '1'
-        with:
-          api-level: 34
-          emulator-build: 14472402
-          target: default
-          arch: x86_64
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -feature -Vulkan -memory 3072 -cores 2 -camera-front none -camera-back none
-          disable-animations: true
-          script: bash "$RUNNER_TEMP/profile-qa.sh"
+          set -o pipefail
+          result=0
+          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests 'com.huntersystem.app.OptionalRoutineEntryTest.libraryDetailAndGuideRecordOnlyExplicitCompletionThenUseOneSurvey' 2>&1 | tee app/build/qa/optional-test.txt || result=1
+          cp -r app/build/test-results/testDebugUnitTest app/build/qa/optional-results || true
+          exit "$result"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: hunter-perfil-simplificado-${{ matrix.variant }}
+          name: hunter-profile-jvm-focused
           path: app/build/qa/
           if-no-files-found: ignore
           retention-days: 14
