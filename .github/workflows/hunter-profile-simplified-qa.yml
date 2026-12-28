@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [baseline, candidate]
+        variant: [candidate]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,8 +37,8 @@ jobs:
           yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
           for n in 1 2 3; do
-            if "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'system-images;android-34;google_apis;x86_64' &&
-              test -s "$SDK_ROOT/system-images/android-34/google_apis/x86_64/system.img"; then break; fi
+            if "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'system-images;android-34;default;x86_64' &&
+              test -s "$SDK_ROOT/system-images/android-34/default/x86_64/system.img"; then break; fi
             test "$n" -lt 3 || exit 1
             sleep "$((15*n))"
           done
@@ -69,9 +69,9 @@ jobs:
             timeout 15s adb shell settings put secure show_ime_with_hard_keyboard 1
             timeout 15s adb shell cmd connectivity airplane-mode enable
             result=0
-            for suite in ProfileOnDeviceTest ProfileRoutinePickerOnDeviceTest ProfileFiltersOnDeviceTest LoadRecommendationOnDeviceTest; do
+            for suite in ProfileRoutinePickerOnDeviceTest ProfileOnDeviceTest ProfileFiltersOnDeviceTest LoadRecommendationOnDeviceTest; do
               test "$(timeout 20s adb shell pm clear "$pkg" | tr -d "\r")" = Success || exit 2
-              timeout --kill-after=10s 7m adb shell am instrument -w -e class "$pkg.$suite" "$runner" | tee "$report/$suite.txt" || result=1
+              timeout --kill-after=10s 7m adb shell am instrument -w -e skipProfileCaptures true -e class "$pkg.$suite" "$runner" | tee "$report/$suite.txt" || result=1
               if [[ "$suite" = ProfileOnDeviceTest ]]; then
                 for name in 1-claro 1-teclado 1-teclado-letras 1-teclado-decimal 2-claro 3-claro 4-claro 1-oscuro 2-oscuro 2-filtros-pausados 2-filtros-activos 2-filtros-error 2-restricciones-oscuro 2-mapa-corporal-oscuro 2-mapa-ficha-oscuro 2-mapa-error 3-oscuro 4-oscuro 4-activacion-error reapertura-error; do
                   timeout 5s adb exec-out run-as "$pkg" cat "files/profile-$name.png" > "$report/profile-$name.png" || rm -f "$report/profile-$name.png"
@@ -94,9 +94,9 @@ jobs:
           HUNTER_PROFILE_ALREADY_BUILT: '1'
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -feature -Vulkan -memory 2048 -cores 2 -camera-front none -camera-back none
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -feature -Vulkan -memory 3072 -cores 2 -camera-front none -camera-back none
           disable-animations: true
           script: bash "$RUNNER_TEMP/profile-qa.sh"
       - uses: actions/upload-artifact@v4

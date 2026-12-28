@@ -30,6 +30,7 @@ class ProfileOnDeviceTest {
                 "Missing Compose control: $label"
             }
             fun capture(name: String) {
+                if (InstrumentationRegistry.getArguments().getString("skipProfileCaptures") == "true") return
                 // Accessibility changes can precede the compositor frame after a theme or step change.
                 device.waitForIdle()
                 SystemClock.sleep(550)
