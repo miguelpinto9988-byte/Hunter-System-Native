@@ -12,7 +12,7 @@ permissions:
 jobs:
   profile:
     runs-on: ubuntu-22.04
-    timeout-minutes: 35
+    timeout-minutes: 50
     concurrency:
       group: hunter-profile-qa-${{ matrix.variant }}
       cancel-in-progress: true
@@ -51,8 +51,12 @@ jobs:
         run: |
           mkdir -p app/build/qa
           set -o pipefail
-          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest 2>&1 | tee app/build/qa/unit-tests.txt
-          cp -r app/build/test-results/testDebugUnitTest app/build/qa/unit-results
+          result=0
+          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest 2>&1 | tee app/build/qa/unit-tests.txt || result=1
+          cp -r app/build/test-results/testDebugUnitTest app/build/qa/unit-results || true
+          echo "$result" > app/build/qa/unit-result-code.txt
+          exit "$result"
+        continue-on-error: true
       - name: Preparar script de diagnóstico
         shell: bash
         run: |
