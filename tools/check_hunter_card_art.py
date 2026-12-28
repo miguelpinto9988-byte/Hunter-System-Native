@@ -39,7 +39,11 @@ def hunter_card_uses_profile(root: Path) -> bool:
         and 'valselectedScene=appearance.s("scene","auto")' in hero_code
         and 'valxp=stats.i("xp").coerceAtLeast(0)' in hero_code
         and 'valrank=RankXp.rank(xp)' in hero_code
-        and 'HunterCardArtwork(appearance.s("collection","hunter"),profile.s("gender"),rank,selectedScene,c.panel)' in hero_code
+        # The artwork still reads every persisted selection; only its floating-guide
+        # clearance is derived from the responsive layout.
+        and 'HunterCardArtwork(appearance.s("collection","hunter"),profile.s("gender"),rank,selectedScene,c.panel,floatingCompanionInset=companionArtInset)' in hero_code
+        and 'valcompanionArtInset=when{' in hero_code
+        and 'floatingCompanionInset.coerceAtMost(maxWidth*.20f)' in compact(card)
         and 'AssetImage(chosenSceneArtwork(scene),' in compact(card)
         and 'HunterEvolutionImage(collection,gender,rank,profileMonarchHunterArtwork(collection,gender,rank),' in compact(card)
         and all(f'"{key}"to"{value}"' in art_code for key, value in mappings.items())
