@@ -302,8 +302,19 @@ class MonarchBossChallengeTest {
         val ui=NativeUi(store)
         compose.setContent{HunterTheme(store){HunterRoot(ui)}}
         compose.onNodeWithText("Desafío Monarca").performScrollTo().performClick()
-        compose.onNodeWithText("Igris · Inicial · 75–110 por objetivo",substring=true).performScrollTo().performClick()
-        compose.onNodeWithText("Beru · Monarca · 135–170 por objetivo").performClick()
+        compose.onNodeWithTag("boss-picker-trigger").performScrollTo().performClick()
+        compose.onNodeWithTag("boss-picker").assertExists()
+        for(boss in MonarchBoss.entries){
+            val option=compose.onNodeWithTag("boss-picker-option:${boss.name}")
+            option.performScrollTo().assertIsDisplayed()
+            option.assertTextContains(boss.title)
+            option.assertTextContains(boss.difficulty)
+            option.assertTextContains(boss.rangeLabel)
+            compose.runOnIdle { assertNull(MonarchBossChallenges(store).current()) }
+        }
+        compose.onNodeWithTag("boss-picker-option:BERU").performScrollTo().performClick()
+        compose.onNodeWithTag("boss-picker").assertDoesNotExist()
+        compose.onNodeWithTag("boss-picker-trigger").assertTextContains("Beru")
         compose.onNodeWithText("135–170").assertExists()
         val repository=MonarchBossChallenges(store)
         val offer=repository.offer(LocalDate.now(),MonarchBoss.BERU)!!

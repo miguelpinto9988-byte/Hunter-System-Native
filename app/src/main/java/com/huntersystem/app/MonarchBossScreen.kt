@@ -2,7 +2,12 @@ package com.huntersystem.app
 
 import android.os.SystemClock
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
@@ -12,8 +17,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.huntersystem.app.planning.Category
 import com.huntersystem.app.planning.CategoryMapper
 import kotlinx.coroutines.delay
@@ -107,39 +117,37 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
             if(status==BossStatus.ACTIVE) HText(remainingTime(run.deadline-now),size=14)
         }
     }else{
-        HSelect("Elige un jefe",selectedBoss.name,MonarchBoss.entries.map {
-            it.name to "${it.title} · ${it.difficulty} · ${it.rangeLabel} por objetivo"
-        }) {
-            windowState.put("selectedBoss",it)
-            selectedBoss=MonarchBoss.valueOf(it)
+        MonarchBossPicker(selectedBoss) { chosen ->
+            windowState.put("selectedBoss",chosen.name)
+            selectedBoss=chosen
         }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            listOf("5 días" to "Desde que aceptas","5" to "Ejercicios según tu perfil",boss.rangeLabel to "Reps o segundos").forEach { (title,description) ->
-                HPanel(Modifier.weight(1f),decor=false,padding=7){
-                    HText(title,size=17,bold=true)
-                    HText(description,size=12,color=LocalHunter.current.muted)
-                }
-            }
-        }
+        MonarchBossSummary(boss)
     }
 
     if(offer==null){
         HNotice("No hay cinco ejercicios individuales distintos con demostración compatibles con tu perfil.")
     }else{
         Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
-            Heading("Objetivos del desafío",size=26)
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                Heading("Objetivos del desafío",Modifier.weight(1f),size=26)
+                HText(offer.goals.size.toString(),size=15,bold=true,color=LocalHunter.current.accent)
+            }
             HText(if(showRun&&status==BossStatus.ACTIVE) "Toca un ejercicio para ver su demostración y registrar tu avance."
-                else "Las metas son acumuladas durante los cinco días.",size=14,color=LocalHunter.current.muted)
-            HunterWindowCards(offer.goals.size,minimumWidth=680){index->
-                val goal=offer.goals[index]
-                val exercise=store.catalog.byId[goal.id]
-                val legacyCompound=exercise?.isSingleMonarchMovement()==false
-                HPanel(onClick={ui.open("monarch-boss-exercise",obj("id" to goal.id,"target" to goal.target,"unit" to goal.unit.name,
-                    "accumulatedCardio" to goal.accumulatedCardio,"start" to (run?.startedAt?.takeIf { showRun }?:0L)))},decor=false,padding=9){
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-                        horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                else "Metas acumuladas durante los cinco días.",size=14,color=LocalHunter.current.muted)
+            HPanel(decor=false,padding=8){
+                offer.goals.forEachIndexed { index,goal ->
+                    if(index>0) HunterWindowHeaderDivider()
+                    val exercise=store.catalog.byId[goal.id]
+                    val legacyCompound=exercise?.isSingleMonarchMovement()==false
+                    Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(role=Role.Button){
+                            ui.open("monarch-boss-exercise",obj("id" to goal.id,"target" to goal.target,"unit" to goal.unit.name,
+                                "accumulatedCardio" to goal.accumulatedCardio,"start" to (run?.startedAt?.takeIf { showRun }?:0L)))
+                        }.testTag("boss-goal:${goal.id}").padding(vertical=5.dp,horizontal=3.dp),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         MonarchExerciseBadge(remember(exercise) { monarchExerciseIcon(exercise) })
-                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
                             HText(exercise?.name?:goal.id,bold=true,size=16)
                             if(legacyCompound) HText("Ficha combinada del desafío anterior",
                                 size=12,color=LocalHunter.current.muted)
@@ -148,12 +156,17 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
                                 HText(trainingCategoryLabels[category]?:e.group,
                                     size=12,color=LocalHunter.current.muted)
                             }
-                            if(showRun)HProgress(goal.count.toFloat()/goal.target)
+                            if(showRun) HProgress(goal.count.toFloat()/goal.target)
                         }
-                        HText(if(showRun) "${goal.format(goal.count)} / ${goal.format(goal.target)}" else goal.format(goal.target),
-                            size=14,bold=true)
-                        HText(if(showRun&&status==BossStatus.ACTIVE&&!legacyCompound) "+" else "›",
-                            size=19,color=LocalHunter.current.accent)
+                        Column(horizontalAlignment=Alignment.End){
+                            Row(verticalAlignment=Alignment.CenterVertically,
+                                horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                                HText(if(showRun) "${goal.format(goal.count)} / ${goal.format(goal.target)}"
+                                    else goal.format(goal.target),size=14,bold=true,textAlign=TextAlign.End)
+                                HText(if(showRun&&status==BossStatus.ACTIVE&&!legacyCompound) "+" else "›",
+                                    size=19,color=LocalHunter.current.accent)
+                            }
+                        }
                     }
                 }
             }
@@ -184,10 +197,11 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
             next=true
         }
     }else{
-        HText("Metas acumuladas durante cinco días. El desafío es opcional e independiente de tus misiones y rutinas.",size=14,
-            color=LocalHunter.current.muted)
+        HText("Desafío opcional e independiente de tus misiones y rutinas.",size=13,
+            color=LocalHunter.current.muted,textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            HButton("Aceptar desafío",Modifier.weight(1.5f),primary=true,enabled=preview!=null){
+            HButton("Ahora no",Modifier.weight(1f)){ui.back()}
+            HButton("Aceptar desafío",Modifier.weight(1.8f),primary=true,enabled=preview!=null){
                 preview?.let {
                     ui.attempt {
                         repository.start(it,date)
@@ -197,7 +211,149 @@ internal fun MonarchBossScreen(ui:NativeUi,windowState:JSONObject) {
                     }
                 }
             }
-            HButton("Ahora no",Modifier.weight(1f)){ui.back()}
+        }
+    }
+}
+
+/** Un solo selector visual, con el arte original y los mismos niveles del motor. */
+@Composable
+private fun MonarchBossPicker(selected:MonarchBoss,onSelect:(MonarchBoss)->Unit) {
+    val c=LocalHunter.current
+    var open by remember{mutableStateOf(false)}
+    Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
+        HText("Elige un jefe",size=16,color=c.muted)
+        HPanel(onClick={open=true},padding=8,decor=false,modifier=Modifier.testTag("boss-picker-trigger")){
+            Row(Modifier.fillMaxWidth().heightIn(min=52.dp),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                MonarchBossThumbnail(selected,Modifier.size(54.dp))
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    HText(selected.title,size=18,bold=true)
+                    MonarchBossDifficulty(selected)
+                }
+                FitnessIcon("next",Modifier.size(20.dp),c.accent)
+            }
+        }
+    }
+    if(open) MonarchBossPickerDialog(selected,onDismiss={open=false},onSelect={
+        onSelect(it)
+        open=false
+    })
+}
+
+@Composable
+private fun MonarchBossPickerDialog(
+    selected:MonarchBoss,onDismiss:()->Unit,onSelect:(MonarchBoss)->Unit
+) {
+    val c=LocalHunter.current
+    HunterAtmosphereDialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(14.dp),contentAlignment=Alignment.Center){
+            val bodyHeight=(maxHeight-134.dp).coerceIn(68.dp,620.dp)
+            val shape=RoundedCornerShape(HunterDesignSystem.Dimensions.cornerDialog)
+            Column(Modifier.widthIn(max=540.dp).fillMaxWidth().clip(shape)
+                .background(c.bg).monarchOutline(shape,active=true)
+                .hunterShardBackground(window=true).testTag("boss-picker").padding(12.dp),
+                verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Spacer(Modifier.width(44.dp))
+                    HText("Elige un jefe",Modifier.weight(1f),size=24,bold=true,textAlign=TextAlign.Center)
+                    val closeShape=RoundedCornerShape(10.dp)
+                    Box(Modifier.size(44.dp).clip(closeShape).background(c.surface).monarchOutline(closeShape)
+                        .clickable(role=Role.Button,onClick=onDismiss).semantics{contentDescription="Cerrar selector de jefes"},
+                        contentAlignment=Alignment.Center){
+                        FitnessIcon("close",Modifier.size(20.dp),c.accent)
+                    }
+                }
+                HText("Selecciona el nivel del desafío",Modifier.fillMaxWidth(),size=14,color=c.muted,
+                    textAlign=TextAlign.Center)
+                HunterWindowHeaderDivider()
+                HText("Por objetivo",Modifier.fillMaxWidth().padding(end=8.dp),size=12,color=c.muted,
+                    textAlign=TextAlign.End)
+                Column(Modifier.fillMaxWidth().heightIn(max=bodyHeight).verticalScroll(rememberScrollState()),
+                    verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    MonarchBoss.entries.forEach { boss ->
+                        val active=boss==selected
+                        val card=RoundedCornerShape(13.dp)
+                        BoxWithConstraints(Modifier.fillMaxWidth().clip(card)
+                            .background(if(active)c.selected else c.panel).monarchOutline(card,active=active)
+                            .selectable(selected=active,role=Role.RadioButton,onClick={onSelect(boss)})
+                            .testTag("boss-picker-option:${boss.name}")){
+                            val thumbWidth=(maxWidth*.29f).coerceIn(65.dp,110.dp)
+                            Row(Modifier.fillMaxWidth().heightIn(min=72.dp).padding(4.dp),
+                                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                MonarchBossThumbnail(boss,Modifier.width(thumbWidth).height(70.dp))
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                                    HText(boss.title,size=17,bold=true)
+                                    if(maxWidth>=365.dp){
+                                        Row(verticalAlignment=Alignment.CenterVertically,
+                                            horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                            MonarchBossDifficulty(boss)
+                                            Spacer(Modifier.weight(1f))
+                                            Box(Modifier.height(20.dp).width(1.dp).background(c.line))
+                                            HText(boss.rangeLabel,size=14,bold=true)
+                                        }
+                                    }else{
+                                        MonarchBossDifficulty(boss)
+                                        HText(boss.rangeLabel,size=14,bold=true)
+                                    }
+                                }
+                                Box(Modifier.size(22.dp).clip(CircleShape)
+                                    .background(if(active)c.accent else c.input)
+                                    .monarchOutline(CircleShape,active=active),contentAlignment=Alignment.Center){
+                                    if(active)HText("✓",size=15,bold=true,color=c.onAccent)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonarchBossThumbnail(boss:MonarchBoss,modifier:Modifier){
+    val c=LocalHunter.current
+    Box(modifier.clip(RoundedCornerShape(10.dp)).background(c.input)){
+        key(boss){AssetImage(boss.artwork,Modifier.matchParentSize(),ContentScale.Crop,
+            description="Retrato de ${boss.title}",alignment=Alignment.TopCenter)}
+    }
+}
+
+@Composable
+private fun MonarchBossDifficulty(boss:MonarchBoss){
+    val c=LocalHunter.current
+    // Colores de significado; el contorno de selección usa el acento actual del perfil.
+    val tint=when(boss){
+        MonarchBoss.IGRIS->if(c.isLight)Color(0xFF245388) else Color(0xFFA4CCFF)
+        MonarchBoss.BARUKA->if(c.isLight)Color(0xFF17636C) else Color(0xFF8DDCE1)
+        MonarchBoss.TUSK->if(c.isLight)Color(0xFF65469B) else Color(0xFFC1A8FF)
+        MonarchBoss.BARAN->if(c.isLight)Color(0xFF825509) else Color(0xFFFFD99B)
+        MonarchBoss.BERU->if(c.isLight)Color(0xFF6B419B) else Color(0xFFC8A6FF)
+    }
+    val shape=RoundedCornerShape(12.dp)
+    Box(Modifier.clip(shape).background(tint.copy(alpha=if(c.isLight).10f else .14f))
+        .border(1.dp,tint.copy(alpha=.85f),shape).padding(horizontal=8.dp,vertical=2.dp)){
+        HText(boss.difficulty,size=12,color=tint,bold=true)
+    }
+}
+
+@Composable
+private fun MonarchBossSummary(boss:MonarchBoss){
+    val c=LocalHunter.current
+    HPanel(decor=false,padding=10){
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+            val summary=listOf("5 días" to "Desde que aceptas","5 ejercicios" to "Según tu perfil",
+                boss.rangeLabel to "Por objetivo")
+            summary.forEachIndexed { index,(title,caption) ->
+                if(index>0)Box(Modifier.width(1.dp).height(42.dp).background(c.line.copy(alpha=.8f)))
+                Column(Modifier.weight(1f).padding(horizontal=4.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                    verticalArrangement=Arrangement.spacedBy(3.dp)){
+                    HText(title,modifier=if(index==2) Modifier.semantics {
+                        contentDescription="${boss.rangeLabel} repeticiones o segundos por objetivo"
+                    } else Modifier,size=17,bold=true,textAlign=TextAlign.Center)
+                    HText(caption,size=11,color=c.muted,textAlign=TextAlign.Center)
+                }
+            }
         }
     }
 }
