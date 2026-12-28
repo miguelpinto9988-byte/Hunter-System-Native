@@ -248,10 +248,8 @@ private fun MonarchBossPickerDialog(
     HunterAtmosphereDialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
         BoxWithConstraints(Modifier.fillMaxWidth().padding(14.dp),contentAlignment=Alignment.Center){
             val bodyHeight=(maxHeight-134.dp).coerceIn(68.dp,620.dp)
-            val shape=RoundedCornerShape(HunterDesignSystem.Dimensions.cornerDialog)
-            Column(Modifier.widthIn(max=540.dp).fillMaxWidth().clip(shape)
-                .background(c.bg).monarchOutline(shape,active=true)
-                .hunterShardBackground(window=true).testTag("boss-picker").padding(12.dp),
+            Column(Modifier.widthIn(max=540.dp).fillMaxWidth()
+                .hunterSystemWindowFrame().testTag("boss-picker").padding(12.dp),
                 verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     Spacer(Modifier.width(44.dp))
