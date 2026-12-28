@@ -41,12 +41,11 @@ class MissionGlobalSurveyUiTest {
         val ui = NativeUi(store)
         compose.setContent { HunterTheme(store) { HunterRoot(ui) } }
         compose.runOnIdle { ui.go("plan") }
-        compose.onNodeWithText(name).assertExists()
-        compose.onNodeWithText("Ver").assertExists()
+        compose.onNodeWithContentDescription("Ver ficha: $name").assertExists()
         compose.onNodeWithText("Omitir actividad", ignoreCase = true).assertDoesNotExist()
         compose.onNodeWithText("Observación opcional", ignoreCase = true).assertDoesNotExist()
         compose.onNodeWithText("Guardar observación", ignoreCase = true).assertDoesNotExist()
-        compose.onNodeWithText("Marcar ejercicio como realizado").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Marcar ejercicio como realizado: $name").performScrollTo().performClick()
         compose.runOnIdle {
             // A proven volume rating recorded previously stays intact with a global-only survey.
             val previous = obj("id" to "previous-volume", "date" to day,

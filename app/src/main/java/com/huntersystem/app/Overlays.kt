@@ -71,7 +71,8 @@ import kotlin.math.*
  "monarch-boss"->MonarchBossScreen(ui,overlay.data)
  "monarch-boss-exercise"->MonarchBossExercise(ui,overlay.data)
  "mission"->MissionContent(ui,overlay.data.s("date",today()))
- "mission-calendar"->{Eyebrow("CALENDARIO DE MISIONES");Heading("Selecciona una fecha",size=28);MonarchMissionsCalendar(ui)}
+ "mission-calendar"->MonarchProgressHubContent(ui)
+ "progress-stats"->MonarchProgressStatistics(ui)
  "progress-survey"->ProgressSurveyScreen(ui,overlay.data)
  "record"->SessionRecord(ui,overlay.data.s("date",today()))
  "series"->SeriesEditor(ui,overlay.data)
@@ -195,114 +196,6 @@ import kotlin.math.*
  if(e.sides)HNotice("Realiza la cantidad indicada en cada lado. El registro especifica si corresponde a un lado o a ambos.")
  }
  HunterWindowSections(minimumWidth=590,firstFraction=.54f,first=preview,second=details)
-}
-@Composable fun SessionRecord(ui:NativeUi,date:String){val s=ui.store;s.revision.intValue;val l=runCatching{s.log(date)}.getOrNull();if(l==null){HNotice("El registro está disponible en la fecha de hoy.");return};val closed=l.b("complete")||l.b("pain");
- Eyebrow("REGISTRO DETALLADO · $date");Heading("Cada serie cuenta.")
- HNotice("Confirma únicamente lo que hayas realizado. Marcar la misión no añade series ni cantidades a este registro.")
- val visible=l.a("items").objects().withIndex().filter{s.catalog.byId[it.value.s("id")]!=null}
- HunterWindowCards(visible.size,minimumWidth=650){row->val (i,x)=visible[row];val e=s.catalog.byId.getValue(x.s("id"));HPanel(padding=15){Heading(e.name,size=27);if(x.b("archived"))HNotice(x.s("archiveReason"));HText("${x.i("sets")} × ${x.i("target")} ${if(x.s("unit",e.unit)=="sec")"s" else "repeticiones"}${if(e.sides)" por lado" else ""}",size=15);for(si in 0 until x.i("sets")){val actual=x.a("actual").optJSONObject(si);Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){HText("${if(actual?.b("done")==true)"✓" else "○"} Serie ${si+1}",Modifier.weight(1f),size=17);HText(if(actual?.b("done")==true)"${actual.n("value")} ${if(x.s("unit",e.unit)=="sec")"s" else "rep"} · ${actual.n("kg")} kg" else "Pendiente",size=15,color=LocalHunter.current.muted);if(!closed&&!x.b("archived"))HButton("Registrar"){ui.open("series",obj("date" to date,"itemIndex" to i,"setIndex" to si))}}}}}
- if(!closed){
-  val ready=s.canFinish(date)
-  if(!ready)HNotice("Antes de finalizar, confirma los ejercicios y tareas realizados o marca como omitido lo que no hiciste.")
-  HButton("Completar sesión · encuesta final",Modifier.fillMaxWidth(),primary=true,enabled=ready){
-   ui.open("progress-survey",obj("scope" to "daily","date" to date))
-  }
-  HButton("Detener por molestias",Modifier.fillMaxWidth()){ui.open("pain",obj("date" to date))}
- }else HNotice(if(l.b("complete"))"✓ Sesión completada. Los registros se conservan." else "Sesión detenida por molestias.")
-
-}
-@Composable fun SeriesEditor(ui:NativeUi,data:JSONObject){
- val s=ui.store
- val date=data.s("date",today())
- val l=s.logs.optJSONObject(date)?:return
- val itemIndex=data.i("itemIndex")
- val setIndex=data.i("setIndex")
- val x=l.a("items").optJSONObject(itemIndex)?:return
- val e=s.catalog.byId[x.s("id")]?:return
- val a=x.a("actual").optJSONObject(setIndex)?:JSONObject()
- fun number(value:Double)=if(value % 1.0==0.0)value.toInt().toString() else value.toString()
- fun parse(value:String)=value.trim().replace(',','.').toDouble()
- var amount by rememberSaveable(date,itemIndex,setIndex){mutableStateOf(number(a.n("value",s.planner.seriesTarget(x,setIndex).toDouble())))}
- var load by rememberSaveable(date,itemIndex,setIndex){mutableStateOf((a.n("kg").takeIf{it>0} ?: x.n("coordinatedLoadKg").takeIf{it>0})
-  ?.let(::number).orEmpty())}
- val loadUnit=NativeLoadReferences.unit(e)
- var machine by rememberSaveable(date,itemIndex,setIndex){mutableStateOf(
-  NativeLoadReferences.recordedEquipment(a)?:NativeLoadReferences.rememberedEquipment(x))}
- var nextWeight by rememberSaveable(date,itemIndex,setIndex){mutableStateOf(NativeLoadReferences.recordedStep(a)?.let(::number).orEmpty())}
- var loadEdited by rememberSaveable(date,itemIndex,setIndex){mutableStateOf(false)}
- val revision=s.revision.intValue
- val efforts=remember(s,revision){if(loadUnit==null)emptyList() else MonarchProgressRepository(s).efforts()}
- val assignedKg=x.n("coordinatedLoadKg").takeIf{it>0}?.takeIf{loadUnit==LoadContextUnit.DUMBBELL}
- val reference=remember(date,itemIndex,setIndex,machine,revision) {
-  if(loadUnit==null) null else {
-   val p=s.adjusted()
-   NativeLoadReferences.reviewDetailed(s.logs,date,x,e,machine,efforts,
-    s.catalog.classification(e.id)?.category,
-    s.rules.active(p)||s.rules.gate(p).reduced||p.i("age")<18||l.b("fatigue")||
-    l.b("pain")||l.b("interrupted")||!s.rules.compatibleWithMission(e,p,x),
-    NativeLoadReferences.declaredDumbbellWeights(p))
-  }
- }
- Heading(e.name,size=32);Eyebrow("SERIE ${setIndex+1} DE ${x.i("sets")}")
- HText(CompanionDialogue.message(s.profile,LocalVisualTier.current,DialogueContext(
-  DialogueMoment.SERIES,group=e.type,exercise=e.name,set=setIndex+1,sets=x.i("sets"))),
-  size=15,color=LocalHunter.current.muted)
- val loadContext: @Composable () -> Unit = {
- if(loadUnit==LoadContextUnit.GYM){
-  HInput(machine,{ text ->
-    val updated=text.take(48)
-    if(NativeLoadReferences.context(e,machine)!=NativeLoadReferences.context(e,updated)){
-     nextWeight=if(NativeLoadReferences.recordedContext(a,e,updated))
-      NativeLoadReferences.recordedStep(a)?.let(::number).orEmpty() else ""
-     load=if(NativeLoadReferences.recordedContext(a,e,updated))
-      a.n("kg").takeIf{it>0}?.let(::number).orEmpty() else ""
-     loadEdited=false
-    }
-    machine=updated
-  },"Máquina o equipo utilizado (opcional)")
-  HText("Usa el mismo nombre para el mismo equipo. Si se deja vacío, el peso se registra sin usarlo para progresión.",
-   size=15,color=LocalHunter.current.muted)
- }
- if(assignedKg!=null) {
-  HNotice("Carga asignada: "+formatExerciseLoad(assignedKg)+" kg por mancuerna. Confirma la carga que realmente usaste.")
- } else if(loadUnit!=null&&reference!=null){
-  LoadRecommendationCard(reference,loadUnit,canFill=!a.b("done") && !x.b("archived") &&
-   !l.b("complete") && !l.b("pain") && !l.b("interrupted")){
-   load=number(it)
-   loadEdited=true
-   // The optional inventory input must still be greater than the performed load.
-   if(nextWeight.replace(',','.').toDoubleOrNull()?.let{ next -> next<=it }==true)nextWeight=""
-  }
- }
- }
- val entry: @Composable () -> Unit = {
- HInput(amount,{amount=it},if(x.s("unit",e.unit)=="sec")"Segundos realizados" else "Repeticiones realizadas",number=true)
- if(e.sides)HText("Indica la cantidad por lado.",size=16,color=LocalHunter.current.muted)
- if(e.recordsExternalLoad){
-  HInput(load,{load=it;loadEdited=true},when(loadUnit){
-   LoadContextUnit.DUMBBELL->"Carga utilizada · kg por mancuerna"
-   LoadContextUnit.GYM->"Carga utilizada · kg indicados en el equipo"
-   null->"Carga utilizada · kg"
-  },number=true)
-  if(loadUnit==LoadContextUnit.GYM&&machine.isNotBlank()){
-   HInput(nextWeight,{nextWeight=it},"Otro peso disponible que conoces · kg (opcional)",number=true)
-   HText("El peso disponible no se guarda como carga utilizada.",size=14,color=LocalHunter.current.muted)
-  }
- }
- }
- if(loadUnit==LoadContextUnit.GYM || assignedKg!=null || (loadUnit!=null&&reference!=null))
-  HunterWindowSections(first=loadContext,second=entry)
- else { loadContext(); entry() }
- HButton("Confirmar serie realizada",Modifier.fillMaxWidth(),primary=true){ui.attempt{
-  s.confirmSet(date,itemIndex,setIndex,parse(amount),if(load.isBlank())0.0 else parse(load),
-   loadEquipment=machine.takeIf{loadUnit!=null&&(loadEdited||NativeLoadReferences.recordedContext(a,e,machine))},
-   nextAvailableKg=nextWeight.takeIf{it.isNotBlank()}?.let(::parse))
-  ui.back()
- }}
- if(a.b("done"))HButton("Desmarcar esta serie",Modifier.fillMaxWidth()){ui.attempt{
-  s.confirmSet(date,itemIndex,setIndex,parse(amount),if(load.isBlank())0.0 else parse(load),false)
-  ui.back()
- }}
 }
 @Composable fun RoutineDetail(ui:NativeUi,id:String) {
  val s=ui.store

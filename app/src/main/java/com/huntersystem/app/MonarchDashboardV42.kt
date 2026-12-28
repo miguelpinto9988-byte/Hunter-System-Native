@@ -182,55 +182,6 @@ fun MonarchDashboardMission(ui: NativeUi) {
     }
 }
 
-private data class MonarchMetric(val title: String, val value: String, val glyph: String)
-
-@Composable
-private fun MonarchMetricCard(ui: NativeUi, metric: MonarchMetric, modifier: Modifier) {
-    val c = LocalHunter.current
-    HPanel(modifier, onClick = { ui.go("stats") }, padding = 13, decor = false, accentGlow = true) {
-        Row(verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FitnessIcon(metric.glyph, Modifier.size(23.dp), tint = c.accent)
-            HText(metric.title, size = 13, color = c.muted, maxLines = 2)
-        }
-        Heading(metric.value, size = 30)
-    }
-}
-
-@Composable
-fun MonarchDashboardMetrics(ui: NativeUi, stats: JSONObject) {
-    val metrics = listOf(
-        MonarchMetric("Racha actual", "${stats.i("streak")}", "plan"),
-        MonarchMetric("Días completados", "${stats.i("days")}", "home"),
-        MonarchMetric("Ejercicios realizados", "${stats.i("exerciseCount")}", "routines"),
-        MonarchMetric("Series registradas", "${stats.i("series")}", "book")
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
-            Heading("Tus estadísticas", size = 25)
-            HText("VER TODO  ↗", Modifier.clickable(role = Role.Button) {
-                ui.go("stats")
-            }, size = 13, color = LocalHunter.current.accent, bold = true)
-        }
-        BoxWithConstraints {
-            val wide = maxWidth >= 700.dp || hunterUsesLandscapeColumns(LocalHunterLandscape.current,maxWidth.value)
-            if (wide) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    metrics.forEach { MonarchMetricCard(ui, it, Modifier.weight(1f)) }
-                }
-            } else {
-                metrics.chunked(2).forEachIndexed { index, row ->
-                    if (index > 0) Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { MonarchMetricCard(ui, it, Modifier.weight(1f)) }
-                    }
-                }
-            }
-        }
-    }
-}
-
 private data class MonarchShortcut(val title:String, val description:String, val glyph:String,
                                     val action: (NativeUi) -> Unit)
 

@@ -1,28 +1,27 @@
 package com.huntersystem.app
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
+import com.huntersystem.app.planning.ProgressSummary
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -119,22 +118,6 @@ object MonarchAnalytics {
 }
 
 @Composable
-private fun MonarchSummaryTile(title:String,value:String,subtitle:String,modifier:Modifier=Modifier){
-    val c=LocalHunter.current
-    HPanel(modifier,padding=14,decor=false){
-        FitnessIcon(when {
-            "SESI" in title.uppercase()->"routines"
-            "SERIE" in title.uppercase()->"book"
-            "RACHA" in title.uppercase()->"activity"
-            else->"book"
-        },Modifier.size(25.dp))
-        Eyebrow(title.uppercase())
-        Heading(value,size=31)
-        HText(subtitle,size=12,color=c.muted)
-    }
-}
-
-@Composable
 private fun MonarchProgressTrend(data:MonarchAnalyticsSnapshot,showSets:Boolean){
     val c=LocalHunter.current
     val motion=LocalMonarchMotion.current
@@ -142,16 +125,13 @@ private fun MonarchProgressTrend(data:MonarchAnalyticsSnapshot,showSets:Boolean)
     val maxValue=max(1,values.maxOrNull()?:1)
     val total=values.sum()
     HPanel(padding=16){
-        FitnessIcon("progress",Modifier.size(26.dp))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
             verticalAlignment=Alignment.CenterVertically){
             Heading(if(showSets)"Series registradas" else "Sesiones completadas",size=22)
             HText(total.toString(),size=23,bold=true,color=c.accent)
         }
-        if(data.loggedSets==0&&data.completed==0){
-            HText("Todavía no hay datos en este período. El gráfico se llenará con tus registros.",
-                size=14,color=c.muted)
-        }
+        if(data.loggedSets==0&&data.completed==0)
+            HText("Aún sin registros",size=13,color=c.muted)
         Row(Modifier.fillMaxWidth().height(138.dp),
             verticalAlignment=Alignment.Bottom,
             horizontalArrangement=Arrangement.spacedBy(7.dp)){
@@ -175,8 +155,8 @@ private fun MonarchProgressTrend(data:MonarchAnalyticsSnapshot,showSets:Boolean)
                 }
             }
         }
-        HText(if(data.periodDays==7)"Cada barra representa un día."
-            else "Cada barra agrupa un tramo consecutivo del período (B1–B7).",
+        HText(if(data.periodDays==7)"Cada barra: un día."
+            else "B1–B7: tramos consecutivos del período.",
             size=12,color=c.muted)
     }
 }
@@ -191,9 +171,7 @@ private fun MonarchKindDistribution(data:MonarchAnalyticsSnapshot){
         Triple("Movilidad y recuperación",data.mobility,c.muted)
     )
     val total=groups.sumOf{it.second}
-    HPanel(padding=18){
-        FitnessIcon("activity",Modifier.size(26.dp))
-        Heading("Sesiones por modalidad",size=22)
+    Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
         if(total==0)HText("No hay sesiones completadas clasificadas en este período.",
             size=14,color=c.muted)
         for((label,n,color)in groups){
@@ -238,7 +216,7 @@ private fun MonarchAchievementGrid(ui:NativeUi,stats:JSONObject){
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
             verticalAlignment=Alignment.CenterVertically){
-            Heading("Hitos de evolución",size=25)
+            HText("Conseguidos",size=15,bold=true)
             HText("${list.count{it.achieved}} / ${list.size}",size=16,
                 color=c.accent,bold=true)
         }
@@ -264,7 +242,7 @@ private fun MonarchAchievementGrid(ui:NativeUi,stats:JSONObject){
 }
 
 
-/** One dashboard card: historical bars and the existing weekly destinations. */
+/** Shared, real seven-day progress card for Panel and Misiones. */
 @Composable
 fun MonarchHomeProgressStrip(ui:NativeUi){
     val s=ui.store
@@ -281,11 +259,7 @@ fun MonarchHomeProgressStrip(ui:NativeUi){
         else "${start.dayOfMonth} de ${start.format(month)} – ${today.dayOfMonth} de ${today.format(month)}"
     val maxSets=max(1,data.buckets.maxOf{it.sets})
     HPanel(padding=15){
-        Column(Modifier.fillMaxWidth().clickable(role=Role.Button){ui.go("stats")},
-            verticalArrangement=Arrangement.spacedBy(2.dp)){
-            Eyebrow("EVOLUCIÓN EN 7 DÍAS")
-            Heading("Tus últimos avances",size=22)
-        }
+        Heading("Tu progreso",size=23)
         HText("$range · Últimos 7 días",size=13,color=c.muted)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),
             verticalAlignment=Alignment.CenterVertically){
@@ -326,137 +300,221 @@ fun MonarchHomeProgressStrip(ui:NativeUi){
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.muted.copy(alpha=.22f)))
-        HText("${data.completed} ${if(data.completed==1)"sesión completada" else "sesiones completadas"}",
-            size=15,bold=true)
-        HText("${data.loggedSets} ${if(data.loggedSets==1)"serie registrada" else "series registradas"}",
-            size=13,color=c.muted)
-        if(data.completed==0&&data.loggedSets==0)
-            HText("Aún no hay sesiones registradas en los últimos siete días.",size=13,color=c.muted)
-        HButton("Calendario y revisión semanal",Modifier.fillMaxWidth(),primary=true){ui.go("plan")}
-        HButton("Revisar progreso de la semana",Modifier.fillMaxWidth()){ui.open("review")}
+        HText("${data.loggedExercises} ejercicios · ${data.loggedSets} series · ${data.completed} sesiones",
+            size=14,bold=true)
+        HButton("Ver progreso",Modifier.fillMaxWidth(),primary=true){ui.go("stats")}
+    }
+}
+
+/**
+ * Shared read-only progress hub; the exact previous statistics calculations are
+ * still used by the details window. Never changes training or completion data.
+ */
+@Composable
+fun MonarchProgressScreen(ui:NativeUi){
+    SceneColumn(ui){
+        Heading("Tu progreso",size=30)
+        MonarchProgressHubContent(ui)
+    }
+}
+
+/** Also used when restoring an older calendar navigation checkpoint. */
+@Composable
+internal fun MonarchProgressHubContent(ui:NativeUi){
+    val s=ui.store
+    val revision=s.revision.intValue
+    val all=remember(s,revision){s.stats()}
+    val c=LocalHunter.current
+    val todayLocal=LocalDate.parse(today())
+    val monday=todayLocal.minusDays((todayLocal.dayOfWeek.value-1).toLong())
+    val weekly=remember(s,revision,monday,todayLocal){
+        ProgressSummary.calculate(MonarchProgressRepository(s).plannedParticipation().filter{
+            !it.date.isBefore(monday) && !it.date.isAfter(todayLocal)
+        })
+    }
+    HunterWindowSections(minimumWidth=720,firstFraction=.42f,
+        first={
+            HPanel(padding=14,decor=false){
+                val xp=all.i("xp").coerceAtLeast(0)
+                val rank=RankXp.rank(xp)
+                val current=RankXp.currentThreshold(xp)
+                val next=RankXp.nextThreshold(xp)
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        Heading("Nivel ${all.i("level",1)} · Rango $rank",size=22)
+                        HText(if(next==0)"$xp XP · Rango máximo"
+                            else "$xp / $next XP para rango ${RankXp.rank(next)}",size=13,color=c.muted)
+                        HProgress(if(next==0)1f else (xp-current).toFloat()/(next-current))
+                    }
+                    Box(Modifier.size(48.dp).clip(CircleShape)
+                        .background(c.accent.copy(alpha=.13f)).monarchOutline(CircleShape,active=true),
+                        contentAlignment=Alignment.Center){
+                        HText(rank,size=24,color=c.accent,bold=true)
+                    }
+                }
+            }
+            HPanel(padding=14,decor=false){
+                Heading("Esta semana",size=20)
+                HText(weekly.label,size=14,color=c.accent,bold=true)
+                weekly.percent?.let{HProgress(it/100f)}
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    for((label,value) in listOf("Completadas" to weekly.completed,
+                        "Omitidas" to weekly.skipped,"Pendientes" to weekly.pending)){
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                            .background(c.input).padding(horizontal=7.dp,vertical=8.dp),
+                            verticalArrangement=Arrangement.spacedBy(3.dp)){
+                            Heading(value.toString(),size=24)
+                            HText(label,size=12,color=c.muted)
+                        }
+                    }
+                }
+            }
+        },
+        second={MonarchMissionsCalendar(ui)})
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+        if(maxWidth>=350.dp){
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                HButton("Estadísticas",Modifier.weight(1f)){ui.open("progress-stats")}
+                HButton("Ajustar próximas misiones",Modifier.weight(1f),primary=true){ui.open("review")}
+            }
+        }else{
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                HButton("Estadísticas",Modifier.fillMaxWidth()){ui.open("progress-stats")}
+                HButton("Ajustar próximas misiones",Modifier.fillMaxWidth(),primary=true){ui.open("review")}
+            }
+        }
     }
 }
 
 @Composable
-fun MonarchProgressScreen(ui:NativeUi){
-    val s=ui.store
-    s.revision.intValue
-    var days by remember { mutableStateOf(7) }
-    var graph by remember { mutableStateOf("sets") }
-    val data=remember(days,s.revision.intValue){MonarchAnalytics.calculate(s,days)}
-    val all=s.stats()
+private fun CompactAnalyticsMetric(title:String,value:String,glyph:String,modifier:Modifier=Modifier){
     val c=LocalHunter.current
-    SceneColumn(ui){
-        Eyebrow("CENTRO DE EVOLUCIÓN · MONARCA")
-        FitnessIcon("progress",Modifier.size(30.dp))
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
-            verticalAlignment=Alignment.CenterVertically){
-            Column {
-                Heading("Tu evolución",size=34)
-                HText("Datos reales de tus sesiones",size=14,color=c.muted)
-            }
-            HText("RANGO ${RankXp.rank(all.i("xp"))}",size=15,color=c.accent,bold=true)
+    Column(modifier.padding(5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            FitnessIcon(glyph,Modifier.size(19.dp),tint=c.accent)
+            HText(title,size=13,color=c.muted)
         }
-        HPanel(padding=16){
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
-                verticalAlignment=Alignment.CenterVertically){
-                Column(Modifier.weight(1f)){
-                    Eyebrow("EXPERIENCIA ACUMULADA")
-                    Heading("NIVEL ${all.i("level",1)}",size=31)
-                    HText("${all.i("xp")} XP · Rango ${RankXp.rank(all.i("xp"))}",size=16,color=c.accent)
-                }
-                Box(Modifier.size(58.dp).clip(CircleShape)
-                    .background(c.accent.copy(alpha=.13f))
-                    .monarchOutline(CircleShape,active=true),
-                    contentAlignment=Alignment.Center){
-                    HText(RankXp.rank(all.i("xp")),size=28,color=c.accent,bold=true)
-                }
-            }
-            val xp = all.i("xp")
-            val current = RankXp.currentThreshold(xp)
-            val next = RankXp.nextThreshold(xp)
-            HProgress(if(next==0)1f else (xp-current).toFloat()/(next-current))
-            HText(if(next==0)"Rango máximo" else "$xp / $next XP para rango ${RankXp.rank(next)}",
-                size=13,color=c.muted)
-        }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            for((num,label)in listOf(7 to "7 DÍAS",30 to "30 DÍAS",90 to "90 DÍAS")){
-                HChip(label,days==num,Modifier.weight(1f)){days=num}
-            }
-        }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
-            MonarchSummaryTile("Sesiones",data.completed.toString(),"Completadas",
-                Modifier.weight(1f))
-            MonarchSummaryTile("Series",data.loggedSets.toString(),"Registradas",
-                Modifier.weight(1f))
-        }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
-            MonarchSummaryTile("Ejercicios",data.loggedExercises.toString(),
-                "Con series realizadas",Modifier.weight(1f))
-            MonarchSummaryTile("Racha actual",all.i("streak").toString(),
-                "Días consecutivos",Modifier.weight(1f))
-        }
-        HPanel(padding=15,decor=false){
-            Eyebrow("PLANIFICACIÓN DEL PERÍODO")
-            if(data.planned>0){
-                val count=data.plannedCompleted
-                val fraction=count.toFloat()/data.planned
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-                    Heading("${(fraction*100).roundToInt()} %",size=27)
-                    HText("$count / ${data.planned} días",size=16,color=c.accent,bold=true)
-                }
-                HProgress(fraction)
-                HText("Días programados completados / días programados guardados en el ciclo. "+
-                    "No incluye días futuros.",size=12,color=c.muted)
-            }else HText("Sin días de entrenamiento planificados guardados para este período.",
-                size=14,color=c.muted)
-        }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
-            HChip("SERIES",graph=="sets",Modifier.weight(1f)){graph="sets"}
-            HChip("SESIONES",graph=="sessions",Modifier.weight(1f)){graph="sessions"}
-        }
-        HunterWindowSections(minimumWidth=700,firstFraction=.55f,
-            first={MonarchProgressTrend(data,graph=="sets")},
-            second={MonarchKindDistribution(data)})
-        if(data.quickCompletions>0){
-            HNotice("${data.quickCompletions} sesiones se confirmaron sin registrar series "+
-                "en este período. Cuentan como completadas, pero no inventamos repeticiones ni series.")
-        }
-        MonarchCategoryReview(ui)
-        MonarchAchievementGrid(ui,all)
-        HPanel(padding=16){
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
-                verticalAlignment=Alignment.CenterVertically){
-                Heading("Diario de misiones",size=23)
-                HText("${all.i("xp")} XP",size=16,color=c.accent,bold=true)
-            }
-            val records=s.logs.entries().mapNotNull{(key,value)->
-                val date=runCatching{LocalDate.parse(key)}.getOrNull()
-                val l=value as? JSONObject
-                if(date==null||date.isAfter(LocalDate.parse(today()))||l==null)null
-                else key to l
-            }.sortedByDescending{it.first}
-            if(records.isEmpty())HText("Tu historia comienza con tu primera misión registrada.",
-                size=14,color=c.muted)
-            for((date,log)in records.take(60)){
-                Row(Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(role=Role.Button){ui.open("history",obj("date" to date))}
-                    .padding(vertical=7.dp),
-                    verticalAlignment=Alignment.CenterVertically,
-                    horizontalArrangement=Arrangement.SpaceBetween){
-                    Column(Modifier.weight(1f)){
-                        HText(date,size=13,color=c.muted)
-                        HText(kindLabel(log.s("kind")),size=17,bold=true)
-                    }
-                    HText(if(log.b("complete"))"✓ COMPLETADA" else
-                        if(log.b("pain"))"DETENIDA" else "EN CURSO",
-                        size=12,color=if(log.b("complete"))c.accent else c.muted,bold=true)
-                }
-            }
-        }
-        HText("El tiempo registrado suma ejercicios medidos en segundos, no la duración de "+
-            "una sesión. Los datos no enviados a los registros no se estiman.",
-            size=13,color=c.muted)
+        Heading(value,size=27)
     }
+}
+
+@Composable
+private fun ProgressDetailSection(title:String,glyph:String,content:@Composable ()->Unit){
+    val c=LocalHunter.current
+    var expanded by rememberSaveable(title){mutableStateOf(false)}
+    HPanel(padding=12,decor=false){
+        Row(Modifier.fillMaxWidth().defaultMinSize(minHeight=48.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .clickable(role=Role.Button){expanded=!expanded}
+            .semantics{stateDescription=if(expanded)"Expandido" else "Contraído"}
+            .padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            FitnessIcon(glyph,Modifier.size(22.dp),tint=c.accent)
+            HText(title,Modifier.weight(1f),size=17,bold=true)
+            HText(if(expanded)"⌃" else "⌄",size=22,color=c.accent,bold=true)
+        }
+        if(expanded){
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.muted.copy(alpha=.22f)))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun MonarchHistoryDetails(ui:NativeUi,all:JSONObject,categoryWindow:Int,onWindowChange:(Int)->Unit){
+    val s=ui.store
+    val c=LocalHunter.current
+    HText("Acumulado · ${all.i("days")} sesiones · ${all.i("series")} series · ${all.i("exerciseCount")} ejercicios",
+        size=14,bold=true)
+    MonarchCategoryHistory(ui,categoryWindow,onWindowChange)
+    Heading("Diario de misiones",size=20)
+    val records=s.logs.entries().mapNotNull{(key,value)->
+        val date=runCatching{LocalDate.parse(key)}.getOrNull()
+        val log=value as? JSONObject
+        if(date==null||date.isAfter(LocalDate.parse(today()))||log==null)null else key to log
+    }.sortedByDescending{it.first}
+    if(records.isEmpty())HText("Tu historia comienza con tu primera misión registrada.",
+        size=13,color=c.muted)
+    for((date,log)in records.take(60)){
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .clickable(role=Role.Button){ui.open("history",obj("date" to date))}
+            .padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.SpaceBetween){
+            Column(Modifier.weight(1f)){
+                HText(date,size=13,color=c.muted)
+                HText(kindLabel(log.s("kind")),size=16,bold=true)
+            }
+            HText(if(log.b("complete"))"✓ COMPLETADA" else
+                if(log.b("pain"))"DETENIDA" else "EN CURSO",
+                size=12,color=if(log.b("complete"))c.accent else c.muted,bold=true)
+        }
+    }
+    HText("El tiempo registrado suma ejercicios medidos en segundos, no la duración de una sesión. "+
+        "Los datos no enviados a los registros no se estiman.",size=12,color=c.muted)
+}
+
+/** Existing native statistics, condensed into one detail window and lazy disclosures. */
+@Composable
+internal fun MonarchProgressStatistics(ui:NativeUi){
+    val s=ui.store
+    val revision=s.revision.intValue
+    var days by rememberSaveable {mutableStateOf(7)}
+    var graph by rememberSaveable {mutableStateOf("sets")}
+    var categoryWindow by rememberSaveable {mutableStateOf(7)}
+    val end=LocalDate.parse(today())
+    val data=remember(s,days,revision,end){MonarchAnalytics.calculate(s,days,end)}
+    val all=remember(s,revision){s.stats()}
+    val c=LocalHunter.current
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        for(num in listOf(7,30,90)) HChip("$num DÍAS",days==num,Modifier.weight(1f)){days=num}
+    }
+    HunterWindowSections(minimumWidth=720,firstFraction=.48f,
+        first={
+            HPanel(padding=10,decor=false){
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    CompactAnalyticsMetric("Sesiones",data.completed.toString(),"routines",Modifier.weight(1f))
+                    CompactAnalyticsMetric("Series",data.loggedSets.toString(),"book",Modifier.weight(1f))
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.muted.copy(alpha=.22f)))
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    CompactAnalyticsMetric("Ejercicios",data.loggedExercises.toString(),"book",Modifier.weight(1f))
+                    CompactAnalyticsMetric("Racha actual","${all.i("streak")} días","activity",Modifier.weight(1f))
+                }
+            }
+            HPanel(padding=12,decor=false){
+                Eyebrow("PLANIFICACIÓN")
+                if(data.planned>0){
+                    val fraction=data.plannedCompleted.toFloat()/data.planned
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
+                        verticalAlignment=Alignment.CenterVertically){
+                        Heading("${(fraction*100).roundToInt()} %",size=23)
+                        HText("${data.plannedCompleted} / ${data.planned} días",size=15,color=c.accent,bold=true)
+                    }
+                    HProgress(fraction)
+                    HText("Días programados completados. No incluye fechas futuras.",
+                        size=12,color=c.muted)
+                }else HText("Sin días programados guardados en este período.",size=13,color=c.muted)
+            }
+        },
+        second={
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                HChip("SERIES",graph=="sets",Modifier.weight(1f)){graph="sets"}
+                HChip("SESIONES",graph=="sessions",Modifier.weight(1f)){graph="sessions"}
+            }
+            MonarchProgressTrend(data,graph=="sets")
+        })
+    if(data.quickCompletions>0){
+        HNotice("${data.quickCompletions} sesiones se confirmaron sin registrar series. "+
+            "Cuentan como completadas sin inventar repeticiones ni series.")
+    }
+    ProgressDetailSection("Sesiones por modalidad","activity"){MonarchKindDistribution(data)}
+    ProgressDetailSection("Resultados por categoría","progress"){
+        MonarchCategoryReview(ui,categoryWindow){categoryWindow=it}
+    }
+    ProgressDetailSection("Historial por fecha","routines"){
+        MonarchHistoryDetails(ui,all,categoryWindow){categoryWindow=it}
+    }
+    ProgressDetailSection("Hitos de evolución","trophy"){MonarchAchievementGrid(ui,all)}
+    HButton("Volver a progreso",Modifier.fillMaxWidth(),primary=true){ui.back()}
 }

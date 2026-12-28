@@ -28,6 +28,7 @@ class MissionWindowPreviewOnDeviceTest {
             if(landscape)device.setOrientationLeft() else device.setOrientationNatural()
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 var expected=""
+                var expectedName=""
                 var readyTitle=""
                 scenario.onActivity { activity ->
                     val store=NativeStore(object:ContextWrapper(activity.applicationContext) {
@@ -51,7 +52,8 @@ class MissionWindowPreviewOnDeviceTest {
                     val label=checkNotNull(hunterMissionDoseLabel(
                         List(item.i("sets")){store.planner.seriesTarget(item,it)},
                         item.s("unit",e.unit)=="sec",e.sides))
-                    expected="${e.name}: $label"
+                    expected=label
+                    expectedName="Ver ficha: ${e.name}"
                     readyTitle=plan.s("title","Misión del día")
                     val ui=NativeUi(store)
                     ui.open("mission",obj("date" to day))
@@ -63,12 +65,12 @@ class MissionWindowPreviewOnDeviceTest {
                 val screenshot=File(inst.targetContext.filesDir,"hunter-mission-preview.png")
                 assertTrue("La captura real del emulador falló",device.takeScreenshot(screenshot))
                 assertTrue(screenshot.length()>0)
-                var visible=device.hasObject(By.text(expected))
+                var visible=device.hasObject(By.text(expected))&&device.hasObject(By.desc(expectedName))
                 repeat(4) {
                     if(!visible){
                         device.swipe(device.displayWidth/2,device.displayHeight*3/4,
                             device.displayWidth/2,device.displayHeight/3,22)
-                        visible=device.wait(Until.hasObject(By.text(expected)),1250)
+                        visible=device.wait(Until.hasObject(By.text(expected)),1250)&&device.hasObject(By.desc(expectedName))
                     }
                 }
                 assertTrue("Falta la dosis real: $expected",visible)

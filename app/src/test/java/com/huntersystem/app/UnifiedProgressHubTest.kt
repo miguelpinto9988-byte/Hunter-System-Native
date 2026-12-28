@@ -1,0 +1,92 @@
+package com.huntersystem.app
+
+import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.core.app.ApplicationProvider
+import org.json.JSONArray
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.LooperMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[35],qualifiers="w393dp-h851dp-mdpi")
+@LooperMode(LooperMode.Mode.PAUSED)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class UnifiedProgressHubTest {
+    @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
+    private lateinit var store:NativeStore
+    private lateinit var ui:NativeUi
+
+    @Before fun prepare(){
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        context.filesDir.listFiles()?.filter{it.name.startsWith("hunter-system-native")}?.forEach{it.delete()}
+        store=NativeStore(context)
+        val fixture=checkNotNull(javaClass.classLoader?.getResource("groups-golden.json")).readText()
+        val profile=JSONArray(fixture).objects()[7].o("p").copyJson()
+            .put("name","Cazador").put("animate",false)
+        store.saveProfile(profile)
+        ui=NativeUi(store)
+        compose.setContent{HunterTheme(store){HunterRoot(ui)}}
+    }
+
+    @Test(timeout=90000) fun missionsAndPanelOpenSameProgressHubAndKeepWeeklyGraph(){
+        for(tab in listOf("home","plan")){
+            compose.runOnIdle{ui.go(tab)}
+            compose.onAllNodesWithText("Tu progreso").assertCountEquals(1)
+            compose.onAllNodesWithContentDescription("Sin series registradas",substring=true).assertCountEquals(7)
+            compose.onNodeWithText("Ver progreso").performScrollTo().performClick()
+            compose.runOnIdle{assertEquals("stats",ui.tab)}
+            compose.onNodeWithText("Esta semana").assertExists()
+            compose.onNodeWithText("Completadas").assertExists()
+            compose.onNodeWithText("Omitidas").assertExists()
+            compose.onNodeWithText("Pendientes").assertExists()
+            compose.onNodeWithText("Sin datos suficientes").assertExists()
+            compose.onNodeWithText("Estadísticas").assertExists()
+            compose.onNodeWithText("Ajustar próximas misiones").assertExists()
+        }
+    }
+
+    @Test(timeout=90000) fun preparationRowsRetainOriginalDestinations(){
+        compose.runOnIdle{ui.go("plan")}
+        compose.onNodeWithText("Consultar acompañante").performScrollTo().performClick()
+        compose.runOnIdle{assertEquals("coach",ui.stack.last().type);ui.back()}
+        compose.onNodeWithText("Recordatorios").performScrollTo().performClick()
+        compose.runOnIdle{assertEquals("reminders",ui.stack.last().type);ui.back()}
+        compose.onNodeWithText("Ajustar plan en perfil").performScrollTo().performClick()
+        compose.runOnIdle{assertTrue(ui.profileEditorOpen)}
+    }
+
+    @Test(timeout=90000) fun statisticsRetainFiltersAndHistoryWithoutCreatingRecords(){
+        compose.runOnIdle{ui.go("stats")}
+        val before=compose.runOnIdle{store.export()}
+        compose.onNodeWithText("Estadísticas").performScrollTo().performClick()
+        compose.runOnIdle{assertEquals("progress-stats",ui.stack.last().type)}
+        compose.onNodeWithText("30 DÍAS").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("90 DÍAS").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("7 DÍAS").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("SESIONES").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("Sesiones por modalidad").performScrollTo().performClick()
+        compose.onNodeWithText("Movilidad y recuperación").assertExists()
+        compose.onNodeWithText("Sesiones por modalidad").performScrollTo().performClick()
+        compose.onNodeWithText("Resultados por categoría").performScrollTo().performClick()
+        compose.onNodeWithText("TODO").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("CICLO DE RPE GLOBAL").assertExists()
+        compose.onNodeWithText("Resultados por categoría").performScrollTo().performClick()
+        compose.onNodeWithText("Historial por fecha").performScrollTo().performClick()
+        compose.onNodeWithText("Diario de misiones").assertExists()
+        compose.onNodeWithText("Historial por fecha").performScrollTo().performClick()
+        compose.onNodeWithText("Hitos de evolución").performScrollTo().performClick()
+        compose.onNodeWithText("PRIMER DESPERTAR").assertExists()
+        compose.runOnIdle{assertEquals(before,store.export())}
+        compose.onNodeWithText("Volver a progreso").performScrollTo().performClick()
+        compose.runOnIdle{assertTrue(ui.stack.isEmpty());assertEquals("stats",ui.tab)}
+    }
+}

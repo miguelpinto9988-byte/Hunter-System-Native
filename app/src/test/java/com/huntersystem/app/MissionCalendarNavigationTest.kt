@@ -89,12 +89,13 @@ class MissionCalendarNavigationTest {
         entry.performScrollTo()
         val before = compose.runOnIdle { previewDates() }
         entry.performClick()
-        compose.onNodeWithText("Selecciona una fecha").assertExists()
+        compose.runOnIdle { assertEquals("stats", ui.tab) }
+        compose.onNodeWithText("Tu progreso").assertExists()
         val previous = YearMonth.now().minusMonths(1).atDay(1).toString()
         val next = YearMonth.now().plusMonths(1).atEndOfMonth().toString()
-        compose.onNodeWithText("‹").performClick()
+        compose.onNodeWithText("‹").performScrollTo().performClick()
         compose.onNodeWithContentDescription(previous, substring = true).assertExists()
-        repeat(2) { compose.onNodeWithText("›").performClick() }
+        repeat(2) { compose.onNodeWithText("›").performScrollTo().performClick() }
         compose.onNodeWithContentDescription(next, substring = true).assertExists()
         compose.runOnIdle { assertEquals(before, previewDates()) }
     }

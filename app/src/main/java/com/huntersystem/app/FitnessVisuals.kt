@@ -60,7 +60,8 @@ internal fun FitnessIcon(key:String,modifier:Modifier,tint:Color=LocalHunter.cur
 internal fun fitnessWindowLabel(type:String):String=when(type){
     "exercise"->"Ejercicio"
     "mission"->"Misión del día"
-    "mission-calendar"->"Calendario"
+    "mission-calendar"->"Tu progreso"
+    "progress-stats"->"Estadísticas"
     "progress-survey"->"Encuesta de progresión"
     "record"->"Registro de sesión"
     "series"->"Registro de series"

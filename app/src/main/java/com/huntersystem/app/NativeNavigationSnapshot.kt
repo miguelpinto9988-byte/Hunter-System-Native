@@ -21,7 +21,7 @@ internal object NativeNavigationSnapshot {
     private val arrayKeys = listOf("stack", "optionalGuides", "generated")
     private val textKeys = listOf("tab", "library", "top")
     private val restorableTypes = setOf(
-        "exercise", "monarch-boss", "monarch-boss-exercise", "mission", "mission-calendar",
+        "exercise", "monarch-boss", "monarch-boss-exercise", "mission", "mission-calendar", "progress-stats",
         "progress-survey", "record", "series", "session", "routine", "assign", "custom", "routine-editor",
         "academy", "guide", "body", "sources", "creator", "creator-refresh", "coach",
         "reminders", "goal-edit", "delete-goal", "saved", "pain", "history", "review"

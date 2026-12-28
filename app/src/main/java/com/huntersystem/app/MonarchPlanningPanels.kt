@@ -9,16 +9,24 @@ import java.time.LocalDate
 
 /** Componentes para el ÚNICO planificador nativo de Monarca Eclipse. */
 @Composable
-fun MonarchCategoryReview(ui: NativeUi) {
+private fun CategoryWindowSelector(window:Int,onWindowChange:(Int)->Unit){
+    Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        HChip("7 DÍAS", window == 7, Modifier.weight(1f)) { onWindowChange(7) }
+        HChip("30 DÍAS", window == 30, Modifier.weight(1f)) { onWindowChange(30) }
+        HChip("TODO", window == 0, Modifier.weight(1f)) { onWindowChange(0) }
+    }
+}
+
+/** Same calculations as before, with concise category and RPE rows. */
+@Composable
+fun MonarchCategoryReview(ui: NativeUi,window:Int,onWindowChange:(Int)->Unit) {
     val store = ui.store
     val revision = store.revision.intValue
     val progress = remember(store) { MonarchProgressRepository(store) }
-    var window by remember { mutableIntStateOf(7) }
     val date = LocalDate.now()
-    val records = remember(revision) { progress.plannedParticipation() }
-    val efforts = remember(revision) { progress.efforts() }
-    val interruptions = remember(revision) { progress.interruptions() }
-    val volume = remember(revision) { progress.volume() }
+    val records = remember(store,revision) { progress.plannedParticipation() }
+    val efforts = remember(store,revision) { progress.efforts() }
+    val interruptions = remember(store,revision) { progress.interruptions() }
     val visible = records.filter {
         !it.date.isAfter(date) && (window == 0 || !it.date.isBefore(date.minusDays((window - 1).toLong())))
     }
@@ -27,68 +35,93 @@ fun MonarchCategoryReview(ui: NativeUi) {
     val weekly = ProgressSummary.calculate(records.filter {
         !it.date.isBefore(weeklyMonday) && !it.date.isAfter(date)
     })
-    HPanel(padding = 16) {
-        Eyebrow("MONARCA · RESULTADOS POR CATEGORÍA")
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            HChip("7 DÍAS", window == 7, Modifier.weight(1f)) { window = 7 }
-            HChip("30 DÍAS", window == 30, Modifier.weight(1f)) { window = 30 }
-            HChip("TODO", window == 0, Modifier.weight(1f)) { window = 0 }
+    val c=LocalHunter.current
+    CategoryWindowSelector(window,onWindowChange)
+    Heading(summary.label, size = 23)
+    HText("Planificadas: " + summary.planned + " · Completadas: " +
+        summary.completed + " · Omitidas: " + summary.skipped +
+        " · Pendientes: " + summary.pending, size = 13)
+    HText("Las pendientes no son incumplimientos. Tasa semanal: " +
+        weekly.label, size = 12, color = c.muted)
+    Category.values().forEach { category ->
+        val count = visible.count { it.category == category &&
+            it.status == ParticipationStatus.COMPLETED }
+        val categoryRatings = efforts.filter { it.category == category && it.date <= date &&
+            (window == 0 || !it.date.isBefore(date.minusDays((window - 1).toLong()))) }
+        val mean = categoryRatings.map { it.rpe }.takeIf { it.isNotEmpty() }?.average()
+        val review = WeeklyCategoryChallengePolicy.review(efforts, date, category, interruptions)
+        val reviewLabel=when(review){
+            WeeklyDecision.WAIT->"En espera"
+            WeeklyDecision.INSUFFICIENT->"Sin datos suficientes"
+            WeeklyDecision.MAINTAIN->"Mantener"
+            WeeklyDecision.EQUIVALENT_VARIATION->"Variación equivalente"
+            WeeklyDecision.RECOVERY->"Recuperación"
         }
-        Heading(summary.label, size = 28)
-        HText("Planificadas: " + summary.planned + " · Completadas: " +
-            summary.completed + " · Omitidas: " + summary.skipped +
-            " · Pendientes: " + summary.pending, size = 14)
-        HText("Las pendientes no se consideran incumplimientos. Tasa semanal: " +
-            weekly.label, size = 12, color = LocalHunter.current.muted)
-        Category.values().forEach { category ->
-            val count = visible.count { it.category == category &&
-                it.status == ParticipationStatus.COMPLETED }
-            val categoryRatings = efforts.filter { it.category == category && it.date <= date &&
-                (window == 0 || !it.date.isBefore(date.minusDays((window - 1).toLong()))) }
-            val mean = categoryRatings.map { it.rpe }.takeIf { it.isNotEmpty() }?.average()
-            val review = WeeklyCategoryChallengePolicy.review(efforts, date, category, interruptions)
-            HText(category.code.replace('_', ' ') + ": " + count +
-                " completadas · esfuerzo " +
-                (mean?.let { "%.1f".format(it) + "/10" } ?: "sin datos") +
-                " · revisión " + review.name.lowercase().replace('_', ' '),
-                size = 13, color = LocalHunter.current.muted)
+        Column(Modifier.fillMaxWidth().padding(vertical=3.dp),
+            verticalArrangement=Arrangement.spacedBy(2.dp)){
+            HText(category.code.replace('_',' ').replaceFirstChar{it.uppercase()}+" · $count completadas",
+                size=14,bold=true)
+            HText("Esfuerzo: "+(mean?.let { "%.1f".format(it)+"/10" } ?: "sin datos")+
+                " · Revisión: "+reviewLabel,size=12,color=c.muted)
         }
-        val globalEfforts = efforts.filter { it.category == null }
-        val first = globalEfforts.minOfOrNull { it.date } ?: date
-        val global = EffortReviewEngine.review(first, date, globalEfforts)
-        HText("Ciclo de RPE global: día " + global.cycleDay + "/21 · " +
-            "última revisión " + (if (global.previous == 0) "pendiente" else "día " + global.previous) +
-            " · próxima día " + global.next +
-            (if (global.previous == 21) " del siguiente ciclo" else "") +
-            " · " + global.observations + " valoraciones · " +
-            (global.average?.let { "%.1f".format(it) + "/10" } ?: "sin datos suficientes"),
-            size = 13, color = LocalHunter.current.muted)
-        HText(global.explanation, size = 12, color = LocalHunter.current.muted)
-        if (visible.isNotEmpty()) {
-            Eyebrow("RESULTADOS POR FECHA · ÚLTIMOS REGISTROS")
-            visible.sortedWith(compareByDescending<Participation> { it.date }
-                .thenBy { it.variantId }).take(12).forEach { entry ->
-                HText(entry.date.toString() + " · " +
-                    (store.catalog.byId[entry.variantId]?.name ?: entry.variantId) +
-                    " · " + entry.status.name.lowercase() +
-                    (if (entry.interrupted) " · interrumpida" else ""),
-                    size = 12, color = LocalHunter.current.muted)
+    }
+    val globalEfforts = efforts.filter { it.category == null }
+    val first = globalEfforts.minOfOrNull { it.date } ?: date
+    val global = EffortReviewEngine.review(first, date, globalEfforts)
+    Eyebrow("CICLO DE RPE GLOBAL")
+    HText("Día " + global.cycleDay + "/21 · Última revisión " +
+        (if (global.previous == 0) "pendiente" else "día " + global.previous) +
+        " · Próxima día " + global.next +
+        (if (global.previous == 21) " del siguiente ciclo" else "") +
+        " · " + global.observations + " valoraciones · " +
+        (global.average?.let { "%.1f".format(it) + "/10" } ?: "sin datos suficientes"),
+        size = 13, color = c.muted)
+    HText(global.explanation, size = 12, color = c.muted)
+}
+
+/** Original dated participation and declared volumes, available together with the diary. */
+@Composable
+internal fun MonarchCategoryHistory(ui:NativeUi,window:Int,onWindowChange:(Int)->Unit){
+    val store=ui.store
+    val revision=store.revision.intValue
+    val progress=remember(store){MonarchProgressRepository(store)}
+    val date=LocalDate.now()
+    val records=remember(store,revision){progress.plannedParticipation()}
+    val volume=remember(store,revision){progress.volume()}
+    val visible=records.filter{
+        !it.date.isAfter(date)&&(window==0||!it.date.isBefore(date.minusDays((window-1).toLong())))
+    }
+    val c=LocalHunter.current
+    Eyebrow("RESULTADOS POR FECHA · ÚLTIMOS REGISTROS")
+    CategoryWindowSelector(window,onWindowChange)
+    if(visible.isNotEmpty()){
+        visible.sortedWith(compareByDescending<Participation>{it.date}.thenBy{it.variantId})
+            .take(12).forEach{entry->
+                val status=when(entry.status){
+                    ParticipationStatus.COMPLETED->"Completada"
+                    ParticipationStatus.SKIPPED->"Omitida"
+                    ParticipationStatus.PENDING->"Pendiente"
+                }
+                Column(Modifier.fillMaxWidth().padding(vertical=3.dp),
+                    verticalArrangement=Arrangement.spacedBy(2.dp)){
+                    HText(store.catalog.byId[entry.variantId]?.name ?: entry.variantId,size=13,bold=true)
+                    HText(entry.date.toString()+" · "+status+(if(entry.interrupted)" · interrumpida" else ""),
+                        size=12,color=c.muted)
+                }
             }
-        } else HText("Sin actividades registradas para el período seleccionado.",
-            size = 13, color = LocalHunter.current.muted)
-        val volumes = volume.filter {
-            it.date <= date && (window == 0 || it.date >= date.minusDays((window - 1).toLong()))
-        }.sortedByDescending { it.date }.take(12)
-        if (volumes.isNotEmpty()) {
-            Eyebrow("VOLUMEN DECLARADO")
-            volumes.forEach { entry ->
-                val name = store.catalog.byId[entry.variantId]?.name ?: entry.variantId
-                val unit = if (entry.unit == VolumeUnit.SECONDS) "segundos" else "repeticiones"
-                val effort = entry.rpe?.let { " · esfuerzo $it/10" }.orEmpty()
-                val interruption = if (entry.interrupted) " · interrumpida" else ""
-                HText("${entry.date} · $name · ${entry.sets} × ${entry.quantityPerSet} $unit$effort$interruption",
-                    size = 12, color = LocalHunter.current.muted)
-            }
+    }else HText("Sin actividades registradas para el período seleccionado.",size=13,color=c.muted)
+    val volumes=volume.filter{
+        it.date<=date&&(window==0||it.date>=date.minusDays((window-1).toLong()))
+    }.sortedByDescending{it.date}.take(12)
+    if(volumes.isNotEmpty()){
+        Eyebrow("VOLUMEN DECLARADO")
+        volumes.forEach{entry->
+            val name=store.catalog.byId[entry.variantId]?.name ?: entry.variantId
+            val unit=if(entry.unit==VolumeUnit.SECONDS)"segundos" else "repeticiones"
+            val effort=entry.rpe?.let{" · esfuerzo $it/10"}.orEmpty()
+            val interruption=if(entry.interrupted)" · interrumpida" else ""
+            HText("${entry.date} · $name · ${entry.sets} × ${entry.quantityPerSet} $unit$effort$interruption",
+                size=12,color=c.muted)
         }
     }
 }

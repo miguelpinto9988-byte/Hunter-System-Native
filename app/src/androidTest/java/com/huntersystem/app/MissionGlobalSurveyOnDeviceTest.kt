@@ -46,8 +46,8 @@ class MissionGlobalSurveyOnDeviceTest {
                     ui.go("plan")
                     activity.setContent { HunterTheme(store) { HunterRoot(ui) } }
                 }
-                fun reveal(text: String, partial: Boolean = false) = run {
-                    val selector = if (partial) By.textContains(text) else By.text(text)
+                fun reveal(text: String, partial: Boolean = false, description: Boolean = false) = run {
+                    val selector = if (description) By.desc(text) else if (partial) By.textContains(text) else By.text(text)
                     var found = device.wait(Until.findObject(selector), 3_000)
                     repeat(7) {
                         if (found == null) {
@@ -67,12 +67,11 @@ class MissionGlobalSurveyOnDeviceTest {
                     }
                     checkNotNull(found)
                 }
-                reveal(exerciseName)
-                reveal("Ver")
+                reveal("Ver ficha: $exerciseName",description=true)
                 assertFalse(device.hasObject(By.text("OMITIR ACTIVIDAD")))
                 assertFalse(device.hasObject(By.text("Observación opcional")))
                 assertFalse(device.hasObject(By.text("GUARDAR OBSERVACIÓN")))
-                reveal("Marcar ejercicio como realizado").click()
+                reveal("Marcar ejercicio como realizado: $exerciseName",description=true).click()
                 var opened = false
                 repeat(3) {
                     if (!opened) {

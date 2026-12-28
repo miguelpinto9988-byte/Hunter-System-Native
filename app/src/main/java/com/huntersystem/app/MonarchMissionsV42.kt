@@ -7,6 +7,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -38,6 +40,7 @@ import kotlin.math.roundToInt
 private object MissionHue {
     val upper = Color(0xFF438DFF)
     val lower = Color(0xFFF378B4)
+    val core = routineGroupColors.getValue("core")
     val cardio = Color(0xFFF9AE57)
     val mobility = Color(0xFF48CDB2)
     val rest = Color(0xFF8490A3)
@@ -58,7 +61,7 @@ private fun missionDayStyle(store:NativeStore, date:String, day:JSONObject):Miss
 private fun missionDayStyle(kind:String, focus:Category?):MissionDayStyle = when (kind) {
         "strength" -> when(focus) {
             com.huntersystem.app.planning.Category.LOWER -> MissionDayStyle("Fuerza · tren inferior", "INF", MissionHue.lower)
-            com.huntersystem.app.planning.Category.CENTRAL -> MissionDayStyle("Fuerza · tren central", "CEN", MissionHue.upper)
+            com.huntersystem.app.planning.Category.CENTRAL -> MissionDayStyle("Fuerza · tren central", "CEN", MissionHue.core)
             else -> MissionDayStyle("Fuerza · tren superior", "SUP", MissionHue.upper)
         }
         "cardio" -> MissionDayStyle("Cardio", "CAR", MissionHue.cardio)
@@ -203,10 +206,10 @@ private fun MonarchMissionsWeek(ui:NativeUi, selected:String, onSelect:(String)-
                 }
             }
         }
-        HText("Azul: superior   ·   Rosa: inferior   ·   Naranja: cardio   ·   Verde: movilidad",
+        HText("Azul: superior · Rosa: inferior · Violeta: central · Naranja: cardio · Verde: movilidad",
             size=12,color=c.muted)
         HButton("REVISAR OTRAS FECHAS  ↗",Modifier.fillMaxWidth()) {
-            ui.open("mission-calendar")
+            ui.go("stats")
         }
     }
 }
@@ -309,11 +312,25 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
                 else "Esta misión todavía no tiene ejercicios compatibles. Revisa tu Perfil."
             )
             if(items.isNotEmpty()) {
-                Eyebrow("EJERCICIOS DE LA MISIÓN")
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.width(3.dp).height(38.dp).clip(RoundedCornerShape(2.dp)).background(style.tint))
+                    Column(Modifier.weight(1f)) {
+                        Heading("Ejercicios de la misión",size=21)
+                        HText("Toca un ejercicio para ver su ficha · Marca al completar",size=13,color=c.muted)
+                    }
+                }
                 val visible=items.withIndex().filter{s.catalog.byId[it.value.s("id")]!=null}
-                HunterWindowCards(visible.size,minimumWidth=650) { row ->
-                    val (index,item)=visible[row]
-                    MonarchMissionExercise(ui,date,index,item,readOnly,style.tint,notificationStyle)
+                HPanel(padding=8,decor=false) {
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        HText("Ejercicio",Modifier.weight(1f),size=12,color=c.muted)
+                        HText("Series × reps",Modifier.width(90.dp),size=12,color=c.muted,textAlign=TextAlign.Center)
+                        HText("Hecho",Modifier.width(48.dp),size=12,color=c.muted,textAlign=TextAlign.Center)
+                    }
+                    visible.forEach { (index,item) ->
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+                        MonarchMissionExercise(ui,date,index,item,readOnly)
+                    }
                 }
             }
             if(tasks.isNotEmpty()) {
@@ -335,20 +352,35 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
                 }
             }
             if(date==today()) {
-                HButton("◈  REGISTRO DETALLADO",Modifier.fillMaxWidth(),
-                    enabled=log?.b("pain")!=true) {
-                    ui.open("record",obj("date" to date))
+                // Both entry points share these actions and their existing store preconditions.
+                val record: @Composable (Modifier) -> Unit = { modifier ->
+                    HButton("◈  Registro detallado",modifier,enabled=log?.b("pain")!=true) {
+                        ui.open("record",obj("date" to date))
+                    }
+                }
+                val customize: @Composable (Modifier) -> Unit = { modifier ->
+                    HButton("✎  Personalizar misión",modifier) { ui.open("custom",obj("date" to date)) }
+                }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if(canCustomize&&maxWidth>=320.dp) {
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            record(Modifier.weight(1f)); customize(Modifier.weight(1f))
+                        }
+                    } else {
+                        Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            record(Modifier.fillMaxWidth())
+                            if(canCustomize)customize(Modifier.fillMaxWidth())
+                        }
+                    }
                 }
                 if(s.canFinish(date))HButton("FINALIZAR MISIÓN · ENCUESTA",Modifier.fillMaxWidth(),primary=true){
                     ui.open("progress-survey",obj("scope" to "daily","date" to date))
                 }
-            } else if(log!=null) {
-                HButton("VER HISTORIAL DEL DÍA  ↗",Modifier.fillMaxWidth()) {
+            } else {
+                if(log!=null)HButton("VER HISTORIAL DEL DÍA  ↗",Modifier.fillMaxWidth()) {
                     ui.open("history",obj("date" to date))
                 }
-            }
-            if(canCustomize) {
-                HButton("✎  PERSONALIZAR MISIÓN",Modifier.fillMaxWidth()) {
+                if(canCustomize)HButton("✎  Personalizar misión",Modifier.fillMaxWidth()) {
                     ui.open("custom",obj("date" to date))
                 }
             }
@@ -361,10 +393,44 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
     }
 }
 
+/** Presentation of the actual prescription, including non-uniform targets and timed work. */
+internal fun compactMissionDose(item:JSONObject,e:Exercise):String {
+    val sets=item.i("sets").coerceAtLeast(0)
+    val unit=if(item.s("unit",e.unit)=="sec")" s" else ""
+    val side=if(e.sides)" por lado" else ""
+    if(sets==0)return "—"
+    val explicit=item.a("coordinatedSetTargets")
+    val groups=mutableListOf<Pair<Int,Int>>()
+    fun append(target:Int,count:Int) {
+        if(count<=0)return
+        val last=groups.lastOrNull()
+        if(last!=null&&last.first==target)groups[groups.lastIndex]=target to (last.second+count)
+        else groups+=target to count
+    }
+    val specified=minOf(sets,explicit.length())
+    for(i in 0 until specified)append(explicit.optInt(i,item.i("target")),1)
+    append(item.i("target"),sets-specified)
+    if(groups.any { it.first<=0 })return "—"
+    return groups.joinToString(" + "){(target,count)->"$count × $target"}+unit+side
+}
+
+@Composable
+internal fun MissionCompactExerciseName(e:Exercise,modifier:Modifier=Modifier,onClick:()->Unit) {
+    val colors=LocalHunter.current
+    val parts=e.name.split(" · ",limit=2)
+    // Keep the complete catalogue name accessible even when a variant becomes a subtitle.
+    Column(modifier.heightIn(min=48.dp)
+        .clickable(role=Role.Button,onClick=onClick)
+        .semantics { contentDescription="Ver ficha: ${e.name}" }
+        .padding(vertical=5.dp)) {
+        HText(parts[0],size=15,bold=true)
+        parts.getOrNull(1)?.let{HText(it,size=12,color=colors.muted)}
+    }
+}
+
 @Composable
 private fun MonarchMissionExercise(
-    ui:NativeUi,date:String,index:Int,item:JSONObject,
-    readOnly:Boolean,tint:Color,notificationStyle:Boolean
+    ui:NativeUi,date:String,index:Int,item:JSONObject,readOnly:Boolean
 ) {
     val s=ui.store
     val colors=LocalHunter.current
@@ -375,41 +441,41 @@ private fun MonarchMissionExercise(
     val skipped=item.s("progressStatus")=="SKIPPED"
     val checked=!skipped&&(reported||(prescribed>0&&doneSets>=prescribed))
     val inactive=item.b("archived")
-    val shape=RoundedCornerShape(17.dp)
-    Column(Modifier.fillMaxWidth().clip(shape)
-        .background(colors.input)
-        .monarchOutline(shape)
-        .padding(13.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp),
-            verticalAlignment=Alignment.CenterVertically) {
-            Box(Modifier.width(4.dp).height(45.dp)
-                .clip(RoundedCornerShape(3.dp)).background(tint))
-            Column(Modifier.weight(1f)) {
-                if(notificationStyle){
-                    val dose=if(prescribed in 1..60&&!inactive) hunterMissionDoseLabel(
-                        List(prescribed){ s.planner.seriesTarget(item,it) },
-                        timed=item.s("unit",e.unit)=="sec",perSide=e.sides
-                    ) else null
-                    HText(if(dose==null)e.name else "${e.name}: $dose",size=17,bold=true)
-                }else HText(e.name,size=17,bold=true,maxLines=2)
-                if(item.o("coordinatedTrial").b("new"))
-                    HText("Ejercicio de prueba · empieza con su propia dosis",size=12,color=colors.muted)
-                val assigned=item.n("coordinatedLoadKg")
-                if(assigned>0)HText(formatExerciseLoad(assigned)+" kg por mancuerna",size=12,color=colors.muted)
-                item.optJSONObject("coordinatedDoseReason")?.takeIf{it.i("change")!=0}?.let{reason->
-                    val delta=reason.i("change")
-                    HText("Esfuerzo "+reason.i("effort")+"/10 · "+(if(delta>0)"+" else "")+delta+
-                        (if(item.s("unit",e.unit)=="sec") " s en total" else " repeticiones en total"),
-                        size=12,color=colors.muted)
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            MissionCompactExerciseName(e,Modifier.weight(1f)) {
+                ui.open("exercise",obj("id" to e.id))
+            }
+            HText(compactMissionDose(item,e),Modifier.width(90.dp).padding(horizontal=3.dp),
+                size=14,bold=true,textAlign=TextAlign.Center)
+            val shape=RoundedCornerShape(6.dp)
+            // The name opens the exercise sheet; only this right-hand checkbox marks the mission.
+            Box(Modifier.size(48.dp)
+                .toggleable(value=checked,enabled=!readOnly&&!inactive,role=Role.Checkbox,
+                    onValueChange={ui.attempt{s.toggleMission(date,index)}})
+                .semantics {
+                    contentDescription="Marcar ejercicio como realizado: ${e.name}"
+                    stateDescription=if(checked)"Completado" else "Pendiente"
+                },contentAlignment=Alignment.Center) {
+                Box(Modifier.size(24.dp).clip(shape)
+                    .background(if(checked)colors.accent else colors.input)
+                    .monarchOutline(shape,active=checked,enabled=!readOnly&&!inactive),
+                    contentAlignment=Alignment.Center) {
+                    if(checked)HText("✓",size=18,color=colors.onAccent,bold=true)
                 }
             }
-            if(notificationStyle) HunterMissionViewButton(e.name) { ui.open("exercise",obj("id" to e.id)) }
-            else HButton("Ver") { ui.open("exercise",obj("id" to e.id)) }
         }
-        MonarchMissionCheck(
-            label="Marcar ejercicio como realizado",
-            done=checked,enabled=!readOnly&&!inactive
-        ) {ui.attempt{s.toggleMission(date,index)}}
+        if(inactive)HText(item.s("archiveReason","Ejercicio archivado"),size=12,color=colors.muted)
+        if(item.o("coordinatedTrial").b("new"))
+            HText("Ejercicio de prueba · empieza con su propia dosis",size=12,color=colors.muted)
+        val assigned=item.n("coordinatedLoadKg")
+        if(assigned>0)HText(formatExerciseLoad(assigned)+" kg por mancuerna",size=12,color=colors.muted)
+        item.optJSONObject("coordinatedDoseReason")?.takeIf{it.i("change")!=0}?.let{reason->
+            val delta=reason.i("change")
+            HText("Esfuerzo "+reason.i("effort")+"/10 · "+(if(delta>0)"+" else "")+delta+
+                (if(item.s("unit",e.unit)=="sec") " s en total" else " repeticiones en total"),
+                size=12,color=colors.muted)
+        }
     }
 }
 
@@ -445,48 +511,39 @@ private fun MonarchMissionCheck(
 
 @Composable
 private fun MonarchMissionsProgress(ui:NativeUi) {
-    val s=ui.store
-    s.revision.intValue
-    val c=LocalHunter.current
-    val todayLocal=LocalDate.parse(today())
-    val monday=todayLocal.minusDays((todayLocal.dayOfWeek.value-1).toLong())
-    val records=MonarchProgressRepository(s).plannedParticipation().filter {
-        !it.date.isBefore(monday) && !it.date.isAfter(todayLocal)
-    }
-    val summary=com.huntersystem.app.planning.ProgressSummary.calculate(records)
-    HPanel(padding=17) {
-        Eyebrow("03  ·  PARTICIPACIÓN SEMANAL")
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
-            verticalAlignment=Alignment.CenterVertically) {
-            Heading("Tu progreso",size=25)
-            HText(summary.label,size=17,color=c.accent,bold=true)
-        }
-        summary.percent?.let{HProgress(it/100f)}
-        HText(summary.completed.toString()+" completadas · "+
-            summary.skipped+" omitidas · "+summary.pending+" pendientes",
-            size=15,color=c.muted)
-        HButton("REVISIÓN DE MI SEMANA  ↗",Modifier.fillMaxWidth()) {
-            ui.open("review")
-        }
-        HButton("VER ESTADÍSTICAS COMPLETAS",Modifier.fillMaxWidth()) {
-            ui.go("stats")
-        }
-    }
+    MonarchHomeProgressStrip(ui)
 }
 
 @Composable
 private fun MonarchMissionsActions(ui:NativeUi) {
-    HPanel(padding=16) {
+    val c=LocalHunter.current
+    val shape=RoundedCornerShape(12.dp)
+    data class Action(val label:String,val icon:Int,val run:()->Unit)
+    val actions=listOf(
+        Action("Consultar acompañante",R.drawable.hunter_icon_star){ui.open("coach")},
+        Action("Recordatorios",R.drawable.hunter_icon_bell){ui.open("reminders")},
+        Action("Ajustar plan en perfil",R.drawable.hunter_icon_sliders){ui.go("profile")}
+    )
+    HPanel(padding=14,decor=false){
         Eyebrow("04  ·  PLANIFICACIÓN")
         Heading("Preparación y avisos",size=23)
-        HButton("✦  CONSULTAR ACOMPAÑANTE",Modifier.fillMaxWidth()) {
-            ui.open("coach")
-        }
-        HButton("♢  CONFIGURAR RECORDATORIOS",Modifier.fillMaxWidth()) {
-            ui.open("reminders")
-        }
-        HButton("AJUSTAR PLAN EN PERFIL",Modifier.fillMaxWidth()) {
-            ui.go("profile")
+        Column(Modifier.fillMaxWidth().clip(shape).monarchOutline(shape)){
+            actions.forEachIndexed{index,action->
+                if(index>0)Box(Modifier.fillMaxWidth().padding(horizontal=12.dp)
+                    .height(1.dp).background(c.muted.copy(alpha=.24f)))
+                Row(Modifier.fillMaxWidth().defaultMinSize(minHeight=52.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role=Role.Button,onClick=action.run)
+                    .padding(horizontal=12.dp,vertical=8.dp),
+                    verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    androidx.compose.material3.Icon(
+                        androidx.compose.ui.res.painterResource(action.icon),
+                        contentDescription=null,modifier=Modifier.size(24.dp),tint=c.text)
+                    HText(action.label,Modifier.weight(1f),size=16)
+                    FitnessIcon("next",Modifier.size(19.dp),tint=c.text)
+                }
+            }
         }
     }
 }
@@ -538,14 +595,14 @@ fun MonarchMissionsCalendar(ui:NativeUi) {
                         val current=date==todayDate
                         val shape=RoundedCornerShape(9.dp)
                         Column(Modifier.weight(1f)
-                            .defaultMinSize(minHeight=if(short)48.dp else 55.dp)
+                            .defaultMinSize(minHeight=48.dp)
                             .clip(shape)
                             .background(if(current)c.selected else c.input)
                             .monarchPressable(shape,active=current,role=Role.Button) {
                                 ui.open("mission",obj("date" to date))
                             }
                             .semantics {
-                                contentDescription="$date, ${style.title}, ${if(done)"completado" else "sin completar"}"
+                                contentDescription="$date, ${style.title}, ${when { done->"completado"; date>todayDate->"previsión"; else->"sin completar" }}"
                             }
                             .padding(vertical=7.dp,horizontal=2.dp),
                             horizontalAlignment=Alignment.CenterHorizontally,
@@ -560,7 +617,9 @@ fun MonarchMissionsCalendar(ui:NativeUi) {
                 }
             }
         }
-        HText("✓ completada · la marca de color indica el tipo de actividad; las fechas futuras son previsiones.",
+        HText("✓ Completada · Azul: superior · Rosa: inferior · Violeta: central",
+            size=12,color=c.muted)
+        HText("Naranja: cardio · Verde: movilidad · Gris: descanso. Fechas futuras: previsiones.",
             size=12,color=c.muted)
     }
 }
