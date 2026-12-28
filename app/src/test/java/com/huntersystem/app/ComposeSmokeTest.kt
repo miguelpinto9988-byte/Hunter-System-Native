@@ -294,16 +294,26 @@ class ComposeSmokeTest {
   compose.onNodeWithText("Encuentra tu sesión").assertDoesNotExist()
   compose.onNodeWithText("GENERAR RUTINAS COMPATIBLES",substring=true).assertDoesNotExist()
   compose.waitUntil(15000){compose.runOnIdle{ui.generated["offline"]?.isNotEmpty()==true}}
-  val generated=compose.runOnIdle{ui.generated.getValue("offline").first().s("name")}
-  expose(generated)
+  val generated=compose.runOnIdle{ui.generated.getValue("offline").first().copyJson()}
+  val generatedName=generated.s("name")
+  val generatedEntry="routine-result-open-${generated.s("id")}"
+  scroll.performScrollToNode(hasTestTag(generatedEntry))
+  compose.onNodeWithTag(generatedEntry).assertExists()
   compose.onNodeWithText("Buscar").performClick()
   scroll.performScrollToNode(hasTestTag("routineSearch"))
   compose.onNode(hasSetTextAction()).assertTextContains("zz-busqueda-independiente-zz")
   compose.onNodeWithText("0 rutinas encontradas").assertExists()
-  compose.onNodeWithText(generated).assertDoesNotExist()
+  compose.onAllNodesWithText(generatedName).assertCountEquals(0)
+  compose.onNodeWithTag(generatedEntry).assertDoesNotExist()
   compose.onNodeWithText("Generar").performClick()
-  expose(generated)
-  compose.onNodeWithText(generated).assertExists()
+  scroll.performScrollToNode(hasTestTag(generatedEntry))
+  compose.onNodeWithTag(generatedEntry).assertExists()
+  // Several genuine alternatives may share a descriptive name. Preserve
+  // the specific generated ID and prescription instead of assuming a unique title.
+  compose.runOnIdle {
+   val restored=ui.generated.getValue("offline").first{it.s("id")==generated.s("id")}
+   Assert.assertEquals(generated.a("items").toString(),restored.a("items").toString())
+  }
   expose("Superior")
   compose.onNodeWithText("Superior").assertExists()
   compose.onNodeWithText("Tren superior  ▾").assertDoesNotExist()
