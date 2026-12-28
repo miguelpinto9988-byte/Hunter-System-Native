@@ -11,7 +11,6 @@ def read(name):
 profile=read("Profile.kt")
 host=read("ComposeProfile.kt")
 assets=root/"app/src/main/assets/profile-monarca"
-fields=read("HunterProfileFieldsV43.kt")
 pickers=read("EclipseComponents.kt")
 companions=read("MonarchCompanionsV42.kt")
 screens=read("Screens.kt")
@@ -59,10 +58,21 @@ checks={
  "panel usa selección guardada":hunter_card_uses_profile(root),
  "guardar perfil nuevo y editado":'ui.profileSaved()' in host and 'require(input.b("confirmed"))' in profile
      and 'fun profileSaved()' in screens and 'tab="home"' in screens,
- "todos los campos permanecen":all(x in profile+fields for x in
+ "todos los campos permanecen":all(x in profile+host for x in
       ('name','age','height','weight','goalGroup','finalGoal','difficulty',
        'trainingMode','restSeconds','dailyMissions','equipment',
        'injuries','restrictions','companionCharacter')),
+ "controles del perfil vigente":all(x in host for x in (
+      'ProfileIdentityField("Nombre del cazador"', 'ProfileIdentityField("Edad en años"',
+      'ProfileIdentityField("Estatura (cm)', 'ProfileIdentityField("Peso (kg)',
+      'ProfileCompactPicker("Objetivo principal"', 'ProfileGoalField(fields.s("finalGoal"))',
+      'ProfileQuickEquipment(fields,gear,registration,set,equipment)',
+      'ProfileRetainedHealth(registration)', 'ProfileChoice("Mapa corporal 3D"',
+      'ProfileChoice("Elegir foto"')),
+ "restricciones persistentes e independientes":all(x in profile+host for x in (
+      'optionalFiltersEnabled', 'optionalNoImpact', 'optionalNoLoad', 'r_seatedOnly',
+      'Pausar los filtros opcionales no elimina las restricciones de salud ni las zonas marcadas.',
+      'p.put("health",health).put("restrictions",restrictions).put("injuries",arr(injuries))')),
  "sin menú lateral":not (source/"HunterSideMenu.kt").exists()
      and 'ModalNavigationDrawer' not in main and 'MonarchNavigationRail' not in main,
  "solo temas, sin selector de borde":'ProfileChoices(listOf("light" to "Claro", "dark" to "Oscuro")' in host and '"Color del borde"' not in host,

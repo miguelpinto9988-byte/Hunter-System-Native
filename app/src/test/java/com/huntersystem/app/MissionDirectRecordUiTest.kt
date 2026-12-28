@@ -62,6 +62,9 @@ class MissionDirectRecordUiTest {
     @Test(timeout=120000)
     fun directTapRecordsOnlyChosenSeriesAndPencilCommitsExplicitEdit() {
         val f=fixture(false)
+        val compact=compose.onNodeWithTag("record-detail-frame",useUnmergedTree=true).getUnclippedBoundsInRoot()
+        assertTrue("Short register should wrap instead of leaving a full-height blank window",
+            (compact.bottom-compact.top).value<760f)
         val number=compose.onNodeWithTag("recordSet-0-1").performScrollTo().assertIsOff()
         val pencil=compose.onNodeWithTag("recordEdit-0")
         val numberBounds=number.getUnclippedBoundsInRoot()
@@ -83,6 +86,17 @@ class MissionDirectRecordUiTest {
         compose.onNodeWithText("0 de 3 series registradas").assertExists()
         number.performTouchInput{click(center)}.assertIsOn()
         pencil.performScrollTo().performTouchInput{click(center)}
+        val amount=compose.onNodeWithTag("recordAmount-0-1",useUnmergedTree=true).performScrollTo()
+        val label=compose.onNodeWithText("Serie 2",useUnmergedTree=true)
+        val a=amount.getUnclippedBoundsInRoot()
+        val b=label.getUnclippedBoundsInRoot()
+        assertTrue("Numeric editable amount must be alongside the series label",a.left>b.right)
+        assertTrue("Series label and amount must occupy the same line",
+            a.top<=b.bottom&&a.bottom>=b.top)
+        compose.onNodeWithText("Reps").assertDoesNotExist()
+        compose.onNodeWithText("reps",useUnmergedTree=true).assertExists()
+        compose.onNodeWithTag("recordPending-0-0",useUnmergedTree=true).assertExists()
+        compose.onNodeWithTag("recordPending-0-2",useUnmergedTree=true).assertExists()
         compose.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("7")
         compose.runOnIdle { assertEquals(9.0,actual(f,1).n("value"),0.0) }
         compose.onNodeWithText("Listo").performScrollTo().performClick()

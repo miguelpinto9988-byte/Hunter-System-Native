@@ -33,15 +33,16 @@ import kotlin.math.*
 @Composable fun OverlayRoot(ui:NativeUi,overlay:Overlay){val c=LocalHunter.current;HunterAtmosphereDialog(onDismissRequest={ui.back()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
  val landscape=LocalHunterLandscape.current
  val guided=overlay.type=="session"
- // Only the routine detail adopts the approved auto-height window. Other
- // routes, including the guided workout itself, keep their existing sizing.
- val autoHeight=overlay.type=="routine"
+ // The approved compact mission/routine views wrap their own content.
+ // Guided sessions and other full-screen flows retain the existing sizing.
+ val autoHeight=overlay.type in setOf("routine","mission","record","custom")
+ val frameTag=if(overlay.type=="routine")"routine-detail-frame" else "${overlay.type}-detail-frame"
  BoxWithConstraints(contentAlignment=Alignment.Center){
  val short=landscape && maxHeight<480.dp
  val side=if(short)8.dp else 16.dp
  val edge=if(short)4.dp else 10.dp
  val shell=when {
-    autoHeight->Modifier.padding(horizontal=if(short)side else 12.dp,vertical=edge)
+    autoHeight->Modifier.padding(horizontal=if(short)side else if(overlay.type=="routine")20.dp else 12.dp,vertical=edge)
      .widthIn(max=(if(landscape)hunterWindowWidthLimit(overlay.type) else 760).dp)
      .fillMaxWidth()
      .heightIn(max=(maxHeight*.96f-edge*2).coerceAtLeast(1.dp))
@@ -51,8 +52,8 @@ import kotlin.math.*
      .then(if(guided)Modifier.fillMaxHeight() else Modifier)
     else->Modifier.fillMaxWidth().fillMaxHeight(.96f).padding(horizontal=10.dp,vertical=8.dp)
  }
- Box(shell.hunterSystemWindowFrame().then(if(autoHeight)Modifier.testTag("routine-detail-frame") else Modifier)){
- val inset=if(short)10.dp else if(autoHeight)12.dp else if(landscape)20.dp else 16.dp
+ Box(shell.hunterSystemWindowFrame().then(if(autoHeight)Modifier.testTag(frameTag) else Modifier)){
+ val inset=if(short||overlay.type=="routine")10.dp else if(autoHeight)12.dp else if(landscape)20.dp else 16.dp
  Column((if((!landscape&&!autoHeight)||guided)Modifier.fillMaxSize() else Modifier.fillMaxWidth()).padding(inset)){
  if(overlay.type=="session"){
   GuidedSessionToolbar(onBack={ui.back()},onClose={ui.stack.clear()})
@@ -78,7 +79,7 @@ import kotlin.math.*
  val scroll = if(overlay.type.startsWith("monarch-boss")) key(overlay.type,overlay.data.toString()) { rememberScrollState() } else rememberScrollState()
  Column(Modifier.weight(1f,fill=!landscape&&!autoHeight).fillMaxWidth().verticalScroll(scroll)
     .padding(top=if(short||autoHeight)8.dp else 18.dp,bottom=if(short||autoHeight)10.dp else 20.dp),
-    verticalArrangement=Arrangement.spacedBy(if(short||autoHeight)10.dp else 16.dp)){key(overlay.type,overlay.data.toString()){when(overlay.type){
+    verticalArrangement=Arrangement.spacedBy(if(overlay.type=="routine")6.dp else if(short||autoHeight)10.dp else 16.dp)){key(overlay.type,overlay.data.toString()){when(overlay.type){
  "exercise"->ExerciseDetail(ui,overlay.data.s("id"),overlay.data.b("originalCatalog"))
  "monarch-boss"->MonarchBossScreen(ui,overlay.data)
  "monarch-boss-exercise"->MonarchBossExercise(ui,overlay.data)
@@ -231,25 +232,30 @@ import kotlin.math.*
     marks.isNotEmpty()->"EN CURSO"
     else->"PENDIENTE"
  }
- HPanel(padding=10,decor=false) {
+ HPanel(padding=8,decor=false) {
+   Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(2.dp)){
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
         verticalAlignment=Alignment.CenterVertically) {
         Eyebrow(r.s("category").uppercase(),Modifier.weight(1f))
         HunterMissionStatus(status,warning=!eligible&&!finished)
     }
-    Heading(r.s("name"),size=22)
-    HText("≈ ${s.planner.minutes(r,p)} min · ${rows.size} ejercicios",size=17,bold=true)
+    Heading(r.s("name"),size=20)
+    val minutes=routineDisplayMinutes(s,r,p)
+    val learnedMinutes=routineLearnedMinutes(r)
+    HText("≈ $minutes min · ${rows.size} ejercicios",Modifier.testTag("routine-detail-minutes"),size=15,bold=true)
+    if(learnedMinutes>minutes)HText("Según tu ritmo: ≈ $learnedMinutes min",size=12,color=c.muted)
     when {
-        finished&&earned>0->HText("Recompensa obtenida: +$earned XP",size=16,bold=true,color=c.accent)
+        finished&&earned>0->HText("Recompensa obtenida: +$earned XP",size=14,bold=true,color=c.accent)
         finished->HText("Rutina registrada · sin XP adicional",size=14,color=c.muted)
-        reward!=null&&reward>0&&eligible->HText("Recompensa: +$reward XP",size=16,bold=true,color=c.accent)
+        reward!=null&&reward>0&&eligible->HText("Recompensa: +$reward XP",size=14,bold=true,color=c.accent)
         else->HText("Sin XP adicional disponible",size=14,color=c.muted)
     }
     HText("$completed de ${required.size} "+
         (if(required.size==rows.size)"realizados" else "principales realizados"),
-        size=15,bold=true,color=c.accent)
+        size=14,bold=true,color=c.accent)
     if(r.b("coordinatedTimeLimitedByDose")||r.b("bodyMapCompatibleShortfall"))
         r.s("description").takeIf{it.isNotBlank()}?.let{HText(it,size=13,color=c.muted)}
+   }
  }
  val phase=if(r.b("unifiedPlanning"))null else s.planner.phase(rows,p)
  // Warm-up and cooldown retain the actual planner-prescribed phase and duration.
@@ -261,21 +267,24 @@ import kotlin.math.*
     horizontalArrangement=Arrangement.spacedBy(9.dp)) {
     Box(Modifier.width(3.dp).height(36.dp).clip(RoundedCornerShape(2.dp)).background(c.accent))
     Column(Modifier.weight(1f)) {
-        Heading("Ejercicios de la rutina",size=21)
-        HText("Toca un ejercicio para ver su ficha · Marca al completar",size=13,color=c.muted)
+        Heading("Ejercicios de la rutina",size=20)
+        HText("Toca un ejercicio para ver su ficha · Marca al completar",size=12,color=c.muted)
     }
  }
+ HunterWindowHeaderDivider()
  val visible=rows.withIndex().filter{s.catalog.byId[it.value.s("id")]!=null}
  val rests=visible.map{it.value.i("rest",s.planner.rest(p))}.distinct()
  val commonRest=rests.singleOrNull()
  if(commonRest!=null)HText("Descanso: $commonRest s",size=14,bold=true)
  else if(visible.isNotEmpty())HText("Descanso indicado por ejercicio",size=14,color=c.muted)
- HPanel(padding=8,decor=false) {
+ HPanel(padding=6,decor=false) {
+   Column(Modifier.fillMaxWidth()){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        HText("Ejercicio",Modifier.weight(1f),size=12,color=c.muted)
+        Spacer(Modifier.weight(1f))
         val timed=visible.any{(_,item)->item.s("unit",s.catalog.byId.getValue(item.s("id")).unit)=="sec"}
-        HText(if(timed)"Series × reps/s" else "Series × reps",Modifier.width(90.dp),
-            size=12,color=c.muted,textAlign=TextAlign.Center)
+        HText(if(timed)"Series × reps/s" else "Series × reps",Modifier.width(89.dp),
+            size=11,color=c.muted,textAlign=TextAlign.Center)
+        Box(Modifier.width(1.dp).height(16.dp).background(c.line))
         HText("Hecho",Modifier.width(48.dp),size=12,color=c.muted,textAlign=TextAlign.Center)
     }
     visible.forEach{(index,item)->
@@ -294,8 +303,9 @@ import kotlin.math.*
                     size=12,color=c.muted)
                 else if(item.s("progressStatus")=="SKIPPED")HText("Omitido",size=12,color=c.muted)
             }
-            HText(compactMissionDose(item,e),Modifier.width(90.dp).padding(horizontal=3.dp),
-                size=14,bold=true,textAlign=TextAlign.Center)
+            HText(compactMissionDose(item,e),Modifier.width(89.dp).padding(horizontal=2.dp),
+                size=13,bold=true,textAlign=TextAlign.Center)
+            Box(Modifier.width(1.dp).height(28.dp).background(c.line))
             // The one right-hand checkbox uses the original optional-routine marks.
             // It never adds series or load evidence to the daily mission log.
             val shape=RoundedCornerShape(6.dp)
@@ -316,6 +326,7 @@ import kotlin.math.*
             }
         }
     }
+   }
  }
  if(phase!=null)HNotice("Cierre suave · ${phase.name} · ${s.planner.phaseSeconds(p)} s")
  if(reasons.isNotEmpty())HNotice("No se puede iniciar esta rutina:\n"+reasons.joinToString("\n"){"· $it"})

@@ -153,14 +153,14 @@ private fun HunterDigitalAlarmFace(
         Column(Modifier.fillMaxWidth().padding(horizontal=13.dp,vertical=12.dp),
             verticalArrangement=Arrangement.spacedBy(8.dp),horizontalAlignment=Alignment.CenterHorizontally){
             if(heading!=null)HText(heading,size=17,color=c.accent,bold=true,textAlign=TextAlign.Center)
-            Row(Modifier.widthIn(max=340.dp).fillMaxWidth(),
+            Row(Modifier.widthIn(max=if(heading!=null)340.dp else 270.dp).fillMaxWidth(),
                 horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically){
                 if(heading!=null){
                     HunterApprovedIcon(HunterApprovedGlyph.CLOCK,Modifier.size(30.dp),c.accent)
                     Box(Modifier.height(31.dp).width(1.dp).background(c.line))
                 }
-                HunterClockDigits(time,Modifier.weight(1f).height(52.dp))
-                if(time!=null)HText(alarmClockPeriod(time),size=18,color=c.accent,bold=true)
+                HunterClockDigits(time,Modifier.weight(1f).height(if(heading!=null)56.dp else 72.dp))
+                if(time!=null)HText(alarmClockPeriod(time),size=18,color=c.text,bold=true)
             }
             if(onClick!=null){
                 HunterWindowHeaderDivider()

@@ -1,6 +1,10 @@
 package com.huntersystem.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -10,14 +14,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.huntersystem.app.planning.ConfirmedLoadPolicy
 import org.json.JSONObject
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Explicit manual recording, independent of mission checkboxes. Number buttons
@@ -38,15 +51,22 @@ fun SessionRecord(ui:NativeUi,date:String) {
     val total=active.sumOf{it.value.i("sets").coerceAtLeast(0).toLong()}
     val recorded=active.sumOf{(_,item)->item.a("actual").objects().count{it.b("done")}.coerceAtMost(item.i("sets").coerceAtLeast(0)).toLong()}
     var editing by rememberSaveable(date){mutableStateOf<Int?>(null)}
-    var requestedSet by rememberSaveable(date){mutableStateOf<Int?>(null)}
     var refreshSet by remember(date){mutableStateOf<Int?>(null)}
-    Eyebrow("REGISTRO DETALLADO · $date")
+    val dateLabel=runCatching { LocalDate.parse(date).format(DateTimeFormatter.ofPattern("d MMM uuuu",Locale("es","PE"))) }.getOrDefault(date)
+    Eyebrow("REGISTRO DETALLADO · $dateLabel")
     HPanel(padding=12,decor=false) {
         Heading("$recorded de $total series registradas",size=22)
         HText("Marca solo lo que realizaste.",size=15,color=c.muted)
     }
-    Heading("Ejercicios de la misión",size=22)
-    HText("Toca el número de la serie para marcarla. Ajusta si hiciste una cantidad distinta.",size=14,color=c.muted)
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(9.dp)){
+        Box(Modifier.width(3.dp).height(36.dp).clip(RoundedCornerShape(2.dp)).background(c.accent))
+        Column(Modifier.weight(1f)){
+            Heading("Ejercicios de la misión",size=21)
+            HText("Toca el número de la serie para marcarla. Ajusta si hiciste una cantidad distinta.",size=13,color=c.muted)
+        }
+    }
+    HunterWindowHeaderDivider()
     HPanel(padding=8,decor=false) {
         visible.forEachIndexed { row,(i,item) ->
             if(row>0)Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
@@ -57,7 +77,6 @@ fun SessionRecord(ui:NativeUi,date:String) {
             Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
                 CompactRecordRow(ui,e,item,canEdit,expanded,i,
                     onEdit={
-                        requestedSet=null
                         editing=if(expanded)null else i
                     },
                     onSeries={si->
@@ -74,9 +93,9 @@ fun SessionRecord(ui:NativeUi,date:String) {
                 if(item.b("archived"))HText(item.s("archiveReason","Ejercicio archivado"),size=13,color=c.muted)
                 else if(!compatible&&!closed)HText("Revisa las restricciones del perfil antes de registrar.",size=13,color=c.muted)
                 if(expanded)key(i) {
-                    InlineExerciseRecordEditor(ui,date,i,item,e,requestedSet,
-                        onRequestConsumed={requestedSet=null},
-                        onDone={editing=null;requestedSet=null;refreshSet=null},
+                    InlineExerciseRecordEditor(ui,date,i,item,e,requestedSet=null,
+                        onRequestConsumed={},
+                        onDone={editing=null;refreshSet=null},
                         refreshSet=refreshSet,onRefreshConsumed={refreshSet=null})
                 }
             }
@@ -84,7 +103,8 @@ fun SessionRecord(ui:NativeUi,date:String) {
     }
     if(!closed){
         val ready=s.canFinish(date)
-        if(!ready)HNotice("Antes de finalizar, confirma los ejercicios y tareas realizados o marca como omitido lo que no hiciste.")
+        if(!ready)HText("Antes de finalizar, confirma los ejercicios y tareas realizados o marca como omitido lo que no hiciste.",
+            size=13,color=c.muted)
         HButton("Completar sesión · encuesta final",Modifier.fillMaxWidth(),primary=true,
             enabled=ready&&editing==null){
             ui.open("progress-survey",obj("scope" to "daily","date" to date))
@@ -289,15 +309,30 @@ private fun InlineExerciseRecordEditor(
                     horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     HText("Serie ${index+1}",Modifier.weight(1f),size=15,bold=true)
                     if(d.selected) {
-                        HInput(d.amount,{v->change(index){it.copy(amount=v,modified=true)}},
-                            if(timed)"Segundos" else "Reps",Modifier.weight(1.15f).testTag("recordAmount-$itemIndex-$index"),number=true)
-                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(7.dp))
+                        CompactRecordAmount(
+                            value=d.amount,onChange={v->change(index){it.copy(amount=v,modified=true)}},
+                            unit=if(timed)"s" else "reps",
+                            description=if(timed)"Segundos de serie ${index+1}" else "Repeticiones de serie ${index+1}",
+                            modifier=Modifier.weight(1.15f).testTag("recordAmount-$itemIndex-$index"))
+                        // Legacy single-series checkpoint has no numbered toggle above it.
+                        // The normal pencil panel uses the visible number for undo.
+                        if(onlySet!=null)Box(Modifier.size(48.dp).clip(RoundedCornerShape(7.dp))
                             .clickable(role=Role.Button) { change(index){it.copy(selected=false,modified=true)} }
                             .semantics{contentDescription=if(d.saved)"Desmarcar serie ${index+1}" else "Dejar pendiente serie ${index+1}"},
                             contentAlignment=Alignment.Center) {
                             HText("×",size=18,bold=true,color=c.muted)
                         }
-                    } else HButton(if(d.saved)"Sin marcar" else "Pendiente",Modifier.weight(1.15f)){select(index)}
+                    } else {
+                        val shape=RoundedCornerShape(9.dp)
+                        Box(Modifier.weight(1.15f).heightIn(min=48.dp).clip(shape).background(c.input)
+                            .monarchOutline(shape)
+                            .clickable(role=Role.Button){select(index)}
+                            .semantics { contentDescription="Serie ${index+1} pendiente; tocar para registrar" }
+                            .testTag("recordPending-$itemIndex-$index"),
+                            contentAlignment=Alignment.Center) {
+                            HText("Pendiente",size=15,color=c.muted,bold=true)
+                        }
+                    }
                 }
                 if(d.selected) {
                     if(e.recordsExternalLoad) {
@@ -342,7 +377,7 @@ private fun InlineExerciseRecordEditor(
                 }
             }
         }
-        HButton("Listo",Modifier.fillMaxWidth(),primary=true) {
+        HButton("Listo",Modifier.align(Alignment.CenterHorizontally).widthIn(min=112.dp),primary=true) {
             ui.attempt {
                 val writes=indices.mapNotNull{index->drafts[index]?.let{validateDraft(item,e,it)}}
                 // Confirm only through the authoritative NativeStore API; never bypass profile or health checks.
@@ -354,6 +389,33 @@ private fun InlineExerciseRecordEditor(
             }
         }
     }
+}
+
+/** Numeric value with its unit in one editable pill; no repeated field label. */
+@Composable
+private fun CompactRecordAmount(value:String,onChange:(String)->Unit,unit:String,
+                                description:String,modifier:Modifier=Modifier) {
+    val c=LocalHunter.current
+    val shape=RoundedCornerShape(9.dp)
+    val interaction=remember{MutableInteractionSource()}
+    val focused by interaction.collectIsFocusedAsState()
+    BasicTextField(value=value,onValueChange=onChange,
+        modifier=modifier.heightIn(min=48.dp).clip(shape).background(c.input)
+            .monarchOutline(shape,focused=focused)
+            .semantics { contentDescription=description },
+        textStyle=TextStyle(fontFamily=FitnessSans,fontWeight=FontWeight.Bold,
+            fontSize=16.sp,lineHeight=22.sp,color=c.text,textAlign=TextAlign.End),
+        singleLine=true,
+        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),
+        cursorBrush=SolidColor(c.accent),interactionSource=interaction,
+        decorationBox={inner->
+            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(horizontal=8.dp,vertical=5.dp),
+                verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.weight(1f)){inner()}
+                HText(unit,size=15,bold=true)
+            }
+        })
 }
 
 /** Compatibility for any old direct series entry; normal recording never opens this overlay. */

@@ -252,7 +252,8 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
         val hasWorkout=items.isNotEmpty() && day.s("kind")!="rest"
         val canStart=date==today()&&!readOnly&&hasWorkout
         // La misma sesión nativa se muestra, ejecuta y registra en todos los casos.
-        HPanel(padding=18) {
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+          HPanel(padding=12,decor=false) {
             Row(Modifier.fillMaxWidth(),
                 horizontalArrangement=Arrangement.SpaceBetween,
                 verticalAlignment=Alignment.CenterVertically) {
@@ -261,13 +262,25 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
                 else HText(missionState(log,date),size=12,bold=true,
                     color=if(log?.b("pain")==true)MissionHue.lower else c.accent)
             }
-            Heading(day.s("title","Misión del día"),size=27)
-            HText(date+"   ·   "+style.title,size=15,bold=true,color=style.tint)
+            Heading(day.s("title","Misión del día"),size=23)
+            val formattedDate=runCatching {
+                LocalDate.parse(date).format(DateTimeFormatter.ofPattern("d MMM uuuu",Locale("es","PE")))
+            }.getOrDefault(date)
+            HText("$formattedDate · ${style.title}",size=15,bold=true,color=style.tint)
+            val estimateLearned=day.i("learnedEstimatedSeconds")
+            val estimated=maxOf(day.i("coordinatedSeconds"),estimateLearned)
+            val duration=if(estimated>0)(estimated+59)/60 else if(items.isNotEmpty()&&day.b("customized"))
+                s.planner.minutes(day,s.adjusted()) else 0
+            if(items.isNotEmpty())HText(
+                (if(duration>0)"≈ $duration min · " else "")+
+                    "${items.size} "+(if(items.size==1)"ejercicio" else "ejercicios")+
+                    (if(estimateLearned>0)" · según tu ritmo" else ""),
+                size=16,bold=true)
             Row(Modifier.fillMaxWidth(),
-                horizontalArrangement=Arrangement.SpaceBetween,
+                horizontalArrangement=Arrangement.spacedBy(8.dp),
                 verticalAlignment=Alignment.CenterVertically) {
                 HText("CUMPLIMIENTO",size=12,color=c.muted,bold=true)
-                HText(summary.label,size=16,color=c.accent,bold=true)
+                HText(summary.label,Modifier.weight(1f),size=14,color=c.accent,bold=true,textAlign=TextAlign.End)
             }
             summary.percent?.let { HProgress(it / 100f) }
             if(tasks.isNotEmpty())HText("${tasks.size} tareas personales",size=14,color=c.muted)
@@ -275,16 +288,6 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
             if(date<today())HNotice("Historial de solo lectura. Los días anteriores no pueden modificarse.")
             if(log?.b("complete")==true)HNotice("✓ Misión completada y guardada.")
             if(log?.b("pain")==true)HNotice("Sesión detenida por molestias. Consulta tu perfil antes de entrenar.")
-            val estimateLearned=day.i("learnedEstimatedSeconds")
-            val estimated=maxOf(day.i("coordinatedSeconds"),estimateLearned)
-            if(estimated>0){
-                val minutes=(estimated+59)/60
-                val duration=if(notificationStyle){
-                    "≈ $minutes "+(if(minutes==1)"minuto" else "minutos")+" con descansos"
-                }else "≈ $minutes min con descansos"
-                HText(duration+if(estimateLearned>0)" · según tu ritmo" else "",
-                    size=14,color=if(notificationStyle)c.text else c.muted,bold=notificationStyle)
-            }
             if(day.b("longRoutineBalanced"))HText("La duración incluye preparación, acondicionamiento suave y vuelta a la calma, sin aumentar la dosis de fuerza.", size=13, color=c.muted)
             if(day.b("coordinatedTimeLimitedByDose"))
                 HText("No se usa todo el tiempo disponible con la dosis compatible y los ejercicios de hoy.",
@@ -311,6 +314,7 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
                 if(day.s("kind")=="rest")"Día de descanso elegido en tu calendario."
                 else "Esta misión todavía no tiene ejercicios compatibles. Revisa tu Perfil."
             )
+          }
             if(items.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -320,17 +324,22 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
                         HText("Toca un ejercicio para ver su ficha · Marca al completar",size=13,color=c.muted)
                     }
                 }
+                HunterWindowHeaderDivider()
                 val visible=items.withIndex().filter{s.catalog.byId[it.value.s("id")]!=null}
-                HPanel(padding=8,decor=false) {
+                HPanel(padding=6,decor=false) {
+                  Column(Modifier.fillMaxWidth()){
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                        HText("Ejercicio",Modifier.weight(1f),size=12,color=c.muted)
-                        HText("Series × reps",Modifier.width(90.dp),size=12,color=c.muted,textAlign=TextAlign.Center)
+                        Spacer(Modifier.weight(1f))
+                        val timed=visible.any{(_,item)->item.s("unit",s.catalog.byId.getValue(item.s("id")).unit)=="sec"}
+                        HText(if(timed)"Series × reps/s" else "Series × reps",Modifier.width(89.dp),size=11,color=c.muted,textAlign=TextAlign.Center)
+                        Box(Modifier.width(1.dp).height(16.dp).background(c.line))
                         HText("Hecho",Modifier.width(48.dp),size=12,color=c.muted,textAlign=TextAlign.Center)
                     }
                     visible.forEach { (index,item) ->
                         Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
                         MonarchMissionExercise(ui,date,index,item,readOnly)
                     }
+                  }
                 }
             }
             if(tasks.isNotEmpty()) {
@@ -458,8 +467,9 @@ private fun MonarchMissionExercise(
                     contentDescription="Marcar ejercicio como realizado: ${e.name}"
                     stateDescription=if(checked)"Completado" else "Pendiente"
                 },verticalAlignment=Alignment.CenterVertically) {
-                HText(compactMissionDose(item,e),Modifier.width(90.dp).padding(horizontal=3.dp),
+                HText(compactMissionDose(item,e),Modifier.width(89.dp).padding(horizontal=2.dp),
                     size=14,bold=true,textAlign=TextAlign.Center)
+                Box(Modifier.width(1.dp).height(28.dp).background(colors.line))
                 Box(Modifier.size(48.dp),contentAlignment=Alignment.Center) {
                     Box(Modifier.size(24.dp).clip(shape)
                         .background(if(checked)colors.accent else colors.input)
@@ -516,7 +526,7 @@ private fun MonarchMissionCheck(
 
 @Composable
 private fun MonarchMissionsProgress(ui:NativeUi) {
-    MonarchHomeProgressStrip(ui)
+    MonarchHomeProgressStrip(ui,missions=true)
 }
 
 @Composable
@@ -569,7 +579,7 @@ fun MonarchMissionsCalendar(ui:NativeUi) {
     val count=monthDays.size
     val todayDate=today()
     val short=LocalHunterShortLandscape.current
-    HPanel(padding=if(short)10 else 14) {
+    HPanel(padding=if(short)8 else 10,decor=false) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
             verticalAlignment=Alignment.CenterVertically) {
             HButton("‹"){month=month.minusMonths(1)}
@@ -609,7 +619,7 @@ fun MonarchMissionsCalendar(ui:NativeUi) {
                             .semantics {
                                 contentDescription="$date, ${style.title}, ${when { done->"completado"; date>todayDate->"previsión"; else->"sin completar" }}"
                             }
-                            .padding(vertical=7.dp,horizontal=2.dp),
+                            .padding(vertical=4.dp,horizontal=2.dp),
                             horizontalAlignment=Alignment.CenterHorizontally,
                             verticalArrangement=Arrangement.spacedBy(5.dp)) {
                             HText(if(done)"✓" else number.toString(),
@@ -622,9 +632,7 @@ fun MonarchMissionsCalendar(ui:NativeUi) {
                 }
             }
         }
-        HText("✓ Completada · Azul: superior · Rosa: inferior · Violeta: central",
-            size=12,color=c.muted)
-        HText("Naranja: cardio · Verde: movilidad · Gris: descanso. Fechas futuras: previsiones.",
-            size=12,color=c.muted)
+        HText("✓ Completada · Azul: superior · Rosa: inferior · Violeta: central",size=11,color=c.muted)
+        HText("Naranja: cardio · Verde: movilidad · Gris: descanso. Fechas futuras: previsiones.",size=11,color=c.muted)
     }
 }

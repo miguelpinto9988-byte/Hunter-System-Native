@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
@@ -122,19 +121,6 @@ internal fun HunterMissionStatus(label: String, warning: Boolean) {
     Box(Modifier.clip(shape).background(c.selected).padding(horizontal=9.dp,vertical=5.dp)) {
         HText(label,size=12,bold=true,color=if(warning)c.text else c.accent)
     }
-}
-
-@Composable
-internal fun HunterMissionViewButton(exercise: String, onClick: () -> Unit) {
-    val c=LocalHunter.current
-    val shape=RoundedCornerShape(7.dp)
-    Box(Modifier.defaultMinSize(minWidth=54.dp,minHeight=48.dp)
-        .clip(shape).background(c.surface).border(1.dp,c.line,shape)
-        .clickable(role=Role.Button,onClick=onClick)
-        .semantics { contentDescription="Ver $exercise" }
-        .padding(horizontal=8.dp),
-        contentAlignment=Alignment.Center
-    ) { HText("Ver",size=14,bold=true,color=c.accent) }
 }
 
 /** Format the programmed sets, never infer them from checkboxes or completed repetitions. */

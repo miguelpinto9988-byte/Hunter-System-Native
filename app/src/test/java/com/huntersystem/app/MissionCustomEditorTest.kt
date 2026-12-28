@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.huntersystem.app.planning.Category
 import android.content.Context
 import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
@@ -76,6 +77,75 @@ class MissionCustomEditorTest {
             assertEquals(listOf(first.id, added.id), saved.a("items").objects().map { it.s("id") })
             assertEquals("Beber agua", saved.a("tasks").objects().single().s("text"))
             assertTrue(saved.b("customized"))
+        }
+    }
+
+    @Test(timeout=120000)
+    fun missionAndCustomizationWrapShortContentAndScrollLongContent() {
+        val profile=store.adjusted()
+        val catalog=store.catalog
+        val compatible=catalog.activeExercises.filter {
+            missionPickerBlockedReason(store,it,profile,emptySet())==null
+        }.take(12)
+        assertTrue(compatible.size>=10)
+        val doses=compatible.map { e->
+            val kind=when(e.type){"cardio"->"cardio";"mobility"->"recovery";else->"strength"}
+            missionCustomDose(store,e,store.planner.libraryDose(e,profile,kind))
+        }
+        for(route in listOf("mission","custom")){
+            compose.runOnIdle {
+                ui.stack.clear()
+                store.customize(today(),doses.take(1),emptyList(),"Misión breve QA")
+                ui.open(route,obj("date" to today(),"qaLength" to "one"))
+            }
+            val shortFrame=compose.onNodeWithTag("$route-detail-frame",useUnmergedTree=true).getUnclippedBoundsInRoot()
+            val shortHeight=(shortFrame.bottom-shortFrame.top).value
+            assertTrue("$route short window should not fill viewport: $shortFrame",shortHeight<760f)
+            compose.runOnIdle {
+                ui.stack.clear()
+                store.customize(today(),doses,emptyList(),"Misión larga QA")
+                ui.open(route,obj("date" to today(),"qaLength" to "many"))
+            }
+            val longFrame=compose.onNodeWithTag("$route-detail-frame",useUnmergedTree=true).getUnclippedBoundsInRoot()
+            val longHeight=(longFrame.bottom-longFrame.top).value
+            assertTrue("$route long window should be bounded and grow: $longFrame",
+                longHeight>shortHeight&&longHeight<=851f)
+            if(route=="custom")compose.onNodeWithTag("missionCustomSave").performScrollTo().assertIsDisplayed()
+            else compose.onNodeWithText("◈  Registro detallado").performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test(timeout=120000)
+    fun explicitlyAddingExerciseToRestDayChangesOnlyThatDateAndAllowsGuidedSession(){
+        val profile=store.adjusted()
+        val exercise=store.catalog.activeExercises.first{
+            missionPickerCategory(store.catalog,it)==Category.LOWER&&
+                missionPickerBlockedReason(store,it,profile,emptySet())==null
+        }
+        val dose=missionCustomDose(store,exercise,store.planner.libraryDose(exercise,profile,"strength"))
+        val date=today()
+        val tomorrow=plus(date,1)
+        val otherBefore=store.day(tomorrow).toString()
+        val weekBefore=store.profile!!.a("weekPlan").toString()
+        compose.runOnIdle {
+            val day=store.mutableDay(date)
+            day.put("kind","rest").put("items",arr(emptyList<JSONObject>())).put("title","Descanso elegido")
+            store.customize(date,listOf(dose),emptyList(),"Mi entrenamiento manual")
+            val changed=store.day(date)
+            assertEquals("strength",changed.s("kind"))
+            assertEquals(Category.LOWER.code,changed.s("progressCategory"))
+            assertEquals("Mi entrenamiento manual",changed.s("title"))
+            assertEquals(otherBefore,store.day(tomorrow).toString())
+            assertEquals(weekBefore,store.profile!!.a("weekPlan").toString())
+            assertFalse(store.logs.has(date))
+            ui.open("mission",obj("date" to date))
+        }
+        compose.onNodeWithText("Mi entrenamiento manual").assertExists()
+        compose.onNodeWithText("Descanso programado",substring=true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Iniciar sesión guiada").performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle {
+            assertEquals("session",ui.stack.last().type)
+            assertEquals(date,ui.stack.last().data.s("date"))
         }
     }
 

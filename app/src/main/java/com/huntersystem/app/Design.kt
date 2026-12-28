@@ -189,6 +189,7 @@ internal fun hunterPrimaryActionFill(rest: Color, ink: Color, primaryPressed: Bo
   val ink=if(!enabled)c.muted else if(primary)c.onAccent else c.text
   val glyph=when(text){
       "Ver","Ver demostración"->HunterApprovedGlyph.VIEW
+      "Ver sesión paso a paso"->HunterApprovedGlyph.PLAY
       "Más filtros","Ocultar filtros","Ocultar más filtros"->HunterApprovedGlyph.FILTERS
       else->null
   }

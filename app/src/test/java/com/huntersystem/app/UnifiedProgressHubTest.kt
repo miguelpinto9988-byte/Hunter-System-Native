@@ -90,7 +90,6 @@ class UnifiedProgressHubTest {
         compose.onNodeWithText("Resultados por categoría").performScrollTo().performClick()
         compose.onNodeWithText("Historial por fecha").performScrollTo().performClick()
         compose.onNodeWithText("Diario de misiones").assertExists()
-        compose.onNodeWithText("Historial por fecha").performScrollTo().performClick()
         compose.onNodeWithText("Hitos de evolución").performScrollTo().performClick()
         compose.onNodeWithText("PRIMER DESPERTAR").assertExists()
         compose.runOnIdle{assertEquals(before,store.export())}
