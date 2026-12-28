@@ -1,7 +1,9 @@
 package com.huntersystem.app
 
+import android.content.Intent
 import android.os.Parcel
 import android.os.SystemClock
+import android.view.WindowManager
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -19,6 +21,43 @@ import org.junit.runner.RunWith
 class NavigationResumeOnDeviceTest {
     private val instrument = InstrumentationRegistry.getInstrumentation()
     private val store: NativeStore get() = HunterRepository.get(instrument.targetContext)
+
+    // Class-based ActivityScenario launch uses a launcher Intent (MAIN/LAUNCHER).
+    // A new launcher task intentionally starts on the Panel; the fallback
+    // checkpoint handles new non-launcher activities without a saved Bundle.
+    private fun launchRecovery(): ActivityScenario<MainActivity> =
+        launchAndKeepAwake(Intent(instrument.targetContext, MainActivity::class.java).setAction(Intent.ACTION_VIEW))
+
+    private fun launchAndKeepAwake(intent:Intent?=null): ActivityScenario<MainActivity> =
+        (if(intent==null) ActivityScenario.launch(MainActivity::class.java)
+         else ActivityScenario.launch<MainActivity>(intent)).also(::keepScreenOn)
+
+    private fun keepScreenOn(scenario:ActivityScenario<MainActivity>) {
+        scenario.onActivity { activity ->
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    // Do not navigate through, or dump the contents of, a system surface.
+    // Only look for app controls once the app is the foreground package.
+    private fun locateInApp(device:UiDevice,selector:BySelector):UiObject2 {
+        val pkg=instrument.targetContext.packageName
+        check(device.wait(Until.hasObject(By.pkg(pkg)),10_000) &&
+            device.currentPackageName==pkg) {"QA app not foreground; package=${device.currentPackageName}"}
+        device.wait(Until.findObject(selector.pkg(pkg)),3_000)?.let{return it}
+        repeat(12){
+            check(device.currentPackageName==pkg) {"QA interrupted by another package: ${device.currentPackageName}"}
+            device.swipe(device.displayWidth/2,device.displayHeight*3/4,
+                device.displayWidth/2,device.displayHeight*2/5,30)
+            device.wait(Until.findObject(selector.pkg(pkg)),900)?.let{return it}
+        }
+        check(device.currentPackageName==pkg) {"QA interrupted by another package: ${device.currentPackageName}"}
+        error("Could not locate view inside QA app: $selector")
+    }
+
+    private fun checkpointRoutes(): List<String> =
+        checkNotNull(NativeNavigationSnapshot.readForNextLaunch(instrument.targetContext))
+            .getStringArrayList("stack").orEmpty().map { org.json.JSONObject(it).s("type") }
 
     private fun seed() {
         val s=store
@@ -51,27 +90,19 @@ class NavigationResumeOnDeviceTest {
         val restIndex=lastSetIndex+1
         assertEquals("rest",built[restIndex].s("kind"))
         val device=UiDevice.getInstance(instrument)
-        fun locate(selector: BySelector): UiObject2 {
-            device.wait(Until.findObject(selector), 3_000)?.let{return it}
-            repeat(12){
-                device.swipe(device.displayWidth/2,device.displayHeight*3/4,
-                    device.displayWidth/2,device.displayHeight*2/5,30)
-                device.wait(Until.findObject(selector),900)?.let{return it}
-            }
-            val xml=java.io.ByteArrayOutputStream()
-            runCatching{device.dumpWindowHierarchy(xml)}
-            error("Could not locate real view: $selector; UI=" + xml.toString("UTF-8").takeLast(14_000))
-        }
+        fun locate(selector: BySelector): UiObject2 = locateInApp(device,selector)
         fun guideStep(index:Int)=By.text("Paso $index de ${built.size}")
         fun countSets()=s.logs.o(date).a("items").objects().sumOf{it.a("actual").objects().count{set->set.b("done")}}
         var expectedSeconds = -1
-        ActivityScenario.launch(MainActivity::class.java).use{ scenario ->
-            device.wait(Until.findObject(By.text("Ahora no")), 2_000)?.click()
+        launchAndKeepAwake().use{ scenario ->
+            device.wait(Until.findObject(By.text("Ahora no").pkg(instrument.targetContext.packageName)), 2_000)
+                ?.takeIf { device.currentPackageName==instrument.targetContext.packageName }?.click()
             locate(By.text("Ver rutina de hoy")).click()
             locate(By.textContains("MISIÓN SELECCIONADA"))
             locate(By.textContains("INICIAR SESIÓN GUIADA")).click()
             locate(guideStep(1))
             scenario.recreate()
+            keepScreenOn(scenario)
             locate(guideStep(1))
             assertEquals("Recreation must not confirm any series",0,countSets())
             locate(By.text("Completar y registrar")).click()
@@ -95,10 +126,12 @@ class NavigationResumeOnDeviceTest {
             assertEquals(saved.s("nativeSignature"),s.state.o("guidedSessions").o(date).s("nativeSignature"))
             assertEquals(2,countSets())
             scenario.moveToState(Lifecycle.State.RESUMED)
+            keepScreenOn(scenario)
             locate(guideStep(restIndex+1))
             locate(By.desc("Reanudar reloj"))
             locate(By.text(guidedSessionClock(seconds)))
             scenario.recreate()
+            keepScreenOn(scenario)
             locate(guideStep(restIndex+1))
             locate(By.desc("Reanudar reloj"))
             locate(By.text(guidedSessionClock(seconds)))
@@ -107,7 +140,8 @@ class NavigationResumeOnDeviceTest {
         }
         // Close the Activity, then launch a NEW one (not recreate). There is
         // no saved-instance Bundle to fall back to, as on some phone launchers.
-        ActivityScenario.launch(MainActivity::class.java).use {
+        assertEquals(listOf("mission","session"),checkpointRoutes().takeLast(2))
+        launchRecovery().use {
             locate(guideStep(restIndex+1))
             locate(By.desc("Reanudar reloj"))
             locate(By.text(guidedSessionClock(expectedSeconds)))
@@ -127,35 +161,44 @@ class NavigationResumeOnDeviceTest {
         s.customize(day,listOf(obj("id" to exercise.id,"sets" to 2,"reps" to 10)),
             emptyList(),"Ventana de misión QA")
         val device=UiDevice.getInstance(instrument)
-        fun locate(selector: BySelector): UiObject2 {
-            device.wait(Until.findObject(selector), 3_000)?.let{return it}
-            repeat(12){
-                device.swipe(device.displayWidth/2,device.displayHeight*3/4,
-                    device.displayWidth/2,device.displayHeight*2/5,30)
-                device.wait(Until.findObject(selector),900)?.let{return it}
-            }
-            val xml=java.io.ByteArrayOutputStream()
-            runCatching{device.dumpWindowHierarchy(xml)}
-            error("Could not locate real view: $selector; UI=" + xml.toString("UTF-8").takeLast(14_000))
-        }
+        fun locate(selector: BySelector): UiObject2 = locateInApp(device,selector)
         val mission=By.textContains("MISIÓN SELECCIONADA")
         val dashboard=By.text("Ver rutina de hoy")
-        ActivityScenario.launch(MainActivity::class.java).use{
-            device.wait(Until.findObject(By.text("Ahora no")), 2_000)?.click()
+        launchAndKeepAwake().use{
+            device.wait(Until.findObject(By.text("Ahora no").pkg(instrument.targetContext.packageName)), 2_000)
+                ?.takeIf { device.currentPackageName==instrument.targetContext.packageName }?.click()
             locate(dashboard).click()
             locate(mission)
         }
-        ActivityScenario.launch(MainActivity::class.java).use{ scenario ->
+        assertEquals("Mission route must be persisted after Activity finishes", "mission",checkpointRoutes().lastOrNull())
+        launchRecovery().use{ scenario ->
             locate(mission)
             scenario.moveToState(Lifecycle.State.CREATED)
             scenario.moveToState(Lifecycle.State.RESUMED)
+            keepScreenOn(scenario)
             locate(mission)
             device.pressBack()
             locate(dashboard)
         }
-        ActivityScenario.launch(MainActivity::class.java).use{
+        assertTrue("Dismissal must persist an empty mission stack",checkpointRoutes().isEmpty())
+        launchRecovery().use{
             locate(dashboard)
             assertFalse("An explicitly closed window must not reopen",device.hasObject(mission))
+            // Leave a mission route saved again, to prove a genuine fresh
+            // launcher task still honors the Panel-first policy.
+            locate(dashboard).click()
+            locate(mission)
+        }
+        assertEquals("mission",checkpointRoutes().lastOrNull())
+        val launcherIntent=Intent(instrument.targetContext,MainActivity::class.java)
+            .setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        launchAndKeepAwake(launcherIntent).use{
+            it.onActivity { activity ->
+                assertTrue(NativeNavigationSnapshot.opensPanelOnNewLauncherTask(
+                    activity.intent,false,activity.isTaskRoot))
+            }
+            locate(dashboard)
+            assertFalse("A fresh launcher task starts on the Panel by design",device.hasObject(mission))
         }
     }
 
