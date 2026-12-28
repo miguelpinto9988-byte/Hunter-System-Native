@@ -13,6 +13,9 @@ jobs:
   profile:
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    concurrency:
+      group: hunter-profile-qa-${{ matrix.variant }}
+      cancel-in-progress: true
     strategy:
       fail-fast: false
       matrix:
@@ -43,6 +46,48 @@ jobs:
           sudo chmod a+rw /dev/kvm
           bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
           bash gradlew --stop
+      - name: Preparar script de diagnóstico
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/profile-qa.sh" <<'HUNTER_QA'
+          adb shell wm size 720x1600
+          adb shell wm density 280
+          mkdir -p app/build/qa
+          adb logcat -c
+          adb logcat -v threadtime > app/build/qa/emulator-live-logcat.txt 2>&1 &
+          LOG_PID=$!
+          (while true; do date -Is; free -m; ps -eo pid,comm,rss,%cpu --sort=-rss | head -12; timeout 5s adb devices; sleep 5; done) > app/build/qa/host-monitor.txt 2>&1 &
+          MON_PID=$!
+          echo "exported variant=${{ matrix.variant }}"
+          bash -c '
+            set -euo pipefail
+            report=app/build/qa
+            pkg=com.huntersystem.app
+            runner="$pkg.test/androidx.test.runner.AndroidJUnitRunner"
+            timeout 90s adb install app/build/outputs/apk/debug/app-debug.apk
+            timeout 90s adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            timeout 15s adb shell settings put secure show_ime_with_hard_keyboard 1
+            timeout 15s adb shell cmd connectivity airplane-mode enable
+            result=0
+            for suite in ProfileOnDeviceTest ProfileRoutinePickerOnDeviceTest ProfileFiltersOnDeviceTest LoadRecommendationOnDeviceTest; do
+              test "$(timeout 20s adb shell pm clear "$pkg" | tr -d "\r")" = Success || exit 2
+              timeout --kill-after=10s 7m adb shell am instrument -w -e class "$pkg.$suite" "$runner" | tee "$report/$suite.txt" || result=1
+              if [[ "$suite" = ProfileOnDeviceTest ]]; then
+                for name in 1-claro 1-teclado 1-teclado-letras 1-teclado-decimal 2-claro 3-claro 4-claro 1-oscuro 2-oscuro 2-filtros-pausados 2-filtros-activos 2-filtros-error 2-restricciones-oscuro 2-mapa-corporal-oscuro 2-mapa-ficha-oscuro 2-mapa-error 3-oscuro 4-oscuro 4-activacion-error reapertura-error; do
+                  timeout 5s adb exec-out run-as "$pkg" cat "files/profile-$name.png" > "$report/profile-$name.png" || rm -f "$report/profile-$name.png"
+                done
+              fi
+              if [[ "$suite" = ProfileOnDeviceTest || "$suite" = ProfileRoutinePickerOnDeviceTest ]]; then count=1; else count=3; fi
+              grep -Eq "^OK \($count tests?\)" "$report/$suite.txt" || result=1
+              if [[ "${{ matrix.variant }}" = baseline ]]; then break; fi
+              timeout 8s adb get-state | grep -q "^device$" || exit 2
+            done
+            exit "$result"
+          ' && RESULT=0 || RESULT=$?
+          kill "$LOG_PID" "$MON_PID" 2>/dev/null || true
+          tail -80 app/build/qa/host-monitor.txt || true
+          exit "$RESULT"
+          HUNTER_QA
       - name: Recorrer creación de perfil en Android
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -53,44 +98,7 @@ jobs:
           arch: x86_64
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -feature -Vulkan -memory 2048 -cores 2 -camera-front none -camera-back none
           disable-animations: true
-          script: |
-            adb shell wm size 720x1600
-            adb shell wm density 280
-            mkdir -p app/build/qa
-            adb logcat -c
-            adb logcat -v threadtime > app/build/qa/emulator-live-logcat.txt 2>&1 &
-            LOG_PID=$!
-            (while true; do date -Is; free -m; ps -eo pid,comm,rss,%cpu --sort=-rss | head -12; timeout 5s adb devices; sleep 5; done) > app/build/qa/host-monitor.txt 2>&1 &
-            MON_PID=$!
-            echo "exported variant=${{ matrix.variant }}"
-            bash -c '
-              set -euo pipefail
-              report=app/build/qa
-              pkg=com.huntersystem.app
-              runner="$pkg.test/androidx.test.runner.AndroidJUnitRunner"
-              timeout 90s adb install app/build/outputs/apk/debug/app-debug.apk
-              timeout 90s adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-              timeout 15s adb shell settings put secure show_ime_with_hard_keyboard 1
-              timeout 15s adb shell cmd connectivity airplane-mode enable
-              result=0
-              for suite in ProfileOnDeviceTest ProfileRoutinePickerOnDeviceTest ProfileFiltersOnDeviceTest LoadRecommendationOnDeviceTest; do
-                test "$(timeout 20s adb shell pm clear "$pkg" | tr -d "\r")" = Success || exit 2
-                timeout --kill-after=10s 7m adb shell am instrument -w -e class "$pkg.$suite" "$runner" | tee "$report/$suite.txt" || result=1
-                if [[ "$suite" = ProfileOnDeviceTest ]]; then
-                  for name in 1-claro 1-teclado 1-teclado-letras 1-teclado-decimal 2-claro 3-claro 4-claro 1-oscuro 2-oscuro 2-filtros-pausados 2-filtros-activos 2-filtros-error 2-restricciones-oscuro 2-mapa-corporal-oscuro 2-mapa-ficha-oscuro 2-mapa-error 3-oscuro 4-oscuro 4-activacion-error reapertura-error; do
-                    timeout 5s adb exec-out run-as "$pkg" cat "files/profile-$name.png" > "$report/profile-$name.png" || rm -f "$report/profile-$name.png"
-                  done
-                fi
-                if [[ "$suite" = ProfileOnDeviceTest || "$suite" = ProfileRoutinePickerOnDeviceTest ]]; then count=1; else count=3; fi
-                grep -Eq "^OK \($count tests?\)" "$report/$suite.txt" || result=1
-                if [[ "${{ matrix.variant }}" = baseline ]]; then break; fi
-                timeout 8s adb get-state | grep -q "^device$" || exit 2
-              done
-              exit "$result"
-            ' && RESULT=0 || RESULT=$?
-            kill "$LOG_PID" "$MON_PID" 2>/dev/null || true
-            tail -80 app/build/qa/host-monitor.txt || true
-            exit "$RESULT"
+          script: bash "$RUNNER_TEMP/profile-qa.sh"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
