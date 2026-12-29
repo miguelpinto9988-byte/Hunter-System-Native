@@ -32,7 +32,7 @@ jobs:
       env:
         MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
       run: |
-        bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests '*RoutineLibraryRedesignTest' --tests '*HunterTutorialTest' --tests '*FreshProfileThreeFlowMatrixTest' --tests '*RoutineGeneratorSessionRegressionTest'
+        bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests '*RoutineLibraryRedesignTest' --tests '*HunterTutorialTest' --tests '*FreshProfileThreeFlowMatrixTest' --tests '*FreshProfileAllGroupGeneratorMatrixTest' --tests '*RoutineGeneratorSessionRegressionTest'
         mkdir -p /tmp/hunter-focused
         cp -a app/build/test-results/testDebugUnitTest/*.xml /tmp/hunter-focused/
     - name: Suite completa
@@ -42,7 +42,7 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: hunter-final-motor-focal-results
+        name: hunter-all-groups-test-results
         path: |
           /tmp/hunter-focused
           app/build/test-results/testDebugUnitTest
@@ -62,8 +62,8 @@ jobs:
     - uses: gradle/actions/setup-gradle@v4
     - name: Seleccionar identificador de QA temporal
       run: |
-        sed -i 's/applicationIdSuffix = "\.progressqa"/applicationIdSuffix = ".manualqa147b"/' app/build.gradle.kts
-        grep 'applicationIdSuffix = ".manualqa147b"' app/build.gradle.kts
+        sed -i 's/applicationIdSuffix = "\.progressqa"/applicationIdSuffix = ".manualqa147c"/' app/build.gradle.kts
+        grep 'applicationIdSuffix = ".manualqa147c"' app/build.gradle.kts
     - name: APK aislada y AndroidTest
       run: bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
     - name: Verificar paquete y checksum
@@ -71,11 +71,11 @@ jobs:
         mkdir -p preview
         cp app/build/outputs/apk/debug/app-debug.apk preview/Hunter-System-Manual-Generation-QA.apk
         cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk preview/Hunter-System-Manual-Generation-QA-test.apk
-        "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging preview/Hunter-System-Manual-Generation-QA.apk | grep "package: name='com.huntersystem.app.manualqa147b'"
-        "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging preview/Hunter-System-Manual-Generation-QA-test.apk | grep "package: name='com.huntersystem.app.manualqa147b.test'"
+        "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging preview/Hunter-System-Manual-Generation-QA.apk | grep "package: name='com.huntersystem.app.manualqa147c'"
+        "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging preview/Hunter-System-Manual-Generation-QA-test.apk | grep "package: name='com.huntersystem.app.manualqa147c.test'"
         (cd preview && sha256sum *.apk > SHA256SUMS)
     - uses: actions/upload-artifact@v4
       with:
-        name: hunter-final-motor-preview
+        name: hunter-all-groups-preview
         path: preview
         if-no-files-found: error
