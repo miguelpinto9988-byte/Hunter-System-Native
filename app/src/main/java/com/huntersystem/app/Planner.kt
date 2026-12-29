@@ -1127,6 +1127,10 @@ class Planner(val catalog:Catalog,val rules:Rules){
   checkpoint()
   if (duration !in RoutineDurationPolicy.supported || (mode == "gym" && onlyBody)) return emptyList()
   val category = CategoryMapper.normalize(type) ?: return emptyList()
+  // A legacy explicit count outside its timed band cannot silently become
+  // a different workout. The automatic generator still searches every safe count.
+  if (category in listOf(Category.UPPER,Category.CENTRAL,Category.LOWER) && !automaticStrengthCount &&
+   requestedCount!=null && requestedCount !in timedStrengthCounts(duration)) return emptyList()
   val specializedCardio = (cardioIntervals || cardioContinuous) && category == Category.CARDIO
   val effective = optionalRoutineProfile(p,onlyBody,avoidImpact)
   if (onlyBody && !effective.b("bodyAvailable",true)) return emptyList()
@@ -1152,7 +1156,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   // An optional routine's explicit level owns the material/planning filter.
   // Preserve the real profile for clinical checks, experience technical cap,
   // intensity, equipment and dose. Never rewrite its saved difficulty.
-  val metadata=routineEligibleMetadata(mode,effective,effectiveLevel,category,avoidImpact,onlyBody,allowGymBodyAssist,checkpoint)
+  val metadata=routineEligibleMetadata(mode,effective,requestedLevel,category,avoidImpact,onlyBody,allowGymBodyAssist,checkpoint)
   checkpoint()
   val source = object : ActivityRepositoryInterface {
    override val revision = "routine"
