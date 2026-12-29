@@ -28,7 +28,7 @@ class RoutineDetailRedesignUiTest {
     @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
 
     private data class Fixture(val s:NativeStore,val ui:NativeUi,val routine:JSONObject)
-    private fun fixture():Fixture {
+    private fun fixture(gym:Boolean=false):Fixture {
         val context=ApplicationProvider.getApplicationContext<Context>()
         val directory=File(context.cacheDir,"routine-detail-"+UUID.randomUUID()).apply{mkdirs()}
         val s=NativeStore(object:ContextWrapper(context){
@@ -38,7 +38,7 @@ class RoutineDetailRedesignUiTest {
             .objects()[7].o("p").copyJson().put("name","Prueba de rutina").put("animate",false)
         s.state.put("profile",profile)
         val source=s.catalog.trainingRoutines.first { row ->
-            !row.b("gymOnly23") && MonarchProgressRepository(s).canRunOptionalRoutine(LocalDate.now(),row) &&
+            row.b("gymOnly23")==gym && MonarchProgressRepository(s).canRunOptionalRoutine(LocalDate.now(),row) &&
                 row.a("items").objects().any(::isRankXpPrimary)
         }
         val item=source.a("items").objects().first(::isRankXpPrimary)
@@ -91,8 +91,16 @@ class RoutineDetailRedesignUiTest {
         compose.onNodeWithTag("routine-exercise-done-13").performScrollTo().assertIsDisplayed()
     }
 
-    @Test(timeout=120_000) fun markingActivatesSurveyWithoutInventingLogsAndRewardIsGrantedOnlyOnce() {
-        val f=fixture()
+    @Test(timeout=120_000) fun markingActivatesDirectFinishWithoutInventingLogsAndRewardIsGrantedOnlyOnce() {
+        checklistFinishesDirectly(gym=false)
+    }
+
+    @Test(timeout=120_000) fun gymChecklistFinishesDirectlyAndAwardsOnlyOnce() {
+        checklistFinishesDirectly(gym=true)
+    }
+
+    private fun checklistFinishesDirectly(gym:Boolean) {
+        val f=fixture(gym)
         val day=LocalDate.now()
         val beforeLogs=f.s.logs.toString()
         val beforeXp=f.s.hunterXp()
@@ -100,31 +108,31 @@ class RoutineDetailRedesignUiTest {
         assertTrue(reward>0)
         render(f)
         compose.onNodeWithText("Recompensa: +$reward XP").assertExists()
-        compose.onNodeWithText("Finalizar rutina · encuesta").assertDoesNotExist()
+        compose.onNodeWithText("Finalizar rutina").assertDoesNotExist()
         compose.onNodeWithTag("routine-exercise-done-0").performScrollTo().performClick().assertIsOn()
         compose.runOnIdle {
             assertEquals(beforeLogs,f.s.logs.toString())
             assertEquals(beforeXp,f.s.hunterXp())
             assertTrue(OptionalRoutineExecution.allPrimaryDone(f.s,day,f.routine))
         }
-        compose.onNodeWithText("Finalizar rutina · encuesta").performScrollTo().performClick()
+        compose.onNodeWithText("Finalizar rutina").performScrollTo().performClick()
+        compose.onNodeWithText("ENCUESTA ÚNICA DE PROGRESIÓN").assertDoesNotExist()
+        compose.onNodeWithText("Rutina completada").assertExists()
         compose.runOnIdle {
-            assertEquals("progress-survey",f.ui.stack.last().type)
-            assertEquals("routine",f.ui.stack.last().data.s("scope"))
-        }
-        compose.onNodeWithText("FINALIZAR Y GUARDAR").performScrollTo().performClick()
-        compose.runOnIdle {
+            assertEquals("saved",f.ui.stack.last().type)
+            assertFalse(ProgressSurvey.saved(f.s,ProgressSurvey.optionalKey(day,f.routine.s("id"))))
             assertTrue(OptionalRoutineExecution.finished(f.s,day,f.routine))
             assertEquals(beforeXp+reward,f.s.hunterXp())
             assertEquals(beforeLogs,f.s.logs.toString())
             assertNull(optionalRoutineRewardPreview(f.s,f.routine))
+            assertEquals(0,OptionalRoutineExecution.finish(f.s,day,f.routine))
             assertEquals(0,MonarchProgressRepository(f.s).declareOptionalRoutine(day,f.routine,true,1))
             assertEquals(beforeXp+reward,f.s.hunterXp())
             f.ui.stack.clear()
             f.ui.open("routine",obj("id" to f.routine.s("id")))
         }
         compose.onNodeWithText("Recompensa obtenida: +$reward XP").assertExists()
-        compose.onNodeWithText("Finalizar rutina · encuesta").assertDoesNotExist()
+        compose.onNodeWithText("Finalizar rutina").assertDoesNotExist()
         compose.onNodeWithTag("routine-exercise-done-0").assertIsNotEnabled()
     }
 
@@ -137,13 +145,29 @@ class RoutineDetailRedesignUiTest {
         assertNull(optionalRoutineRewardPreview(f.s,f.routine))
         render(f)
         compose.onNodeWithTag("routine-exercise-done-0").performScrollTo().assertIsNotEnabled().assertIsOff()
-        compose.onNodeWithText("Finalizar rutina · encuesta").assertDoesNotExist()
+        compose.onNodeWithText("Finalizar rutina").assertDoesNotExist()
         compose.onNodeWithText("Sin XP adicional disponible").assertExists()
         compose.onNodeWithText("Ver sesión paso a paso").performScrollTo().performClick()
         compose.onNodeWithText("No se puede iniciar esta rutina").assertExists()
         compose.runOnIdle {
             assertTrue(OptionalRoutineExecution.selected(f.s,day,f.routine).isEmpty())
             assertEquals(before,f.s.hunterXp())
+            assertTrue(runCatching { OptionalRoutineExecution.finish(f.s,day,f.routine) }.isFailure)
+            assertFalse(OptionalRoutineExecution.finished(f.s,day,f.routine))
         }
+    }
+
+    @Test fun completionRejectsNewHealthRestrictionAfterMarkingAndKeepsActualMarks() {
+        val f=fixture()
+        val date=LocalDate.now()
+        val before=f.s.hunterXp()
+        assertTrue(runCatching{OptionalRoutineExecution.finish(f.s,date,f.routine)}.isFailure)
+        OptionalRoutineExecution.mark(f.s,date,f.routine,0,true)
+        f.s.state.put("profile",f.s.profile!!.copyJson().put("health",obj("pain" to "strong")))
+        assertTrue(runCatching{OptionalRoutineExecution.finish(f.s,date,f.routine)}.isFailure)
+        assertEquals(setOf(0),OptionalRoutineExecution.selected(f.s,date,f.routine))
+        assertEquals(before,f.s.hunterXp())
+        assertFalse(OptionalRoutineExecution.finished(f.s,date,f.routine))
+        assertFalse(ProgressSurvey.saved(f.s,ProgressSurvey.optionalKey(date,f.routine.s("id"))))
     }
 }

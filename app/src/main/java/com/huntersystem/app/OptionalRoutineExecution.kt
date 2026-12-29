@@ -22,8 +22,30 @@ internal object OptionalRoutineExecution {
         }.toSet()
     }
 
-    fun finished(store: NativeStore, date: LocalDate, routine: JSONObject): Boolean =
-        ProgressSurvey.saved(store, ProgressSurvey.optionalKey(date, routine.s("id")))
+    // Existing surveys are historical proof, not a requirement for new routines.
+    // The durable award ledger records a unique date/routine even if the net XP is zero.
+    fun finished(store: NativeStore, date: LocalDate, routine: JSONObject): Boolean {
+        val id = routine.s("id").takeIf { it.isNotBlank() } ?: return false
+        val ledger = store.state.o("hunterXpV1")
+        val planning = store.state.optJSONObject("monarcaPlanningV2") ?: store.state.o("asterionV1")
+        return ledger.o("awards").has("optional:$date:$id") ||
+            ledger.o("legacyRoutineCompletions").s(date.toString()) == id ||
+            planning.o("routineCompletions").s(date.toString()) == id ||
+            ProgressSurvey.saved(store, ProgressSurvey.optionalKey(date,id))
+    }
+
+    /** Complete only today's explicitly confirmed exercises, without inventing feedback. */
+    fun finish(store: NativeStore, date: LocalDate, routine: JSONObject): Int = synchronized(store) {
+        require(date == LocalDate.now()) { "Solo se puede finalizar la actividad de hoy." }
+        if (finished(store,date,routine)) return@synchronized 0
+        require(allPrimaryDone(store,date,routine)) { "Quedan ejercicios principales sin confirmar." }
+        val repository = MonarchProgressRepository(store)
+        require(repository.canRunOptionalRoutine(date,routine)) {
+            "La rutina contiene ejercicios sujetos a restricciones de seguridad"
+        }
+        val confirmedCount = completedItems(store,date,routine).count(::isRankXpPrimary)
+        repository.declareOptionalRoutine(date,routine,true,completedPrimaryCount=confirmedCount)
+    }
 
     fun selected(store: NativeStore, date: LocalDate, routine: JSONObject): Set<Int> =
         selectedIndices(store.state.o(KEY).optJSONObject(ProgressSurvey.optionalKey(date, routine.s("id"))), routine)
@@ -62,4 +84,15 @@ internal object OptionalRoutineExecution {
                 throw error
             }
         }
+}
+
+
+// Both visible completion routes use exactly the same checked and persisted operation.
+internal fun finishOptionalRoutine(ui: NativeUi, date: LocalDate, routine: JSONObject) {
+    ui.attempt {
+        val xp=OptionalRoutineExecution.finish(ui.store,date,routine)
+        ui.stack.clear()
+        ui.open("saved",obj("title" to "Rutina completada",
+            "body" to if(xp>0)"+$xp XP por completar la rutina." else "Rutina registrada · sin XP adicional."))
+    }
 }

@@ -862,12 +862,11 @@ class Planner(val catalog:Catalog,val rules:Rules){
    "unit" to "sec","target" to seconds)
  }
  // Optional preferences narrow a snapshot only. Never grant equipment or erase profile safety flags.
- private fun optionalRoutineProfile(p:JSONObject,onlyBody:Boolean,allowOpenSpace:Boolean,
-  avoidImpact:Boolean):JSONObject{
+ private fun optionalRoutineProfile(p:JSONObject,onlyBody:Boolean,avoidImpact:Boolean):JSONObject{
   if(!onlyBody&&!avoidImpact)return p
   return p.copyJson().apply {
    if(onlyBody){
-    val materials=p.a("materials46").strings().filter { allowOpenSpace && it=="space" }
+    val materials=p.a("materials46").strings().filter { it=="space" }
     put("equipment","body").put("dumbbellsAvailable",false)
      .put("bench",false).put("step",false).put("gymEquipment23",arr(emptyList<String>()))
      .put("materials46",arr(materials))
@@ -878,8 +877,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
  fun steps(day:JSONObject,p:JSONObject):List<JSONObject>{
   val sessionProfile=routineExecutionProfile(p,day)
   val renderedProfile=if(day.s("id").startsWith("monarca-routine-"))
-   optionalRoutineProfile(sessionProfile,day.b("optionalBodyOnly"),
-    day.b("cardioIntervals")||day.b("cardioContinuous"),day.b("optionalImpactLimited"))
+   optionalRoutineProfile(sessionProfile,day.b("optionalBodyOnly"),day.b("optionalImpactLimited"))
   else sessionProfile
   return guidedSteps(day,renderedProfile)
  }
@@ -1098,12 +1096,13 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
   return blocked
  }
- private fun routineEligibleMetadata(mode:String,effective:JSONObject,avoidImpact:Boolean,onlyBody:Boolean,allowGymBodyAssist:Boolean=false) =
+ private fun routineEligibleMetadata(mode:String,effective:JSONObject,avoidImpact:Boolean,onlyBody:Boolean,allowGymBodyAssist:Boolean=false,checkpoint:()->Unit={}) =
   planningSource(effective).verified().filter { row ->
+   checkpoint()
    val exercise=catalog.byId[row.id]?:return@filter false
    (if(mode=="gym")exercise.gym || allowGymBodyAssist&&effective.b("bodyAvailable",true)&&!exercise.gym&&exercise.equipment=="body" else !exercise.gym) &&
     (!avoidImpact||!exercise.impact&&!exercise.power) &&
-    (!onlyBody||row.equipment.isEmpty())&&rules.compatible(exercise,effective)
+    (!onlyBody||row.equipment.all{it=="space"})&&rules.compatible(exercise,effective)
   }
  internal fun generatorProvenUnavailable(mode:String,type:String,requestedLevel:Int,p:JSONObject,
    logs:JSONObject,avoidImpact:Boolean,onlyBody:Boolean,history:TrainingHistory,
@@ -1121,12 +1120,14 @@ class Planner(val catalog:Catalog,val rules:Rules){
   learnedPace:Map<String,Double> = emptyMap(),learnedPriorities:Map<String,Int> = emptyMap(),
   timedSearchTrace:((String)->Unit)?=null,availability:((Set<TimedStrengthOption>)->Unit)?=null,
   automaticStrengthCount:Boolean=false, recentCombinations:List<String> = emptyList(), checkpoint:()->Unit={},
-  allowTimedShortfall:Boolean=false,allowGymBodyAssist:Boolean=false): List<JSONObject> {
+  allowTimedShortfall:Boolean=false,allowGymBodyAssist:Boolean=false,
+  proposalLimit:Int=6,onAcceptedRoutine:((JSONObject)->Unit)?=null): List<JSONObject> {
+  require(proposalLimit in 1..6)
   checkpoint()
   if (duration !in RoutineDurationPolicy.supported || (mode == "gym" && onlyBody)) return emptyList()
   val category = CategoryMapper.normalize(type) ?: return emptyList()
   val specializedCardio = (cardioIntervals || cardioContinuous) && category == Category.CARDIO
-  val effective = optionalRoutineProfile(p,onlyBody,specializedCardio,avoidImpact)
+  val effective = optionalRoutineProfile(p,onlyBody,avoidImpact)
   if (onlyBody && !effective.b("bodyAvailable",true)) return emptyList()
   val profile = MonarchProfileAdapter.from(effective, date) ?: return emptyList()
   if (requestedLevel !in RoutineLevel.values().indices) return emptyList()
@@ -1146,7 +1147,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
    // only the eligible movement order can vary between requests.
    return RoutineVariety.preferFresh(plans,recentCombinations,::generatedExerciseSignature)
   }
-  val metadata=routineEligibleMetadata(mode,effective,avoidImpact,onlyBody,allowGymBodyAssist)
+  val metadata=routineEligibleMetadata(mode,effective,avoidImpact,onlyBody,allowGymBodyAssist,checkpoint)
+  checkpoint()
   val source = object : ActivityRepositoryInterface {
    override val revision = "routine"
    override fun all() = metadata
@@ -1335,7 +1337,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
   // All fits below use the same immutable profile snapshot. Cache only checks
   // that depend on that snapshot, never the order or contents of a proposal.
-  val guideProfile=optionalRoutineProfile(p,onlyBody,false,avoidImpact)
+  val guideProfile=optionalRoutineProfile(p,onlyBody,avoidImpact)
   val complementEligibility=mutableMapOf<String,Boolean>()
   fun allowedComplement(exercise:Exercise)=complementEligibility.getOrPut(exercise.id){
    rules.compatible(exercise,guideProfile)
@@ -1423,9 +1425,10 @@ class Planner(val catalog:Catalog,val rules:Rules){
    result.put("family", "dynamic").put("safe381", true).put("description",
     if(shortfall) "Opción compatible con tu perfil. No alcanza el tiempo elegido con la dosis y el catálogo permitidos; se informa el tiempo real de la guía." else proposal.explanation)
    offers[proposal.ids] = result
+   onAcceptedRoutine?.invoke(result.copyJson())
    return true
   }
-  fun search(preferences:Map<String,Int>)=RoutineGenerator.generate(request, profile, source, efforts=efforts,interruptions=interruptions,
+  fun search(preferences:Map<String,Int>)=RoutineGenerator.generate(request, profile, source,maxProposals=proposalLimit,efforts=efforts,interruptions=interruptions,
    quality={plan->offers[plan.ids]?.let {
     val seconds=it.i("learnedEstimatedSeconds",it.i("coordinatedSeconds")).toLong()
     (if(seconds in band)10_000L else 0L)+seconds+plan.ids.sumOf{id->(learnedPriorities[id]?:0).coerceIn(-12,12)}

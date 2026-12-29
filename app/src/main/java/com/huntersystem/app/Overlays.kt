@@ -333,9 +333,9 @@ import kotlin.math.*
  HButton("Ver sesión paso a paso",Modifier.fillMaxWidth(),primary=!ready&&!finished){
     ui.open("session",obj("routineId" to id))
  }
- if(finished)HNotice("✓ Rutina y encuesta final registradas.")
- else if(ready)HButton("Finalizar rutina · encuesta",Modifier.fillMaxWidth(),primary=true){
-    ui.open("progress-survey",obj("scope" to "routine","date" to day.toString(),"routine" to r.copyJson(),"guidedExecution" to true))
+ if(finished)HNotice("✓ Rutina registrada.")
+ else if(ready)HButton("Finalizar rutina",Modifier.fillMaxWidth(),primary=true){
+    finishOptionalRoutine(ui,day,r)
  }
 }
 @Composable fun AssignRoutine(ui:NativeUi,id:String){val r=ui.routine(id)?:return;var date by remember{mutableStateOf(today())};Heading("Usar esta rutina",size=35);HText(r.s("name"),bold=true);HText("Los ejercicios y cantidades mostrados se copiarán a la fecha elegida.",size=17,color=LocalHunter.current.muted);HSelect("Fecha",date,(0L..20L).map{val d=plus(today(),it);d to "$d${if(it==0L)" · Hoy" else ""}"}){date=it};for(x in r.a("items").objects())HText("${ui.store.catalog.byId[x.s("id")]?.name} · ${x.i("sets")} × ${x.i("target")}",size=16);HButton("Confirmar asignación",Modifier.fillMaxWidth(),primary=true){ui.attempt{ui.store.assign(r,date);ui.stack.clear();ui.go("plan");ui.message("Rutina asignada a $date")}}}
@@ -484,11 +484,10 @@ import kotlin.math.*
          HNotice(if(preview)"Solo se guardan los ejercicios que confirmaste." else
              "El registro se completa únicamente con las series o misiones que confirmes.")
          if(preview){
-             if(optionalFinished) HNotice("✓ Rutina y encuesta final registradas.")
+             if(optionalFinished) HNotice("✓ Rutina registrada.")
              else if(optionalEligible && OptionalRoutineExecution.allPrimaryDone(s,localDate,day)){
-                 HButton("Finalizar rutina · encuesta",Modifier.fillMaxWidth(),primary=true){
-                     ui.open("progress-survey",obj("scope" to "routine","date" to localDate.toString(),
-                         "routine" to day.copyJson(),"guidedExecution" to true))
+                 HButton("Finalizar rutina",Modifier.fillMaxWidth(),primary=true){
+                     finishOptionalRoutine(ui,localDate,day)
                  }
              }else {
                  HNotice("Quedan ejercicios principales sin confirmar. Siguiente no marca un ejercicio como realizado.")

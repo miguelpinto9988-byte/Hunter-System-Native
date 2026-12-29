@@ -29,6 +29,9 @@ private val approved = mapOf(
 
 // No tinted badge. Keep the approved silhouettes and add two coordinated inks.
 private val paths = mapOf(
+    "gender-male" to "M14 14a6 6 0 1 1-12 0 6 6 0 0 1 12 0z M12.2 9.8 21 1m-6 0h6v6",
+    "gender-female" to "M18 8a6 6 0 1 1-12 0 6 6 0 0 1 12 0z M12 14v9m-4-5h8",
+    "gender-unspecified" to "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z M8.8 9a3.3 3.3 0 1 1 5.1 2.8c-1.5.8-1.9 1.6-1.9 3 M12 18h.1",
     "general" to "M12 20 4.7 12.8C.2 8.2 6.4 3 10 6.8l2 2 2-2c3.6-3.8 9.8 1.4 5.3 6L12 20z M6 12h3l1.4-2.4 2.3 4.5 1.4-2.1H18",
     "mobility" to "M4 10l3-3 3 3m-3-3v5a5 5 0 0 0 5 5h4m-1-3 3 3-3 3m5-6a7 7 0 0 0-7-7h-1",
     "rounds" to "M20 9a8 8 0 0 0-13-3L4 9m0-5v5h5m-5 6a8 8 0 0 0 13 3l3-3m0 5v-5h-5",
@@ -57,8 +60,10 @@ private val paths = mapOf(
 )
 
 internal fun profileStepTwoIcon(category: String, id: String): String = prefix + when (category) {
+    "gender" -> "gender-" + id.takeIf { it in setOf("male","female","unspecified") }.orEmpty().ifEmpty { "unspecified" }
     "objective" -> id.takeIf { it in setOf("general","strength","endurance","mobility","habit") } ?: "general"
-    "equipment" -> if (id in paths.keys || id == "db") id else "accessories"
+    "equipment" -> profileEquipmentIconKey(id)?.let { "equipment:$it" } ?: "accessories"
+    "capability" -> profileCapabilityIconKey(id)?.let { "capability:$it" } ?: "skill"
     "organization" -> if (id == "rounds") "rounds" else "exercise"
     "minutes" -> "time:" + (id.toIntOrNull()?.coerceIn(0,60) ?: 0)
     "rest" -> "rest:" + (id.toIntOrNull()?.coerceIn(0,120) ?: 0)
@@ -69,6 +74,9 @@ internal fun profileStepTwoIcon(category: String, id: String): String = prefix +
 
 
 private val stepTwoPalette = mapOf(
+        "gender-male" to "blue",
+        "gender-female" to "rose",
+        "gender-unspecified" to "violet",
         "general" to "rose",
         "strength" to "blue",
         "endurance" to "mint",
@@ -127,6 +135,15 @@ internal fun ProfileStepTwoOrLegacyIcon(name: String, tint: Color, iconSize: Int
         return
     }
     val key = name.removePrefix(prefix)
+    // Older callers share the same precise catalogs, not the generic symbols.
+    if (key.startsWith("equipment:")) {
+        ProfileEquipmentIcon(key.substringAfter(':'),Modifier.size(iconSize.dp))
+        return
+    }
+    if (key.startsWith("capability:")) {
+        ProfileCapabilityIcon(key.substringAfter(':'),Modifier.size(iconSize.dp),dark)
+        return
+    }
     val (bodyInk, detailInk) = profileStepTwoInks(key,dark)
     approved[key]?.let { glyph ->
         HunterApprovedIcon(glyph, Modifier.size(iconSize.dp), bodyInk, secondary = detailInk)

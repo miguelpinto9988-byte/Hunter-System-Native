@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import com.huntersystem.app.planning.TrainingHistory
 import com.huntersystem.app.planning.CategoryEffortPolicy
 import com.huntersystem.app.planning.CategoryMapper
@@ -143,22 +144,67 @@ internal fun routineLearnedMinutes(r:JSONObject):Int =
         }
     }
 }
+/** The frame WebPs contain transparent margins and asymmetric crests. Their artwork
+ * must use the same normalized bevel, not the bounds of the bitmap: otherwise
+ * the image escapes the metal at the top/right on wide or short cards.
+ * Coordinates were traced in the original 801×490 and 807×498 frame assets.
+ */
+private fun routineModeFrameShape(gym:Boolean,outer:Boolean)=GenericShape { size,_ ->
+    val sourceWidth=if(gym)807f else 801f
+    val sourceHeight=if(gym)498f else 490f
+    val points=when {
+        gym&&outer -> floatArrayOf(6f,73f,43f,31f,300f,31f,364f,4f,445f,4f,479f,27f,
+            763f,31f,801f,70f,801f,435f,762f,477f,443f,477f,404f,498f,368f,477f,42f,477f,6f,437f)
+        gym -> floatArrayOf(16f,77f,48f,39f,760f,39f,791f,77f,791f,430f,757f,470f,48f,470f,16f,430f)
+        outer -> floatArrayOf(7f,77f,45f,37f,246f,37f,256f,28f,339f,28f,400f,4f,456f,28f,
+            530f,28f,543f,37f,754f,37f,793f,78f,793f,433f,754f,480f,46f,480f,7f,434f)
+        else -> floatArrayOf(17f,80f,49f,46f,751f,46f,784f,80f,784f,429f,750f,472f,50f,472f,17f,429f)
+    }
+    moveTo(size.width*points[0]/sourceWidth,size.height*points[1]/sourceHeight)
+    for(index in 2 until points.size step 2)
+        lineTo(size.width*points[index]/sourceWidth,size.height*points[index+1]/sourceHeight)
+    close()
+}
+
+/** A faceted, theme-tinted navigation glyph that matches the native Hunter
+ * crystal/metal language; the enclosing card remains the sole touch target.
+ */
+@Composable
+private fun RoutineForwardAffordance(modifier:Modifier=Modifier,tint:Color=LocalHunter.current.accent){
+    Canvas(modifier){
+        val w=size.width
+        val h=size.height
+        fun facet(inset:Float)=androidx.compose.ui.graphics.Path().apply {
+            moveTo(w*(.21f+inset),h*.11f)
+            lineTo(w*(.86f+inset),h*.50f)
+            lineTo(w*(.21f+inset),h*.89f)
+            lineTo(w*(.40f+inset),h*.50f)
+            close()
+        }
+        val front=facet(0f)
+        drawPath(front,Brush.horizontalGradient(listOf(tint.copy(alpha=.3f),tint)))
+        drawPath(front,tint.copy(alpha=.95f),style=androidx.compose.ui.graphics.drawscope.Stroke(width=1.dp.toPx()))
+        drawLine(tint.copy(alpha=.55f),androidx.compose.ui.geometry.Offset(w*.07f,h*.29f),
+            androidx.compose.ui.geometry.Offset(w*.26f,h*.50f),strokeWidth=1.dp.toPx())
+        drawLine(tint.copy(alpha=.55f),androidx.compose.ui.geometry.Offset(w*.26f,h*.50f),
+            androidx.compose.ui.geometry.Offset(w*.07f,h*.71f),strokeWidth=1.dp.toPx())
+    }
+}
+
 @Composable
 private fun MonarchRoutineModeCard(title:String,subtitle:String,gym:Boolean,
     color:Color,asset:String,onClick:()->Unit){
-    val shape=remember(gym){GenericShape { size,_ ->
-        val c= minOf(size.width,size.height)*0.085f
-        moveTo(c,0f);lineTo(size.width-c,0f);lineTo(size.width,c)
-        lineTo(size.width,size.height-c);lineTo(size.width-c,size.height)
-        lineTo(c,size.height);lineTo(0f,size.height-c);lineTo(0f,c);close()
-    }}
+    val frameShape=remember(gym){routineModeFrameShape(gym,outer=true)}
+    val artShape=remember(gym){routineModeFrameShape(gym,outer=false)}
     BoxWithConstraints(Modifier.fillMaxWidth().testTag(if(gym)"routine-entry-Modo gimnasio" else "routine-entry-Biblioteca Hunter")
         .semantics(mergeDescendants = true) { contentDescription="$title, $subtitle. Abrir biblioteca." }
         .clickable(role=Role.Button,onClick=onClick)){
-        val cardHeight=(maxWidth*0.56f).coerceIn(176.dp,270.dp)
+        // Keep the approved landscape-phone pairing. Larger screens may use
+        // a proportionately taller illustration without changing navigation.
+        val cardHeight=(maxWidth*0.56f).coerceIn(176.dp,if(maxWidth>=480.dp)336.dp else 270.dp)
         val compact=maxWidth<320.dp
         Box(Modifier.fillMaxWidth().height(cardHeight)){
-            Box(Modifier.matchParentSize().padding(top=10.dp,bottom=4.dp).clip(shape)
+            Box(Modifier.matchParentSize().clip(artShape)
                 .background(Color(0xFF0C1220))){
                 AssetImage(asset,Modifier.matchParentSize(),scale=ContentScale.Crop,alignment=Alignment.CenterEnd,filterQuality=FilterQuality.High)
                 Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
@@ -168,13 +214,14 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,gym:Boolean,
                     HText(title,size=if(compact)24 else 28,color=Color.White,bold=true)
                     HText(subtitle,size=if(compact)12 else 13,color=Color(0xFFDFE6F7),bold=true)
                 }
-                HText("→",Modifier.align(Alignment.BottomEnd).padding(end=20.dp,bottom=10.dp),
-                    size=28,color=color,bold=true)
+                RoutineForwardAffordance(Modifier.align(Alignment.BottomEnd)
+                    .padding(end=26.dp,bottom=20.dp).size(30.dp,24.dp),color)
             }
-            // The isolated original metallic border follows the live card
-            // bounds. The underlying illustration and native text are separate.
+            // Both layers share identical live card bounds. Clip the isolated
+            // original frame itself too, removing stray alpha outside its
+            // metallic silhouette while preserving its embossed crests.
             AssetImage(if(gym)"ui46/routine-gym-frame.webp" else "ui46/routine-library-frame.webp",
-                Modifier.matchParentSize(),scale=ContentScale.FillBounds,filterQuality=FilterQuality.High)
+                Modifier.matchParentSize().clip(frameShape),scale=ContentScale.FillBounds,filterQuality=FilterQuality.High)
         }
     }
 }
@@ -299,12 +346,13 @@ private fun RoutineExpandableHeader(label:String,expanded:Boolean,icon:String?=n
     val c=LocalHunter.current
     Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
         .clickable(role=Role.Button,onClick=onClick)
+        .semantics{stateDescription=if(expanded)"Abierto" else "Cerrado"}
         .padding(horizontal=3.dp,vertical=6.dp),
         horizontalArrangement=Arrangement.spacedBy(8.dp),
         verticalAlignment=Alignment.CenterVertically){
-        if(icon!=null)RoutineApprovedIcon(icon,Modifier.size(24.dp),c.muted)
+        if(icon!=null)RoutineApprovedIcon(icon,Modifier.size(24.dp),if(expanded)c.accent else c.muted)
         HText(label,Modifier.weight(1f),size=16,bold=true)
-        HText(if(expanded)"⌃" else "⌄",size=19,color=c.muted,bold=true)
+        HText(if(expanded)"▴" else "▾",size=16,color=c.muted,bold=true)
     }
 }
 
@@ -362,7 +410,7 @@ private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)-
     val generatedScroll=rememberLazyListState()
     val searchScroll=rememberLazyListState()
     val p=remember(revision){s.adjusted()}
-    val generated=ui.generated[mode]
+    val generated=ui.generated[mode].takeIf{controls.resultsReady}
     // The original routines are always browseable; equipment is an explicit
     // search filter, never a blocking condition from the stored profile.
     val list=if(tab=="search"){
@@ -416,7 +464,7 @@ private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)-
                 verticalArrangement=Arrangement.spacedBy(11.dp),
                 contentPadding=PaddingValues(top=6.dp,bottom=35.dp)){
                 if(tab=="generate"){
-                    item(key="generator"){controls()}
+                    item(key="generator"){controls.content()}
                     item(key="generator-title"){Heading("Rutinas sugeridas",size=24)}
                     if(generated!=null){
                         items(generated,key={ "generated-${it.s("id")}" }){r->MonarchRoutineCard(ui,r,p)}
@@ -435,11 +483,13 @@ private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)-
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),
                                     verticalAlignment=Alignment.CenterVertically){
                                     Row(Modifier.weight(2f).heightIn(min=48.dp)
-                                        .clickable(role=Role.Button){moreFilters=!moreFilters},
+                                        .clickable(role=Role.Button){moreFilters=!moreFilters}
+                                        .semantics{stateDescription=if(moreFilters)"Abierto" else "Cerrado"},
                                         verticalAlignment=Alignment.CenterVertically,
                                         horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                        HText(if(moreFilters)"⌃" else "⌄",size=17,color=c.muted,bold=true)
-                                        HText("Más filtros",size=15,bold=true)
+                                        RoutineApprovedIcon("settings",Modifier.size(24.dp),if(moreFilters)c.accent else c.muted)
+                                        HText("Más filtros",Modifier.weight(1f),size=15,bold=true)
+                                        HText(if(moreFilters)"▴" else "▾",size=16,color=c.muted,bold=true)
                                     }
                                     Box(Modifier.height(24.dp).width(1.dp).background(c.line))
                                     RoutineTextAction("Limpiar",Modifier.weight(1f)){clearFilters()}
@@ -472,20 +522,14 @@ private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)-
                     }
                     items(list,key={ "library-${it.s("id")}" }){r->MonarchRoutineCard(ui,r,p)}
                 }
-                // The approved companion remains visible below the content,
-                // never above a button, time control, card or scrolling surface.
-                item(key="library-companion"){
-                    Box(Modifier.fillMaxWidth().padding(top=10.dp).testTag("routine-library-companion"),
-                        contentAlignment=Alignment.CenterEnd){
-                        FloatingCompanion(ui)
-                    }
-                }
             }
         }
     }
 }
+private data class AutomaticRoutineUi(val resultsReady:Boolean,val content:@Composable ()->Unit)
+
 @Composable
-private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @Composable () -> Unit {
+private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): AutomaticRoutineUi {
     val s=ui.store
     val c=LocalHunter.current
     val revision=s.revision.intValue
@@ -515,7 +559,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
     var gymSelection by rememberSaveable(mode){mutableStateOf(savedProfile.a("gymEquipment23").strings()
         .filter{it in allowedGymKeys}.distinct().joinToString(","))}
     var gymConfirmed by rememberSaveable(mode){mutableStateOf(false)}
-    var gymOpen by rememberSaveable(mode){mutableStateOf(false)}
+    var gymOpen by rememberSaveable(mode){mutableStateOf(true)}
     var gymDumbbells by rememberSaveable(mode){mutableStateOf(savedWeights.isNotEmpty() &&
         savedProfile.b("dumbbellsAvailable",savedProfile.s("equipment") in setOf("db","gym")))}
     val gymInventory=gymSelection.split(',').filter{it in allowedGymKeys}.distinct()
@@ -527,7 +571,9 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
         else->true
     }
     fun toggleGym(key:String){
-        val current=gymInventory.toMutableSet()
+        // Read delegated state at the moment of the click. A second tap can
+        // occur before the lazy row recomposes with a new inventory snapshot.
+        val current=gymSelection.split(',').filter{it in allowedGymKeys}.toMutableSet()
         val individualCardio=routineCardioGear-"cardio"
         if(key=="cardio"){
             if(key in current){current.remove("cardio");current.removeAll(individualCardio)}
@@ -598,14 +644,18 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
                         CategoryEffortPolicy.decide(history.efforts,now,it,history.interruptions))
                 }.orEmpty()
                 suspend fun generate(candidateCount:Int?=null,seed:String=variation,
-                    recent:List<String> = recentlyShown):List<JSONObject> = withContext(Dispatchers.Default) {
+                    recent:List<String> = recentlyShown,allowShortfall:Boolean=false,
+                    proposalLimit:Int=6,onAccepted:((JSONObject)->Unit)?=null):List<JSONObject> = withContext(Dispatchers.Default) {
                     val generationContext=coroutineContext
                     s.planner.generateRoutineOptions(mode,category,requestedLevel,
                         requestedMinutes,seed,p,logs,avoidImpact=avoidImpact,onlyBody=onlyBody,
                         cardioIntervals=intervals,cardioContinuous=continuous,history=history,
                         requestedCount=candidateCount,learnedPace=learnedPace,learnedPriorities=learnedPriorities,
                         automaticStrengthCount=strengthGroup,recentCombinations=recent,
-                        checkpoint={generationContext.ensureActive()})
+                        checkpoint={generationContext.ensureActive()},allowTimedShortfall=allowShortfall,
+                        proposalLimit=proposalLimit,onAcceptedRoutine=onAccepted?.let{accept->
+                            { row -> accept(stampRoutineSessionEquipment(row,p)) }
+                        })
                         .map{stampRoutineSessionEquipment(it,p)}
                 }
                 fun describe(results:List<JSONObject>):String {
@@ -623,7 +673,41 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
                         "$base No se encontró una combinación nueva en esta búsqueda; se muestran opciones válidas ya vistas."
                     else base
                 }
+                var provisional=emptyList<JSONObject>()
                 try {
+                    // A real validated starter is visible while the longer exact-duration
+                    // search continues. Never invent a movement, time or dose.
+                    if(strengthGroup&&allowedCounts.isNotEmpty()){
+                        val accepted=java.util.concurrent.atomic.AtomicReference<JSONObject?>(null)
+                        val preferred=allowedCounts.filter{it>=3}.ifEmpty{allowedCounts}
+                        val timeBand=RoutineDurationPolicy.band(requestedMinutes)
+                        fun validStarter(row:JSONObject):Boolean{
+                            val nominal=row.i("coordinatedSeconds").toLong()
+                            val estimated=maxOf(nominal,row.i("learnedEstimatedSeconds",row.i("coordinatedSeconds")).toLong())
+                            val ids=row.a("items").objects().map{it.s("id")}
+                            return ids.size in 1..10 && ids.distinct().size==ids.size &&
+                                nominal>0 && estimated<=timeBand.last &&
+                                (nominal in timeBand || row.b("coordinatedTimeLimitedByDose"))
+                        }
+                        val early=withTimeoutOrNull(10_000L){
+                            for(size in preferred.take(2)){
+                                coroutineContext.ensureActive()
+                                val rows=generate(size,variation,recentlyShown,allowShortfall=true,proposalLimit=1,
+                                    onAccepted={row->if(validStarter(row))accepted.compareAndSet(null,row)})
+                                    .filter(::validStarter)
+                                if(rows.isNotEmpty())return@withTimeoutOrNull rows
+                            }
+                            emptyList()
+                        }.orEmpty()
+                        coroutineContext.ensureActive()
+                        provisional=early.ifEmpty{listOfNotNull(accepted.get())}.filter(::validStarter)
+                        if(provisional.isNotEmpty()&&s.revision.intValue==requestedRevision){
+                            ui.generated[mode]=provisional
+                            completed=key
+                            info=describe(provisional)
+                            RoutineGenerationMemory.record(s.context,memoryScope,provisional.map(::generatedExerciseSignature))
+                        }
+                    }
                     val result=withTimeout(60_000L) {
                         val initial=generate()
                         if(initial.isNotEmpty() || strengthGroup || intervals || continuous) initial
@@ -654,6 +738,11 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
                     coroutineContext.ensureActive()
                     if(s.revision.intValue!=requestedRevision){
                         info="Actualizando las propuestas según tu perfil."
+                    }else if(result.isEmpty()&&provisional.isNotEmpty()){
+                        // A trustworthy starter must not disappear just because no
+                        // further exact-duration combination can be found.
+                        completed=key
+                        info=describe(provisional)
                     }else if(result.isEmpty()){
                         ui.generated[mode]=emptyList()
                         info=if(s.rules.gate(p).ok.not()) s.rules.gate(p).reason
@@ -663,7 +752,18 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
                         else "No se encontró una rutina compatible en el rango de $requestedMinutes min. Cambia el tiempo o revisa los filtros."
                     }else{
                         val seen=recentlyShown.toSet()
-                        val ranked=result.sortedBy{generatedExerciseSignature(it) in seen}
+                        val band=RoutineDurationPolicy.band(requestedMinutes)
+                        val exact=result.filter { row ->
+                            !row.b("coordinatedTimeLimitedByDose") &&
+                                row.i("coordinatedSeconds").toLong() in band &&
+                                maxOf(row.i("coordinatedSeconds"),row.i("learnedEstimatedSeconds")).toLong()<=band.last
+                        }
+                        val chosen=exact.ifEmpty {
+                            if(provisional.isEmpty())result else
+                                (result+provisional).distinctBy(::generatedExerciseSignature)
+                                    .sortedByDescending{it.i("coordinatedSeconds")}.take(6)
+                        }
+                        val ranked=chosen.sortedBy{generatedExerciseSignature(it) in seen}
                         ui.generated[mode]=ranked
                         completed=key
                         RoutineGenerationMemory.record(s.context,memoryScope,ranked.map(::generatedExerciseSignature))
@@ -713,7 +813,8 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
                         }
                     }
                 }catch(e:TimeoutCancellationException){
-                    info="Se agotó el tiempo de búsqueda con estos ajustes."
+                    info=if(provisional.isNotEmpty())describe(provisional)
+                        else "Se agotó el tiempo de búsqueda con estos ajustes. Cambia la duración o revisa el equipo disponible."
                 }catch(e:kotlinx.coroutines.CancellationException){
                     throw e
                 }catch(e:Exception){
@@ -723,7 +824,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
         }
 
 }
-    return {
+    return AutomaticRoutineUi(completed==key) {
         HPanel(padding=12,decor=false){
             Eyebrow("GENERADOR MONARCA  /  100 % LOCAL")
             Heading("Genera una rutina",size=26)
@@ -841,8 +942,11 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): @C
             }else{
                 RoutineOutlinedSection {
                     RoutineExpandableHeader(if(gymConfirmed)"Equipo confirmado · ${gymInventory.size} opciones"
-                        else "Selecciona el equipo disponible",gymOpen||!gymConfirmed,"dumbbell"){gymOpen=!gymOpen}
-                    if(gymOpen||!gymConfirmed){
+                        else "Selecciona el equipo disponible",gymOpen,"dumbbell"){gymOpen=!gymOpen}
+                    if(!gymOpen&&!gymConfirmed){
+                        HText("Equipo pendiente de confirmar · ${gymInventory.size} opciones. Ábrelo para confirmar.",size=12,color=c.muted)
+                    }
+                    if(gymOpen){
                         HText("Fuerza",size=14,color=c.accent,bold=true)
                         RoutineGymChecks(gymOptions.filter{it.first !in routineCardioGear},
                             checked={it in gymInventory},onToggle=::toggleGym)
@@ -917,14 +1021,14 @@ private fun RoutineRewardButton(xp:Int,modifier:Modifier=Modifier,onClick:()->Un
     Box(modifier.fillMaxWidth().heightIn(min=58.dp).clip(shape)
         .background(Brush.horizontalGradient(listOf(c.accent.copy(alpha=.19f),c.surface,c.accent.copy(alpha=.24f))))
         .clickable(role=Role.Button,onClick=onClick)
-        .semantics(mergeDescendants=true){contentDescription="Ver secuencia. Hasta $xp XP al completar la rutina y su encuesta."},
+        .semantics(mergeDescendants=true){contentDescription="Ver secuencia. Completa esta rutina y gana $xp XP."},
         contentAlignment=Alignment.Center){
         Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(7.dp)){
             RoutineApprovedIcon("crystal",Modifier.size(34.dp))
-            HText("Completa rutina y encuesta",Modifier.weight(1f),size=13,bold=true)
+            HText("Completa esta rutina y gana",Modifier.weight(1f),size=13,bold=true)
             HText("+$xp XP",size=19,color=c.accent,bold=true)
-            HText("→",size=20,color=c.accent,bold=true)
+            RoutineForwardAffordance(Modifier.size(20.dp),c.accent)
         }
         AssetImage("ui46/routine-reward-frame.webp",Modifier.matchParentSize(),
             scale=ContentScale.FillBounds,filterQuality=FilterQuality.High)
@@ -1003,6 +1107,6 @@ fun MonarchRoutineCard(ui:NativeUi,r:JSONObject,p:JSONObject){
         val open={ui.open("routine",obj("id" to r.s("id")))}
         val entry=Modifier.fillMaxWidth().testTag("routine-result-open-${r.s("id")}")
         if(reward!=null)RoutineRewardButton(reward,entry,open)
-        else HButton("Ver secuencia  →",entry){open()}
+        else HButton("Ver secuencia",entry){open()}
     }
 }

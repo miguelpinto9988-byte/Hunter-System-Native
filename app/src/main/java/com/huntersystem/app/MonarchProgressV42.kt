@@ -240,9 +240,19 @@ private fun MonarchAchievementGrid(ui:NativeUi,stats:JSONObject){
 }
 
 
-/** Shared, real seven-day progress card for Panel and Misiones. */
+/** The Panel keeps the approved native graph and visual arrangement. */
 @Composable
-fun MonarchHomeProgressStrip(ui:NativeUi,missions:Boolean=false){
+fun MonarchHomeProgressStrip(ui:NativeUi){
+    HPanel(padding=15,decor=false){
+        Heading("Tu progreso",size=23)
+        MonarchWeeklyProgressContent(ui)
+        HButton("Ver progreso",Modifier.fillMaxWidth(),primary=true){ui.go("stats")}
+    }
+}
+
+/** Shared actual trailing-seven-day graph, usable inside the unified Missions card. */
+@Composable
+internal fun MonarchWeeklyProgressContent(ui:NativeUi,missions:Boolean=false){
     val s=ui.store
     val revision=s.revision.intValue
     val today=LocalDate.parse(today())
@@ -256,56 +266,53 @@ fun MonarchHomeProgressStrip(ui:NativeUi,missions:Boolean=false){
     val range=if(start.month==today.month) "${start.dayOfMonth}–${today.dayOfMonth} de ${today.format(month)}"
         else "${start.dayOfMonth} de ${start.format(month)} – ${today.dayOfMonth} de ${today.format(month)}"
     val maxSets=max(1,data.buckets.maxOf{it.sets})
-    HPanel(padding=15,decor=false){
-        if(missions) Eyebrow("03  ·  TU PROGRESO")
-        Heading("Tu progreso",size=23)
-        HText(if(missions)"Últimos 7 días · $range" else "$range · Últimos 7 días",size=13,color=c.muted)
-        if(!missions){
-            HText("${data.loggedExercises} ejercicios · ${data.loggedSets} series · ${data.completed} sesiones",size=14,bold=true)
-            HunterWindowHeaderDivider()
-        }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),
-            verticalAlignment=Alignment.CenterVertically){
-            for((i,b)in data.buckets.withIndex()){
-                val groupColor=b.trainingGroup?.let{routineGroupColors[it]}
-                val barColor=if(b.sets==0)c.input else groupColor?:c.muted
-                val detail=if(b.sets==0)"Sin series registradas"
-                    else "${b.sets} series"+(b.trainingGroup?.let{", ${GroupEvolution.label(it)}"}?:"")
-                Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,
-                    verticalArrangement=Arrangement.spacedBy(5.dp)){
-                    Box(Modifier.fillMaxWidth().height(46.dp),contentAlignment=Alignment.BottomCenter){
-                        Box(Modifier.fillMaxWidth(.7f)
-                            .height((4f+b.sets.toFloat()/maxSets*36f).dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(barColor)
-                            .semantics{contentDescription="${b.title}: $detail"})
-                    }
-                    HText(b.title,size=11,color=if(i==data.buckets.lastIndex)c.accent else c.muted,
-                        bold=i==data.buckets.lastIndex,maxLines=1)
-                }
-            }
-        }
-        val extraGroups=listOf("cardio","mobility").filter{group->data.buckets.any{it.trainingGroup==group}}
-        fun groupName(group:String)=when(group){
-            "upper"->"Superior"
-            "lower"->"Inferior"
-            "core"->"Central"
-            else->GroupEvolution.label(group)
-        }
-        for(groups in (listOf(listOf("upper","lower","core"))+listOf(extraGroups).filter{it.isNotEmpty()})){
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                groups.forEach{group->
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(routineGroupColors.getValue(group)))
-                        HText(groupName(group),size=12,color=c.muted)
-                    }
-                }
-            }
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(c.muted.copy(alpha=.22f)))
-        if(missions) HText("${data.loggedExercises} ejercicios · ${data.loggedSets} series · ${data.completed} sesiones",size=14,bold=true)
-        HButton("Ver progreso",Modifier.fillMaxWidth(),primary=true){ui.go("stats")}
+    HText(if(missions)"Últimos 7 días · $range" else "$range · Últimos 7 días",size=13,color=c.muted)
+    if(!missions){
+        HText("${data.loggedExercises} ejercicios · ${data.loggedSets} series · ${data.completed} sesiones",size=14,bold=true)
+        HunterWindowHeaderDivider()
     }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),
+        verticalAlignment=Alignment.CenterVertically){
+        for((i,b)in data.buckets.withIndex()){
+            val groupColor=b.trainingGroup?.let{routineGroupColors[it]}
+            val barColor=if(b.sets==0)c.input else groupColor?:c.muted
+            val detail=if(b.sets==0)"Sin series registradas"
+                else "${b.sets} series"+(b.trainingGroup?.let{", ${GroupEvolution.label(it)}"}?:"")
+            Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,
+                verticalArrangement=Arrangement.spacedBy(5.dp)){
+                Box(Modifier.fillMaxWidth().height(46.dp),contentAlignment=Alignment.BottomCenter){
+                    Box(Modifier.fillMaxWidth(.7f)
+                        .height((4f+b.sets.toFloat()/maxSets*36f).dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(barColor)
+                        .semantics{contentDescription="${b.title}: $detail"})
+                }
+                HText(b.title,size=11,color=if(i==data.buckets.lastIndex)c.accent else c.muted,
+                    bold=i==data.buckets.lastIndex,maxLines=1)
+            }
+        }
+    }
+    // En Misiones esta misma leyenda también identifica los marcadores del plan.
+    val extraGroups=if(missions)listOf("cardio","mobility")
+        else listOf("cardio","mobility").filter{group->data.buckets.any{it.trainingGroup==group}}
+    fun groupName(group:String)=when(group){
+        "upper"->"Superior"
+        "lower"->"Inferior"
+        "core"->"Central"
+        else->GroupEvolution.label(group)
+    }
+    for(groups in (listOf(listOf("upper","lower","core"))+listOf(extraGroups).filter{it.isNotEmpty()})){
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            groups.forEach{group->
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(routineGroupColors.getValue(group)))
+                    HText(groupName(group),size=12,color=c.muted)
+                }
+            }
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(c.muted.copy(alpha=.22f)))
+    if(missions) HText("${data.loggedExercises} ejercicios · ${data.loggedSets} series · ${data.completed} sesiones",size=14,bold=true)
 }
 
 /**
