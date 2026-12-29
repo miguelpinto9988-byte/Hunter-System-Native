@@ -1121,8 +1121,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
   timedSearchTrace:((String)->Unit)?=null,availability:((Set<TimedStrengthOption>)->Unit)?=null,
   automaticStrengthCount:Boolean=false, recentCombinations:List<String> = emptyList(), checkpoint:()->Unit={},
   allowTimedShortfall:Boolean=false,allowGymBodyAssist:Boolean=false,
-  proposalLimit:Int=6,onAcceptedRoutine:((JSONObject)->Unit)?=null): List<JSONObject> {
-  require(proposalLimit in 1..6)
+  proposalLimit:Int?=6,onAcceptedRoutine:((JSONObject)->Unit)?=null): List<JSONObject> {
+  require(proposalLimit==null || proposalLimit>0)
   checkpoint()
   if (duration !in RoutineDurationPolicy.supported || (mode == "gym" && onlyBody)) return emptyList()
   val category = CategoryMapper.normalize(type) ?: return emptyList()
@@ -1145,7 +1145,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
     avoidImpact, onlyBody, cardioContinuous, adaptation)
    // Specialized sessions keep their approved interval/continuous dosage;
    // only the eligible movement order can vary between requests.
-   return RoutineVariety.preferFresh(plans,recentCombinations,::generatedExerciseSignature)
+   return if(proposalLimit==null)plans.sortedBy{generatedExerciseSignature(it) in recentCombinations}
+   else RoutineVariety.preferFresh(plans,recentCombinations,::generatedExerciseSignature)
   }
   val metadata=routineEligibleMetadata(mode,effective,avoidImpact,onlyBody,allowGymBodyAssist,checkpoint)
   checkpoint()

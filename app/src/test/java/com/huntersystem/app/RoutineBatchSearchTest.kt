@@ -12,22 +12,29 @@ class RoutineBatchSearchTest {
         "items" to arr((1..count).map{obj("id" to "$prefix-$it")})
     )
 
-    @Test fun originalAutomaticSixIsReturnedUnchangedWithOnlyOneProbe()=runBlocking {
-        val direct=(1..6).map{row("original-$it",8,1740-it*5,false)}
+    @Test fun originalAutomaticPathFirstRetainsAllDiscoveredWithoutSixCardCap()=runBlocking {
+        val direct=(1..9).map{row("original-$it",8,1740-it*5,false)}
         val invoked=mutableListOf<Int?>()
         val batch=collectRoutineBatch(30,true,false,listOf(5,4,6,8),5,"original",emptyList(),budgetMillis=1_000) {
                 count,seed,_,shortfall,accepted ->
             invoked+=count
-            assertEquals("original",seed)
-            assertFalse(shortfall)
-            // Other individually accepted candidates may have been examined
-            // by the planner, but preserve its authoritative final six.
-            accepted(row("examined",5,1800,false))
-            direct.forEach(accepted)
-            direct
+            if(count==null){
+                assertEquals("original",seed)
+                assertFalse(shortfall)
+                accepted(row("examined",7,1800,false))
+                direct.forEach(accepted)
+                direct
+            }else{
+                assertTrue(shortfall)
+                val row=row("count-$count",count,1700,false)
+                accepted(row);listOf(row)
+            }
         }
-        assertEquals(listOf<Int?>(null),invoked)
-        assertEquals(direct.map{it.toString()},batch.offers.map{it.toString()})
+        assertEquals(null,invoked.first())
+        assertEquals(listOf<Int?>(null,5,4,6),invoked)
+        assertEquals(13,batch.offers.size)
+        assertTrue(batch.offers.map(::generatedExerciseSignature).containsAll(direct.map(::generatedExerciseSignature)))
+        assertEquals(batch.offers.size,batch.offers.map(::generatedExerciseSignature).distinct().size)
         assertFalse(batch.timedOut)
     }
 
@@ -64,10 +71,10 @@ class RoutineBatchSearchTest {
             output.forEach(accepted)
             output
         }
-        assertTrue(invoked.containsAll(listOf(5,4,6,null)))
-        assertEquals(5,batch.offers.size)
+        assertEquals(listOf<Int?>(null,5,4),invoked)
+        assertEquals(4,batch.offers.size)
         assertFalse(batch.offers.first().b("coordinatedTimeLimitedByDose"))
         assertEquals(setOf(4,5,6),batch.offers.map{it.a("items").length()}.toSet())
-        assertEquals(5,batch.offers.map(::generatedExerciseSignature).distinct().size)
+        assertEquals(4,batch.offers.map(::generatedExerciseSignature).distinct().size)
     }
 }
