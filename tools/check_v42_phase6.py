@@ -66,7 +66,7 @@ check(not re.search(r'fun\s+Routine(?:Library|Generator|Tile)\s*\(\s*ui\s*:', ap
 check("MonarchRoutinesLibrary(ui,mode)" in routines
       and 'ui.library="offline"' in routines and 'ui.library="gym"' in routines
       and 'val controls=automaticRoutineControls(ui,mode,tab=="generate" && ui.stack.isEmpty())' in routines
-      and "controls()" in routines and "LaunchedEffect(active,key)" in routines
+      and "controls.content()" in routines and "controls.resultsReady" in routines and "LaunchedEffect(active,key)" in routines
       and "GENERAR RUTINAS COMPATIBLES" not in routines
       and "Cantidad de ejercicios" not in routines,
       "Ambas bibliotecas deben usar el mismo generador automático sin el selector antiguo.")
@@ -95,7 +95,7 @@ check('s.rules.gate(s.adjusted())' in routines,
       "El generador debe bloquear los perfiles no aptos.")
 check('p.o("restrictions").copyJson().put("noImpact",true)' in planner and 'optionalImpactLimited' in planner,
       "Opción sin impacto debe añadir restricción, nunca eliminarla.")
-check('optionalRoutineProfile(p,onlyBody,specializedCardio,avoidImpact)' in planner and
+check('optionalRoutineProfile(p,onlyBody,avoidImpact)' in planner and
       'put("equipment","body").put("dumbbellsAvailable",false)' in planner and
       '.put("gymEquipment23",arr(emptyList<String>()))' in planner,
       "El filtro sin material debe reducir equipo disponible.")
@@ -145,7 +145,7 @@ check('s.planner.generateRoutineOptions(mode,category,requestedLevel' in routine
       "La generación debe reutilizar Planner con la categoría y el nivel solicitados.")
 check('val requestedLevel=level.toInt()' in routines and 'val category=selected' in routines,
       "Falta respetar las selecciones del usuario.")
-check('val ranked=result.sortedBy{generatedExerciseSignature(it) in seen}' in routines and
+check('val ranked=chosen.sortedBy{generatedExerciseSignature(it) in seen}' in routines and
       'RoutineGenerationMemory.record(s.context,memoryScope,ranked.map(::generatedExerciseSignature))' in routines and
       'ui.generated[mode]=ranked' in routines and 'ui.generated.remove(mode)' in routines,
       "Los resultados deben ser reversibles y de sesión, no persistidos.")
@@ -153,7 +153,7 @@ check('s.revision.intValue!=requestedRevision' in routines,
       "No se debe incorporar una rutina generada con perfil desactualizado.")
 eligibility = re.search(r"private fun routineEligibleMetadata\(.*?(?=\n internal fun)", planner, re.S)
 selection = eligibility.group(0) if eligibility else ""
-uses_eligibility = ('val metadata=routineEligibleMetadata(mode,effective,avoidImpact,onlyBody,allowGymBodyAssist)' in planner
+uses_eligibility = ('val metadata=routineEligibleMetadata(mode,effective,avoidImpact,onlyBody,allowGymBodyAssist,checkpoint)' in planner
                    and 'override fun verified() = metadata' in planner)
 # La asistencia corporal es explícita, sólo para un perfil de gimnasio con
 # peso corporal disponible. Mantener la comprobación original de elegibilidad.

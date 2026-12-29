@@ -96,6 +96,16 @@ class UnifiedProgressHubTest {
         compose.onNodeWithText("Avisos").assertDoesNotExist()
     }
 
+    @Test(timeout=90000) fun panelRemovesRedundantShortcutsAndRetainsGoalsAndAcademy(){
+        compose.runOnIdle{ui.go("home")}
+        compose.onNodeWithText("Accesos rápidos",ignoreCase=true).assertDoesNotExist()
+        compose.onNodeWithText("Mis metas").assertExists()
+        compose.onNodeWithText("VER TODAS",substring=true).performScrollTo().performClick()
+        compose.runOnIdle{assertEquals("objectives",ui.tab);ui.go("book")}
+        compose.onNodeWithTag("catalog-academy-access").performClick()
+        compose.runOnIdle{assertEquals("academy",ui.stack.last().type)}
+    }
+
     @Test(timeout=90000) fun preparationRowsRetainOriginalDestinations(){
         compose.runOnIdle{ui.go("plan")}
         compose.onNodeWithText("Consultar acompañante").performScrollTo().performClick()
