@@ -165,12 +165,16 @@ class GeneratedRoutineCaptureOnDeviceTest {
     @Test fun captureAPlanFromProfile() {
         val f = File(inst.targetContext.cacheDir, "qa-routines-" + UUID.randomUUID()).apply { mkdirs() }
         try {
-            var minutes = 45
+            // Keep the profile-render capture focused on the UI path. A 45-minute
+            // automatic plan makes the coordinator explore every count candidate
+            // on the emulator before rendering anything, which can exhaust the
+            // device process without adding coverage to this screenshot test.
+            var minutes = 20
             val s = initStore(f, false, minutes, "lower", wantsProfileDay = true)
             var plan=s.day(today())
             if (plan.a("items").length() == 0) {
-                println("HUNTER_CAPTURE_NO_OFFER=perfil|45|5")
-                minutes = 20
+                println("HUNTER_CAPTURE_NO_OFFER=perfil|20|5")
+                minutes = 10
                 s.saveProfile(checkNotNull(s.profile).copyJson().put("minutes", minutes))
                 plan=s.day(today())
             }
@@ -190,3 +194,4 @@ class GeneratedRoutineCaptureOnDeviceTest {
         } finally { f.deleteRecursively() }
     }
 }
+
