@@ -1096,8 +1096,9 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
   return blocked
  }
- private fun routineEligibleMetadata(mode:String,effective:JSONObject,requestedPlanningLevel:Int,category:Category,avoidImpact:Boolean,onlyBody:Boolean,allowGymBodyAssist:Boolean=false,checkpoint:()->Unit={}) =
-  planningSource(effective).verified().filter { row ->
+ private fun routineEligibleMetadata(mode:String,effective:JSONObject,requestedPlanningLevel:Int,category:Category,avoidImpact:Boolean,onlyBody:Boolean,allowGymBodyAssist:Boolean=false,checkpoint:()->Unit={}):List<ActivityMetadata> {
+  val all=planningSource(effective).verified()
+  val selected=all.filter { row ->
    checkpoint()
    val exercise=catalog.byId[row.id]?:return@filter false
    (if(mode=="gym")exercise.gym || allowGymBodyAssist&&effective.b("bodyAvailable",true)&&!exercise.gym&&exercise.equipment=="body" ||
@@ -1109,6 +1110,22 @@ class Planner(val catalog:Catalog,val rules:Rules){
     (!avoidImpact||!exercise.impact&&!exercise.power) &&
     (!onlyBody||row.equipment.all{it=="space"})&&rules.compatible(exercise,effective,maxPlanningLevel=requestedPlanningLevel)
   }
+  // Today’s declared equipment owns the request. If no selected apparatus
+  // can actually train this category, use accessible bodyweight movements
+  // only when the real profile explicitly permits them.
+  if(mode!="gym"||allowGymBodyAssist||!effective.b("bodyAvailable",true))return selected
+  val profile=MonarchProfileAdapter.from(effective)?:return selected
+  if(selected.any{it.category==category&&EligibilityPolicy.compatible(it,profile,RoutineLevel.values()[requestedPlanningLevel].maxTechnical)})return selected
+  val body=all.filter{row->
+   checkpoint()
+   val exercise=catalog.byId[row.id]?:return@filter false
+   row.category==category&&!exercise.gym&&exercise.equipment=="body"&&
+    row.equipment.all{it=="space"}&&(!avoidImpact||!exercise.impact&&!exercise.power)&&
+    rules.compatible(exercise,effective,maxPlanningLevel=requestedPlanningLevel)&&
+    EligibilityPolicy.compatible(row,profile,RoutineLevel.values()[requestedPlanningLevel].maxTechnical)
+  }
+  return (selected+body).distinctBy{it.id}
+ }
  internal fun generatorProvenUnavailable(mode:String,type:String,requestedLevel:Int,p:JSONObject,
    logs:JSONObject,avoidImpact:Boolean,onlyBody:Boolean,history:TrainingHistory,
    date:LocalDate=LocalDate.now(),learnedPace:Map<String,Double> = emptyMap()):Set<TimedStrengthOption> {
@@ -1437,8 +1454,11 @@ class Planner(val catalog:Catalog,val rules:Rules){
    result.put("longRoutineGymMixed",allowGymBodyAssist&&exercises.any{!it.gym})
    result.put("gymRequirements23", arr(exercises.flatMap { it.gymRequirements }.distinct()))
    result.put("impact", if (exercises.any { it.impact }) "Con saltos" else "Sin saltos")
+   val bodyOnlyFallback=mode=="gym"&&exercises.all{!it.gym&&it.equipment=="body"&&it.equipmentKeys.all{key->key=="space"}}
+   result.put("bodyweightFallback",bodyOnlyFallback)
+   val description=if(shortfall) "Opción compatible con tu perfil. No alcanza el tiempo elegido con la dosis y el catálogo permitidos; se informa el tiempo real de la guía." else proposal.explanation
    result.put("family", "dynamic").put("safe381", true).put("description",
-    if(shortfall) "Opción compatible con tu perfil. No alcanza el tiempo elegido con la dosis y el catálogo permitidos; se informa el tiempo real de la guía." else proposal.explanation)
+    if(bodyOnlyFallback) "Alternativa sin equipo: los movimientos elegidos usan peso corporal disponible en tu perfil. $description" else description)
    offers[proposal.ids] = result
    onAcceptedRoutine?.invoke(result.copyJson())
    return true
