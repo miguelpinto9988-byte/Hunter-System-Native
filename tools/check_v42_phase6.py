@@ -159,7 +159,7 @@ uses_eligibility = ('val metadata=routineEligibleMetadata(mode,effective,avoidIm
 # peso corporal disponible. Mantener la comprobación original de elegibilidad.
 check('allowGymBodyAssist:Boolean=false' in selection and
       'allowGymBodyAssist&&effective.b("bodyAvailable",true)&&!exercise.gym&&exercise.equipment=="body"' in re.sub(r"\s+", "", selection) and
-      '(!onlyBody||row.equipment.isEmpty())&&rules.compatible(exercise,effective)' in re.sub(r"\s+", "", selection),
+      '(!onlyBody||row.equipment.all{it=="space"})&&rules.compatible(exercise,effective)' in re.sub(r"\s+", "", selection),
       "La asistencia de peso corporal debe conservar los filtros de equipo y perfil efectivo.")
 check('avoidImpact=avoidImpact' in routines and uses_eligibility and
       '(!avoidImpact||!exercise.impact&&!exercise.power)' in re.sub(r"\s+", "", selection),
