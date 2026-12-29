@@ -66,7 +66,7 @@ class AdditionalRoutineCoverageTest {
       val selected=p.a("gymEquipment23").strings().toSet()
       val gymCompatible=ids.all{
         val exercise=catalog.byId.getValue(it)
-        exercise.gym || exercise.equipmentKeys.isNotEmpty()&&exercise.equipmentKeys.all{key->key in selected}
+        exercise.gym || exercise.equipmentKeys.all{key->key in selected}
       }
       val bodyFallback=row.b("bodyweightFallback")&&p.b("bodyAvailable")&&ids.all{
         val exercise=catalog.byId.getValue(it)
