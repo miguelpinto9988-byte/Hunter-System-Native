@@ -1,0 +1,62 @@
+name: Monarca - matriz completa de generadores
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/src/main/**"
+      - "app/src/test/java/com/huntersystem/app/GeneratorProfileCombinationMatrixTest.kt"
+      - ".github/workflows/generator-combination-matrix.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generator-matrix:
+    name: Matriz ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [core, controls, equipment, modes]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Preparar SDK Android
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Ejecutar la matriz de combinaciones
+        env:
+          MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${{ matrix.suite }}" in
+            core) method=everyCoreProfileCombinationRunsAcrossAllThreeGenerators ;;
+            controls) method=everyRoutineControlCombinationRunsAcrossAllThreeGenerators ;;
+            equipment) method=everySelectableEquipmentAndSkillIsExercisedByAllGenerators ;;
+            modes) method=profileModeAndMissionOptionsAreCovered ;;
+            *) echo "Suite desconocida" >&2; exit 1 ;;
+          esac
+          bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest \
+            --tests "com.huntersystem.app.GeneratorProfileCombinationMatrixTest.$method"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: generator-matrix-${{ matrix.suite }}
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/qa/
+          if-no-files-found: ignore
+          retention-days: 7
+
