@@ -1101,7 +1101,11 @@ class Planner(val catalog:Catalog,val rules:Rules){
    checkpoint()
    val exercise=catalog.byId[row.id]?:return@filter false
    (if(mode=="gym")exercise.gym || allowGymBodyAssist&&effective.b("bodyAvailable",true)&&!exercise.gym&&exercise.equipment=="body" ||
-     category==Category.MOBILITY&&row.category==Category.MOBILITY&&effective.b("bodyAvailable",true)&&!exercise.gym&&exercise.equipment=="body" else !exercise.gym) &&
+     category==Category.MOBILITY&&row.category==Category.MOBILITY&&effective.b("bodyAvailable",true)&&!exercise.gym&&exercise.equipment=="body" ||
+     !exercise.gym&&exercise.equipment=="body"&&effective.b("bodyAvailable",true)&&
+      "bench" in row.equipment&&"bench" in effective.a("gymEquipment23").strings() ||
+     !exercise.gym&&exercise.equipment=="db"&&effective.b("dumbbellsAvailable",false)&&
+      NativeLoadReferences.declaredDumbbellWeights(effective).isNotEmpty() else !exercise.gym) &&
     (!avoidImpact||!exercise.impact&&!exercise.power) &&
     (!onlyBody||row.equipment.all{it=="space"})&&rules.compatible(exercise,effective,maxPlanningLevel=requestedPlanningLevel)
   }

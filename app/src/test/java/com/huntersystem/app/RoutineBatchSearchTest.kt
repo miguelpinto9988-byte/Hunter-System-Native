@@ -12,6 +12,26 @@ class RoutineBatchSearchTest {
         "items" to arr((1..count).map{obj("id" to "$prefix-$it")})
     )
 
+    @Test fun partialPublicationUsesOnlyAcceptedMeasuredRowsBeforeCompletion()=runBlocking {
+        val first=row("first",3,720,true)
+        val second=row("second",5,1650,false)
+        val updates=mutableListOf<List<JSONObject>>()
+        val result=collectRoutineBatch(30,true,false,listOf(3,5),5,"seed",emptyList(),
+            budgetMillis=1_000,quickPreview=true,onProgress={updates+=it}) { count,_,_,_,accept ->
+            if(count==3){
+                accept(row("over",3,2000,false))
+                accept(first)
+                assertEquals(listOf("mock-first"),updates.first().map{it.s("id")})
+                listOf(first)
+            }else{
+                accept(second);listOf(second)
+            }
+        }
+        assertEquals(2,result.offers.size)
+        assertEquals("mock-second",result.offers.first().s("id"))
+        assertTrue(updates.flatten().none{it.s("id")=="mock-over"})
+    }
+
     @Test fun originalAutomaticPathFirstRetainsAllDiscoveredWithoutSixCardCap()=runBlocking {
         val direct=(1..9).map{row("original-$it",8,1740-it*5,false)}
         val invoked=mutableListOf<Int?>()
