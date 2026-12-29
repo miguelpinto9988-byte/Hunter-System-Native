@@ -3,7 +3,6 @@ package com.huntersystem.app
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.huntersystem.app.planning.Category
-import com.huntersystem.app.planning.MonarchProfileAdapter
 import com.huntersystem.app.planning.RoutineDurationPolicy
 import java.time.LocalDate
 import org.json.JSONObject
