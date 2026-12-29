@@ -1477,10 +1477,11 @@ class Planner(val catalog:Catalog,val rules:Rules){
     }
    search(fitPriority)
   }else ranked
-  // Mobility may have a short authored dose. If no exact-duration proposal
-  // exists, keep a real measured compatible alternative instead of padding
-  // a recovery session or inventing a movement. Safety and budget stay intact.
-  if(fitted.isEmpty()&&category==Category.MOBILITY&&!allowTimedShortfall){
+  // General cardio and mobility may have short authored doses. If no
+  // exact-duration proposal exists, offer real measured compatible work
+  // instead of padding recovery/cardio or inventing movements. Specialized
+  // interval and continuous cardio returned above with their own policies.
+  if(fitted.isEmpty()&&category in listOf(Category.MOBILITY,Category.CARDIO)&&!allowTimedShortfall){
    checkpoint()
    return generateRoutineOptions(mode,type,requestedLevel,duration,variation,p,logs,date,avoidImpact,
     onlyBody,cardioIntervals,cardioContinuous,history,requestedCount,learnedPace,learnedPriorities,
