@@ -108,6 +108,7 @@ class GeneratorProfileCombinationMatrixTest {
             "hunterXpRankIndex" to when (level) { "basic" -> 0; "intermediate" -> 2; else -> 4 },
             "goalGroup" to goal.first,
             "goal" to goal.second,
+            "finalGoal" to goal.first,
             "finalTarget" to goal.second,
             "profileObjective" to goal.first,
             "custom_goal" to goal.first,
@@ -252,7 +253,7 @@ class GeneratorProfileCombinationMatrixTest {
             else profileAllowedMaterials(mode)
             materials.forEach { selections += mode to listOf(it) }
         }
-        val skills = listOf("landing", "hanging", "strictpull", "supporthold", "overhead", "nordic")
+        val skills = profileAllowedCapabilities("gym").toList().sorted()
         for ((mode, selected) in selections) for (skill in skills + "") for (flow in generators) {
             val categoryKey = "upper"
             val category = Category.UPPER
