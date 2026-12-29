@@ -19,11 +19,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
@@ -133,6 +143,67 @@ fun MonarchCompanionMood(p:JSONObject?,modifier:Modifier=Modifier) {
     }
 }
 
+/**
+ * A floating character must not steal a real tap from a control painted
+ * underneath it. Share hit testing with the lower route and wait until Final
+ * (after all Main-pass buttons, checkboxes and scrolling handlers). An
+ * otherwise unhandled, stationary, single-pointer tap opens the companion.
+ * No global push-down strip, artificial hit slop, or reduced artwork.
+ */
+private data class CompanionUnclaimedTapElement(val action:()->Unit)
+    :ModifierNodeElement<CompanionUnclaimedTapNode>(){
+    override fun create()=CompanionUnclaimedTapNode(action)
+    override fun update(node:CompanionUnclaimedTapNode){node.action=action}
+    override fun InspectorInfo.inspectableProperties(){name="companionUnclaimedTap"}
+}
+
+private class CompanionUnclaimedTapNode(var action:()->Unit):Modifier.Node(),PointerInputModifierNode {
+    private var active:PointerId?=null
+    private var start=Offset.Zero
+    private var viable=false
+
+    // Compose UI has supported sibling hit-test sharing since 1.3.
+    override fun sharePointerInputWithSiblings()=true
+
+    override fun onPointerEvent(pointerEvent:PointerEvent,pass:PointerEventPass,bounds:IntSize){
+        if(pass!=PointerEventPass.Final)return
+        val changes=pointerEvent.changes
+        if(changes.size!=1){
+            // Never treat the last finger of a pinch or multi-touch scroll as a tap.
+            onCancelPointerInput()
+            return
+        }
+        val change=changes.single()
+        if(change.pressed&&!change.previousPressed){
+            active=change.id
+            start=change.position
+            viable=!change.isConsumed&&change.position.inside(bounds)
+            return
+        }
+        if(active!=change.id)return
+        // A small dimension-relative motion limit also rejects unclaimed
+        // drags in non-scrollable areas; actual scrolling consumes movement.
+        val slop=(minOf(bounds.width,bounds.height)*.10f).coerceAtLeast(1f)
+        if(change.isConsumed||!change.position.inside(bounds)||
+            (change.position-start).getDistance()>slop)viable=false
+        if(!change.pressed&&change.previousPressed){
+            val invoke=viable
+            onCancelPointerInput()
+            if(invoke){
+                change.consume()
+                action()
+            }
+        }
+    }
+
+    private fun Offset.inside(bounds:IntSize)=x>=0f&&y>=0f&&x<bounds.width&&y<bounds.height
+
+    override fun onCancelPointerInput(){
+        active=null
+        viable=false
+    }
+}
+
 /** Movimiento suave y opcional; sin temporizador, WebView ni red. */
 internal fun floatingCompanionHeight(tier:VisualTier,short:Boolean)=
     if(short)86 else if(tier==VisualTier.MAX)130 else 106
@@ -161,7 +232,11 @@ fun MonarchFloatingCompanion(ui:NativeUi, modifier:Modifier=Modifier){
         modifier.width(width.dp).height(height.dp)
             .graphicsLayer { translationY=dy }
             .clip(RoundedCornerShape(12.dp))
-            .clickable { ui.open("coach") }
-            .semantics { contentDescription="Abrir guía de ${character.title}" }
+            .then(CompanionUnclaimedTapElement{ui.open("coach")})
+            .semantics {
+                contentDescription="Abrir guía de ${character.title}"
+                role=Role.Button
+                onClick {ui.open("coach");true}
+            }
     )
 }

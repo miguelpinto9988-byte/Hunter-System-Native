@@ -45,7 +45,8 @@ class MissionGlobalSurveyUiTest {
         compose.onNodeWithText("Omitir actividad", ignoreCase = true).assertDoesNotExist()
         compose.onNodeWithText("Observación opcional", ignoreCase = true).assertDoesNotExist()
         compose.onNodeWithText("Guardar observación", ignoreCase = true).assertDoesNotExist()
-        compose.onNodeWithContentDescription("Marcar ejercicio como realizado: $name").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Marcar ejercicio como realizado: $name")
+            .performScrollTo().assertIsDisplayed().performTouchInput{click()}
         compose.runOnIdle {
             assertTrue("The visible checkbox must mark the mission, not open the companion: " +
                 "stack=${ui.stack.map{it.type}} log=${store.logs.optJSONObject(day)}",

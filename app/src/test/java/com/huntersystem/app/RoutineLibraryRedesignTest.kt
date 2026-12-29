@@ -3,6 +3,13 @@ package com.huntersystem.app
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -330,6 +337,45 @@ class RoutineLibraryRedesignTest {
     }
 
     @Test(timeout=120000)
+    fun realTapOnAnOverlappingControlTakesPriorityOverFloatingCompanion() {
+        val s=store(true)
+        val ui=NativeUi(s)
+        var underlyingHits=0
+        compose.setContent {
+            HunterTheme(s) {
+                Box(Modifier.fillMaxSize()) {
+                    // A real lower sibling button overlaps the bottom of the
+                    // full-size character, as the mission checkbox can.
+                    Box(Modifier.align(Alignment.BottomEnd).size(140.dp,48.dp)
+                        .testTag("under-avatar").clickable{underlyingHits++})
+                    MonarchFloatingCompanion(ui,Modifier.align(Alignment.BottomEnd))
+                }
+            }
+        }
+        val avatar=compose.onNodeWithContentDescription("Abrir guía de",substring=true).assertIsDisplayed()
+        val button=compose.onNodeWithTag("under-avatar").assertIsDisplayed()
+        val avatarBounds=avatar.fetchSemanticsNode().boundsInRoot
+        val buttonBounds=button.fetchSemanticsNode().boundsInRoot
+        assertTrue("The tested physical button center must really be beneath the avatar",
+            avatarBounds.contains(buttonBounds.center))
+        button.performTouchInput{click(center)}
+        compose.runOnIdle{
+            assertEquals(1,underlyingHits)
+            assertTrue("Covered button tap must not open coach",ui.stack.isEmpty())
+        }
+        avatar.performTouchInput {
+            swipe(start=Offset(width*.5f,height*.42f),end=Offset(width*.5f,height*.08f),durationMillis=200)
+        }
+        compose.runOnIdle{assertTrue("A drag is not a companion tap",ui.stack.isEmpty())}
+        // Upper portion has no control behind it: a physical tap must still open Igris.
+        avatar.performTouchInput{click(Offset(width*.5f,height*.20f))}
+        compose.runOnIdle{
+            assertEquals(1,underlyingHits)
+            assertEquals("coach",ui.stack.last().type)
+        }
+    }
+
+    @Test(timeout=120000)
     fun libraryCompanionFloatsWithoutShrinkingEitherLibrary() {
         val s=store(true)
         val ui=open(s)
@@ -352,7 +398,11 @@ class RoutineLibraryRedesignTest {
         assertEquals(centerBounds.height,gymBounds.height,.5f)
         list().performScrollToNode(hasText("Confirmar equipo de hoy"))
         choice("Confirmar equipo de hoy").assertIsNotEnabled()
-        assertFloatingCompanion().performClick()
+        // Scroll the final controls above the avatar so the guide's own
+        // physical touch has no competing control beneath it.
+        list().performScrollToIndex(1)
+        list().performTouchInput{swipeUp()}
+        assertFloatingCompanion().performTouchInput{click()}
         compose.runOnIdle{
             assertEquals("gym",ui.library)
             assertEquals("coach",ui.stack.last().type)
@@ -374,7 +424,9 @@ class RoutineLibraryRedesignTest {
         assertEquals(panelBounds.width,missionBounds.width,.5f)
         assertEquals(panelBounds.height,missionBounds.height,.5f)
         compose.onNodeWithText("Consultar acompañante").performScrollTo().assertIsDisplayed()
-        assertFloatingCompanion().performClick()
+        compose.onNodeWithText("Ajustar plan en perfil").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("floating-companion-content").performTouchInput{swipeUp()}
+        assertFloatingCompanion().performTouchInput{click()}
         compose.runOnIdle{assertEquals("coach",ui.stack.last().type)}
     }
 
