@@ -300,6 +300,8 @@ class ComposeSmokeTest {
   // remains available and automatically selected; never invent a weight.
   scroll.performScrollToNode(hasText("Sin equipo"))
   compose.onNodeWithText("Sin equipo").assertIsSelected()
+  compose.onNodeWithTag("routineLibrary").performScrollToNode(hasTestTag("routine-generate-action"))
+  compose.onNodeWithTag("routine-generate-action").assertIsEnabled().performClick()
   compose.waitUntil(35000) { compose.runOnIdle{ui.generated["offline"]?.isNotEmpty()==true} }
   val routine=compose.runOnIdle{ui.generated.getValue("offline").first()}
   val position=routine.a("items").length()
@@ -321,7 +323,7 @@ class ComposeSmokeTest {
    compose.onAllNodesWithContentDescription("Ver ficha: $name").onFirst().assertExists()
   }
  }
- @Test(timeout=90000) fun advancedProfileAutomaticallyPlansStrength(){
+ @Test(timeout=90000) fun advancedProfilePlansStrengthOnExplicitGeneration(){
   compose.runOnIdle {
    store.saveProfile(store.profile!!.copyJson().put("difficulty","advanced")
     .put("weeklyCategories",arr(List(7){0})).put("minutes",20)
@@ -329,6 +331,8 @@ class ComposeSmokeTest {
    ui.go("routines")
    ui.library="offline"
   }
+  compose.onNodeWithTag("routineLibrary").performScrollToNode(hasTestTag("routine-generate-action"))
+  compose.onNodeWithTag("routine-generate-action").assertIsEnabled().performClick()
   compose.waitUntil(30000){compose.runOnIdle{ui.generated["offline"]?.isNotEmpty()==true}}
   compose.runOnIdle {
    val plan=ui.generated.getValue("offline").first()
@@ -352,6 +356,8 @@ class ComposeSmokeTest {
   compose.onNodeWithText("Generar").performClick()
   compose.onNodeWithText("Encuentra tu sesión").assertDoesNotExist()
   compose.onNodeWithText("GENERAR RUTINAS COMPATIBLES",substring=true).assertDoesNotExist()
+  compose.onNodeWithTag("routineLibrary").performScrollToNode(hasTestTag("routine-generate-action"))
+  compose.onNodeWithTag("routine-generate-action").assertIsEnabled().performClick()
   compose.waitUntil(15000){compose.runOnIdle{ui.generated["offline"]?.isNotEmpty()==true}}
   val generated=compose.runOnIdle{ui.generated.getValue("offline").first().copyJson()}
   val generatedName=generated.s("name")

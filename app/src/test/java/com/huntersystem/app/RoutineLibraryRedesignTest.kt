@@ -57,6 +57,10 @@ class RoutineLibraryRedesignTest {
     }
     private fun list()=compose.onNodeWithTag("routineLibrary")
     private fun choice(text:String)=compose.onNodeWithText(text)
+    private fun generate():SemanticsNodeInteraction {
+        list().performScrollToNode(hasTestTag("routine-generate-action"))
+        return compose.onNodeWithTag("routine-generate-action")
+    }
     private fun choose(text:String):SemanticsNodeInteraction {
         if(text.matches(Regex("\\d+ min"))){
             list().performScrollToNode(hasText("Tiempo disponible"))
@@ -86,6 +90,8 @@ class RoutineLibraryRedesignTest {
         choose("Superior")
         choose("Básico")
         choose("30 min")
+        compose.runOnIdle{assertTrue(ui.generated["offline"].isNullOrEmpty())}
+        generate().assertIsEnabled().performClick()
         // The former UI tests intentionally blocked the real generator. This
         // one waits for a verified actual result instead of injecting a fake.
         compose.waitUntil(timeoutMillis=40_000) { !ui.generated["offline"].isNullOrEmpty() }
@@ -105,7 +111,7 @@ class RoutineLibraryRedesignTest {
     }
 
     @Test(timeout=120000)
-    fun unconfirmedGymDrawerCollapsesAndFiveIndependentSelectionsSurviveAndGenerate() {
+    fun gymDrawerCollapsesAndFiveIndependentSelectionsSurviveAndGenerate() {
         val s=store(false)
         s.profile!!.apply {
             put("age",28);put("difficulty","basic");put("experience","beginner")
@@ -133,25 +139,19 @@ class RoutineLibraryRedesignTest {
             compose.onNodeWithContentDescription(label).assertIsOn()
         }
         list().performScrollToNode(hasText(header));choice(header).performClick()
+        val selected="Equipo seleccionado · 5 opciones"
         choice("Confirmar equipo de hoy").assertDoesNotExist()
         compose.runOnIdle{assertTrue(ui.generated["gym"].isNullOrEmpty())}
-        choice(header).performClick()
+        choice(selected).performClick()
         for(key in keys) {
             val label=gymOptions.first{it.first==key}.second
             list().performScrollToNode(hasContentDescription(label))
             compose.onNodeWithContentDescription(label).assertIsOn()
         }
-        list().performScrollToNode(hasText("Confirmar equipo de hoy"))
-        choice("Confirmar equipo de hoy").assertIsEnabled().performClick()
-        val confirmed="Equipo confirmado · 5 opciones"
-        list().performScrollToNode(hasText(confirmed));choice(confirmed).performClick()
-        for(key in keys) {
-            val label=gymOptions.first{it.first==key}.second
-            list().performScrollToNode(hasContentDescription(label))
-            compose.onNodeWithContentDescription(label).assertIsOn()
-        }
-        list().performScrollToNode(hasText(confirmed));choice(confirmed).performClick()
-        choice("Confirmar equipo de hoy").assertDoesNotExist()
+        list().performScrollToNode(hasText(header));choice(header).performClick()
+        choice(selected).assertExists()
+        compose.runOnIdle{assertTrue(ui.generated["gym"].isNullOrEmpty())}
+        generate().assertIsEnabled().performClick()
         compose.waitUntil(timeoutMillis=40_000){!ui.generated["gym"].isNullOrEmpty()}
         compose.runOnIdle {
             val routine=ui.generated.getValue("gym").first()
@@ -161,6 +161,44 @@ class RoutineLibraryRedesignTest {
             assertTrue(s.planner.steps(routine,profile).sumOf{it.i("seconds")} in 1..900)
             assertEquals(before,s.profile!!.toString())
         }
+    }
+
+    @Test(timeout=120000)
+    fun gymCableLowerIntermediateThirtyMinutesRequiresOneExplicitTap() {
+        val s=store(false)
+        s.profile!!.apply {
+            put("age",28);put("difficulty","intermediate");put("experience","intermediate")
+            put("minutes",30);put("materials46",arr(emptyList<String>()))
+            put("optionalFiltersEnabled",false)
+        }
+        val before=s.profile!!.toString()
+        val ui=open(s,true)
+        choose("Inferior");choose("Intermedio");choose("30 min")
+        val header="Selecciona el equipo disponible"
+        list().performScrollToNode(hasText(header));choice(header).performClick()
+        val cable=gymOptions.first{it.first=="cable"}.second
+        list().performScrollToNode(hasContentDescription(cable))
+        compose.onNodeWithContentDescription(cable).assertIsOff().performClick().assertIsOn()
+        list().performScrollToNode(hasText(header));choice(header).performClick()
+        compose.runOnIdle{assertTrue(ui.generated["gym"].isNullOrEmpty())}
+        generate().assertIsEnabled().performClick()
+        compose.waitUntil(45000){!ui.generated["gym"].isNullOrEmpty()}
+        compose.runOnIdle{
+            for(r in ui.generated.getValue("gym")){
+                assertEquals(30,r.i("availableMinutes"))
+                assertEquals(1,r.i("requestedLevel"))
+                val p=routineExecutionProfile(s.adjusted(),r)
+                assertEquals(setOf("cable"),p.a("gymEquipment23").strings().toSet())
+                assertTrue(s.planner.steps(r,p).sumOf{it.i("seconds")} in 1..1800)
+            }
+            assertEquals(before,s.profile!!.toString())
+        }
+        choose("20 min")
+        compose.runOnIdle{assertTrue(ui.generated["gym"].isNullOrEmpty())}
+        generate().assertIsEnabled()
+        choose("30 min")
+        compose.runOnIdle{assertTrue(ui.generated["gym"].isNullOrEmpty())}
+        generate().assertIsEnabled()
     }
 
     @Test(timeout=120000)
@@ -211,8 +249,8 @@ class RoutineLibraryRedesignTest {
         list().performScrollToNode(hasText("Selecciona el equipo disponible"))
         choice("Confirmar equipo de hoy").assertDoesNotExist()
         choice("Selecciona el equipo disponible").performClick()
-        list().performScrollToNode(hasText("Confirmar equipo de hoy"))
-        choice("Confirmar equipo de hoy").assertIsNotEnabled()
+        generate().assertIsNotEnabled()
+        choice("Confirmar equipo de hoy").assertDoesNotExist()
         list().performScrollToNode(hasText("Selecciona el equipo disponible"))
         choice("Selecciona el equipo disponible").performClick()
         choice("Confirmar equipo de hoy").assertDoesNotExist()
@@ -228,15 +266,16 @@ class RoutineLibraryRedesignTest {
         list().performScrollToNode(hasText("Selecciona el equipo disponible"))
         choice("Selecciona el equipo disponible").performClick()
         choice("Confirmar equipo de hoy").assertDoesNotExist()
-        choice("Selecciona el equipo disponible").performClick()
+        choice("Equipo seleccionado · 2 opciones").performClick()
         labels.forEach{label->
             list().performScrollToNode(hasContentDescription(label))
             compose.onNodeWithContentDescription(label).assertIsOn()
         }
         compose.runOnIdle{assertTrue(ui.generated["gym"].isNullOrEmpty())}
-        list().performScrollToNode(hasText("Confirmar equipo de hoy"))
-        choice("Confirmar equipo de hoy").assertIsEnabled().performClick()
-        list().performScrollToNode(hasText("Equipo confirmado · 2 opciones"))
+        list().performScrollToNode(hasText("Selecciona el equipo disponible"))
+        choice("Selecciona el equipo disponible").performClick()
+        generate().assertIsEnabled().performClick()
+        list().performScrollToNode(hasText("Equipo seleccionado · 2 opciones"))
         choice("Confirmar equipo de hoy").assertDoesNotExist()
         compose.onNodeWithText("Equipo pendiente de confirmar",substring=true).assertDoesNotExist()
         compose.runOnIdle {
@@ -401,8 +440,8 @@ class RoutineLibraryRedesignTest {
         list().performScrollToNode(hasText("Selecciona el equipo disponible"))
         choice("Confirmar equipo de hoy").assertDoesNotExist()
         choice("Selecciona el equipo disponible").performClick()
-        list().performScrollToNode(hasText("Confirmar equipo de hoy"))
-        choice("Confirmar equipo de hoy").assertIsNotEnabled()
+        generate().assertIsNotEnabled()
+        choice("Confirmar equipo de hoy").assertDoesNotExist()
         // Scroll the final controls above the avatar so the guide's own
         // physical touch has no competing control beneath it.
         list().performScrollToIndex(1)

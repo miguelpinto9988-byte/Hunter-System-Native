@@ -553,7 +553,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val wouldDropRequestedExercises=!stop && !limited && items.size != profile.dailyLimit
   val bodyMapCompatiblePlan=BodyMapRestrictions.permitsCompatibleShortfall(p) && items.isNotEmpty() &&
    BodyMapRestrictions.withinRequestedBudget(clock.total,estimate,profile.minutes)
-  val automaticCompatiblePlan=usesAutomaticRoutineCount(p) && kind=="strength" && profile.minutes in RoutineDurationPolicy.supported && items.isNotEmpty() &&
+  val automaticCompatiblePlan=usesAutomaticRoutineCount(p) && profile.mode=="rutinas" && profile.minutes in RoutineDurationPolicy.supported && items.isNotEmpty() &&
    BodyMapRestrictions.withinRequestedBudget(clock.total,estimate,profile.minutes)
   if(trainingProfile!=null && profile.mode=="rutinas" && (missesBand || wouldDropRequestedExercises) && !bodyMapCompatiblePlan && !automaticCompatiblePlan){
    return obj("items" to JSONArray(),"effective" to kind,"requested" to kind,
@@ -1096,14 +1096,36 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
   return blocked
  }
- private fun routineEligibleMetadata(mode:String,effective:JSONObject,avoidImpact:Boolean,onlyBody:Boolean,allowGymBodyAssist:Boolean=false,checkpoint:()->Unit={}) =
-  planningSource(effective).verified().filter { row ->
+ private fun routineEligibleMetadata(mode:String,effective:JSONObject,requestedPlanningLevel:Int,category:Category,avoidImpact:Boolean,onlyBody:Boolean,allowGymBodyAssist:Boolean=false,checkpoint:()->Unit={}):List<ActivityMetadata> {
+  val all=planningSource(effective).verified()
+  val selected=all.filter { row ->
    checkpoint()
    val exercise=catalog.byId[row.id]?:return@filter false
-   (if(mode=="gym")exercise.gym || allowGymBodyAssist&&effective.b("bodyAvailable",true)&&!exercise.gym&&exercise.equipment=="body" else !exercise.gym) &&
+   (if(mode=="gym")exercise.gym || allowGymBodyAssist&&effective.b("bodyAvailable",true)&&!exercise.gym&&exercise.equipment=="body" ||
+     category==Category.MOBILITY&&row.category==Category.MOBILITY&&effective.b("bodyAvailable",true)&&!exercise.gym&&exercise.equipment=="body" ||
+     !exercise.gym&&exercise.equipment=="body"&&effective.b("bodyAvailable",true)&&
+      "bench" in row.equipment&&"bench" in effective.a("gymEquipment23").strings() ||
+     !exercise.gym&&exercise.equipment=="db"&&effective.b("dumbbellsAvailable",false)&&
+      NativeLoadReferences.declaredDumbbellWeights(effective).isNotEmpty() else !exercise.gym) &&
     (!avoidImpact||!exercise.impact&&!exercise.power) &&
-    (!onlyBody||row.equipment.all{it=="space"})&&rules.compatible(exercise,effective)
+    (!onlyBody||row.equipment.all{it=="space"})&&rules.compatible(exercise,effective,maxPlanningLevel=requestedPlanningLevel)
   }
+  // Today’s declared equipment owns the request. If no selected apparatus
+  // can actually train this category, use accessible bodyweight movements
+  // only when the real profile explicitly permits them.
+  if(mode!="gym"||allowGymBodyAssist||!effective.b("bodyAvailable",true))return selected
+  val profile=MonarchProfileAdapter.from(effective)?:return selected
+  if(selected.any{it.category==category&&EligibilityPolicy.compatible(it,profile,RoutineLevel.values()[requestedPlanningLevel].maxTechnical)})return selected
+  val body=all.filter{row->
+   checkpoint()
+   val exercise=catalog.byId[row.id]?:return@filter false
+   row.category==category&&!exercise.gym&&exercise.equipment=="body"&&
+    row.equipment.all{it=="space"}&&(!avoidImpact||!exercise.impact&&!exercise.power)&&
+    rules.compatible(exercise,effective,maxPlanningLevel=requestedPlanningLevel)&&
+    EligibilityPolicy.compatible(row,profile,RoutineLevel.values()[requestedPlanningLevel].maxTechnical)
+  }
+  return (selected+body).distinctBy{it.id}
+ }
  internal fun generatorProvenUnavailable(mode:String,type:String,requestedLevel:Int,p:JSONObject,
    logs:JSONObject,avoidImpact:Boolean,onlyBody:Boolean,history:TrainingHistory,
    date:LocalDate=LocalDate.now(),learnedPace:Map<String,Double> = emptyMap()):Set<TimedStrengthOption> {
@@ -1126,6 +1148,10 @@ class Planner(val catalog:Catalog,val rules:Rules){
   checkpoint()
   if (duration !in RoutineDurationPolicy.supported || (mode == "gym" && onlyBody)) return emptyList()
   val category = CategoryMapper.normalize(type) ?: return emptyList()
+  // A legacy explicit count outside its timed band cannot silently become
+  // a different workout. The automatic generator still searches every safe count.
+  if (category in listOf(Category.UPPER,Category.CENTRAL,Category.LOWER) && !automaticStrengthCount &&
+   requestedCount!=null && requestedCount !in timedStrengthCounts(duration)) return emptyList()
   val specializedCardio = (cardioIntervals || cardioContinuous) && category == Category.CARDIO
   val effective = optionalRoutineProfile(p,onlyBody,avoidImpact)
   if (onlyBody && !effective.b("bodyAvailable",true)) return emptyList()
@@ -1148,7 +1174,10 @@ class Planner(val catalog:Catalog,val rules:Rules){
    return if(proposalLimit==null)plans.sortedBy{generatedExerciseSignature(it) in recentCombinations}
    else RoutineVariety.preferFresh(plans,recentCombinations,::generatedExerciseSignature)
   }
-  val metadata=routineEligibleMetadata(mode,effective,avoidImpact,onlyBody,allowGymBodyAssist,checkpoint)
+  // An optional routine's explicit level owns the material/planning filter.
+  // Preserve the real profile for clinical checks, experience technical cap,
+  // intensity, equipment and dose. Never rewrite its saved difficulty.
+  val metadata=routineEligibleMetadata(mode,effective,requestedLevel,category,avoidImpact,onlyBody,allowGymBodyAssist,checkpoint)
   checkpoint()
   val source = object : ActivityRepositoryInterface {
    override val revision = "routine"
@@ -1425,8 +1454,11 @@ class Planner(val catalog:Catalog,val rules:Rules){
    result.put("longRoutineGymMixed",allowGymBodyAssist&&exercises.any{!it.gym})
    result.put("gymRequirements23", arr(exercises.flatMap { it.gymRequirements }.distinct()))
    result.put("impact", if (exercises.any { it.impact }) "Con saltos" else "Sin saltos")
+   val bodyOnlyFallback=mode=="gym"&&exercises.all{!it.gym&&it.equipment=="body"&&it.equipmentKeys.all{key->key=="space"}}
+   result.put("bodyweightFallback",bodyOnlyFallback)
+   val description=if(shortfall) "Opción compatible con tu perfil. No alcanza el tiempo elegido con la dosis y el catálogo permitidos; se informa el tiempo real de la guía." else proposal.explanation
    result.put("family", "dynamic").put("safe381", true).put("description",
-    if(shortfall) "Opción compatible con tu perfil. No alcanza el tiempo elegido con la dosis y el catálogo permitidos; se informa el tiempo real de la guía." else proposal.explanation)
+    if(bodyOnlyFallback) "Alternativa sin equipo: los movimientos elegidos usan peso corporal disponible en tu perfil. $description" else description)
    offers[proposal.ids] = result
    onAcceptedRoutine?.invoke(result.copyJson())
    return true
@@ -1469,6 +1501,18 @@ class Planner(val catalog:Catalog,val rules:Rules){
     }
    search(fitPriority)
   }else ranked
+  // General cardio and mobility may have short authored doses. If no
+  // exact-duration proposal exists, offer real measured compatible work
+  // instead of padding recovery/cardio or inventing movements. Specialized
+  // interval and continuous cardio returned above with their own policies.
+  if(fitted.isEmpty()&&category in listOf(Category.MOBILITY,Category.CARDIO)&&!allowTimedShortfall){
+   checkpoint()
+   return generateRoutineOptions(mode,type,requestedLevel,duration,variation,p,logs,date,avoidImpact,
+    onlyBody,cardioIntervals,cardioContinuous,history,requestedCount,learnedPace,learnedPriorities,
+    timedSearchTrace=timedSearchTrace,automaticStrengthCount=automaticStrengthCount,recentCombinations=recentCombinations,
+    checkpoint=checkpoint,allowTimedShortfall=true,allowGymBodyAssist=allowGymBodyAssist,proposalLimit=proposalLimit,
+    onAcceptedRoutine=onAcceptedRoutine)
+  }
   if(fitted.isNotEmpty()||kind!="strength"||conservative||count==null)return fitted.map { offers.getValue(it.ids) }
   val pool=source.compatible(profile,category,routineLevel.maxTechnical)
   val shape=obj("id" to "monarca-routine-fit", "unifiedPlanning" to true,"autoRoutineExtras" to true,"variedTimedComplements" to true,

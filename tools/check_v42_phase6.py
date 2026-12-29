@@ -67,10 +67,10 @@ check("MonarchRoutinesLibrary(ui,mode)" in routines
       and 'ui.library="offline"' in routines and 'ui.library="gym"' in routines
       and 'val controls=automaticRoutineControls(ui,mode,tab=="generate" && ui.stack.isEmpty() && !tutorialLibrary)' in routines
       and 'val tutorialLibrary=ui.tutorial.active' in routines
-      and "controls.content()" in routines and "controls.resultsReady" in routines and "LaunchedEffect(active,key)" in routines
-      and "GENERAR RUTINAS COMPATIBLES" not in routines
+      and "controls.content()" in routines and "controls.resultsReady" in routines and "LaunchedEffect(active,key,pending)" in routines
+      and "routine-generate-action" in routines and "request=key to ++requestSerial" in routines and "GENERAR RUTINAS COMPATIBLES" not in routines
       and "Cantidad de ejercicios" not in routines,
-      "Ambas bibliotecas deben usar el mismo generador automático sin el selector antiguo.")
+      "Ambas bibliotecas deben usar el mismo generador común con inicio explícito, sin el selector antiguo.")
 check('RoutineApprovedIcon' in routines and 'HunterPngIcon(' not in routines,
       "La biblioteca no debe reutilizar los iconos pixel-art que se reemplazaron.")
 check('ui.open("routine",obj("id" to r.s("id")))' in routines,
@@ -104,10 +104,10 @@ check('optionalRoutineProfile(p,onlyBody,avoidImpact)' in planner and
 # profile or bypass injury/clinical filters. A legacy dumbbell preference
 # lacking actual weights does not block bodyweight proposals.
 check('s.profile?.s("equipment")!="gym"' not in routines
-      and 'gymConfirmed&&gymInventory.isNotEmpty()' in routines
+      and 'mode=="gym"->(gymInventory.isNotEmpty()||selectedWeights.isNotEmpty())&&(!wantsWeights||selectedWeights.isNotEmpty())' in routines
       and 'sessionGear=="db"->selectedWeights.isNotEmpty()' in routines
       and 'savedWeights.isNotEmpty() || !savedProfile.b("bodyAvailable",true)' in routines
-      and 'Confirmar equipo de hoy' in routines and 'Confirmar pesos' in routines
+      and 'Confirmar equipo de hoy' not in routines and 'Confirmar pesos' in routines
       and 'sessionRoutineProfile(s.adjusted().copyJson(),mode,sessionGear' in routines
       and 'gymEquipment=if(mode=="gym")gymInventory else emptyList(),dumbbellWeights=selectedWeights' in routines
       and 'if(mode=="gym")"gym"elseequipment' in re.sub(r'\s+', '', equipment_session),
@@ -148,29 +148,29 @@ check('val requestedLevel=level.toInt()' in routines and 'val category=selected'
       "Falta respetar las selecciones del usuario.")
 batch_search = (src / "RoutineBatchSearch.kt").read_text(encoding="utf-8")
 check('val batch=collectRoutineBatch(' in routines
-      and 'val rows=batch.offers' in routines and routines.count('ui.generated[mode]=') == 1
+      and 'val rows=batch.offers' in routines and 'onProgress={ discovered ->' in routines and 'request==pending&&completed!=pending&&s.revision.intValue==requestedRevision' in routines
       and 'ui.generated[mode]=rows' in routines and 'ui.generated.remove(mode)' in routines
       and 'RoutineGenerationMemory.record(s.context,memoryScope,rows.map(::generatedExerciseSignature))' in routines
       and 'row.b("coordinatedTimeLimitedByDose")' in batch_search
       and 'estimated>band.last' in batch_search and 'ids.distinct().size!=ids.size' in batch_search
       and 'generatedExerciseSignature(row)' in batch_search and 'checkpoint={generationContext.ensureActive()}' in routines,
-      "Los resultados deben publicarse como un único lote compatible, no persistidos ni sobre el tiempo disponible.")
+      "Los resultados deben publicarse como lotes compatibles de la misma solicitud, no persistidos ni sobre el tiempo disponible.")
 check('s.revision.intValue!=requestedRevision' in routines,
       "No se debe incorporar una rutina generada con perfil desactualizado.")
 eligibility = re.search(r"private fun routineEligibleMetadata\(.*?(?=\n internal fun)", planner, re.S)
 selection = eligibility.group(0) if eligibility else ""
-uses_eligibility = ('val metadata=routineEligibleMetadata(mode,effective,avoidImpact,onlyBody,allowGymBodyAssist,checkpoint)' in planner
+uses_eligibility = ('val metadata=routineEligibleMetadata(mode,effective,requestedLevel,category,avoidImpact,onlyBody,allowGymBodyAssist,checkpoint)' in planner
                    and 'override fun verified() = metadata' in planner)
 # La asistencia corporal es explícita, sólo para un perfil de gimnasio con
 # peso corporal disponible. Mantener la comprobación original de elegibilidad.
 check('allowGymBodyAssist:Boolean=false' in selection and
       'allowGymBodyAssist&&effective.b("bodyAvailable",true)&&!exercise.gym&&exercise.equipment=="body"' in re.sub(r"\s+", "", selection) and
-      '(!onlyBody||row.equipment.all{it=="space"})&&rules.compatible(exercise,effective)' in re.sub(r"\s+", "", selection),
+      '(!onlyBody||row.equipment.all{it=="space"})&&rules.compatible(exercise,effective,maxPlanningLevel=requestedPlanningLevel)' in re.sub(r"\s+", "", selection),
       "La asistencia de peso corporal debe conservar los filtros de equipo y perfil efectivo.")
 check('avoidImpact=avoidImpact' in routines and uses_eligibility and
       '(!avoidImpact||!exercise.impact&&!exercise.power)' in re.sub(r"\s+", "", selection),
       "La fuente de propuestas debe excluir saltos y potencia si se activa ese filtro.")
-check(uses_eligibility and 'rules.compatible(exercise,effective)' in re.sub(r"\s+", "", selection),
+check(uses_eligibility and 'rules.compatible(exercise,effective,maxPlanningLevel=requestedPlanningLevel)' in re.sub(r"\s+", "", selection),
       "La fuente de propuestas debe revalidar los ejercicios con el perfil efectivo.")
 check('rules.compatibleWithMission(e,p,item)' in store,
       "Se perdió la validación al asignar rutinas.")

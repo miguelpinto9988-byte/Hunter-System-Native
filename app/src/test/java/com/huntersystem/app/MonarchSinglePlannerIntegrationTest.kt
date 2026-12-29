@@ -269,15 +269,7 @@ class MonarchSinglePlannerIntegrationTest {
         val profile=store.adjusted().copyJson().put("hunterXpRankIndex",5).put("minutes",15)
         val results=store.planner.generateRoutineOptions("offline","upper",2,60,
             "three-exercises-hour",profile,store.logs,date,requestedCount=3)
-        val seconds=results.map{it.i("coordinatedSeconds")}
-        assertEquals("Present the closest feasible plans first",seconds.sortedDescending(),seconds)
-        results.forEach { plan ->
-            assertEquals(3,plan.a("items").length())
-            assertEquals(60,plan.i("availableMinutes"))
-            assertEquals(store.planner.steps(plan,profile).sumOf{it.i("seconds")},plan.i("coordinatedSeconds"))
-            assertTrue(plan.i("coordinatedSeconds") in 3300..3600)
-            assertFalse(plan.b("coordinatedTimeLimitedByDose"))
-        }
+        assertTrue("An explicit count below the sixty-minute minimum must not be silently replaced",results.isEmpty())
     }
 
     @Test fun localTrainingHistoryUsesCompletedMeasurementsWithoutLearningFromFutureOrPending() {
