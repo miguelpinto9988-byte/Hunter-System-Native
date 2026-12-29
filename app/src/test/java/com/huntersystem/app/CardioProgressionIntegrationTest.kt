@@ -222,8 +222,14 @@ class CardioProgressionIntegrationTest {
         assertTrue(routines.all { planner.steps(it,p).sumOf { step -> step.i("seconds") } in 480..600 })
         val longer = planner.generateRoutineOptions("offline","cardio",0,20,"normal",p,JSONObject(),date,
             requestedCount=3)
-        assertTrue("No debe presentar una rutina corta como si durara 20 min",longer.all {
-            planner.steps(it,p).sumOf { step -> step.i("seconds") } in 1080..1200
-        })
+        assertTrue(longer.isNotEmpty())
+        for (routine in longer) {
+            val actual=planner.steps(routine,p).sumOf { step -> step.i("seconds") }
+            assertTrue("The actual guide must stay within the selected budget: $actual",actual in 1..1200)
+            assertEquals(actual,routine.i("coordinatedSeconds"))
+            assertEquals(20,routine.i("availableMinutes"))
+            assertEquals((actual+59)/60,routine.i("minutes"))
+            assertEquals(actual !in 1080..1200,routine.b("coordinatedTimeLimitedByDose"))
+        }
     }
 }

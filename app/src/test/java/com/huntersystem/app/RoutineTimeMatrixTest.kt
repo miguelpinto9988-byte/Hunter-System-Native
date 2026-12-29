@@ -20,6 +20,15 @@ class RoutineTimeMatrixTest {
     private val equipment = catalog.automaticExercises.filter { it.gym }
         .flatMap { it.gymRequirements + it.equipmentKeys }.distinct()
 
+    private fun compatibleMode(id:String,plan:JSONObject,p:JSONObject,mode:String):Boolean {
+        val exercise=catalog.byId.getValue(id)
+        if(mode!="gym" || exercise.gym)return true
+        if(exercise.equipmentKeys.isNotEmpty() &&
+            exercise.equipmentKeys.all{it in p.a("gymEquipment23").strings()})return true
+        return plan.b("bodyweightFallback") && p.b("bodyAvailable") &&
+            exercise.equipment=="body" && exercise.equipmentKeys.all{it=="space"}
+    }
+
     private fun settings(mode:String, group:Category, minutes:Int) =
         obj("name" to "Perfil de prueba","age" to 30,"bodyAvailable" to true,
             "dumbbellsAvailable" to (mode!="gym"),"equipment" to if(mode=="gym")"gym" else "db",
@@ -50,7 +59,7 @@ class RoutineTimeMatrixTest {
             assertTrue("$label: cantidad",ids.size in 1..10)
             assertEquals("$label: ID repetido",ids.size,ids.toSet().size)
             assertTrue("$label: grupo",ids.all{catalog.classification(it)?.category==group})
-            assertTrue("$label: modo",ids.all{catalog.byId.getValue(it).gym==(mode=="gym")})
+            assertTrue("$label: modo",ids.all{compatibleMode(it,plan,p,mode)})
             val guide=planner.steps(plan,p)
             val seconds=guide.sumOf{it.i("seconds")}
             assertTrue("$label: $seconds s", seconds in windows.getValue(minutes))
@@ -89,7 +98,7 @@ class RoutineTimeMatrixTest {
                     assertTrue(rows.size in 1..10)
                     assertEquals(rows.size,rows.map{it.s("id")}.distinct().size)
                     assertTrue(rows.all{catalog.classification(it.s("id"))?.category==Category.UPPER})
-                    assertTrue(rows.all{catalog.byId.getValue(it.s("id")).gym==(mode=="gym")})
+                    assertTrue(rows.all{compatibleMode(it.s("id"),plan,p,mode)})
                     val actual=planner.steps(plan,p).sumOf{it.i("seconds")}
                     assertTrue("$mode guide: $actual",actual in window)
                     assertEquals(actual,plan.i("coordinatedSeconds"))

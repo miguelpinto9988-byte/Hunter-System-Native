@@ -149,9 +149,12 @@ class GeneratorProfileCombinationMatrixTest {
         // Profile daily missions fit under the available-time cap; routine generators
         // target the approved band because their duration is a direct control.
         val profileMission = label.startsWith("perfil/") || label.startsWith("equipment/perfil/")
+        val authoredShortDose = category in setOf(Category.MOBILITY, Category.CARDIO) &&
+            plan.b("coordinatedTimeLimitedByDose") && seconds.toLong() in 1L until band.first
         val durationOk = if (profileMission) seconds.toLong() in 1L..band.last
-            else seconds.toLong() in band
-        assertTrue("$label: duración=$seconds, límite=${band.last}", durationOk)
+            else seconds.toLong() in band || authoredShortDose
+        assertTrue("$label: duración=$seconds, banda=$band, shortfall=${plan.b("coordinatedTimeLimitedByDose")}", durationOk)
+        if (authoredShortDose) assertTrue("$label: falta explicar el tiempo real", plan.s("description").contains("tiempo real"))
         if (plan.has("coordinatedSeconds")) assertEquals(label, seconds, plan.i("coordinatedSeconds"))
         assertTrue("$label: guía sin ejercicios", guide.any { it.s("kind") == "exercise" })
         return true

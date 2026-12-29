@@ -1,8 +1,8 @@
-# Hunter System V43.12.2 — Monarca Eclipse, personaje vectorial 2D y archivo de 2.000 fichas
+# Hunter System V43.12.147 — Monarca Eclipse
 
-Rama principal: `main`. El código integra Monarca V43.11 y las mejoras recientes de Eclipse. Las dos historias se conservan en el commit de fusión.
+Base 43.12.147: versión oficial 43.12.146 más la QA más reciente de generación de rutinas, perfiles, equipo y rutinas largas. Las dos historias se conservan en el commit de fusión.
 
-Monarca 42.9 + Eclipse 41.0, realizados en Kotlin y Jetpack Compose. La compilación de pruebas usa `versionCode=134` y `versionName=43.12.2-monarca-eclipse` (`applicationId=com.huntersystem.app`).
+Monarca 42.9 + Eclipse 41.0, realizados en Kotlin y Jetpack Compose. La versión integrada 43.12.147 usa `versionCode=279` y `versionName=43.12.147-monarca-eclipse` (`applicationId=com.huntersystem.app`).
 
 ## Un solo planificador: Monarca Eclipse
 

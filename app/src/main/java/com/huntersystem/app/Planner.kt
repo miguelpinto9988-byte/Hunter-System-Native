@@ -1451,7 +1451,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    result.put("category", kindLabel(kind)).put("focus3845", type).put("mode3845", mode)
    result.put("level",effectiveLevel).put("requestedLevel",requestedLevel).put("minutes", estimated).put("availableMinutes", duration)
    result.put("gymOnly23", mode == "gym")
-   result.put("longRoutineGymMixed",allowGymBodyAssist&&exercises.any{!it.gym})
+    result.put("longRoutineGymMixed",mode=="gym"&&exercises.any{it.gym}&&exercises.any{!it.gym})
    result.put("gymRequirements23", arr(exercises.flatMap { it.gymRequirements }.distinct()))
    result.put("impact", if (exercises.any { it.impact }) "Con saltos" else "Sin saltos")
    val bodyOnlyFallback=mode=="gym"&&exercises.all{!it.gym&&it.equipment=="body"&&it.equipmentKeys.all{key->key=="space"}}
