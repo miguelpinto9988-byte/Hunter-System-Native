@@ -66,9 +66,15 @@ class MissionGlobalSurveyUiTest {
         compose.onNodeWithText("¿Sentiste fatiga?").assertExists()
         compose.onNodeWithText("Observaciones opcionales").assertExists()
         compose.onNodeWithText("Esfuerzo · $name").assertDoesNotExist()
-        compose.onNodeWithText("Sin valorar", substring = true).performClick()
-        compose.onNodeWithText("8 / 10").performClick()
-        compose.onNodeWithText("¿Sentiste fatiga?").performClick()
+        compose.onNodeWithText("Sin valorar", substring = true).performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithTag("hunter-inline-options").assertExists()
+        // Inline options have a real bounded scroll. Rating 8 is below its
+        // visible first rows, so a physical tap must scroll to it first.
+        val rating=compose.onNode(hasText("8 / 10") and hasAnyAncestor(hasTestTag("hunter-inline-options")))
+        rating.performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithTag("hunter-inline-options").assertDoesNotExist()
+        compose.onNodeWithText("8 / 10  ▾").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("¿Sentiste fatiga?").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("FINALIZAR Y GUARDAR").performScrollTo().performClick()
         compose.runOnIdle {
             val log = store.logs.o(day)

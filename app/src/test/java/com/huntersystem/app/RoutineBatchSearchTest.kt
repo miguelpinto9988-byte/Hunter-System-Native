@@ -12,6 +12,25 @@ class RoutineBatchSearchTest {
         "items" to arr((1..count).map{obj("id" to "$prefix-$it")})
     )
 
+    @Test fun originalAutomaticSixIsReturnedUnchangedWithOnlyOneProbe()=runBlocking {
+        val direct=(1..6).map{row("original-$it",8,1740-it*5,false)}
+        val invoked=mutableListOf<Int?>()
+        val batch=collectRoutineBatch(30,true,false,listOf(5,4,6,8),5,"original",emptyList(),budgetMillis=1_000) {
+                count,seed,_,shortfall,accepted ->
+            invoked+=count
+            assertEquals("original",seed)
+            assertFalse(shortfall)
+            // Other individually accepted candidates may have been examined
+            // by the planner, but preserve its authoritative final six.
+            accepted(row("examined",5,1800,false))
+            direct.forEach(accepted)
+            direct
+        }
+        assertEquals(listOf<Int?>(null),invoked)
+        assertEquals(direct.map{it.toString()},batch.offers.map{it.toString()})
+        assertFalse(batch.timedOut)
+    }
+
     @Test fun collectsAllAcceptedBeforeTimeoutAndRejectsDuplicateOrOverBudget()=runBlocking {
         val invoked=mutableListOf<Int?>()
         val batch=collectRoutineBatch(30,true,false,listOf(5,4,6),5,"seed",emptyList(),budgetMillis=150) {
