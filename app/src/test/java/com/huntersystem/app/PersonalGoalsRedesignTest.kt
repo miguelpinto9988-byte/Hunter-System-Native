@@ -143,7 +143,7 @@ class PersonalGoalsRedesignTest {
   val frame=compose.onNodeWithTag("goal-edit-detail-frame",useUnmergedTree=true)
    .assertIsDisplayed().getUnclippedBoundsInRoot()
   val action=compose.onNodeWithText(lastAction).assertIsDisplayed().getUnclippedBoundsInRoot()
-  assertTrue("El marco del editor no debe rellenar toda la pantalla: $frame",frame.height<780.dp)
+  assertTrue("El marco del editor no debe rellenar toda la pantalla: $frame",(frame.bottom-frame.top).value<780f)
   assertTrue("No debe haber un hueco vacío al final del editor",frame.bottom-action.bottom<64.dp)
  }
 
@@ -155,7 +155,7 @@ class PersonalGoalsRedesignTest {
   compose.onNodeWithText("Añadir objetivo",substring=false).assertExists()
   compose.onNodeWithTag("goal-edit-detail-frame",useUnmergedTree=true)
    .assertIsDisplayed().getUnclippedBoundsInRoot().let{frame->
-    assertTrue(frame.height<=360.dp)
+    assertTrue((frame.bottom-frame.top).value<=360f)
    }
   compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("Prueba")
   compose.onNode(hasClickAction() and hasText("A largo plazo  ▾")).performScrollTo().performClick()
