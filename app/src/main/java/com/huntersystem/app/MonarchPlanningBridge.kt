@@ -678,11 +678,12 @@ class MonarchProgressRepository(
         if (count == 0) return@synchronized 0
         val id = routine.s("id")
         if (root().o("routineCompletions").s(day.toString())==id ||
-            store.state.o("hunterXpV1").o("legacyRoutineCompletions").s(day.toString())==id) return@synchronized 0
+            store.state.o("hunterXpV1").o("legacyRoutineCompletions").s(day.toString())==id ||
+            store.state.o("hunterXpV1").o("awards").has("optional:$day:$id")) return@synchronized 0
         val oldXp = store.state.optJSONObject("hunterXpV1")
         val oldPlanning = store.state.optJSONObject("monarcaPlanningV2")
         val xp = store.awardHunterXp("optional:$day:$id", routine.i("level"), count)
-        if (xp == 0) return@synchronized 0
+        // Persist even a fully credited completion: zero new XP isn't an uncompleted routine.
         try {
             val r = root().copyJson()
             val days = (r.a("routineDays").strings() + day.toString()).distinct().sorted()

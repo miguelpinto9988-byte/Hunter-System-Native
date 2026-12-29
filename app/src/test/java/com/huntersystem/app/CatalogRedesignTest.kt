@@ -100,13 +100,14 @@ class CatalogRedesignTest {
         compose.onNodeWithText("Pausar demostración").assertExists()
     }
 
-    private fun choosePopup(label: String) {
-        // A Compose DropdownMenu is a separate Popup root. The lazy catalog
-        // stays composed underneath and often repeats the same exact labels
-        // (e.g. Inicial, Intermedio and Sin equipo declarado) in exercise rows.
-        val option = compose.onNode(hasText(label) and hasAnyAncestor(isPopup()) and hasClickAction())
+    private fun chooseOption(label: String) {
+        val chooser=hasTestTag("hunter-selection-window")
+        compose.onAllNodes(chooser).assertCountEquals(1)
+        val related=hasAnyAncestor(chooser)
+        compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Selected,true) and related).assertCountEquals(1)
+        val option=compose.onNode(hasText(label) and related and hasClickAction())
         option.performScrollTo().assertIsDisplayed().performClick()
-        compose.onAllNodes(isPopup()).assertCountEquals(0)
+        compose.onAllNodes(chooser).assertCountEquals(0)
     }
 
     private fun filterControl(label: String) =
@@ -122,14 +123,20 @@ class CatalogRedesignTest {
             compose.onNodeWithText(label).assertExists()
 
         filterControl("Todo  ▾").performScrollTo().performClick()
-        choosePopup("Entrenamiento dinámico")
+        val chooser=hasTestTag("hunter-selection-window")
+        compose.onNode(hasText("Tipo") and hasAnyAncestor(chooser)).assertExists()
+        compose.onNode(hasText("Todo") and hasAnyAncestor(chooser) and hasClickAction()).assertIsSelected()
+        compose.onNodeWithContentDescription("Cerrar selección").performClick()
+        compose.onAllNodes(chooser).assertCountEquals(0)
+        filterControl("Todo  ▾").assertExists().performClick()
+        chooseOption("Entrenamiento dinámico")
         filterControl("Entrenamiento dinámico  ▾").assertExists()
         // Three identical, closed selectors appear in order Familia, Nivel, Equipo.
         compose.onAllNodes(hasText("Todos  ▾") and hasAnyAncestor(isDialog()))[1].performScrollTo().performClick()
-        choosePopup("Inicial")
+        chooseOption("Inicial")
         filterControl("Inicial  ▾").assertExists()
         compose.onAllNodes(hasText("Todos  ▾") and hasAnyAncestor(isDialog()))[1].performScrollTo().performClick()
-        choosePopup("Sin equipo declarado")
+        chooseOption("Sin equipo declarado")
         filterControl("Sin equipo declarado  ▾").assertExists()
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).performClick().assertIsOn()
         compose.onNodeWithText("Listo").performClick()

@@ -65,6 +65,99 @@ class RoutineLibraryRedesignTest {
     )
 
     @Test(timeout=120000)
+    fun actualBasicBodyweightAge14GeneratorShowsRealRoutine() {
+        val s=store(false)
+        s.profile!!.apply {
+            put("age",14);put("weight",77);put("difficulty","basic");put("experience","beginner")
+            put("minutes",30);put("trainingMode","routines")
+            put("weeklyCategories",arr(List(7){5}));put("weekPlan",arr(List(7){"rest"}))
+            put("materials46",arr(emptyList<String>()));put("capabilities46",arr(emptyList<String>()));put("optionalFiltersEnabled",false)
+            put("intensityPreference","baja")
+        }
+        val before=s.profile!!.toString()
+        val ui=open(s)
+        choose("Superior")
+        choose("Básico")
+        choose("30 min")
+        // The former UI tests intentionally blocked the real generator. This
+        // one waits for a verified actual result instead of injecting a fake.
+        compose.waitUntil(timeoutMillis=40_000) { !ui.generated["offline"].isNullOrEmpty() }
+        compose.runOnIdle {
+            val routine=ui.generated.getValue("offline").first()
+            val profile=routineExecutionProfile(s.adjusted(),routine)
+            val ids=routine.a("items").objects().map{it.s("id")}
+            assertTrue(ids.size in 1..10 && ids.distinct().size==ids.size)
+            assertTrue(ids.all { id -> s.catalog.classification(id)?.category ==
+                com.huntersystem.app.planning.Category.UPPER })
+            assertTrue(s.planner.steps(routine,profile).sumOf{it.i("seconds")} in 1..1800)
+            assertEquals(30,routine.i("availableMinutes"))
+            assertEquals(before,s.profile!!.toString())
+        }
+        list().performScrollToNode(hasText("Rutinas sugeridas"))
+        choice("Rutinas sugeridas").assertIsDisplayed()
+    }
+
+    @Test(timeout=120000)
+    fun unconfirmedGymDrawerCollapsesAndFiveIndependentSelectionsSurviveAndGenerate() {
+        val s=store(false)
+        s.profile!!.apply {
+            put("age",28);put("difficulty","basic");put("experience","beginner")
+            put("minutes",15);put("materials46",arr(emptyList<String>()))
+            put("optionalFiltersEnabled",false)
+        }
+        val before=s.profile!!.toString()
+        val ui=open(s,true)
+        choose("Superior")
+        choose("Básico")
+        choose("15 min")
+        val header="Selecciona el equipo disponible"
+        list().performScrollToNode(hasText(header))
+        choice(header).performClick()
+        choice("Confirmar equipo de hoy").assertDoesNotExist()
+        choice(header).performClick()
+        val keys=listOf("cable","machine","bench","barbell","smith")
+        for(key in keys) {
+            val label=gymOptions.first{it.first==key}.second
+            list().performScrollToNode(hasContentDescription(label))
+            compose.onNodeWithContentDescription(label).assertIsOff().performClick().assertIsOn()
+        }
+        for(key in keys) {
+            val label=gymOptions.first{it.first==key}.second
+            list().performScrollToNode(hasContentDescription(label))
+            compose.onNodeWithContentDescription(label).assertIsOn()
+        }
+        list().performScrollToNode(hasText(header));choice(header).performClick()
+        choice("Confirmar equipo de hoy").assertDoesNotExist()
+        compose.runOnIdle{assertTrue(ui.generated["gym"].isNullOrEmpty())}
+        choice(header).performClick()
+        for(key in keys) {
+            val label=gymOptions.first{it.first==key}.second
+            list().performScrollToNode(hasContentDescription(label))
+            compose.onNodeWithContentDescription(label).assertIsOn()
+        }
+        list().performScrollToNode(hasText("Confirmar equipo de hoy"))
+        choice("Confirmar equipo de hoy").assertIsEnabled().performClick()
+        val confirmed="Equipo confirmado · 5 opciones"
+        list().performScrollToNode(hasText(confirmed));choice(confirmed).performClick()
+        for(key in keys) {
+            val label=gymOptions.first{it.first==key}.second
+            list().performScrollToNode(hasContentDescription(label))
+            compose.onNodeWithContentDescription(label).assertIsOn()
+        }
+        list().performScrollToNode(hasText(confirmed));choice(confirmed).performClick()
+        choice("Confirmar equipo de hoy").assertDoesNotExist()
+        compose.waitUntil(timeoutMillis=40_000){!ui.generated["gym"].isNullOrEmpty()}
+        compose.runOnIdle {
+            val routine=ui.generated.getValue("gym").first()
+            val profile=routineExecutionProfile(s.adjusted(),routine)
+            assertEquals(keys.toSet(),profile.a("gymEquipment23").strings().toSet())
+            assertTrue(routine.a("items").objects().any{row->s.catalog.byId.getValue(row.s("id")).gym})
+            assertTrue(s.planner.steps(routine,profile).sumOf{it.i("seconds")} in 1..900)
+            assertEquals(before,s.profile!!.toString())
+        }
+    }
+
+    @Test(timeout=120000)
     fun directGeneratorSelectionsAndSessionWeightsLeaveSavedProfileUntouched() {
         // Deliberate contraindication keeps the generator idle while testing UI transitions.
         val s=store(true)
@@ -194,20 +287,94 @@ class RoutineLibraryRedesignTest {
         assertEquals(before,r.toString())
     }
 
+    // The companion lives in an independent measured slot, not in the
+    // LazyColumn footer or an overlay intercepting exercise controls.
+    private fun assertSafeCompanion():SemanticsNodeInteraction {
+        val guideMatcher=hasContentDescription("Abrir guía de",substring=true)
+        val dockMatcher=hasTestTag("safe-companion-dock")
+        val dock=compose.onNode(dockMatcher).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val content=compose.onNodeWithTag("safe-companion-content").assertIsDisplayed()
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("Companion slot overlaps the scroll surface: $dock / $content",
+            dock.top>=content.bottom-0.5f || dock.left>=content.right-0.5f)
+        compose.onAllNodes(guideMatcher).assertCountEquals(1)
+        return compose.onNode(guideMatcher and hasAnyAncestor(dockMatcher)).assertIsDisplayed()
+    }
+
     @Test(timeout=120000)
-    fun libraryCompanionIsOnlyInsideTheScrollContent() {
+    fun libraryCompanionStaysVisibleAndSeparateInBothLibraries() {
         val s=store(true)
         val ui=open(s)
-        // The footer is a separate LazyColumn item, never an overlay on
-        // the generator's controls, in both library modes.
+        assertSafeCompanion()
         list().performScrollToNode(hasTestTag("routine-custom-time"))
         compose.onNodeWithTag("routine-custom-time").assertExists().performClick()
-        compose.onNodeWithText("Aplicar tiempo").performScrollTo().assertExists()
-        list().performScrollToNode(hasTestTag("routine-library-companion"))
-        compose.onNodeWithTag("routine-library-companion").assertExists()
-        compose.onAllNodes(hasContentDescription("Abrir guía de",substring=true) and
-            !hasAnyAncestor(hasTestTag("routine-library-companion"))).assertCountEquals(0)
-        compose.runOnIdle{assertEquals("offline",ui.library)}
+        compose.onNodeWithText("Aplicar tiempo").performScrollTo().assertIsDisplayed()
+        assertSafeCompanion()
+        choice("Buscar").performClick()
+        list().performScrollToNode(hasContentDescription("Editar filtro de equipo"))
+        assertSafeCompanion()
+        compose.onNodeWithContentDescription("Volver al centro").performClick()
+        compose.onNodeWithTag("routine-entry-Modo gimnasio").performScrollTo().performClick()
+        assertSafeCompanion()
+        list().performScrollToNode(hasText("Confirmar equipo de hoy"))
+        choice("Confirmar equipo de hoy").assertIsNotEnabled()
+        assertSafeCompanion().performClick()
+        compose.runOnIdle{
+            assertEquals("gym",ui.library)
+            assertEquals("coach",ui.stack.last().type)
+        }
+        compose.onNodeWithTag("routine-library-companion").assertDoesNotExist()
+    }
+
+    @Test(timeout=120000)
+    fun missionCompanionStaysVisibleWhileScrollingAndOpensTheGuide() {
+        val s=store(true)
+        val ui=NativeUi(s)
+        compose.setContent{HunterTheme(s){HunterRoot(ui)}}
+        compose.runOnIdle{ui.go("plan")}
+        assertSafeCompanion()
+        compose.onNodeWithText("Consultar acompañante").performScrollTo().assertIsDisplayed()
+        assertSafeCompanion().performClick()
+        compose.runOnIdle{assertEquals("coach",ui.stack.last().type)}
+    }
+
+    @Test(timeout=120000)
+    @Config(qualifiers="w851dp-h393dp-mdpi")
+    fun landscapeCompanionUsesSideSpaceWithoutCoveringLibrary() {
+        val s=store(true)
+        open(s)
+        assertSafeCompanion()
+        val dock=compose.onNodeWithTag("safe-companion-dock").fetchSemanticsNode().boundsInRoot
+        val content=compose.onNodeWithTag("safe-companion-content").fetchSemanticsNode().boundsInRoot
+        assertTrue("Landscape dock must sit outside the horizontal content",dock.left>=content.right-0.5f)
+        list().performScrollToNode(hasTestTag("routine-custom-time"))
+        compose.onNodeWithTag("routine-custom-time").assertIsDisplayed()
+        assertSafeCompanion()
+    }
+
+    @Test(timeout=120000)
+    fun routineDisclosureRowsUseMatchingTrianglesAndOpenDirectly() {
+        val s=store(true)
+        open(s)
+        list().performScrollToNode(hasText("Ajustes extra"))
+        choice("Ajustes extra").assertTextContains("▾").performClick()
+        choice("Ajustes extra").assertTextContains("▴")
+        list().performScrollToNode(hasText("Sin saltos ni potencia"))
+        choice("Sin saltos ni potencia").assertIsDisplayed()
+        list().performScrollToNode(hasText("Ajustes extra"))
+        choice("Ajustes extra").performClick()
+        compose.onNodeWithText("Sin saltos ni potencia").assertDoesNotExist()
+        choice("Buscar").performClick()
+        list().performScrollToNode(hasText("Más filtros"))
+        choice("Más filtros").assertTextContains("▾").performClick()
+        choice("Más filtros").assertTextContains("▴")
+        list().performScrollToNode(hasText("Impacto y potencia"))
+        choice("Impacto y potencia").assertIsDisplayed()
+        compose.onNodeWithText("⌃").assertDoesNotExist()
+        compose.onNodeWithText("⌄").assertDoesNotExist()
+        list().performScrollToNode(hasText("Más filtros"))
+        choice("Más filtros").performClick()
+        choice("Impacto y potencia").assertDoesNotExist()
     }
 
     @Test fun snapshotUsesExplicitEquipmentAndRetainsCurrentHealthRestrictions() {

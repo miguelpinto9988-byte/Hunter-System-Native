@@ -85,7 +85,8 @@ class MissionCalendarNavigationTest {
         val ui = NativeUi(store)
         compose.setContent { HunterTheme(store) { HunterRoot(ui) } }
         compose.runOnIdle { ui.go("plan") }
-        val entry = compose.onNodeWithText("REVISAR OTRAS FECHAS", substring = true)
+        val entry = compose.onNodeWithText("Ver progreso")
+        compose.onAllNodesWithText("Ver progreso").assertCountEquals(1)
         entry.performScrollTo()
         val before = compose.runOnIdle { previewDates() }
         entry.performClick()

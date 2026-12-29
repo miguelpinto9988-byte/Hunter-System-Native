@@ -198,7 +198,6 @@ fun HomeScreen(ui:NativeUi) {
   MonarchHero(ui,stats)
   MonarchDashboardMission(ui)
   MonarchHomeProgressStrip(ui)
-  MonarchDashboardShortcuts(ui)
   MonarchDashboardCompanion(ui)
   MonarchDashboardGoals(ui)
  }
@@ -331,7 +330,15 @@ fun ExercisesScreen(ui: NativeUi) {
                 Eyebrow("MONARCA ECLIPSE · V41.20")
                 Heading("Catálogo de ejercicios",size=30)
                 val count=sections.values.sumOf{it.size}
-                HText(when(count){0->"0 ejercicios";1->"1 ficha";else->"$count fichas"},size=14,color=c.muted)
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    HText(when(count){0->"0 ejercicios";1->"1 ficha";else->"$count fichas"},Modifier.weight(1f),size=14,color=c.muted)
+                    Row(Modifier.heightIn(min=44.dp).clickable(role=Role.Button){ui.open("academy")}
+                        .testTag("catalog-academy-access").padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                        FitnessIcon("book",Modifier.size(18.dp),c.accent)
+                        HText("Academia",size=13,color=c.accent,bold=true)
+                    }
+                }
             }
             item{
                 BoxWithConstraints(Modifier.fillMaxWidth()){

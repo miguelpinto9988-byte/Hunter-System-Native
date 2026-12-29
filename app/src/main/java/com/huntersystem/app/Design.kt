@@ -19,6 +19,8 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -250,7 +252,72 @@ fun HInput(
   )
  }
 }
-@Composable fun HSelect(label:String,value:String,options:List<Pair<String,String>>,modifier:Modifier=Modifier,disabled:Set<String> = emptySet(),onChange:(String)->Unit){var expanded by remember{mutableStateOf(false)};Column(modifier,verticalArrangement=Arrangement.spacedBy(5.dp)){if(label.isNotEmpty())HText(label,size=16,color=LocalHunter.current.muted);Box{HButton((options.firstOrNull{it.first==value}?.second?:value)+"  ▾",Modifier.fillMaxWidth()){expanded=true};DropdownMenu(expanded,{expanded=false}){for((id,name)in options)DropdownMenuItem(text={HText(if(id in disabled) "$name · No disponible" else name,size=17,color=if(id in disabled) LocalHunter.current.muted else LocalHunter.current.text)},enabled=id !in disabled,onClick={onChange(id);expanded=false})}}}}
+/** Shared native single-option selector used by the catalog, routine filters and surveys. */
+@Composable
+fun HSelect(label:String,value:String,options:List<Pair<String,String>>,modifier:Modifier=Modifier,
+ disabled:Set<String> = emptySet(),onChange:(String)->Unit){
+ var expanded by remember{mutableStateOf(false)}
+ Column(modifier,verticalArrangement=Arrangement.spacedBy(5.dp)){
+  if(label.isNotEmpty())HText(label,size=16,color=LocalHunter.current.muted)
+  HButton((options.firstOrNull{it.first==value}?.second?:value)+"  ▾",Modifier.fillMaxWidth()){
+   expanded=true
+  }
+ }
+ if(expanded){
+  HunterSelectionWindow(label.ifBlank{"Seleccionar opción"},value,options,disabled,
+   onDismiss={expanded=false},onSelect={id->expanded=false;onChange(id)})
+ }
+}
+
+@Composable
+internal fun HunterSelectionWindow(
+ title:String,value:String,options:List<Pair<String,String>>,disabled:Set<String> = emptySet(),
+ onDismiss:()->Unit,onSelect:(String)->Unit
+){
+ val c=LocalHunter.current
+ HunterAtmosphereDialog(onDismissRequest=onDismiss,
+  properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)){
+  BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
+   val limit=(maxHeight*.88f).coerceAtLeast(1.dp)
+   Box(Modifier.padding(16.dp).widthIn(max=420.dp).fillMaxWidth().heightIn(max=limit)
+    .hunterSystemWindowFrame().testTag("hunter-selection-window")){
+    Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+      horizontalArrangement=Arrangement.spacedBy(8.dp)){
+      Heading(title,Modifier.weight(1f),size=23)
+      Box(Modifier.size(48.dp).clickable(role=Role.Button,onClick=onDismiss)
+       .semantics{contentDescription="Cerrar selección"},contentAlignment=Alignment.Center){
+       FitnessIcon("close",Modifier.size(20.dp),c.muted)
+      }
+     }
+     HunterWindowHeaderDivider()
+     Column(Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState()),
+      verticalArrangement=Arrangement.spacedBy(6.dp)){
+      options.forEach{(id,name)->
+       val active=id==value
+       val enabled=id !in disabled
+       val shape=RoundedCornerShape(10.dp)
+       Row(Modifier.fillMaxWidth().defaultMinSize(minHeight=52.dp).clip(shape)
+        .background(if(active)c.selected else c.input)
+        .monarchOutline(shape,active=active,enabled=enabled)
+        .selectable(selected=active,enabled=enabled,role=Role.RadioButton,onClick={onSelect(id)})
+        .padding(horizontal=12.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        HText(if(enabled)name else "$name · No disponible",Modifier.weight(1f),size=17,
+         color=if(enabled)c.text else c.muted,bold=active)
+        Box(Modifier.size(22.dp).clip(CircleShape)
+         .background(if(active)c.accent else Color.Transparent)
+         .monarchOutline(CircleShape,active=active,enabled=enabled),contentAlignment=Alignment.Center){
+         if(active)HText("✓",size=15,color=c.onAccent,bold=true)
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}
 @Composable fun HCheck(label:String,checked:Boolean,modifier:Modifier=Modifier,enabled:Boolean=true,onChange:()->Unit){val c=LocalHunter.current;Row(modifier.fillMaxWidth().heightIn(min=48.dp).toggleable(value=checked,enabled=enabled,role=Role.Checkbox,onValueChange={onChange()}).semantics { contentDescription=label; stateDescription=if(checked)"Activado" else "Desactivado" }.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){Box(Modifier.size(23.dp).clip(RoundedCornerShape(4.dp)).background(if(checked)c.accent else c.input).monarchOutline(RoundedCornerShape(4.dp),active=checked,enabled=enabled),contentAlignment=Alignment.Center){if(checked)HText("✓",size=18,color=c.onAccent,bold=true)};HText(label,Modifier.weight(1f),size=17,color=if(enabled)c.text else c.muted)}}
 @Composable fun HProgress(fraction:Float,modifier:Modifier=Modifier){
  val c=LocalHunter.current

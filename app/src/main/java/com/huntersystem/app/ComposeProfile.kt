@@ -472,49 +472,58 @@ private fun ProfilePicker(title: String, options: List<Pair<String, String>>, va
                     Text(current, color=p.ink,fontSize=12.sp,textAlign=TextAlign.End,modifier=Modifier.weight(1f))
                     Spacer(Modifier.width(6.dp))
                 } else Text(current, Modifier.weight(1f), color = p.ink, fontSize = 12.sp)
-                Text("⌄", color = p.muted)
+                Text(if(open) "▴" else "▾", color = p.muted)
             }
         } else {
-            ProfileChoice("$title\n$current  ⌄", Modifier.fillMaxWidth(), icon = icon) { open = true }
+            ProfileChoice("$title\n$current  ▾", Modifier.fillMaxWidth(), icon = icon) { open = true }
         }
-        val menuLayout = if(differentiated)
-            Modifier.widthIn(min=220.dp,max=maxWidth.coerceIn(270.dp,380.dp)).heightIn(max=360.dp)
-                .testTag("profile-menu:$title")
-            else Modifier.widthIn(max=270.dp)
-        DropdownMenu(expanded = open, onDismissRequest = { open = false },
-            modifier = menuLayout.background(p.card)) {
-            if(differentiated) {
-                Text(title,Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=9.dp),
-                    color=p.ink,fontWeight=FontWeight.Bold,fontSize=16.sp)
-                HorizontalDivider(color=p.line)
-            }
-            options.forEachIndexed { index, (id, label) ->
-                DropdownMenuItem(
-                    text = {
-                        if (!hideNames) Text(if(id in disabled) "$label · No disponible" else label,
-                            color = if(id in disabled) p.muted else p.ink)
-                        else if (id == value) Text("✓", color = p.highlight)
-                    },
-                    leadingIcon = {
-                        when {
-                            artwork != null -> ProfileArt(artwork(id), Modifier.size(64.dp, 56.dp))
-                            swatches.getOrNull(index) != null -> Box(Modifier.size(20.dp).background(swatches[index], CircleShape))
-                            else -> ProfileStepTwoOrLegacyIcon(optionIcons.getOrNull(index) ?: icon,p.highlight,dark=p.dark)
+        if(open) ProfileTrainingChooser(title,options,value,icon,optionIcons,disabled,
+            dismiss={open=false}, select={id->select(id);open=false})
+    }
+}
+
+/** The approved profile chooser: a titled system window, individual options, and
+ * an immediate selection. It deliberately does not reuse the generic popup menu. */
+@Composable
+private fun ProfileTrainingChooser(title:String,options:List<Pair<String,String>>,value:String,
+    icon:String,optionIcons:List<String>,disabled:Set<String>,dismiss:()->Unit,select:(String)->Unit) {
+    val p=LocalProfilePalette.current
+    HunterAtmosphereDialog(onDismissRequest=dismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(16.dp),contentAlignment=Alignment.Center){
+            val contentHeight=(maxHeight-96.dp).coerceIn(48.dp,580.dp)
+            Column(Modifier.widthIn(max=460.dp).fillMaxWidth().hunterSystemWindowFrame()
+                .testTag("profile-menu:$title").padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    if(title=="Objetivo principal")ProfileStepTwoOrLegacyIcon("step2:objective:$value",p.highlight,24,dark=p.dark)
+                    Text(title,Modifier.weight(1f),color=p.ink,fontSize=19.sp,
+                        fontWeight=FontWeight.Bold,fontFamily=FitnessSans)
+                    Box(Modifier.size(44.dp).clickable(role=Role.Button,onClick=dismiss)
+                        .semantics{contentDescription="Cerrar $title"}.testTag("profile-menu-close:$title"),
+                        contentAlignment=Alignment.Center){
+                        Text("×",color=p.ink,fontSize=26.sp)
+                    }
+                }
+                Column(Modifier.fillMaxWidth().heightIn(max=contentHeight)
+                    .verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    options.forEachIndexed{index,(id,label)->
+                        val active=id==value
+                        val enabled=id !in disabled
+                        val shape=RoundedCornerShape(10.dp)
+                        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clip(shape)
+                            .background(if(active)p.highlight.copy(alpha=.13f) else p.top)
+                            .border(if(active)2.dp else 1.dp,if(active)p.highlight else p.line,shape)
+                            .selectable(selected=active,enabled=enabled,role=Role.RadioButton,onClick={select(id)})
+                            .testTag("profile-option:$title:$id").padding(horizontal=12.dp,vertical=8.dp),
+                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                            ProfileStepTwoOrLegacyIcon(optionIcons.getOrNull(index)?:icon,p.highlight,22,dark=p.dark)
+                            Text(if(enabled)label else "$label · No disponible",Modifier.weight(1f),
+                                color=if(enabled)p.ink else p.muted,fontSize=14.sp,
+                                fontWeight=FontWeight.SemiBold,fontFamily=FitnessSans)
+                            if(active||title!="Objetivo principal")ProfileGearMark(active)
                         }
-                    },
-                    trailingIcon = if (id == value && !hideNames) ({ Text("✓", color = p.highlight) }) else null,
-                    modifier = when {
-                        hideNames -> Modifier.semantics { contentDescription = "Silueta ${index + 1}" }
-                        differentiated -> Modifier.padding(horizontal=6.dp,vertical=2.dp)
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(if(id==value)p.highlight.copy(alpha=.12f) else p.top)
-                            .border(if(id==value)2.dp else 1.dp,if(id==value)p.highlight else p.line,RoundedCornerShape(7.dp))
-                            .testTag("profile-option:$title:$id")
-                        else -> Modifier
-                    },
-                    enabled = id !in disabled,
-                    onClick = { select(id); open = false }
-                )
+                    }
+                }
             }
         }
     }
@@ -577,7 +586,7 @@ private fun ProfileIdentity(fields: JSONObject, photo: String, set: (String, Str
     }, {
         ProfileIdentityField("Peso (kg) · Opcional", "Ej. 70", "weight", fields.s("weight"), KeyboardType.Decimal) { set("weight", it) }
     }))
-    ProfileCompactPicker("Género", gender, fields.s("gender"), "person") { set("gender", it) }
+    ProfileCompactPicker("Género", gender, fields.s("gender"), "person", optionFamily="gender") { set("gender", it) }
     }
     }, second = {
     ProfileModule("Fotografía del perfil", "camera") {
@@ -741,25 +750,25 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
 
 // Presentation-only grouping: the existing draft keys remain independently selectable.
 // A group toggle explicitly selects every listed item; partial selection never invents equipment.
-private data class ProfileGearItem(val key:String,val label:String,val art:String?=null)
+private data class ProfileGearItem(val key:String,val label:String)
 private data class ProfileGearGroup(val id:String,val label:String,val description:String,val art:String,val items:List<ProfileGearItem>,val wholeGroup:Boolean=true)
 
 private val profileGymBasic = ProfileGearGroup("gym-basic","Gimnasio básico","Máquinas, poleas, barras y bancos","gym",listOf(
-    ProfileGearItem("gym_machine","Máquinas guiadas","gym"),ProfileGearItem("gym_cable","Poleas","gym"),
-    ProfileGearItem("gym_barbell","Barras","bench"),ProfileGearItem("gym_bench","Banco","bench")))
+    ProfileGearItem("gym_machine","Máquinas guiadas"),ProfileGearItem("gym_cable","Poleas"),
+    ProfileGearItem("gym_barbell","Barras"),ProfileGearItem("gym_bench","Banco")))
 private val profileGymCardio = ProfileGearGroup("gym-cardio","Cardio","Bicicleta, remo, elíptica, AirBike y SkiErg","cardio",listOf(
-    ProfileGearItem("gym_bike","Bicicleta estática","cardio"),ProfileGearItem("gym_rower","Máquina de remo","rower"),
-    ProfileGearItem("gym_elliptical","Elíptica","cardio"),ProfileGearItem("gym_airbike","Bicicleta de aire","cardio"),
+    ProfileGearItem("gym_bike","Bicicleta estática"),ProfileGearItem("gym_rower","Máquina de remo"),
+    ProfileGearItem("gym_elliptical","Elíptica"),ProfileGearItem("gym_airbike","Bicicleta de aire"),
     ProfileGearItem("gym_skierg","SkiErg")))
 private val profileGymSpecial = ProfileGearGroup("gym-special","Equipo especializado","Smith, rack y barra hexagonal","smith",listOf(
-    ProfileGearItem("gym_smith","Máquina Smith","smith"),ProfileGearItem("rack","Rack con seguros","smith"),
+    ProfileGearItem("gym_smith","Máquina Smith"),ProfileGearItem("rack","Rack con seguros"),
     ProfileGearItem("trapbar","Barra hexagonal")))
 
 private fun profileGearGroups(registration:ProfileRegistration, gear:JSONObject, gym:Boolean):List<ProfileGearGroup> {
     val type=if(gym)"gym" else if(gear.b("db"))"db" else "body"
     val available=(materials+registration.accessoryOptions(type)).distinctBy{it.first}.toMap()
-    fun items(vararg pairs:Triple<String,String,String?>)=pairs.mapNotNull{(key,label,art)->
-        if(key in available)ProfileGearItem(key,label,art) else null
+    fun items(vararg pairs:Pair<String,String>)=pairs.mapNotNull{(key,label)->
+        if(key in available)ProfileGearItem(key,label) else null
     }
     // The active catalog uses trapbar4120 for the same hex bar label.
     // Keep its actual material key and place it where the approved design names it.
@@ -776,16 +785,16 @@ private fun profileGearGroups(registration:ProfileRegistration, gear:JSONObject,
         profileGymBasic,profileGymCardio,profileGymSpecial.copy(items=specialized,description=specializedDescription)
     ) else listOf(
         ProfileGearGroup("home","Equipo de casa","Colchoneta, silla, pared y escalón","mat",items(
-            Triple("mat","Colchoneta","mat"),Triple("chair","Silla estable","chair"),
-            Triple("wall","Pared firme",null),Triple("step","Escalón estable","step"))),
+            "mat" to "Colchoneta","chair" to "Silla estable",
+            "wall" to "Pared firme","step" to "Escalón estable")),
         ProfileGearGroup("calisthenics","Calistenia","Barra de dominadas, paralelas y anillas","bar",items(
-            Triple("pullbar","Barra de dominadas","bar"),Triple("parallels","Paralelas","bar"),
-            Triple("rings","Anillas",null))),
+            "pullbar" to "Barra de dominadas","parallels" to "Paralelas",
+            "rings" to "Anillas")),
         ProfileGearGroup("bands","Bandas","Banda elástica y anclaje seguro","band",items(
-            Triple("band","Banda elástica","band"),Triple("anchor","Anclaje seguro",null)))
+            "band" to "Banda elástica","anchor" to "Anclaje seguro"))
     )
     val shown=groups.flatMap{it.items}.map{it.key}.toSet()
-    val more=available.filterKeys{it !in shown}.map{(key,label)->ProfileGearItem(key,label,when(key){"bench","inclinebench","sealbench4120"->"bench";"mat"->"mat";"chair"->"chair";"step"->"step";else->null})}
+    val more=available.filterKeys{it !in shown}.map{(key,label)->ProfileGearItem(key,label)}
     // All previous additional materials and skills are still accessible, in one optional group.
     val skills=registration.capabilityOptions.map{(id,label)->ProfileGearItem("cap_$id",label)}
     return groups.filter{it.items.isNotEmpty()}+listOfNotNull(
@@ -793,6 +802,10 @@ private fun profileGearGroups(registration:ProfileRegistration, gear:JSONObject,
         skills.takeIf{it.isNotEmpty()}?.let{ProfileGearGroup("skills","Habilidades de entrenamiento","Marca solo las que ya realizas con control","body",it,wholeGroup=false)}
     )
 }
+
+/** Exact rendered item keys, using the same grouping/alias path as the real dialog. */
+internal fun profileGearDisplayedKeys(registration:ProfileRegistration,gear:JSONObject,gym:Boolean):List<String> =
+    profileGearGroups(registration,gear,gym).flatMap{group->group.items.map{it.key}}
 
 private fun profileGearSelected(gear:JSONObject,key:String):Boolean =
     gear.b(key)||(key in profileGymCardio.items.map{it.key} && gear.b("gym_cardio"))
@@ -846,7 +859,7 @@ private fun ProfileGearTile(key:String,title:String,gear:JSONObject,modifier:Mod
         .semantics { contentDescription=title }.testTag("profile-gear:$key").padding(6.dp),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
         Box(Modifier.fillMaxWidth().height(58.dp)){
-            ProfileGearPicture(key,Modifier.fillMaxSize().padding(5.dp))
+            ProfileEquipmentIcon(key,Modifier.fillMaxSize().padding(5.dp))
             Box(Modifier.align(Alignment.TopEnd)){ProfileGearMark(active)}
         }
         Text(title,color=p.ink,fontSize=11.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center,lineHeight=14.sp)
@@ -996,7 +1009,6 @@ private fun ProfileGearDialog(screen:String,gear:JSONObject,registration:Profile
                                 verticalAlignment=Alignment.CenterVertically){
                                 Text("Más opciones",Modifier.weight(1f),color=p.highlight,fontWeight=FontWeight.Bold,fontSize=12.sp)
                                 if(configured>0)Text("$configured seleccionadas",color=p.muted,fontSize=11.sp)
-                                Text(if(additional)"⌃" else "⌄",Modifier.padding(start=8.dp),color=p.highlight,fontSize=16.sp)
                             }
                             if(additional){
                                 secondary.forEach{group->ProfileGearGroupCard(group,gear,expanded==group.id,
@@ -1036,6 +1048,7 @@ private fun ProfileGearGroupCard(group:ProfileGearGroup,gear:JSONObject,expanded
         .border(if(count>0)2.dp else 1.dp,if(count>0)p.highlight else p.line,shape).padding(7.dp),
         verticalArrangement=Arrangement.spacedBy(5.dp)){
         Row(Modifier.fillMaxWidth().heightIn(min=72.dp).clickable(role=Role.Button,onClick=toggleExpand)
+            .semantics { stateDescription=if(expanded)"Desplegado" else "Cerrado" }
             .testTag("profile-group-open:${group.id}"),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             ProfileGearPicture(group.art,Modifier.size(65.dp,60.dp))
@@ -1045,16 +1058,12 @@ private fun ProfileGearGroupCard(group:ProfileGearGroup,gear:JSONObject,expanded
                 if(!group.wholeGroup || count in 1 until group.items.size)
                     Text("$count/${group.items.size}",color=p.highlight,fontWeight=FontWeight.Bold,fontSize=11.sp)
             }
-            // Circle selects the entire group; the arrow below opens its contents.
-            // Tapping anywhere else on the card also opens, so no arrow action is hidden.
-            Column(Modifier.width(44.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                if(group.wholeGroup)Box(Modifier.size(44.dp).clickable(role=Role.Checkbox){profileChangeGroup(gear,group,change)}
-                    .semantics { contentDescription="Seleccionar grupo ${group.label}";stateDescription="$count de ${group.items.size}" }
-                    .testTag("profile-detail-group:${group.id}"),contentAlignment=Alignment.Center){
-                    ProfileGearMark(all,count in 1 until group.items.size)
-                }
-                Text(if(expanded)"⌃" else "⌄",color=p.highlight,fontSize=17.sp,
-                    modifier=Modifier.heightIn(min=24.dp))
+            // The centered circle selects the entire group. The card itself expands
+            // its contents, with accessible expanded state and no redundant arrow.
+            if(group.wholeGroup)Box(Modifier.size(44.dp).clickable(role=Role.Checkbox){profileChangeGroup(gear,group,change)}
+                .semantics { contentDescription="Seleccionar grupo ${group.label}";stateDescription="$count de ${group.items.size}" }
+                .testTag("profile-detail-group:${group.id}"),contentAlignment=Alignment.Center){
+                ProfileGearMark(all,count in 1 until group.items.size)
             }
         }
         if(expanded){
@@ -1068,8 +1077,11 @@ private fun ProfileGearGroupCard(group:ProfileGearGroup,gear:JSONObject,expanded
                             .toggleable(checked,role=Role.Checkbox,onValueChange={profileChangeItem(gear,item,change)})
                             .testTag("profile-item:${item.key}").padding(5.dp),
                             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                            if(item.art!=null)ProfileGearPicture(item.art,Modifier.size(26.dp))
-                            else ProfileStepTwoOrLegacyIcon(profileStepTwoIcon(if(item.key.startsWith("cap_"))"capability" else "equipment",item.key.removePrefix("gym_").removePrefix("cap_")),p.highlight,18,dark=p.dark)
+                            if(item.key.startsWith("cap_")) {
+                                ProfileCapabilityIcon(item.key.removePrefix("cap_"),Modifier.size(26.dp),dark=p.dark)
+                            } else {
+                                ProfileEquipmentIcon(item.key,Modifier.size(26.dp))
+                            }
                             Text(item.label,Modifier.weight(1f),color=p.ink,fontSize=11.sp,lineHeight=14.sp)
                             ProfileGearMark(checked)
                         }
@@ -1354,7 +1366,7 @@ private fun ProfileSummary(title: String, icon: String, lines: List<String>, sum
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ProfilePanelIcon(icon)
             Text(title, Modifier.weight(1f), color = p.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(if (expanded) "▾" else "▸", color = p.highlight)
+            Text(if (expanded) "▴" else "▾", color = p.highlight)
         }
         Column(Modifier.padding(start=32.dp,end=10.dp,bottom=10.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
             summary.filter { it.isNotBlank() }.forEachIndexed { index, line ->

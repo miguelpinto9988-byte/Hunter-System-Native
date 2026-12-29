@@ -6,6 +6,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import org.json.JSONArray
+import java.time.LocalDate
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
@@ -42,6 +43,7 @@ class UnifiedProgressHubTest {
             compose.runOnIdle{ui.go(tab)}
             compose.onAllNodesWithText("Tu progreso").assertCountEquals(1)
             compose.onAllNodesWithContentDescription("Sin series registradas",substring=true).assertCountEquals(7)
+            compose.onAllNodesWithText("Ver progreso").assertCountEquals(1)
             compose.onNodeWithText("Ver progreso").performScrollTo().performClick()
             compose.runOnIdle{assertEquals("stats",ui.tab)}
             compose.onNodeWithText("Esta semana").assertExists()
@@ -52,6 +54,38 @@ class UnifiedProgressHubTest {
             compose.onNodeWithText("Estadísticas").assertExists()
             compose.onNodeWithText("Ajustar próximas misiones").assertExists()
         }
+    }
+
+    @Test(timeout=90000) fun missionWeekDatesAndRealGraphShareOneCardAboveSelectedMission(){
+        compose.runOnIdle{ui.go("plan")}
+        val current=LocalDate.parse(today())
+        val monday=current.minusDays((current.dayOfWeek.value-1).toLong())
+        val card=hasTestTag("missions-week-progress")
+        val withinCard=hasAnyAncestor(card)
+        compose.onAllNodes(card,useUnmergedTree=true).assertCountEquals(1)
+        compose.onNode(hasText("Tu progreso") and withinCard,useUnmergedTree=true).assertExists()
+        compose.onAllNodes(hasContentDescription("Sin series registradas",substring=true) and withinCard,
+            useUnmergedTree=true).assertCountEquals(7)
+        compose.onAllNodes(hasText("Ver progreso") and withinCard,useUnmergedTree=true).assertCountEquals(1)
+        compose.onNodeWithText("REVISAR OTRAS FECHAS",substring=true).assertDoesNotExist()
+        repeat(7){offset->
+            val date=monday.plusDays(offset.toLong()).toString()
+            compose.onNode(hasTestTag("mission-week-date:$date") and withinCard,useUnmergedTree=true).assertExists()
+        }
+        val todayTag="mission-selected-summary:$current"
+        val panelBounds=compose.onNodeWithTag("missions-week-progress",useUnmergedTree=true).getUnclippedBoundsInRoot()
+        val missionBounds=compose.onNodeWithTag(todayTag,useUnmergedTree=true).getUnclippedBoundsInRoot()
+        assertTrue("La tarjeta unificada debe quedar encima de la misión",panelBounds.bottom<=missionBounds.top)
+        val beforeLogs=compose.runOnIdle{store.logs.toString()}
+        val another=if(current==monday)monday.plusDays(1) else monday
+        compose.onNodeWithTag("mission-week-date:$current").assertIsSelected()
+        compose.onNodeWithTag("mission-week-date:$another").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("mission-selected-summary:$another").assertExists()
+        compose.onNodeWithTag(todayTag).assertDoesNotExist()
+        compose.onNodeWithTag("mission-week-date:$current").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag(todayTag).assertExists()
+        // Consultar el plan no registra ejercicios ni inventa series.
+        compose.runOnIdle{assertEquals(beforeLogs,store.logs.toString())}
     }
 
     @Test(timeout=90000) fun welcomeShortcutOpensRemindersWithoutDuplicatingMissionHeader(){

@@ -64,7 +64,7 @@ internal fun routineExecutionProfile(base: JSONObject, routine: JSONObject): JSO
     }
 }
 
-/** A preview only: the real award still runs exactly once in the existing survey flow. */
+/** A preview only: the real award still runs exactly once in the actual optional completion flow. */
 internal fun optionalRoutineRewardPreview(s: NativeStore, routine: JSONObject): Int? {
     val date = LocalDate.now()
     val id = routine.s("id")

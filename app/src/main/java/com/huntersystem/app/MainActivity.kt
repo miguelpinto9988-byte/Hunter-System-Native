@@ -21,6 +21,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -151,30 +153,26 @@ private fun HunterRootContent(ui:NativeUi,dailyForeground:String?){
                                 store.readError!=null -> MonarchRecoveryScreen(ui,store.readError!!)
                                 profileStandalone -> ProfileScreen(ui)
                                 else -> {
-                                    MonarchScreenTransition(ui.tab,
-                                        Modifier.fillMaxSize()
-                                    ){route->
-                                        saveableScreens.SaveableStateProvider(route){
-                                            when(route){
-                                                "home"->HomeScreen(ui)
-                                                "plan"->PlanScreen(ui)
-                                                "objectives"->ObjectivesScreen(ui)
-                                                "routines"->RoutinesScreen(ui)
-                                                "book"->ExercisesScreen(ui)
-                                                "stats"->ProgressScreen(ui)
-                                                else->HomeScreen(ui)
+                                    // Keep the chosen companion available throughout Missions and
+                                    // both library modes. Give it its own measured viewport rather
+                                    // than covering any scrolling controls or hiding it at the end.
+                                    val companionDock=ui.tab=="plan" ||
+                                        (ui.tab=="routines" && ui.library.isNotBlank())
+                                    val interactiveSurface=companionDock || ui.tab in setOf("book","stats")
+                                    HunterCompanionSafeSurface(ui,companionDock,!interactiveSurface){
+                                        MonarchScreenTransition(ui.tab,Modifier.fillMaxSize()){route->
+                                            saveableScreens.SaveableStateProvider(route){
+                                                when(route){
+                                                    "home"->HomeScreen(ui)
+                                                    "plan"->PlanScreen(ui)
+                                                    "objectives"->ObjectivesScreen(ui)
+                                                    "routines"->RoutinesScreen(ui)
+                                                    "book"->ExercisesScreen(ui)
+                                                    "stats"->ProgressScreen(ui)
+                                                    else->HomeScreen(ui)
+                                                }
                                             }
                                         }
-                                    }
-                                    // Interactive lists, calendar and routine libraries must
-                                    // never be covered by a separate clickable companion layer.
-                                    // Panel and the routine center keep their approved companion.
-                                    val interactiveSurface=ui.tab in setOf("plan","book","stats") ||
-                                        (ui.tab=="routines" && ui.library.isNotBlank())
-                                    if(!interactiveSurface){
-                                        FloatingCompanion(ui,Modifier.align(Alignment.BottomEnd)
-                                            .padding(end=if(horizontal)7.dp else 14.dp,
-                                                bottom=if(horizontal)4.dp else 12.dp))
                                     }
                                 }
                             }
@@ -195,6 +193,53 @@ private fun HunterRootContent(ui:NativeUi,dailyForeground:String?){
                     })
                 }
             }
+        }
+    }
+}
+
+/**
+ * Fixed, non-overlapping companion viewport above bottom navigation on phones
+ * and beside the scroll content on wide/landscape windows. Only the artwork
+ * is interactive; the transparent reserved space never captures taps.
+ */
+@Composable
+private fun HunterCompanionSafeSurface(ui:NativeUi,docked:Boolean,floating:Boolean,content:@Composable ()->Unit){
+    BoxWithConstraints(Modifier.fillMaxSize()){
+        val tier=LocalVisualTier.current
+        val landscape=LocalHunterLandscape.current
+        val showDock=docked && tier!=VisualTier.SAVER
+        val side=landscape || maxWidth>=700.dp
+        val short=maxHeight<480.dp
+        val artWidth=if(short)48.dp else if(tier==VisualTier.MAX)62.dp else 55.dp
+        val artHeight=if(short)64.dp else if(tier==VisualTier.MAX)82.dp else 72.dp
+        val dockWidth=artWidth+14.dp
+        val dockHeight=artHeight+14.dp
+        // Keep the route composition in place when opening a library or
+        // changing orientation, preserving its saved scroll/filter state.
+        // Padding is physically reserved before the route is measured.
+        Box(Modifier.fillMaxSize().padding(
+            end=if(showDock&&side)dockWidth else 0.dp,
+            bottom=if(showDock&&!side)dockHeight else 0.dp
+        )){
+            Box(Modifier.fillMaxSize().then(if(showDock)Modifier.clipToBounds()
+                .testTag("safe-companion-content") else Modifier)){
+                content()
+            }
+        }
+        if(showDock){
+            val dockSize=if(side)Modifier.width(dockWidth).fillMaxHeight()
+                else Modifier.fillMaxWidth().height(dockHeight)
+            Box(Modifier.align(Alignment.BottomEnd).then(dockSize)
+                .clipToBounds().testTag("safe-companion-dock"),
+                contentAlignment=if(side)Alignment.BottomCenter else Alignment.BottomEnd){
+                // A little extra clearance permits the original floating motion.
+                FloatingCompanion(ui,Modifier.padding(
+                    end=if(side)0.dp else 14.dp,bottom=if(side)8.dp else 6.dp
+                ).size(artWidth,artHeight))
+            }
+        }else if(floating){
+            FloatingCompanion(ui,Modifier.align(Alignment.BottomEnd)
+                .padding(end=if(landscape)7.dp else 14.dp,bottom=if(landscape)4.dp else 12.dp))
         }
     }
 }

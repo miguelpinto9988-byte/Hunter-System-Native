@@ -196,52 +196,6 @@ fun MonarchDashboardMission(ui: NativeUi) {
     }
 }
 
-private data class MonarchShortcut(val title:String, val description:String, val glyph:String,
-                                    val action: (NativeUi) -> Unit)
-
-@Composable
-private fun MonarchShortcutCard(ui:NativeUi, shortcut:MonarchShortcut, modifier:Modifier) {
-    val c = LocalHunter.current
-    HPanel(modifier, onClick = { shortcut.action(ui) }, padding = 15, decor = false) {
-        FitnessIcon(shortcut.glyph, Modifier.size(28.dp), tint = c.accent)
-        HText(shortcut.title, size = 17, bold = true, maxLines = 2)
-        HText(shortcut.description, size = 13, color = c.muted, maxLines = 2)
-    }
-}
-
-@Composable
-fun MonarchDashboardShortcuts(ui:NativeUi) {
-    val shortcuts = listOf(
-        MonarchShortcut("Mis rutinas", "Entrena a tu ritmo", "routines") {
-            it.go("routines"); it.library = "offline"
-        },
-        MonarchShortcut("Tus objetivos", "Organiza tus metas", "plan") {
-            it.go("objectives")
-        },
-        MonarchShortcut("Academia", "Aprende y mejora", "book") {
-            it.open("academy")
-        }
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Heading("Accesos rápidos", size = 25)
-        BoxWithConstraints {
-            val wide = maxWidth >= 700.dp || hunterUsesLandscapeColumns(LocalHunterLandscape.current,maxWidth.value)
-            if (wide) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    shortcuts.forEach { MonarchShortcutCard(ui, it, Modifier.weight(1f)) }
-                }
-            } else {
-                shortcuts.chunked(2).forEachIndexed { index, row ->
-                    if (index > 0) Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { MonarchShortcutCard(ui, it, Modifier.weight(1f)) }
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable
 fun MonarchDashboardCompanion(ui: NativeUi) {
     val c = LocalHunter.current

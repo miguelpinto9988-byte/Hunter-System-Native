@@ -200,14 +200,28 @@ internal fun ProgressSurveyScreen(ui: NativeUi, data: JSONObject) {
     val date = runCatching { LocalDate.parse(data.s("date", today())) }.getOrNull() ?: return
     val log = store.logs.optJSONObject(date.toString())
     val routine = data.optJSONObject("routine")
-    val guidedExecution = scope == "routine" && data.b("guidedExecution")
-    val completedItems = if(guidedExecution && routine != null)
-        OptionalRoutineExecution.completedItems(store,date,routine) else emptyList()
+    // Old saved navigation snapshots may still point here. Don't demand a survey
+    // or finalize automatically; require the same explicit marks and safety check.
+    if(scope == "routine") {
+        val selected = routine
+        val repository = remember(store) { MonarchProgressRepository(store) }
+        if(selected != null && OptionalRoutineExecution.finished(store,date,selected)) {
+            HNotice("✓ Rutina registrada.")
+        } else if(selected != null && date == LocalDate.now() &&
+            repository.canRunOptionalRoutine(date,selected) &&
+            OptionalRoutineExecution.allPrimaryDone(store,date,selected)) {
+            Heading("Finalizar rutina",size=30)
+            HButton("Finalizar rutina",Modifier.fillMaxWidth(),primary=true) {
+                finishOptionalRoutine(ui,date,selected)
+            }
+        } else HNotice("La rutina todavía no puede finalizarse. Revisa los ejercicios confirmados y la seguridad.")
+        HButton("Volver",Modifier.fillMaxWidth()){ui.back()}
+        return
+    }
     val boss = if (scope == "boss") MonarchBossChallenges(store).current()?.takeIf {
         it.startedAt == data.optLong("start") && it.status(System.currentTimeMillis()) == BossStatus.COMPLETED
     } else null
     val key = when (scope) {
-        "routine" -> routine?.let { ProgressSurvey.optionalKey(date, it.s("id")) }
         "boss" -> boss?.let { ProgressSurvey.bossKey(it.startedAt) }
         else -> null
     }
@@ -216,13 +230,8 @@ internal fun ProgressSurveyScreen(ui: NativeUi, data: JSONObject) {
         HButton("Volver", Modifier.fillMaxWidth()) { ui.back() }
         return
     }
-    val repository = remember(store) { MonarchProgressRepository(store) }
     val activities = when (scope) {
         "daily" -> if (log != null && store.canFinish(date.toString())) ProgressSurvey.daily(log, store.catalog) else null
-        "routine" -> if (routine != null && repository.canRunOptionalRoutine(date, routine) &&
-            (!guidedExecution || OptionalRoutineExecution.allPrimaryDone(store,date,routine)))
-            ProgressSurvey.activities((if(guidedExecution)completedItems else routine.a("items").objects())
-                .map { it.s("id") }, store.catalog) else null
         "boss" -> boss?.let { ProgressSurvey.activities(it.offer.goals.filter { goal -> goal.count > 0 }.map { goal -> goal.id }, store.catalog) }
         else -> null
     }
@@ -240,7 +249,6 @@ internal fun ProgressSurveyScreen(ui: NativeUi, data: JSONObject) {
     val extras=coordinatedItems.filter{it.b("cardioExtra")}.map{it.s("id")}.toSet()
     val categories=activities.filterNot{it.id in extras}.mapNotNull{it.category}.distinct()
     ProgressSurveyForm(when (scope) {
-        "routine" -> "Rutina completada"
         "boss" -> "Desafío completado"
         else -> "Finalizar sesión"
     }, activities, legacy,trials=trialIds,categoryQuestions=categories.takeIf{coordinatedItems.isNotEmpty()&&it.size>1}.orEmpty()) { answer ->
@@ -248,24 +256,6 @@ internal fun ProgressSurveyScreen(ui: NativeUi, data: JSONObject) {
             val beforeXp = store.stats().i("xp")
             when (scope) {
                 "daily" -> store.finishWithSurvey(date.toString(), answer)
-                "routine" -> {
-                    val selected = requireNotNull(routine)
-                    val id = requireNotNull(key)
-                    if (!ProgressSurvey.saved(store, id)) {
-                        val confirmedCount = if(guidedExecution) {
-                            val latest=OptionalRoutineExecution.completedItems(store,date,selected)
-                            require(latest.map { it.s("id") }.distinct() == activities.map { it.id }) {
-                                "El registro cambió. Vuelve a abrir la encuesta."
-                            }
-                            require(OptionalRoutineExecution.allPrimaryDone(store,date,selected)) {
-                                "Quedan ejercicios principales sin confirmar."
-                            }
-                            latest.count(::isRankXpPrimary)
-                        } else null
-                        repository.declareOptionalRoutine(date, selected, true, completedPrimaryCount=confirmedCount)
-                        ProgressSurvey.saveStandalone(store, id, date, activities, answer)
-                    }
-                }
                 "boss" -> {
                     require(MonarchBossChallenges(store).current()?.let {
                         it.startedAt == data.optLong("start") && it.status(System.currentTimeMillis()) == BossStatus.COMPLETED
@@ -277,7 +267,7 @@ internal fun ProgressSurveyScreen(ui: NativeUi, data: JSONObject) {
             val xp=(store.stats().i("xp")-beforeXp).coerceAtLeast(0)
             ui.stack.clear()
             ui.open("saved", obj("title" to "Sesión y encuesta guardadas",
-                "body" to ((if(scope in listOf("daily","routine") && xp>0)"+$xp XP por completar la sesión. " else "") +
+                "body" to ((if(scope=="daily" && xp>0)"+$xp XP por completar la sesión. " else "") +
                     "Tu valoración se registró una sola vez. Las recomendaciones respetan las cantidades confirmadas y el historial comparable.")))
         }
     }
