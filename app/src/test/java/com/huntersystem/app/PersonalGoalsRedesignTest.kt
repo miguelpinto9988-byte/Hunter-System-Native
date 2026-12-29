@@ -37,7 +37,12 @@ class PersonalGoalsRedesignTest {
   compose.mainClock.autoAdvance=true
   compose.setContent{HunterTheme(store){HunterRoot(ui)}}
   compose.waitForIdle()
-  compose.onNodeWithText("VER TODAS",substring=true).performScrollTo().performClick()
+  val goalsEntry=compose.onNodeWithTag("dashboard-personal-goals")
+  goalsEntry.performScrollTo().assertIsDisplayed().assertHasClickAction()
+  // Test the real right-hand CTA where the companion used to intercept the tap.
+  // Unmerged text bounds ensure we tap the visible cue, not the safer card center.
+  compose.onNodeWithText("VER TODAS",substring=true,useUnmergedTree=true)
+   .assertIsDisplayed().performTouchInput{click(center)}
   compose.runOnIdle{assertEquals("objectives",ui.tab)}
   compose.onNodeWithText("OBJETIVOS PERSONALES").assertExists()
   compose.onAllNodesWithText("Tus objetivos").assertCountEquals(1)
@@ -116,8 +121,8 @@ class PersonalGoalsRedesignTest {
   goals.forEach{goal->
    compose.onAllNodesWithTag("personal-goal:${goal.s("id")}").assertCountEquals(1)
    compose.onAllNodesWithText(goal.s("title"),substring=false).assertCountEquals(1)
-   compose.onNodeWithTag("personal-goal-edit:${goal.s("id")}").assertExists()
-   compose.onNodeWithTag("personal-goal-check:${goal.s("id")}").assertExists()
+   compose.onNodeWithTag("personal-goal-edit:${goal.s("id")}").performScrollTo().assertIsDisplayed().assertHasClickAction()
+   compose.onNodeWithTag("personal-goal-check:${goal.s("id")}").performScrollTo().assertIsDisplayed().assertHasClickAction()
   }
   compose.onNodeWithTag("personal-goal-add").performScrollTo().assertIsDisplayed()
   compose.runOnIdle{assertEquals(7,store.state.a("goals").length())}
@@ -131,4 +136,5 @@ class PersonalGoalsRedesignTest {
   compose.runOnIdle{assertEquals(0,store.state.a("goals").length())}
  }
 }
+
 

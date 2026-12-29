@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
@@ -222,13 +223,14 @@ fun MonarchDashboardGoals(ui:NativeUi) {
     s.revision.intValue
     val c = LocalHunter.current
     val generalGoal = s.profile?.s("finalGoal")?.trim().orEmpty()
-    HPanel(padding = 17, accentGlow = true) {
+    // The full dashboard card is one native action. Its right-hand label stays
+    // visible as a cue, but the companion cannot make it the only hit target.
+    HPanel(Modifier.testTag("dashboard-personal-goals"),onClick={ui.go("objectives")},
+        padding = 17, accentGlow = true) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             Heading("Mis metas", size = 25)
-            HText("VER TODAS  ↗", Modifier.clickable(role = Role.Button) {
-                ui.go("objectives")
-            }, size = 13, color = c.accent, bold = true)
+            HText("VER TODAS  ↗", size = 13, color = c.accent, bold = true)
         }
         if (generalGoal.isNotEmpty()) {
             Eyebrow("META GENERAL")
@@ -260,3 +262,4 @@ fun MonarchDashboardGoalPlan(ui:NativeUi) {
         }
     }
 }
+

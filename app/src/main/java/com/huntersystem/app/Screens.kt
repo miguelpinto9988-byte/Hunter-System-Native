@@ -200,6 +200,9 @@ fun HomeScreen(ui:NativeUi) {
   MonarchHomeProgressStrip(ui)
   MonarchDashboardCompanion(ui)
   MonarchDashboardGoals(ui)
+  // The full-size companion floats over the scene; keep the last dashboard
+  // card fully scrollable above it without reserving a fixed strip.
+  Spacer(Modifier.height(HunterCompanionScrollClearance()))
  }
 }
 @Composable fun Hero(ui:NativeUi,stats:JSONObject){val s=ui.store;val p=s.profile?:JSONObject();val c=LocalHunter.current;val rank=RankXp.rank(stats.i("xp")).lowercase();val appearance=s.state.o("appearance33");var collection=appearance.s("collection","hunter");if(collection=="alternate")collection=listOf("hunter","reader","regressor")[(LocalDate.now().toEpochDay()%3).toInt()];val char=if(collection=="hunter")"hunter-"+if(p.s("gender")=="female")"female" else "male" else collection;val path="${char}-$rank.webp";val art=remember(path){if(runCatching{s.context.assets.open("ui34/$path").close()}.isSuccess)"ui34/$path" else "ui33/$path"};val scene=when(appearance.s("scene","auto")){"sanctuary"->0;"journey"->1;else->((LocalDate.now().toEpochDay()-LocalDate.of(2026,1,1).toEpochDay())%2).toInt()}
@@ -541,5 +544,6 @@ fun ExercisesScreen(ui: NativeUi) {
     }
 }
 @Composable fun ProgressScreen(ui:NativeUi){ MonarchProgressScreen(ui) }
+
 
 
