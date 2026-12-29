@@ -83,6 +83,8 @@ class GeneratedRoutineCaptureOnDeviceTest {
             fun expose(label: String) {
                 scroll.performScrollToNode(hasText(label))
             }
+            compose.onNodeWithTag("routineLibrary").performScrollToNode(hasTestTag("routine-generate-action"))
+            compose.onNodeWithTag("routine-generate-action").assertIsEnabled().performClick()
             compose.waitUntil(60000){compose.runOnIdle{ui.generated[key]?.isNotEmpty()==true}}
             val plan=compose.runOnIdle{ui.generated.getValue(key).first()}
             val actual=plan.a("items").length()
@@ -134,6 +136,8 @@ class GeneratedRoutineCaptureOnDeviceTest {
             }
             compose.onNodeWithText("Biblioteca Hunter").performClick()
             compose.onNodeWithText("Generar").performClick()
+            compose.onNodeWithTag("routineLibrary").performScrollToNode(hasTestTag("routine-generate-action"))
+            compose.onNodeWithTag("routine-generate-action").assertIsEnabled().performClick()
             compose.waitUntil(65000){compose.runOnIdle{ui.generated["offline"]?.isNotEmpty()==true}}
             val plan=compose.runOnIdle{ui.generated.getValue("offline").first()}
             val rows=plan.a("items").objects()

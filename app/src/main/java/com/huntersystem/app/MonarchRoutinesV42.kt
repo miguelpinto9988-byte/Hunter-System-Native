@@ -592,16 +592,15 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
     val allowedGymKeys=gymOptions.map{it.first}.toSet()
     var gymSelection by rememberSaveable(mode){mutableStateOf(savedProfile.a("gymEquipment23").strings()
         .filter{it in allowedGymKeys}.distinct().joinToString(","))}
-    var gymConfirmed by rememberSaveable(mode){mutableStateOf(false)}
     // Every new visit starts folded; selection/confirmation remain independent.
     var gymOpen by remember(mode){mutableStateOf(false)}
     var gymDumbbells by rememberSaveable(mode){mutableStateOf(savedWeights.isNotEmpty() &&
         savedProfile.b("dumbbellsAvailable",savedProfile.s("equipment") in setOf("db","gym")))}
     val gymInventory=gymSelection.split(',').filter{it in allowedGymKeys}.distinct()
     val wantsWeights=sessionGear=="db" || mode=="gym"&&gymDumbbells
-    val selectedWeights=if(wantsWeights&&weightsConfirmed)enteredWeights else emptyList()
+    val selectedWeights=if(wantsWeights&&(mode=="gym"||weightsConfirmed))enteredWeights else emptyList()
     val equipmentReady=when{
-        mode=="gym"->gymConfirmed&&gymInventory.isNotEmpty()&&(!wantsWeights||selectedWeights.isNotEmpty())
+        mode=="gym"->gymInventory.isNotEmpty()&&(!wantsWeights||selectedWeights.isNotEmpty())
         sessionGear=="db"->selectedWeights.isNotEmpty()
         else->true
     }
@@ -620,7 +619,6 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
             if(!current.add(key))current.remove(key)
         }
         gymSelection=allowedGymKeys.filter{it in current}.joinToString(",")
-        gymConfirmed=false
     }
     var noImpact by rememberSaveable(mode){mutableStateOf(false)}
     var cardioFormat by rememberSaveable(mode){mutableStateOf("")}
@@ -630,12 +628,23 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
     // neither cancel a request nor produce another set on the way back.
     val key=listOf(mode,date,revision,selected,level,duration,
         noImpact,sessionGear,equipmentReady,gymSelection,selectedWeights,cardioFormat.takeIf{selected=="cardio"})
-    var completed by remember(mode){mutableStateOf<List<Any?>?>(null)}
-    LaunchedEffect(active,key) {
-        if(!active || completed==key && !ui.generated[mode].isNullOrEmpty())return@LaunchedEffect
+    // A request belongs to a single explicit tap and the exact current filters.
+    // Editing filters invalidates it; changing tabs or opening a result does not.
+    var requestSerial by remember(mode){mutableIntStateOf(0)}
+    var request by remember(mode){mutableStateOf<Pair<List<Any?>,Int>?>(null)}
+    var completed by remember(mode){mutableStateOf<Pair<List<Any?>,Int>?>(null)}
+    val pending=request
+    val generating=pending!=null&&pending.first==key&&completed!=pending
+    LaunchedEffect(active,key,pending) {
+        if(pending==null || pending.first!=key){
+            if(pending!=null){request=null;completed=null;info=""}
+            ui.generated.remove(mode)
+            return@LaunchedEffect
+        }
+        if(!active || completed==pending)return@LaunchedEffect
         completed=null
         ui.generated.remove(mode)
-        info=if(mode=="gym"&&!equipmentReady)"" else "Preparando sesiones compatibles con tu perfil…"
+        info="Preparando sesiones compatibles con tu perfil…"
         kotlinx.coroutines.delay(300)
         val gate=s.rules.gate(s.adjusted())
         when {
@@ -707,7 +716,6 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
                         // Publish one complete batch, never a single starter followed
                         // by a sequence of partial UI results. New settings invalidate it.
                         ui.generated[mode]=rows
-                        completed=key
                         if(rows.isNotEmpty())
                             RoutineGenerationMemory.record(s.context,memoryScope,rows.map(::generatedExerciseSignature))
                         info=when {
@@ -727,9 +735,9 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
                 }
             }
         }
-
-}
-    return AutomaticRoutineUi(completed==key) {
+        completed=pending
+    }
+    return AutomaticRoutineUi(pending!=null&&pending.first==key&&completed==pending) {
         HPanel(padding=12,decor=false){
             Eyebrow("GENERADOR MONARCA  /  100 % LOCAL")
             Heading("Genera una rutina",size=26)
@@ -845,7 +853,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
                 }
             }else{
                 RoutineOutlinedSection(gymOpen) {
-                    RoutineExpandableHeader(if(gymConfirmed)"Equipo confirmado · ${gymInventory.size} opciones"
+                    RoutineExpandableHeader(if(gymInventory.isNotEmpty()&&!gymOpen)"Equipo seleccionado · ${gymInventory.size} ${if(gymInventory.size==1) "opción" else "opciones"}"
                         else "Selecciona el equipo disponible",gymOpen,"dumbbell",
                         tutorialAnchor="routine-gym-equipment"){gymOpen=!gymOpen}
                     if(gymOpen)RoutineExpandedBody {
@@ -857,18 +865,14 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
                             checked={id->id in gymInventory || id!="cardio"&&"cardio" in gymInventory},
                             onToggle=::toggleGym)
                         RoutineToggle("También tengo mancuernas",gymDumbbells){
-                            gymDumbbells=it;gymConfirmed=false
+                            gymDumbbells=it
                         }
                         if(gymDumbbells){
-                            HInput(weightsText,{weightsText=it;weightsConfirmed=false;gymConfirmed=false},
+                            HInput(weightsText,{weightsText=it},
                                 "Pesos disponibles (kg por mancuerna)")
                             HText("Separa los pesos con comas.",size=12,color=c.muted)
                         }
-                        HButton("Confirmar equipo de hoy",Modifier.fillMaxWidth(),primary=true,
-                            enabled=gymInventory.isNotEmpty()&&(!gymDumbbells||enteredWeights.isNotEmpty())){
-                            if(gymDumbbells)weightsConfirmed=true
-                            gymConfirmed=true;gymOpen=false;info=""
-                        }
+
                     }
                 }
             }
@@ -894,9 +898,17 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
                     Modifier.semantics{contentDescription="Adaptada a tu perfil. Se respetan tus restricciones de salud."},
                     size=14,color=c.accent,bold=true)
             }
+            HButton(if(generating)"Generando rutinas…" else "Generar rutinas",
+                Modifier.fillMaxWidth().testTag("routine-generate-action"),primary=true,
+                enabled=active&&equipmentReady&&!generating){
+                gymOpen=false
+                ui.generated.remove(mode)
+                info=""
+                request=key to ++requestSerial
+            }
             // Loading, invalid equipment and genuine empty/error cases retain
             // their explanation; avoid repeating a success count over result cards.
-            if(info.isNotBlank()&&(ui.generated[mode].isNullOrEmpty() || completed==key&&ui.generated[mode]?.size==1))HText(info,size=13,color=c.muted)
+            if(info.isNotBlank()&&(ui.generated[mode].isNullOrEmpty() || completed==pending&&ui.generated[mode]?.size==1))HText(info,size=13,color=c.muted)
         }
     }
 }

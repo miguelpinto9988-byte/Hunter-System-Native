@@ -67,10 +67,10 @@ check("MonarchRoutinesLibrary(ui,mode)" in routines
       and 'ui.library="offline"' in routines and 'ui.library="gym"' in routines
       and 'val controls=automaticRoutineControls(ui,mode,tab=="generate" && ui.stack.isEmpty() && !tutorialLibrary)' in routines
       and 'val tutorialLibrary=ui.tutorial.active' in routines
-      and "controls.content()" in routines and "controls.resultsReady" in routines and "LaunchedEffect(active,key)" in routines
-      and "GENERAR RUTINAS COMPATIBLES" not in routines
+      and "controls.content()" in routines and "controls.resultsReady" in routines and "LaunchedEffect(active,key,pending)" in routines
+      and "routine-generate-action" in routines and "request=key to ++requestSerial" in routines and "GENERAR RUTINAS COMPATIBLES" not in routines
       and "Cantidad de ejercicios" not in routines,
-      "Ambas bibliotecas deben usar el mismo generador automático sin el selector antiguo.")
+      "Ambas bibliotecas deben usar el mismo generador común con inicio explícito, sin el selector antiguo.")
 check('RoutineApprovedIcon' in routines and 'HunterPngIcon(' not in routines,
       "La biblioteca no debe reutilizar los iconos pixel-art que se reemplazaron.")
 check('ui.open("routine",obj("id" to r.s("id")))' in routines,
@@ -104,10 +104,10 @@ check('optionalRoutineProfile(p,onlyBody,avoidImpact)' in planner and
 # profile or bypass injury/clinical filters. A legacy dumbbell preference
 # lacking actual weights does not block bodyweight proposals.
 check('s.profile?.s("equipment")!="gym"' not in routines
-      and 'gymConfirmed&&gymInventory.isNotEmpty()' in routines
+      and 'mode=="gym"->gymInventory.isNotEmpty()' in routines
       and 'sessionGear=="db"->selectedWeights.isNotEmpty()' in routines
       and 'savedWeights.isNotEmpty() || !savedProfile.b("bodyAvailable",true)' in routines
-      and 'Confirmar equipo de hoy' in routines and 'Confirmar pesos' in routines
+      and 'Confirmar equipo de hoy' not in routines and 'Confirmar pesos' in routines
       and 'sessionRoutineProfile(s.adjusted().copyJson(),mode,sessionGear' in routines
       and 'gymEquipment=if(mode=="gym")gymInventory else emptyList(),dumbbellWeights=selectedWeights' in routines
       and 'if(mode=="gym")"gym"elseequipment' in re.sub(r'\s+', '', equipment_session),

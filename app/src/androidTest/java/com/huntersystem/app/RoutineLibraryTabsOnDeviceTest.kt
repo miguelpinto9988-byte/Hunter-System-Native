@@ -67,6 +67,8 @@ class RoutineLibraryTabsOnDeviceTest {
                 compose.onNodeWithText("0 rutinas encontradas").assertExists()
                 compose.onNodeWithText("Generar").performClick()
                 compose.onNodeWithText("GENERAR RUTINAS COMPATIBLES",substring=true).assertDoesNotExist()
+                compose.onNodeWithTag("routineLibrary").performScrollToNode(hasTestTag("routine-generate-action"))
+                compose.onNodeWithTag("routine-generate-action").assertIsEnabled().performClick()
                 compose.waitUntil(45000){compose.runOnIdle{ui.generated["offline"]?.isNotEmpty()==true}}
                 val result=compose.runOnIdle{ui.generated.getValue("offline").first().s("name")}
                 expose(result)
