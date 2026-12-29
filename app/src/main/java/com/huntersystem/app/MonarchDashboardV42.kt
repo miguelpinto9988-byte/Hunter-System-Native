@@ -142,7 +142,7 @@ fun MonarchDashboardMission(ui: NativeUi) {
     val minutes = remember(day, s.revision.intValue) { if(rest || exerciseCount == 0) 0
         else s.planner.minutes(day,s.adjusted()) }
     HPanel(padding = 16, accentGlow = true) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Row(Modifier.fillMaxWidth().hunterTutorialAnchor("home-mission"), horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
                 Eyebrow("ENTRENAMIENTO DE HOY")

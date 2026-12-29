@@ -65,7 +65,8 @@ check(not re.search(r'fun\s+Routine(?:Library|Generator|Tile)\s*\(\s*ui\s*:', ap
       "Quedan aliases Compose obsoletos de la biblioteca o el generador.")
 check("MonarchRoutinesLibrary(ui,mode)" in routines
       and 'ui.library="offline"' in routines and 'ui.library="gym"' in routines
-      and 'val controls=automaticRoutineControls(ui,mode,tab=="generate" && ui.stack.isEmpty())' in routines
+      and 'val controls=automaticRoutineControls(ui,mode,tab=="generate" && ui.stack.isEmpty() && !tutorialLibrary)' in routines
+      and 'val tutorialLibrary=ui.tutorial.active' in routines
       and "controls.content()" in routines and "controls.resultsReady" in routines and "LaunchedEffect(active,key)" in routines
       and "GENERAR RUTINAS COMPATIBLES" not in routines
       and "Cantidad de ejercicios" not in routines,

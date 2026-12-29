@@ -129,7 +129,11 @@ fun MonarchMissionsScreen(ui:NativeUi) {
     // Fuerza la relectura sin sustituir los datos del motor por estado UI.
     SceneColumn(ui) {
         MonarchMissionsTitle(store)
-        key(revision) { MonarchMissionsWeekProgress(ui,selected){ selected=it } }
+        key(revision) {
+            Box(Modifier.fillMaxWidth().hunterTutorialAnchor("plan-week")){
+                MonarchMissionsWeekProgress(ui,selected){ selected=it }
+            }
+        }
         val mission: @Composable () -> Unit = {
             MonarchMissionContent(ui,selected)
             // Solo aparece una recompensa cuando la fecha elegida se guardó.

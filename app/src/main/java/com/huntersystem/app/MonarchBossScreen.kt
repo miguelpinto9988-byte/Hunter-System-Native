@@ -54,6 +54,7 @@ fun MonarchSpecialMissionsPanel(ui:NativeUi) {
     val activeBoss=run?.takeIf{it.status(now)==BossStatus.ACTIVE}?.offer?.boss
     val openMission:()->Unit={ui.open("monarch-boss")}
     val c=LocalHunter.current
+    Box(Modifier.fillMaxWidth().hunterTutorialAnchor("home-boss")){
     if(activeBoss!=null){
         MonarchBossBanner(activeBoss,"Desafío activo",compact=true,openMission=openMission)
     } else {
@@ -68,6 +69,7 @@ fun MonarchSpecialMissionsPanel(ui:NativeUi) {
                 FitnessIcon("next",Modifier.size(19.dp),c.muted)
             }
         }
+    }
     }
     LegacyMonarchMissionPanel(ui)
 }

@@ -68,6 +68,19 @@ object CompanionDialogue {
    DialogueMoment.GUIDE->"Comparemos lo previsto con tus registros."
   }
  }
+ /** Same established local personalities, with the exact tutorial instruction
+  * unchanged. Never reuse a training-specific sentence that misstates an UI action. */
+ fun tutorialInstruction(asset:String,step:String,instruction:String):String {
+  val openings=when(asset){
+   "igris"->listOf("Orden y constancia.","Cazador, con precisión.")
+   "iron"->listOf("¡Vamos, equipo!","¡Con determinación!")
+   "tank"->listOf("Estoy aquí. A tu ritmo.","No hace falta apresurarse.")
+   "beru"->listOf("¡Adelante, cazador!","¡Que el desafío sea digno!")
+   "tusk"->listOf("Controla el ritmo.","Paso a paso, prepara lo necesario.")
+   else->listOf("Revisemos la siguiente opción.","Pensemos en el siguiente dato útil.")
+  }
+  return openings[step.hashCode().ushr(1)%openings.size]+" "+instruction
+ }
  fun message(profile:JSONObject?,tier:VisualTier,context:DialogueContext,date:String=today()):String {
   val id=character(profile)
   val short=shortLine(id,context.moment)

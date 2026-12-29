@@ -196,7 +196,8 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,gym:Boolean,
     color:Color,asset:String,onClick:()->Unit){
     val frameShape=remember(gym){routineModeFrameShape(gym,outer=true)}
     val artShape=remember(gym){routineModeFrameShape(gym,outer=false)}
-    BoxWithConstraints(Modifier.fillMaxWidth().testTag(if(gym)"routine-entry-Modo gimnasio" else "routine-entry-Biblioteca Hunter")
+    BoxWithConstraints(Modifier.fillMaxWidth().then(if(!gym)Modifier.hunterTutorialAnchor("routine-offline") else Modifier)
+        .testTag(if(gym)"routine-entry-Modo gimnasio" else "routine-entry-Biblioteca Hunter")
         .semantics(mergeDescendants = true) { contentDescription="$title, $subtitle. Abrir biblioteca." }
         .clickable(role=Role.Button,onClick=onClick)){
         // Keep the approved landscape-phone pairing. Larger screens may use
@@ -416,7 +417,9 @@ private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)-
     val s=ui.store
     val c=LocalHunter.current
     val revision=s.revision.intValue
-    var tab by rememberSaveable(mode){mutableStateOf("generate")}
+    var savedTab by rememberSaveable(mode){mutableStateOf("generate")}
+    val tutorialLibrary=ui.tutorial.active
+    val tab=if(tutorialLibrary)"generate" else savedTab
     var n by rememberSaveable(mode){mutableIntStateOf(level(s.profile?:JSONObject()))}
     var category by rememberSaveable(mode){mutableStateOf("")}
     var duration by rememberSaveable(mode){mutableStateOf("")}
@@ -426,9 +429,10 @@ private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)-
     var query by rememberSaveable(mode){mutableStateOf("")}
     var safeOnly by rememberSaveable(mode){mutableStateOf(false)}
     var moreFilters by rememberSaveable(mode){mutableStateOf(false)}
-    val controls=automaticRoutineControls(ui,mode,tab=="generate" && ui.stack.isEmpty())
+    val controls=automaticRoutineControls(ui,mode,tab=="generate" && ui.stack.isEmpty() && !tutorialLibrary)
     val generatedScroll=rememberLazyListState()
     val searchScroll=rememberLazyListState()
+    LaunchedEffect(tutorialLibrary){if(tutorialLibrary)generatedScroll.scrollToItem(0)}
     val p=remember(revision){s.adjusted()}
     val generated=ui.generated[mode].takeIf{controls.resultsReady}
     // The original routines are always browseable; equipment is an explicit
@@ -476,8 +480,8 @@ private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)-
                 Heading(if(mode=="gym")"Modo gimnasio" else "Biblioteca de rutinas",Modifier.weight(1f),size=27)
             }
             Row(Modifier.widthIn(max=246.dp).fillMaxWidth().padding(bottom=6.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                RoutineChoice("Generar",tab=="generate",Modifier.weight(1f),short=true){tab="generate"}
-                RoutineChoice("Buscar",tab=="search",Modifier.weight(1f),short=true){tab="search"}
+                RoutineChoice("Generar",tab=="generate",Modifier.weight(1f),short=true){savedTab="generate"}
+                RoutineChoice("Buscar",tab=="search",Modifier.weight(1f),short=true){savedTab="search"}
             }
             LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("routineLibrary"),
                 state=if(tab=="generate")generatedScroll else searchScroll,
@@ -718,7 +722,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
 
 }
     return AutomaticRoutineUi(completed==key) {
-        HPanel(padding=12,decor=false){
+        HPanel(Modifier.hunterTutorialAnchor("routine-generator"),padding=12,decor=false){
             Eyebrow("GENERADOR MONARCA  /  100 % LOCAL")
             Heading("Genera una rutina",size=26)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
