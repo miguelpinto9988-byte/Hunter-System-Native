@@ -156,7 +156,14 @@ class FreshProfileThreeFlowMatrixTest {
             assertEquals(row.i("coordinatedSeconds"),seconds)
             assertEquals(minutes,row.i("availableMinutes"))
             if(mode=="gym"){
-                assertTrue(ids.all{s.catalog.byId.getValue(it).gym})
+                val gymOnly=ids.all{s.catalog.byId.getValue(it).gym}
+                val explicitBodyFallback=row.b("bodyweightFallback") &&
+                    p.b("bodyAvailable") && ids.all{
+                        val exercise=s.catalog.byId.getValue(it)
+                        !exercise.gym && exercise.equipment=="body" &&
+                            exercise.equipmentKeys.all{key->key=="space"}
+                    }
+                assertTrue("Gym routine must use gym equipment or an explicit bodyweight fallback: $ids",gymOnly||explicitBodyFallback)
                 assertEquals(p.a("gymEquipment23").strings(),routineExecutionProfile(s.adjusted(),row).a("gymEquipment23").strings())
             }else assertTrue(ids.all{s.catalog.byId.getValue(it).equipmentKeys.all{key->key=="space"}})
         }

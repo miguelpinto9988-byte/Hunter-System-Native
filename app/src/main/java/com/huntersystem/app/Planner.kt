@@ -553,7 +553,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val wouldDropRequestedExercises=!stop && !limited && items.size != profile.dailyLimit
   val bodyMapCompatiblePlan=BodyMapRestrictions.permitsCompatibleShortfall(p) && items.isNotEmpty() &&
    BodyMapRestrictions.withinRequestedBudget(clock.total,estimate,profile.minutes)
-  val automaticCompatiblePlan=usesAutomaticRoutineCount(p) && kind=="strength" && profile.minutes in RoutineDurationPolicy.supported && items.isNotEmpty() &&
+  val automaticCompatiblePlan=usesAutomaticRoutineCount(p) && profile.mode=="rutinas" && profile.minutes in RoutineDurationPolicy.supported && items.isNotEmpty() &&
    BodyMapRestrictions.withinRequestedBudget(clock.total,estimate,profile.minutes)
   if(trainingProfile!=null && profile.mode=="rutinas" && (missesBand || wouldDropRequestedExercises) && !bodyMapCompatiblePlan && !automaticCompatiblePlan){
    return obj("items" to JSONArray(),"effective" to kind,"requested" to kind,
