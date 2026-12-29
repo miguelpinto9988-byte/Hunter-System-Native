@@ -163,14 +163,7 @@ private fun MonarchMissionsTitle(store:NativeStore) {
 /** Planificación y gráfica real reunidas sin duplicar tarjetas ni destinos. */
 @Composable
 private fun MonarchMissionsWeekProgress(ui:NativeUi, selected:String, onSelect:(String)->Unit) {
-    HPanel(Modifier.testTag("missions-week-progress"),padding=12,decor=false) {
-        Eyebrow("01  ·  SEMANA ACTUAL")
-        Heading("Tu progreso",size=23)
-        MonarchWeeklyProgressContent(ui,selected,onSelect)
-        HButton("Ver progreso",Modifier.fillMaxWidth().semantics {
-            contentDescription="Ver progreso y calendario"
-        },primary=true){ui.go("stats")}
-    }
+    MonarchWeeklyProgressCard(ui,Modifier.testTag("missions-week-progress"),selected,onSelect)
 }
 
 internal fun NativeStore.missionWeekDayDescription(day:MissionCalendarDay):String {
