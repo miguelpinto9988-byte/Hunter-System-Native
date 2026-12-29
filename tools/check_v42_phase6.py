@@ -159,7 +159,7 @@ check('s.revision.intValue!=requestedRevision' in routines,
       "No se debe incorporar una rutina generada con perfil desactualizado.")
 eligibility = re.search(r"private fun routineEligibleMetadata\(.*?(?=\n internal fun)", planner, re.S)
 selection = eligibility.group(0) if eligibility else ""
-uses_eligibility = ('val metadata=routineEligibleMetadata(mode,effective,effectiveLevel,avoidImpact,onlyBody,allowGymBodyAssist,checkpoint)' in planner
+uses_eligibility = ('val metadata=routineEligibleMetadata(mode,effective,effectiveLevel,category,avoidImpact,onlyBody,allowGymBodyAssist,checkpoint)' in planner
                    and 'override fun verified() = metadata' in planner)
 # La asistencia corporal es explícita, sólo para un perfil de gimnasio con
 # peso corporal disponible. Mantener la comprobación original de elegibilidad.

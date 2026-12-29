@@ -1096,11 +1096,12 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
   return blocked
  }
- private fun routineEligibleMetadata(mode:String,effective:JSONObject,requestedPlanningLevel:Int,avoidImpact:Boolean,onlyBody:Boolean,allowGymBodyAssist:Boolean=false,checkpoint:()->Unit={}) =
+ private fun routineEligibleMetadata(mode:String,effective:JSONObject,requestedPlanningLevel:Int,category:Category,avoidImpact:Boolean,onlyBody:Boolean,allowGymBodyAssist:Boolean=false,checkpoint:()->Unit={}) =
   planningSource(effective).verified().filter { row ->
    checkpoint()
    val exercise=catalog.byId[row.id]?:return@filter false
-   (if(mode=="gym")exercise.gym || allowGymBodyAssist&&effective.b("bodyAvailable",true)&&!exercise.gym&&exercise.equipment=="body" else !exercise.gym) &&
+   (if(mode=="gym")exercise.gym || allowGymBodyAssist&&effective.b("bodyAvailable",true)&&!exercise.gym&&exercise.equipment=="body" ||
+     category==Category.MOBILITY&&row.category==Category.MOBILITY&&effective.b("bodyAvailable",true)&&!exercise.gym&&exercise.equipment=="body" else !exercise.gym) &&
     (!avoidImpact||!exercise.impact&&!exercise.power) &&
     (!onlyBody||row.equipment.all{it=="space"})&&rules.compatible(exercise,effective,maxPlanningLevel=requestedPlanningLevel)
   }
@@ -1151,7 +1152,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   // An optional routine's explicit level owns the material/planning filter.
   // Preserve the real profile for clinical checks, experience technical cap,
   // intensity, equipment and dose. Never rewrite its saved difficulty.
-  val metadata=routineEligibleMetadata(mode,effective,effectiveLevel,avoidImpact,onlyBody,allowGymBodyAssist,checkpoint)
+  val metadata=routineEligibleMetadata(mode,effective,effectiveLevel,category,avoidImpact,onlyBody,allowGymBodyAssist,checkpoint)
   checkpoint()
   val source = object : ActivityRepositoryInterface {
    override val revision = "routine"
@@ -1472,6 +1473,17 @@ class Planner(val catalog:Catalog,val rules:Rules){
     }
    search(fitPriority)
   }else ranked
+  // Mobility may have a short authored dose. If no exact-duration proposal
+  // exists, keep a real measured compatible alternative instead of padding
+  // a recovery session or inventing a movement. Safety and budget stay intact.
+  if(fitted.isEmpty()&&category==Category.MOBILITY&&!allowTimedShortfall){
+   checkpoint()
+   return generateRoutineOptions(mode,type,requestedLevel,duration,variation,p,logs,date,avoidImpact,
+    onlyBody,cardioIntervals,cardioContinuous,history,requestedCount,learnedPace,learnedPriorities,
+    timedSearchTrace=timedSearchTrace,automaticStrengthCount=automaticStrengthCount,recentCombinations=recentCombinations,
+    checkpoint=checkpoint,allowTimedShortfall=true,allowGymBodyAssist=allowGymBodyAssist,proposalLimit=proposalLimit,
+    onAcceptedRoutine=onAcceptedRoutine)
+  }
   if(fitted.isNotEmpty()||kind!="strength"||conservative||count==null)return fitted.map { offers.getValue(it.ids) }
   val pool=source.compatible(profile,category,routineLevel.maxTechnical)
   val shape=obj("id" to "monarca-routine-fit", "unifiedPlanning" to true,"autoRoutineExtras" to true,"variedTimedComplements" to true,
