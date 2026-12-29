@@ -56,30 +56,26 @@ internal fun goalTimingLabel(goal:JSONObject):String {
  var targetDate by rememberSaveable(id){mutableStateOf(data.s("targetDate"))}
  var hasDate by rememberSaveable(id){mutableStateOf(parseGoalTargetDate(data.s("targetDate"))!=null)}
  val target=parseGoalTargetDate(targetDate)
- Heading(if(id.isBlank())"Añadir objetivo" else "Editar objetivo",size=34)
- HPanel {
-  HunterWindowSections(minimumWidth=540, first = {
- HText("¿Qué quieres lograr?",bold=true)
-  HInput(title,{title=it.take(200)},"Escribe tu objetivo",multiline=true)
-
- }, second = {
- HText("Plazo",bold=true)
-  Chips(listOf("dated" to "Con fecha objetivo","long_term" to "A largo plazo"),
-   if(hasDate)"dated" else "long_term"){hasDate=it=="dated"}
-  if(hasDate){
-   HButton(target?.format(goalDateFormat) ?: "Elegir fecha",Modifier.fillMaxWidth()){
-    val initial=target ?: LocalDate.now()
-    android.app.DatePickerDialog(context,{_,year,month,day->
-     targetDate=LocalDate.of(year,month+1,day).toString()
-    },initial.year,initial.monthValue-1,initial.dayOfMonth)
-     .apply{setTitle("Fecha objetivo")}.show()
+ Heading(if(id.isBlank())"Añadir objetivo" else "Editar objetivo",size=27)
+ PersonalGoalsPanel {
+  HunterWindowSections(minimumWidth=520,firstFraction=.5f,spacing=10,first={
+   HInput(title,{title=it.take(200)},"¿Qué quieres lograr?",multiline=true)
+  },second={
+   HSelect("Plazo",if(hasDate)"dated" else "long_term",
+    listOf("dated" to "Con fecha objetivo","long_term" to "A largo plazo"),
+    Modifier.fillMaxWidth()){hasDate=it=="dated"}
+   if(hasDate){
+    HButton(target?.format(goalDateFormat) ?: "Elegir fecha",Modifier.fillMaxWidth()){
+     val initial=target ?: LocalDate.now()
+     android.app.DatePickerDialog(context,{_,year,month,day->
+      targetDate=LocalDate.of(year,month+1,day).toString()
+     },initial.year,initial.monthValue-1,initial.dayOfMonth)
+      .apply{setTitle("Fecha objetivo")}.show()
+    }
+   } else {
+    HText("Sin fecha límite",size=13,color=LocalHunter.current.muted)
    }
-  } else {
-   HText("Sin fecha límite",size=16,color=LocalHunter.current.muted)
-   HText("Puedes marcarlo como logrado cuando alcances tu objetivo.",size=14,color=LocalHunter.current.muted)
-  }
- })
-
+  })
  }
  HButton("Guardar objetivo",Modifier.fillMaxWidth(),primary=true,
   enabled=title.isNotBlank()&&(!hasDate||target!=null)){

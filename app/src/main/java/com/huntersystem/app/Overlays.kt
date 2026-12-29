@@ -33,17 +33,18 @@ import kotlin.math.*
 @Composable fun OverlayRoot(ui:NativeUi,overlay:Overlay){val c=LocalHunter.current;HunterAtmosphereDialog(onDismissRequest={ui.back()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
  val landscape=LocalHunterLandscape.current
  val guided=overlay.type=="session"
- // The approved compact mission/routine views wrap their own content.
+ // Compact content windows (including both goals dialogs) wrap their own height.
  // Guided sessions and other full-screen flows retain the existing sizing.
- val autoHeight=overlay.type in setOf("routine","mission","record","custom")
+ val goalWindow=overlay.type in setOf("goal-edit","delete-goal")
+ val autoHeight=goalWindow||overlay.type in setOf("routine","mission","record","custom")
  val frameTag=if(overlay.type=="routine")"routine-detail-frame" else "${overlay.type}-detail-frame"
  BoxWithConstraints(contentAlignment=Alignment.Center){
- val short=landscape && maxHeight<480.dp
+ val short=(landscape||goalWindow) && maxHeight<480.dp
  val side=if(short)8.dp else 16.dp
  val edge=if(short)4.dp else 10.dp
  val shell=when {
     autoHeight->Modifier.padding(horizontal=if(short)side else if(overlay.type=="routine")20.dp else 12.dp,vertical=edge)
-     .widthIn(max=(if(landscape)hunterWindowWidthLimit(overlay.type) else 760).dp)
+     .widthIn(max=(if(goalWindow)620 else if(landscape)hunterWindowWidthLimit(overlay.type) else 760).dp)
      .fillMaxWidth()
      .heightIn(max=(maxHeight*.96f-edge*2).coerceAtLeast(1.dp))
     landscape->Modifier.padding(horizontal=side,vertical=edge)

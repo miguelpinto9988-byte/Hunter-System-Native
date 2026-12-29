@@ -3,6 +3,7 @@ package com.huntersystem.app
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,7 +16,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.Role
@@ -243,13 +243,24 @@ private fun MonarchAchievementGrid(ui:NativeUi,stats:JSONObject){
 }
 
 
-/** The Panel keeps the approved native graph and visual arrangement. */
+/** The Panel and Missions use the same approved native progress card. */
 @Composable
 fun MonarchHomeProgressStrip(ui:NativeUi){
-    HPanel(padding=15,decor=false){
+    MonarchWeeklyProgressCard(ui,Modifier.testTag("panel-week-progress"))
+}
+
+/** Only day interaction changes in Missions, never the card's visual layout. */
+@Composable
+internal fun MonarchWeeklyProgressCard(
+    ui:NativeUi, modifier:Modifier=Modifier, selected:String?=null, onSelect:((String)->Unit)?=null
+){
+    HPanel(modifier,padding=15,decor=false){
         Heading("Tu progreso",size=23)
-        MonarchWeeklyProgressContent(ui)
-        HButton("Ver progreso",Modifier.fillMaxWidth(),primary=true){ui.go("stats")}
+        MonarchWeeklyProgressContent(ui,selected,onSelect)
+        HButton("Ver progreso",Modifier.fillMaxWidth().then(
+            if(onSelect!=null) Modifier.semantics{contentDescription="Ver progreso y calendario"}
+            else Modifier
+        ),primary=true){ui.go("stats")}
     }
 }
 
@@ -306,7 +317,7 @@ internal fun MonarchWeeklyProgressContent(
     val range=if(start.month==end.month) "${start.dayOfMonth}–${end.dayOfMonth} de ${end.format(month)}"
         else "${start.dayOfMonth} de ${start.format(month)} – ${end.dayOfMonth} de ${end.format(month)}"
     val maxSets=max(1,data.buckets.maxOf{it.sets})
-    HText(if(selectable)"Escoge tu día · $range" else "Esta semana · $range",size=13,color=c.muted)
+    HText("Esta semana · $range",size=13,color=c.muted)
     HText("${data.loggedExercises} ejercicios · ${data.loggedSets} series · ${data.completed} sesiones",size=14,bold=true)
     HunterWindowHeaderDivider()
     val strengthGroups=listOf("upper","lower","core")
@@ -319,16 +330,20 @@ internal fun MonarchWeeklyProgressContent(
             val detail=if(b.sets==0)"Sin series registradas"
                 else "${b.sets} series · "+strengthGroups.filter{(b.byGroup[it]?:0)>0}
                     .joinToString(" · "){"${GroupEvolution.label(it)}: ${b.byGroup.getValue(it)}"}
-            val shape=RoundedCornerShape(9.dp)
-            val dayModifier=if(onSelect!=null) Modifier.clip(shape)
-                .background(if(isSelected)c.selected else Color.Transparent)
-                .monarchPressable(shape,active=isSelected,role=Role.Button){onSelect(key)}
+            // Keep the Panel's day visuals exactly: one bar and two labels.
+            // Missions adds a hit target and semantics, not a second selection tile.
+            val dayModifier=if(onSelect!=null) Modifier
+                .clickable(
+                    interactionSource=remember{MutableInteractionSource()},
+                    indication=null,
+                    role=Role.Button
+                ){onSelect(key)}
                 .testTag("mission-week-date:$key")
                 .semantics{
                     this.selected=isSelected
                     contentDescription=s.missionWeekDayDescription(planned[i])
                 }
-            else Modifier
+            else Modifier.testTag("panel-week-date:$key")
             Column(Modifier.weight(1f).then(dayModifier).padding(horizontal=1.dp,vertical=4.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
                 Box(Modifier.fillMaxWidth().height(46.dp),contentAlignment=Alignment.BottomCenter){
@@ -348,8 +363,6 @@ internal fun MonarchWeeklyProgressContent(
                     bold=isSelected,maxLines=1)
                 HText(date.dayOfMonth.toString(),size=12,color=if(isSelected)c.accent else c.text,
                     bold=isSelected,maxLines=1)
-                if(selectable&&planned[i].completed)HText("✓",size=10,color=c.accent,bold=true)
-                else if(selectable)Spacer(Modifier.height(14.dp))
             }
         }
     }

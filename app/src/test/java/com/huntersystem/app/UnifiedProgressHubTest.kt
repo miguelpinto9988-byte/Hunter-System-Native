@@ -102,6 +102,65 @@ class UnifiedProgressHubTest {
         compose.runOnIdle{assertEquals(beforeLogs,store.logs.toString())}
     }
 
+    @Test(timeout=90000) fun panelAndMissionsUseIdenticalWeeklyCardGeometryAndKeepDayTouch(){
+        assertWeeklyCardVisualParity()
+    }
+
+    @Test(timeout=90000)
+    @Config(sdk=[35],qualifiers="w1280dp-h800dp-land-mdpi")
+    fun tabletKeepsSameWeeklyCardGeometryAndDayTouch(){
+        assertWeeklyCardVisualParity()
+    }
+
+    private fun assertWeeklyCardVisualParity(){
+        val current=LocalDate.parse(today())
+        val monday=current.minusDays((current.dayOfWeek.value-1).toLong())
+        val pastOrFuture=if(current==monday)monday.plusDays(1) else monday
+        compose.runOnIdle{
+            // Include one completed day with a real bar: no extra tick or space
+            // may change the card geometry in Missions when a day is completed.
+            val exercise=store.catalog.activeExercises.first{GroupEvolution.exerciseGroup(it)=="upper"}
+            store.logs.put(current.toString(),obj("complete" to true,"kind" to "strength",
+                "items" to arr(listOf(obj("id" to exercise.id,
+                    "actual" to arr(listOf(obj("done" to true,"value" to 10))))))))
+            store.revision.intValue++
+            ui.go("home")
+        }
+        fun geometry(prefix:String):List<androidx.compose.ui.unit.Dp>{
+            val cardTag=if(prefix=="panel")"panel-week-progress" else "missions-week-progress"
+            val card=hasTestTag(cardTag)
+            val descendants=hasAnyAncestor(card)
+            compose.onNodeWithTag("weekly-series-chart",useUnmergedTree=true).performScrollTo()
+            compose.waitForIdle()
+            val frame=compose.onNode(card,useUnmergedTree=true).getUnclippedBoundsInRoot()
+            val matchers=listOf(
+                hasText("Tu progreso"),
+                hasText("Esta semana ·",substring=true),
+                hasText("1 ejercicios · 1 series · 1 sesiones"),
+                hasTestTag("weekly-series-chart"),
+                hasText("Superior"),hasText("Inferior"),hasText("Central"),
+                hasText("Ver progreso")
+            )+(0..6).map{hasTestTag("$prefix-week-date:${monday.plusDays(it.toLong())}")}
+            return listOf(frame.right-frame.left,frame.bottom-frame.top)+matchers.flatMap{matcher->
+                val bounds=compose.onNode(matcher and descendants,useUnmergedTree=true).getUnclippedBoundsInRoot()
+                listOf(bounds.left-frame.left,bounds.top-frame.top,bounds.right-frame.left,bounds.bottom-frame.top)
+            }
+        }
+        val panel=geometry("panel")
+        compose.runOnIdle{ui.go("plan")}
+        assertEquals("Panel y Misiones deben compartir cada medida y posición relativa",panel,geometry("mission"))
+        compose.onNodeWithTag("mission-week-date:$current").assertIsSelected()
+        compose.onNodeWithTag("mission-week-date:$current").assert(hasContentDescription("completado",substring=true))
+        val before=compose.runOnIdle{store.logs.toString()}
+        compose.onNodeWithTag("mission-week-date:$pastOrFuture").performScrollTo().performTouchInput{click(center)}
+        compose.onNodeWithTag("mission-week-date:$pastOrFuture").assertIsSelected()
+        compose.onNodeWithTag("mission-selected-summary:$pastOrFuture").assertExists()
+        compose.runOnIdle{assertEquals(before,store.logs.toString())}
+        // Restore the same selected day and verify the card still has Panel geometry.
+        compose.onNodeWithTag("mission-week-date:$current").performScrollTo().performClick()
+        assertEquals(panel,geometry("mission"))
+    }
+
     @Test(timeout=90000) fun weeklyChartProjectsOnlyThreeStrengthGroupsWithoutLosingOtherHistory(){
         compose.runOnIdle{
             val current=LocalDate.parse(today())

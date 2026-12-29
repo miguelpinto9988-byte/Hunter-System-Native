@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.semantics.Role
@@ -17,6 +18,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -210,7 +213,48 @@ fun HomeScreen(ui:NativeUi) {
  Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(350.dp).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Eyebrow("SISTEMA EN LÍNEA");Eyebrow("RANGO ${rank.uppercase()}")};HText("${p.s("name","Cazador")} · ${s.catalog.editorial.o("goalPlans").o(p.s("finalTarget","general")).s("name","Tu siguiente nivel")}",Modifier.fillMaxWidth(.64f),size=14);Heading("SUPERA\nTUS LÍMITES.",size=46);HText("Una misión a la vez. Tu próximo nivel empieza hoy.",Modifier.fillMaxWidth(.60f),size=16,color=c.muted);Spacer(Modifier.weight(1f));Column(Modifier.fillMaxWidth(.65f),verticalArrangement=Arrangement.spacedBy(5.dp)){HText("NIVEL ${stats.i("level",1).toString().padStart(2,'0')}",bold=true,size=16);HText("RANGO ${rank.uppercase()} · ${s.catalog.design.a("ranks").objects().firstOrNull{it.s("key")==rank.uppercase()}?.s("name")?.uppercase()}",size=12);HProgress((stats.i("xp")%300)/300f);HText("${stats.i("xp")%300} / 300 XP",size=13,color=c.muted)}}
 }}
 @Composable fun AcademyTile(ui:NativeUi){HPanel(onClick={ui.open("academy")}){Eyebrow("EL CONOCIMIENTO TAMBIÉN SUBE DE NIVEL");Heading("Explorar la academia ↗",size=28);HText("Técnica, descanso y preparación en casa",size=16,color=LocalHunter.current.muted)}}
-/** The dashboard entry opens this single list; there is no second summary or duplicate navigation. */
+/** Native Hunter frame shared by the goals summary and its single list. */
+@Composable internal fun PersonalGoalsPanel(
+ modifier:Modifier=Modifier,
+ content:@Composable ColumnScope.()->Unit
+){
+ val c=LocalHunter.current
+ val shape=CutCornerShape(11.dp)
+ Column(modifier.fillMaxWidth().clip(shape)
+  .background(Brush.verticalGradient(listOf(c.panel,c.bg)))
+  .border(1.5.dp,c.outlineAccent.copy(alpha=.90f),shape)
+  .padding(4.dp)
+  .border(1.dp,c.outlineAccent.copy(alpha=.45f),CutCornerShape(8.dp))
+  .padding(13.dp),verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
+}
+/** Resolution-independent shield and target for the one aggregate card.
+ * No decorative icons appear on individual objectives. */
+@Composable private fun PersonalGoalsShield(modifier:Modifier=Modifier){
+ val c=LocalHunter.current
+ Canvas(modifier){
+  val u=size.minDimension/80f
+  fun p(x:Float,y:Float)=Offset(x*u,y*u)
+  val center=p(40f,37f)
+  val shield=Path().apply{
+   moveTo(40f*u,6f*u);lineTo(68f*u,18f*u);lineTo(68f*u,40f*u)
+   quadraticBezierTo(68f*u,59f*u,40f*u,75f*u)
+   quadraticBezierTo(12f*u,59f*u,12f*u,40f*u)
+   lineTo(12f*u,18f*u);close()
+  }
+  drawPath(shield,c.accent.copy(alpha=.09f))
+  drawPath(shield,c.outlineAccent,style=Stroke(2.7f*u,cap=StrokeCap.Round,join=StrokeJoin.Round))
+  drawCircle(c.accent,radius=17f*u,center=center,style=Stroke(2.6f*u))
+  drawCircle(c.accent,radius=10f*u,center=center,style=Stroke(2.6f*u))
+  drawCircle(c.accent,radius=3.3f*u,center=center)
+  drawLine(c.accent,center,p(61f,16f),strokeWidth=3.4f*u,cap=StrokeCap.Round)
+  drawPath(Path().apply{
+   moveTo(61f*u,16f*u);lineTo(55f*u,17f*u);lineTo(59f*u,11f*u)
+   lineTo(65f*u,9f*u);lineTo(64f*u,15f*u);lineTo(68f*u,17f*u)
+   lineTo(62f*u,20f*u);close()
+  },c.accent)
+ }
+}
+/** The dashboard entry opens a single list and a real, compact aggregate. */
 @Composable fun ObjectivesScreen(ui:NativeUi){
  val s=ui.store
  s.revision.intValue
@@ -218,29 +262,40 @@ fun HomeScreen(ui:NativeUi) {
  val goals=s.state.a("goals").objects()
  val date=today()
  val done=goals.count{date in it.a("dates").strings()}
+ val progress=if(goals.isEmpty())0f else done.toFloat()/goals.size
  SceneColumn(ui){
-  MonarchSectionHeading("OBJETIVOS PERSONALES","Cada meta cuenta.")
+  MonarchSectionHeading("OBJETIVOS PERSONALES","Mis metas")
   Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
    Column(Modifier.widthIn(max=760.dp).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)){
-    HPanel(Modifier.testTag("personal-goals-list"),padding=15){
-     Heading("Tus objetivos",size=29)
+    PersonalGoalsPanel(Modifier.testTag("personal-goal-summary")){
+     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+      horizontalArrangement=Arrangement.spacedBy(13.dp)){
+      PersonalGoalsShield(Modifier.size(72.dp).testTag("personal-goal-shield"))
+      Spacer(Modifier.width(1.dp).height(60.dp).background(c.outlineAccent.copy(alpha=.45f)))
+      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)){
+       HText("$done de ${goals.size} metas logradas",size=19,bold=true)
+       HProgress(progress,Modifier.testTag("personal-goal-progress"))
+       HText("Hoy",size=12,color=c.muted)
+      }
+     }
+    }
+    PersonalGoalsPanel(Modifier.testTag("personal-goals-list")){
+     Heading("Tus objetivos",size=25)
      if(goals.isEmpty()){
       HText("Crea una meta y márcala cuando la hayas terminado.",size=16,color=c.muted)
-      HButton("+ Añadir objetivo",Modifier.fillMaxWidth().testTag("personal-goal-add"),primary=true){ui.open("goal-edit")}
      }else{
-      HText("$done de ${goals.size} completados hoy",size=15,color=c.accent)
       goals.forEach{goal->
        key(goal.s("id")){
         HunterWindowHeaderDivider()
         PersonalGoalRow(ui,goal,date)
        }
       }
+      HunterWindowHeaderDivider()
      }
+     HButton("+ Añadir objetivo",Modifier.fillMaxWidth().testTag("personal-goal-add"),primary=true){ui.open("goal-edit")}
     }
-    if(goals.isNotEmpty())HButton("+ Añadir objetivo",Modifier.fillMaxWidth().testTag("personal-goal-add"),primary=true){ui.open("goal-edit")}
    }
   }
-  // The existing floating companion is not removed and cannot trap the final action.
   Spacer(Modifier.height(HunterCompanionScrollClearance()))
  }
 }
@@ -251,14 +306,13 @@ fun HomeScreen(ui:NativeUi) {
  val checked=date in goal.a("dates").strings()
  Row(Modifier.fillMaxWidth().testTag("personal-goal:$id").padding(vertical=4.dp),
      verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-  HunterPngIcon(hunterGoalPngKey(title),Modifier.size(36.dp))
   Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
    HText(title,size=17,bold=true)
    HText(goalTimingLabel(goal),size=13,color=c.muted)
   }
-  // The original goal icon and edit action remain separate from today's completion.
+  // Functional controls stay separately tappable; no per-goal decorative icon.
   val editShape=RoundedCornerShape(7.dp)
-  Box(Modifier.size(48.dp).clip(editShape).background(c.input).monarchOutline(editShape)
+  Box(Modifier.size(48.dp).clip(editShape)
    .clickable(role=Role.Button){ui.open("goal-edit",goal)}
    .semantics{contentDescription="Editar objetivo: $title"}.testTag("personal-goal-edit:$id"),
     contentAlignment=Alignment.Center){
