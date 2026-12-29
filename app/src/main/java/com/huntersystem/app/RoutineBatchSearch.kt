@@ -11,13 +11,14 @@ internal data class RoutineBatchResult(val offers:List<JSONObject>,val elapsedMi
 internal typealias RoutineBatchProbe = suspend (count:Int?,seed:String,recent:List<String>,
     allowShortfall:Boolean,onAccepted:(JSONObject)->Unit)->List<JSONObject>
 
-/** One search, one result batch. Intermediate candidates stay private until the
- * search ends; an already validated option is retained on a timely cancellation
+/** One search, one result batch. Validated candidates may be shown while the
+ * remaining search continues; an already valid option is retained on a timely cancellation
  * of an individual search probe. No selection/dose rules are changed here. */
 internal suspend fun collectRoutineBatch(
     requestedMinutes:Int,strength:Boolean,specialized:Boolean,allowedCounts:List<Int>,
     profilePreference:Int,variation:String,recent:List<String>,
-    budgetMillis:Long=35_000L,generate:RoutineBatchProbe
+    budgetMillis:Long=35_000L,quickPreview:Boolean=false,
+    onProgress:((List<JSONObject>)->Unit)?=null,generate:RoutineBatchProbe
 ):RoutineBatchResult {
     require(budgetMillis>0)
     val started=System.nanoTime()
@@ -25,6 +26,7 @@ internal suspend fun collectRoutineBatch(
     val candidates=linkedMapOf<String,JSONObject>()
     val lock=Any()
     var timedOut=false
+    var lastPublished=-1L
     val probed=mutableSetOf<Int>()
     fun elapsed()=(System.nanoTime()-started)/1_000_000
     fun remaining()=(budgetMillis-elapsed()).coerceAtLeast(0)
@@ -47,13 +49,19 @@ internal suspend fun collectRoutineBatch(
         if(!valid(row))return
         val duration=nominal(row)
         val key=generatedExerciseSignature(row)
-        synchronized(lock){
+        val update=synchronized(lock){
             val old=candidates[key]
             if(old==null || exact(row)&&!exact(old) ||
                 exact(row)==exact(old)&&duration>nominal(old)){
                 candidates[key]=row.copyJson()
-            }
+                val now=elapsed()
+                if(onProgress!=null&&(lastPublished<0||now-lastPublished>=500L)){
+                    lastPublished=now
+                    candidates.values.sortedByDescending(::exact).map{it.copyJson()}
+                }else null
+            }else null
         }
+        if(update!=null)onProgress?.invoke(update)
     }
     suspend fun probe(count:Int?,shortfall:Boolean,limitMillis:Long,seed:String):List<JSONObject>?{
         coroutineContext.ensureActive()
@@ -70,6 +78,10 @@ internal suspend fun collectRoutineBatch(
     // Preserve the established automatic planner as the first path. Collect
     // the accepted original options and, when there is time, other permitted
     // exercise counts. No card count truncates the bounded search or display.
+    if(quickPreview&&strength&&!specialized){
+        val starter=allowedCounts.filter{it in 1..3}.maxOrNull()?:allowedCounts.minOrNull()
+        if(starter!=null)probe(starter,true,1_500L,"$variation|initial")
+    }
     val direct=probe(null,false,if(specialized)budgetMillis else 15_000L,variation)
     coroutineContext.ensureActive()
     val directCounts=(direct.orEmpty()+snapshot()).map{it.a("items").length()}.toSet()

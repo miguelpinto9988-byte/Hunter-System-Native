@@ -43,6 +43,7 @@ import com.huntersystem.app.planning.ProfileSignature
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /** Fase 06 V42.5. Nueva interfaz, motor Planner/Rules original y catálogo local. */
@@ -600,7 +601,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
     val wantsWeights=sessionGear=="db" || mode=="gym"&&gymDumbbells
     val selectedWeights=if(wantsWeights&&(mode=="gym"||weightsConfirmed))enteredWeights else emptyList()
     val equipmentReady=when{
-        mode=="gym"->gymInventory.isNotEmpty()&&(!wantsWeights||selectedWeights.isNotEmpty())
+        mode=="gym"->(gymInventory.isNotEmpty()||selectedWeights.isNotEmpty())&&(!wantsWeights||selectedWeights.isNotEmpty())
         sessionGear=="db"->selectedWeights.isNotEmpty()
         else->true
     }
@@ -703,7 +704,16 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
                 }
                 try {
                     val batch=collectRoutineBatch(requestedMinutes,strengthGroup,intervals||continuous,
-                        allowedCounts,p.i("routineExerciseCount",p.i("dailyMissions",3)),variation,recentlyShown) {
+                        allowedCounts,p.i("routineExerciseCount",p.i("dailyMissions",3)),variation,recentlyShown,
+                        quickPreview=strengthGroup&&(mode=="offline"||gymInventory.size<=1),
+                        onProgress={ discovered ->
+                            launch {
+                                if(request==pending&&completed!=pending&&s.revision.intValue==requestedRevision){
+                                    ui.generated[mode]=discovered
+                                    info="Buscando más rutinas compatibles…"
+                                }
+                            }
+                        }) {
                             count,seed,recent,allowShortfall,onAccepted ->
                         generate(count,seed,recent,allowShortfall=allowShortfall,
                             proposalLimit=null,onAccepted=onAccepted)
@@ -713,8 +723,8 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
                         info="Actualizando las propuestas según tu perfil."
                     }else{
                         val rows=batch.offers
-                        // Publish one complete batch, never a single starter followed
-                        // by a sequence of partial UI results. New settings invalidate it.
+                        // Present the entire final ranked set; earlier measured candidates
+                        // are only visible for the same explicit request.
                         ui.generated[mode]=rows
                         if(rows.isNotEmpty())
                             RoutineGenerationMemory.record(s.context,memoryScope,rows.map(::generatedExerciseSignature))
@@ -737,7 +747,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
         }
         completed=pending
     }
-    return AutomaticRoutineUi(pending!=null&&pending.first==key&&completed==pending) {
+    return AutomaticRoutineUi(pending!=null&&pending.first==key&&(completed==pending||!ui.generated[mode].isNullOrEmpty())) {
         HPanel(padding=12,decor=false){
             Eyebrow("GENERADOR MONARCA  /  100 % LOCAL")
             Heading("Genera una rutina",size=26)
@@ -908,7 +918,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
             }
             // Loading, invalid equipment and genuine empty/error cases retain
             // their explanation; avoid repeating a success count over result cards.
-            if(info.isNotBlank()&&(ui.generated[mode].isNullOrEmpty() || completed==pending&&ui.generated[mode]?.size==1))HText(info,size=13,color=c.muted)
+            if(info.isNotBlank()&&(generating||ui.generated[mode].isNullOrEmpty() || completed==pending&&ui.generated[mode]?.size==1))HText(info,size=13,color=c.muted)
         }
     }
 }

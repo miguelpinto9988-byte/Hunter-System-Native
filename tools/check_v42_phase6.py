@@ -148,13 +148,13 @@ check('val requestedLevel=level.toInt()' in routines and 'val category=selected'
       "Falta respetar las selecciones del usuario.")
 batch_search = (src / "RoutineBatchSearch.kt").read_text(encoding="utf-8")
 check('val batch=collectRoutineBatch(' in routines
-      and 'val rows=batch.offers' in routines and routines.count('ui.generated[mode]=') == 1
+      and 'val rows=batch.offers' in routines and 'onProgress={ discovered ->' in routines and 'request==pending&&completed!=pending&&s.revision.intValue==requestedRevision' in routines
       and 'ui.generated[mode]=rows' in routines and 'ui.generated.remove(mode)' in routines
       and 'RoutineGenerationMemory.record(s.context,memoryScope,rows.map(::generatedExerciseSignature))' in routines
       and 'row.b("coordinatedTimeLimitedByDose")' in batch_search
       and 'estimated>band.last' in batch_search and 'ids.distinct().size!=ids.size' in batch_search
       and 'generatedExerciseSignature(row)' in batch_search and 'checkpoint={generationContext.ensureActive()}' in routines,
-      "Los resultados deben publicarse como un único lote compatible, no persistidos ni sobre el tiempo disponible.")
+      "Los resultados deben publicarse como lotes compatibles de la misma solicitud, no persistidos ni sobre el tiempo disponible.")
 check('s.revision.intValue!=requestedRevision' in routines,
       "No se debe incorporar una rutina generada con perfil desactualizado.")
 eligibility = re.search(r"private fun routineEligibleMetadata\(.*?(?=\n internal fun)", planner, re.S)
