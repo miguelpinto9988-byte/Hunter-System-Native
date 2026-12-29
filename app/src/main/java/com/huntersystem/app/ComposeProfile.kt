@@ -152,6 +152,10 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
     }
     var step by rememberSaveable { mutableIntStateOf(0) }
     val editing = rememberSaveable { registration.editing }
+    LaunchedEffect(step,editing,fields.s("companionCharacter"),fields.s("theme"),fields.s("lightAccent"),fields.s("trainingMode")){
+        ui.tutorial.profileStage(step,editing,fields.s("companionCharacter"),
+            fields.s("theme","dark"),fields.s("lightAccent"),fields.s("trainingMode","challenges"))
+    }
     var confirmed by rememberSaveable { mutableStateOf(false) }
     var issue by rememberSaveable { mutableStateOf("") }
     val saveScope=rememberCoroutineScope()
@@ -289,7 +293,7 @@ private fun ProfileHeader(step: Int, titleSize: Int) {
     // The approved bitmap has a translucent footer in its last 15%.
     // Frame the opaque detail a little larger; keep the crown free above the card.
     val portraitHeight = headerHeight + (if(short) 29.dp else 40.dp)
-    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min=headerHeight)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min=headerHeight).hunterTutorialAnchor("profile-config")) {
         val side=(maxWidth*.43f).coerceIn(110.dp,if(short)171.dp else 210.dp)
         if(maxWidth>=220.dp) {
             Box(Modifier.matchParentSize().clip(cut).background(p.card).border(1.dp,p.line,cut)) {
@@ -360,7 +364,14 @@ private fun FrameAction(label: String, modifier: Modifier, primary: Boolean, ena
 @Composable
 private fun ProfileModule(title: String, icon: String, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalProfilePalette.current
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(p.card)
+    val tutorialAnchor=when(title){
+        "Equipo disponible"->"profile-equipment"
+        "Indicaciones y restricciones"->"profile-restrictions"
+        "Apariencia"->"profile-appearance"
+        else->null
+    }
+    Column(Modifier.fillMaxWidth().then(tutorialAnchor?.let{Modifier.hunterTutorialAnchor(it)}?:Modifier)
+        .clip(RoundedCornerShape(13.dp)).background(p.card)
         .border(1.dp, p.line.copy(alpha = .82f), RoundedCornerShape(13.dp)).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (title.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -620,24 +631,34 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
     equipment: (String, Boolean) -> Unit, cycleDay: (Int) -> Unit, health: () -> Unit) {
     HunterWindowSections(minimumWidth=610, spacing=8, first = {
     ProfileModule("Nivel y objetivo", "heart") {
-        ProfileChoices(levels, fields.s("difficulty"), emptyList()) { set("difficulty", it) }
+        Box(Modifier.fillMaxWidth().hunterTutorialAnchor("profile-difficulty")){
+            ProfileChoices(levels, fields.s("difficulty"), emptyList()) { set("difficulty", it) }
+        }
         if (fields.s("difficulty") == "advanced") {
             HText("Tu progreso depende de tus registros y encuestas. Puedes superar las marcas de referencia militar.", size = 15)
         }
-        ProfileCompactPicker("Objetivo principal", objectives.toList(), fields.s("objective"), "heart", optionFamily="objective") { set("objective", it) }
-        ProfileGoalField(fields.s("finalGoal")) { set("finalGoal", it) }
+        Box(Modifier.fillMaxWidth().hunterTutorialAnchor("profile-objective")){
+            ProfileCompactPicker("Objetivo principal", objectives.toList(), fields.s("objective"), "heart", optionFamily="objective") { set("objective", it) }
+        }
+        Box(Modifier.fillMaxWidth().hunterTutorialAnchor("profile-custom-goal")){
+            ProfileGoalField(fields.s("finalGoal")) { set("finalGoal", it) }
+        }
     }
     ProfileModule("Modalidad y equipo", "dumbbell") {
-        ProfileChoices(modes, fields.s("trainingMode"),
-            listOf("step2:checklist","step2:habit")) { set("trainingMode", it) }
+        Box(Modifier.fillMaxWidth().hunterTutorialAnchor("profile-training-mode")){
+            ProfileChoices(modes, fields.s("trainingMode"),
+                listOf("step2:checklist","step2:habit")) { set("trainingMode", it) }
+        }
         if (fields.s("trainingMode") == "routines") {
             val currentMinutes=fields.s("minutes")
             val quickTimes=(RoutineDurationPolicy.presets+listOfNotNull(currentMinutes.toIntOrNull()))
                 .distinct().sorted().map { "$it" to "$it minutos" }
             var customOpen by rememberSaveable { mutableStateOf(false) }
             var customMinutes by rememberSaveable { mutableStateOf(currentMinutes) }
-            ProfileCompactPicker("Tiempo disponible", quickTimes, currentMinutes, "clock",
-                optionFamily="minutes") { set("minutes",it); customOpen=false }
+            Box(Modifier.fillMaxWidth().hunterTutorialAnchor("profile-routines-time")){
+                ProfileCompactPicker("Tiempo disponible", quickTimes, currentMinutes, "clock",
+                    optionFamily="minutes") { set("minutes",it); customOpen=false }
+            }
             Text(if(customOpen)"Ocultar tiempo personalizado" else "+ Tiempo personalizado",
                 Modifier.fillMaxWidth().heightIn(min=38.dp).clickable(role=Role.Button){
                     customMinutes=currentMinutes
@@ -662,7 +683,9 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
             }))
             ProfileNote("La cantidad de ejercicios se ajusta al tiempo. El cardio y la movilidad cuentan solo para la duración.")
         } else {
-            ProfileCompactPicker("Cantidad de misiones", missions, fields.s("dailyMissions"), "flag", optionFamily="missions") { set("dailyMissions", it) }
+            Box(Modifier.fillMaxWidth().hunterTutorialAnchor("profile-mission-count")){
+                ProfileCompactPicker("Cantidad de misiones", missions, fields.s("dailyMissions"), "flag", optionFamily="missions") { set("dailyMissions", it) }
+            }
             ProfileNote("Las misiones pueden incluir actividades ligeras, aprendizaje y descansos.")
         }
     }
@@ -1244,7 +1267,7 @@ private fun ProfileAppearance(fields: JSONObject, rank: String,
     HunterWindowSections(minimumWidth=570, spacing=8, first = {
     ProfileModule("Acompañante del sistema", "person") {
         ProfileNote("Desliza para ver todos los acompañantes.")
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        Row(Modifier.fillMaxWidth().hunterTutorialAnchor("profile-companion-picker").horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             companions.forEachIndexed { index, (id, image) ->
                 val selected = fields.s("companionCharacter") == id

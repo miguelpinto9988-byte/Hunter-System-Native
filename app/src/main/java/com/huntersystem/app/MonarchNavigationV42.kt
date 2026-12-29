@@ -183,6 +183,7 @@ private fun MonarchNavItem(
      animationSpec=if(LocalMonarchMotion.current.reduced)snap() else tween(180),
      label="nav-tint")
  val item=Modifier
+     .hunterTutorialAnchor("nav-${destination.id}")
      .clip(RoundedCornerShape(10.dp))
      .semantics(mergeDescendants=true){
          contentDescription=destination.title+(if(selected)", seleccionada" else "")

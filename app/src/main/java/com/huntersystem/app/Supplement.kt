@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.*
 import androidx.compose.ui.unit.*
 import org.json.JSONObject
@@ -166,6 +167,9 @@ fun coachAnswer(s:NativeStore,question:String):String{val q=normalize(question);
  HButton(todayQuestion,Modifier.fillMaxWidth()){ask(todayQuestion)}
  if(first!=null)HButton(exerciseQuestion,Modifier.fillMaxWidth()){ask(exerciseQuestion)}
  HText("Respuestas basadas en tus datos y el catálogo. Funcionan sin conexión.",size=13,color=colors.muted)
+ HButton("Repetir recorrido del sistema",Modifier.fillMaxWidth().testTag("hunter-tutorial-replay")){
+    ui.replayTutorial()
+ }
  })
 
 }

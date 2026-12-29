@@ -4,6 +4,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.selection.toggleable
@@ -48,8 +49,9 @@ import java.util.Locale
 import kotlin.math.*
 
 data class Overlay(val type:String,val data:JSONObject=JSONObject())
-class NativeUi(val store:NativeStore){
+class NativeUi(val store:NativeStore,automaticTutorial:Boolean=false,resumeFirstProfile:Boolean=false){
  internal val hadProfileAtLaunch=store.profile!=null
+ internal val tutorial=HunterTutorialController(store.context,automaticTutorial&&(!hadProfileAtLaunch||resumeFirstProfile))
  var tab by mutableStateOf("home")
  var profileEditorOpen by mutableStateOf(store.profile==null)
  var top by mutableStateOf("home")
@@ -83,6 +85,41 @@ class NativeUi(val store:NativeStore){
  fun profileSaved(){
   check(store.profile!=null){"Guarda tu perfil antes de entrar al Panel"}
   closeProfile()
+  tutorial.profileCompleted()
+ }
+ internal fun startPendingTutorial(){
+  if(tutorial.startPending())showTutorialStep()
+ }
+ internal fun restoreTutorial(flow:String,index:Int){
+  if(store.readError!=null)return
+  if(flow==HunterTutorialFlow.MAIN.key){
+   if(store.profile!=null&&tutorial.restore(flow,index))showTutorialStep()
+  }else if(tutorial.permitFirstUse&&!hadProfileAtLaunch&&profileEditorOpen){
+   tutorial.restore(flow,index)
+  }
+ }
+ internal fun replayTutorial(){
+  if(store.profile==null||store.readError!=null)return
+  tutorial.replay()
+  showTutorialStep()
+ }
+ internal fun nextTutorialStep(){
+  if(!tutorial.active)return
+  val main=tutorial.flow==HunterTutorialFlow.MAIN
+  if(tutorial.next()){if(main)showTutorialStep()} else if(main)go("home")
+ }
+ internal fun previousTutorialStep(){
+  if(tutorial.previous()&&tutorial.flow==HunterTutorialFlow.MAIN)showTutorialStep()
+ }
+ internal fun stopTutorial(){tutorial.skip()}
+ private fun showTutorialStep(){
+  val step=tutorial.step?:return
+  if(step.route=="profile"){
+   if(!profileEditorOpen)openProfile()
+  }else if(profileEditorOpen||tab!=step.route||library!=step.library||stack.isNotEmpty()){
+   go(step.route)
+   library=step.library
+  }
  }
  fun go(t:String){
   if(t=="profile" || store.profile==null){
@@ -169,7 +206,8 @@ private val SolarHeaderTypeface = FontFamily(Font(R.font.solar_leveling_v10))
     softWrap = false,
   )
   Avatar(s.state.s("avatar"),s.profile?.s("name")?:"C",
-    Modifier.size(36.dp).clickable{ui.go("profile")}.semantics{
+    Modifier.size(36.dp).then(if(ui.tab=="home")Modifier.hunterTutorialAnchor("profile-entry") else Modifier)
+    .clickable{ui.go("profile")}.semantics{
       contentDescription="Abrir perfil"
     })
  }
@@ -200,7 +238,7 @@ fun HomeScreen(ui:NativeUi) {
   MonarchSpecialMissionsPanel(ui)
   MonarchHero(ui,stats)
   MonarchDashboardMission(ui)
-  MonarchHomeProgressStrip(ui)
+  Box(Modifier.fillMaxWidth().hunterTutorialAnchor("home-progress")){MonarchHomeProgressStrip(ui)}
   MonarchDashboardCompanion(ui)
   MonarchDashboardGoals(ui)
   // The full-size companion floats over the scene; keep the last dashboard
@@ -441,11 +479,18 @@ fun ExercisesScreen(ui: NativeUi) {
         }
     }
     val horizontal=LocalHunterLandscape.current
+    val tutorialCatalog=ui.tutorial.step?.id=="exercises"
+    val catalogScroll=rememberLazyListState()
+    LaunchedEffect(tutorialCatalog){
+        // The search row is a real LazyColumn item; it may not be composed
+        // after replaying the tutorial from a long-scrolled catalog.
+        if(tutorialCatalog)catalogScroll.scrollToItem(3)
+    }
     BoxWithConstraints(Modifier.fillMaxSize()){
         val grid=hunterUsesLandscapeColumns(horizontal,maxWidth.value-36f)
         LazyColumn(Modifier.fillMaxSize().padding(horizontal=18.dp)
             .semantics{testTagsAsResourceId=true}.testTag("exerciseCatalog"),
-            verticalArrangement=Arrangement.spacedBy(11.dp),
+            state=catalogScroll,verticalArrangement=Arrangement.spacedBy(11.dp),
             contentPadding=PaddingValues(top=if(horizontal)12.dp else 20.dp,bottom=30.dp)){
             item{Header(ui)}
             item{
@@ -491,7 +536,7 @@ fun ExercisesScreen(ui: NativeUi) {
                 }
             }
             item{
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),
+                Row(Modifier.fillMaxWidth().hunterTutorialAnchor("exercise-search"),horizontalArrangement=Arrangement.spacedBy(8.dp),
                     verticalAlignment=Alignment.CenterVertically){
                     BasicTextField(value=query,onValueChange={query=it},
                         modifier=Modifier.weight(1f).heightIn(min=48.dp).clip(searchShape)

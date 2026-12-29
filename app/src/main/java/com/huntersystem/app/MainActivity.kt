@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -61,7 +62,7 @@ class MainActivity:ComponentActivity(){
         Log.i("HunterStartup","Preparing the weekly plan")
         it.refreshWeek()
         Log.i("HunterStartup","Weekly plan prepared in "+(android.os.SystemClock.elapsedRealtime()-started)+" ms")
-    }}};Log.i("HunterStartup","Repository prepared");val controller=NativeUi(s);controller.message={toast(it)};controller.export={createBackup.launch("Hunter-System-Backup-${today()}.json")};controller.import={openBackup.launch(arrayOf("application/json","text/plain","application/octet-stream"))};controller.chooseAvatar={pickAvatar.launch("image/*")};controller.requestNotifications={if(android.os.Build.VERSION.SDK_INT>=33)notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)};controller.openUrl={url->runCatching{val uri=Uri.parse(url);require(uri.scheme=="https");startActivity(Intent(Intent.ACTION_VIEW,uri))}.onFailure{toast("No se pudo abrir el enlace")}};Log.i("HunterStartup","Restoring navigation state");val snapshot=pendingWindows ?: if(savedInstanceState?.containsKey("tab")!=true&&intent?.action!=HunterAlarms.OPEN)withContext(Dispatchers.IO){NativeNavigationSnapshot.readForNextLaunch(this@MainActivity)}else null;if(snapshot!=null){NativeNavigationSnapshot.restore(controller,snapshot,restoreSavedRoute=!openPanelOnLauncher)}else{savedInstanceState?.getString("tab")?.let{if(it=="profile")controller.openProfile() else if(it in MonarchNavigation.routes&&s.profile!=null)controller.tab=it};savedInstanceState?.getString("library")?.let{if(s.profile!=null)controller.library=it};savedInstanceState?.getString("top")?.let{controller.top=it};if(savedInstanceState?.getBoolean("profileOpen")==true)controller.openProfile();};pendingWindows=null;ui=controller;if(s.readError==null){Log.i("HunterStartup","Restoring saved cardio timer");MonarchCardioTimer.restore(s)};repository=s;error=null;Log.i("HunterStartup","Controller attached");if(savedInstanceState==null&&intent?.action==HunterAlarms.OPEN)controller.open("reminders");if(s.readError==null)HunterAlarms.sync(s) }catch(e:CancellationException){throw e}catch(e:Exception){Log.e("HunterStartup","Startup failed",e);error=e.message?:"No se pudo abrir Hunter System"}}
+    }}};Log.i("HunterStartup","Repository prepared");val controller=NativeUi(s,automaticTutorial=true,resumeFirstProfile=savedInstanceState?.getBoolean("hunterFirstProfile",false)==true);controller.message={toast(it)};controller.export={createBackup.launch("Hunter-System-Backup-${today()}.json")};controller.import={openBackup.launch(arrayOf("application/json","text/plain","application/octet-stream"))};controller.chooseAvatar={pickAvatar.launch("image/*")};controller.requestNotifications={if(android.os.Build.VERSION.SDK_INT>=33)notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)};controller.openUrl={url->runCatching{val uri=Uri.parse(url);require(uri.scheme=="https");startActivity(Intent(Intent.ACTION_VIEW,uri))}.onFailure{toast("No se pudo abrir el enlace")}};Log.i("HunterStartup","Restoring navigation state");val snapshot=pendingWindows ?: if(savedInstanceState?.containsKey("tab")!=true&&intent?.action!=HunterAlarms.OPEN)withContext(Dispatchers.IO){NativeNavigationSnapshot.readForNextLaunch(this@MainActivity)}else null;if(snapshot!=null){NativeNavigationSnapshot.restore(controller,snapshot,restoreSavedRoute=!openPanelOnLauncher)}else{savedInstanceState?.getString("tab")?.let{if(it=="profile")controller.openProfile() else if(it in MonarchNavigation.routes&&s.profile!=null)controller.tab=it};savedInstanceState?.getString("library")?.let{if(s.profile!=null)controller.library=it};savedInstanceState?.getString("top")?.let{controller.top=it};if(savedInstanceState?.getBoolean("profileOpen")==true)controller.openProfile();};savedInstanceState?.let{b->controller.restoreTutorial(b.getString("hunterTutorialFlow","main")?:"main",b.getInt("hunterTutorialStep",-1))};pendingWindows=null;ui=controller;if(s.readError==null){Log.i("HunterStartup","Restoring saved cardio timer");MonarchCardioTimer.restore(s)};repository=s;error=null;Log.i("HunterStartup","Controller attached");if(savedInstanceState==null&&intent?.action==HunterAlarms.OPEN)controller.open("reminders");if(s.readError==null)HunterAlarms.sync(s) }catch(e:CancellationException){throw e}catch(e:Exception){Log.e("HunterStartup","Startup failed",e);error=e.message?:"No se pudo abrir Hunter System"}}
  val s=repository;MonarchMotionProvider { if(s!=null){HunterTheme(s){FitnessSystemBars();HunterRoot(ui!!,dailyForeground)}}else Box(Modifier.fillMaxSize()){
      MonarchBootScreen(error, animate=!slowLoading && error==null){recreate()}
      if(error==null && slowLoading) Text(
@@ -95,6 +96,13 @@ class MainActivity:ComponentActivity(){
  override fun onSaveInstanceState(outState:Bundle){
   val captured=ui?.let(NativeNavigationSnapshot::capture)?:pendingWindows
   captured?.let{outState.putBundle(NativeNavigationSnapshot.KEY,it)}
+  ui?.tutorial?.let{tour->
+      outState.putBoolean("hunterFirstProfile",tour.permitFirstUse)
+      if(tour.active){
+          outState.putInt("hunterTutorialStep",tour.index)
+          outState.putString("hunterTutorialFlow",tour.flow.key)
+      }
+  }
   super.onSaveInstanceState(outState)
  }
 }
@@ -123,9 +131,19 @@ private fun HunterRootContent(ui:NativeUi,dailyForeground:String?){
     var dailyNoticeDate by rememberSaveable { mutableStateOf<String?>(null) }
     val hasWindow=ui.stack.isNotEmpty()
     val rankPromotion=store.rankPromotion
-    LaunchedEffect(dailyForeground,showNavigation,hasWindow,rankPromotion,store.revision.intValue) {
+    val tutorialActive=ui.tutorial.active
+    LaunchedEffect(ui.tutorial.pending,showNavigation,hasWindow,rankPromotion,dailyForeground) {
+        if(showNavigation&&!hasWindow&&rankPromotion==null&&dailyForeground!=null)
+            ui.startPendingTutorial()
+    }
+    LaunchedEffect(tutorialActive,hasWindow,rankPromotion,store.readError) {
+        // An external alarm, a genuine promotion or recovery wins over the
+        // optional introduction. The once-per-install offer remains claimed.
+        if(tutorialActive&&(hasWindow||rankPromotion!=null||store.readError!=null))ui.stopTutorial()
+    }
+    LaunchedEffect(dailyForeground,showNavigation,hasWindow,rankPromotion,tutorialActive,store.revision.intValue) {
         val date=dailyForeground ?: return@LaunchedEffect
-        if(date!=today() || !ui.hadProfileAtLaunch || !showNavigation || hasWindow || rankPromotion!=null)
+        if(date!=today() || !ui.hadProfileAtLaunch || !showNavigation || hasWindow || rankPromotion!=null || tutorialActive)
             return@LaunchedEffect
         if(store.claimDailyMissionNotice(date)) dailyNoticeDate=date
     }
@@ -137,9 +155,11 @@ private fun HunterRootContent(ui:NativeUi,dailyForeground:String?){
         val railWide=horizontal && maxWidth>=900.dp && !shortHorizontal
         CompositionLocalProvider(
             LocalHunterLandscape provides horizontal,
-            LocalHunterShortLandscape provides shortHorizontal
+            LocalHunterShortLandscape provides shortHorizontal,
+            LocalHunterTutorial provides ui.tutorial.takeIf{tutorialActive}
         ) {
             Scaffold(
+                modifier=if(tutorialActive&&!ui.tutorial.profileActive)Modifier.clearAndSetSemantics{} else Modifier,
                 containerColor=androidx.compose.ui.graphics.Color.Transparent,
                 contentWindowInsets=if(horizontal) WindowInsets.safeDrawing else ScaffoldDefaults.contentWindowInsets,
                 bottomBar={ if(showNavigation && !showRail) MonarchBottomNavigation(ui) }
@@ -181,7 +201,7 @@ private fun HunterRootContent(ui:NativeUi,dailyForeground:String?){
             if(ui.stack.isNotEmpty())OverlayRoot(ui,ui.stack.last())
             if(rankPromotion!=null){
                 HunterRankPromotionDialog(rankPromotion) { store.dismissRankPromotion(rankPromotion) }
-            }else if(showNavigation && !hasWindow){
+            }else if(showNavigation && !hasWindow && !tutorialActive){
                 dailyNoticeDate?.takeIf { it==today() }?.let { date ->
                     val notice=remember(date,store.revision.intValue){ store.dailyMissionNotice(date) }
                     HunterDailyMissionDialog(notice,onDismiss={dailyNoticeDate=null},onViewRoutine={
@@ -190,6 +210,8 @@ private fun HunterRootContent(ui:NativeUi,dailyForeground:String?){
                     })
                 }
             }
+            if(tutorialActive&&!hasWindow&&rankPromotion==null&&store.readError==null)
+                HunterTutorialOverlay(ui,Modifier.matchParentSize())
         }
     }
 }
@@ -212,7 +234,7 @@ private fun HunterCompanionSurface(ui:NativeUi,interactive:Boolean,floating:Bool
         Box(Modifier.fillMaxSize().then(if(interactive)Modifier.testTag("floating-companion-content") else Modifier)){
             content()
         }
-        if(floating){
+        if(floating&&!ui.tutorial.active){
             val landscape=LocalHunterLandscape.current
             // All destinations share the exact same native renderer and size.
             // The artwork floats over the available route without reserving height.
