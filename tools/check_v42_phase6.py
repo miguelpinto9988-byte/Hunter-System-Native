@@ -104,7 +104,7 @@ check('optionalRoutineProfile(p,onlyBody,avoidImpact)' in planner and
 # profile or bypass injury/clinical filters. A legacy dumbbell preference
 # lacking actual weights does not block bodyweight proposals.
 check('s.profile?.s("equipment")!="gym"' not in routines
-      and 'mode=="gym"->gymInventory.isNotEmpty()' in routines
+      and 'mode=="gym"->(gymInventory.isNotEmpty()||selectedWeights.isNotEmpty())&&(!wantsWeights||selectedWeights.isNotEmpty())' in routines
       and 'sessionGear=="db"->selectedWeights.isNotEmpty()' in routines
       and 'savedWeights.isNotEmpty() || !savedProfile.b("bodyAvailable",true)' in routines
       and 'Confirmar equipo de hoy' not in routines and 'Confirmar pesos' in routines
