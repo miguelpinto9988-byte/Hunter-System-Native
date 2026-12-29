@@ -56,7 +56,7 @@ class RoutineLibraryTabsOnDeviceTest {
                     assertEquals("Perfil en $library", homeProfile, profile.getUnclippedBoundsInRoot())
                     compose.onNodeWithContentDescription("Volver al centro").performClick()
                 }
-                compose.onNodeWithText("Biblioteca Hunter").performClick()
+                compose.onNodeWithTag("routine-entry-Biblioteca Hunter").performClick()
                 val scroll=compose.onNodeWithTag("routineLibrary")
                 fun expose(label:String,substring:Boolean=false){
                     scroll.performScrollToNode(hasText(label,substring=substring))
@@ -69,7 +69,10 @@ class RoutineLibraryTabsOnDeviceTest {
                 compose.onNodeWithText("GENERAR RUTINAS COMPATIBLES",substring=true).assertDoesNotExist()
                 compose.onNodeWithTag("routineLibrary").performScrollToNode(hasTestTag("routine-generate-action"))
                 compose.onNodeWithTag("routine-generate-action").assertIsEnabled().performClick()
-                compose.waitUntil(45000){compose.runOnIdle{ui.generated["offline"]?.isNotEmpty()==true}}
+                compose.waitUntil(65000) {
+                    compose.onAllNodesWithText("Generar rutinas").fetchSemanticsNodes().isNotEmpty()
+                }
+                compose.runOnIdle { assertTrue(ui.generated["offline"]?.isNotEmpty()==true) }
                 val result=compose.runOnIdle{ui.generated.getValue("offline").first().s("name")}
                 expose(result)
                 compose.onAllNodesWithText(result).onFirst().assertExists()

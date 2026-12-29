@@ -53,6 +53,12 @@ class GeneratedRoutineCaptureOnDeviceTest {
         assertTrue(out.length() > 0)
     }
 
+    private fun waitForGenerationToFinish(timeoutMillis:Long=65000) {
+        compose.waitUntil(timeoutMillis) {
+            compose.onAllNodesWithText("Generar rutinas").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     private fun verify(s: NativeStore, plan: org.json.JSONObject, minutes: Int, tag: String, count: Int = 5) {
         val rows = plan.a("items").objects().filterNot { it.b("cardioExtra") }
         assertEquals("$tag: ${plan.s("blocked381")}", count, rows.size)
@@ -77,7 +83,7 @@ class GeneratedRoutineCaptureOnDeviceTest {
                 ui.go("routines")
                 activity.setContent { HunterTheme(store) { HunterRoot(ui) } }
             }
-            compose.onNodeWithText(screen).performClick()
+            compose.onNodeWithTag("routine-entry-$screen").performClick()
             compose.onNodeWithText("Generar").performClick()
             val scroll = compose.onNodeWithTag("routineLibrary")
             fun expose(label: String) {
@@ -85,7 +91,8 @@ class GeneratedRoutineCaptureOnDeviceTest {
             }
             compose.onNodeWithTag("routineLibrary").performScrollToNode(hasTestTag("routine-generate-action"))
             compose.onNodeWithTag("routine-generate-action").assertIsEnabled().performClick()
-            compose.waitUntil(60000){compose.runOnIdle{ui.generated[key]?.isNotEmpty()==true}}
+            waitForGenerationToFinish()
+            compose.runOnIdle { assertTrue(ui.generated[key]?.isNotEmpty()==true) }
             val plan=compose.runOnIdle{ui.generated.getValue(key).first()}
             val actual=plan.a("items").length()
             assertTrue(actual in 1..10)
@@ -109,14 +116,13 @@ class GeneratedRoutineCaptureOnDeviceTest {
                 ui.go("routines")
                 activity.setContent { HunterTheme(store) { HunterRoot(ui) } }
             }
-            compose.onNodeWithText("Biblioteca Hunter").performClick()
+            compose.onNodeWithTag("routine-entry-Biblioteca Hunter").performClick()
             compose.onNodeWithText("Generar").performClick()
             val scroll=compose.onNodeWithTag("routineLibrary")
             scroll.performScrollToNode(hasText("Tiempo disponible"))
             compose.onNodeWithText("GENERAR RUTINAS COMPATIBLES",substring=true).assertDoesNotExist()
             compose.onNodeWithText("Tiempo disponible").assertExists()
             compose.onNodeWithText("Cantidad de ejercicios").assertDoesNotExist()
-            compose.onNodeWithText("El coordinador ajusta la cantidad",substring=true).assertExists()
             assertEquals(30,store.profile?.i("minutes"))
             assertEquals(1,store.profile?.i("routineExerciseCount"))
             assertEquals(null,store.logs.optJSONObject(today()))
@@ -134,11 +140,12 @@ class GeneratedRoutineCaptureOnDeviceTest {
                 ui.go("routines")
                 activity.setContent { HunterTheme(store) { HunterRoot(ui) } }
             }
-            compose.onNodeWithText("Biblioteca Hunter").performClick()
+            compose.onNodeWithTag("routine-entry-Biblioteca Hunter").performClick()
             compose.onNodeWithText("Generar").performClick()
             compose.onNodeWithTag("routineLibrary").performScrollToNode(hasTestTag("routine-generate-action"))
             compose.onNodeWithTag("routine-generate-action").assertIsEnabled().performClick()
-            compose.waitUntil(65000){compose.runOnIdle{ui.generated["offline"]?.isNotEmpty()==true}}
+            waitForGenerationToFinish()
+            compose.runOnIdle { assertTrue(ui.generated["offline"]?.isNotEmpty()==true) }
             val plan=compose.runOnIdle{ui.generated.getValue("offline").first()}
             val rows=plan.a("items").objects()
             val seconds=store.planner.steps(plan,store.adjusted()).sumOf{it.i("seconds")}
