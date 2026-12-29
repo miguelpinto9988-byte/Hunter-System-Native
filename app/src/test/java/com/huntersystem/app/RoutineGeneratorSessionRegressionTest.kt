@@ -1,6 +1,10 @@
 package com.huntersystem.app
 
 import com.huntersystem.app.planning.CategoryMapper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 import org.json.JSONObject
@@ -73,6 +77,51 @@ class RoutineGeneratorSessionRegressionTest {
                 checkpoint={check(System.nanoTime()-start<35_000_000_000L){"Starter timeout: $case"}})
             assertTrue("real candidate $case",offers.isNotEmpty())
             offers.forEach { validate(it,session,case.group,case.minutes) }
+            assertEquals(before,p.toString())
+        }
+    }
+
+    @Test(timeout=100_000)
+    fun oneRequestReturnsSeveralRealRoutinesInBothGenerators() = runBlocking {
+        data class Case(val mode:String,val age:Int,val level:Int,val minutes:Int,val gear:String)
+        val cases=listOf(Case("offline",14,1,30,"body"),Case("gym",28,0,15,"gym"))
+        for(case in cases){
+            val p=profile(case.age,listOf("basic","intermediate","advanced")[case.level]).apply{
+                put("minutes",case.minutes)
+                put("capabilities46",arr(emptyList<String>()))
+                if(case.mode=="offline"){
+                    put("materials46",arr(emptyList<String>()))
+                    put("intensityPreference","baja")
+                }
+            }
+            val before=p.toString()
+            val inventory=if(case.mode=="gym")listOf("cable","machine","bench","barbell","smith")else emptyList()
+            val session=sessionRoutineProfile(p,case.mode,case.gear,gymEquipment=inventory)
+            val counts=com.huntersystem.app.planning.AutomaticTimedCount.order(case.minutes,
+                com.huntersystem.app.planning.Adaptation.MAINTAIN)
+            val batch=collectRoutineBatch(case.minutes,true,false,counts,5,"default",emptyList()){
+                    count,seed,recent,shortfall,onAccepted ->
+                withContext(Dispatchers.Default){
+                    val generationContext=coroutineContext
+                    planner.generateRoutineOptions(case.mode,"upper",case.level,case.minutes,seed,session,JSONObject(),date,
+                        onlyBody=case.gear=="body",automaticStrengthCount=true,requestedCount=count,
+                        recentCombinations=recent,allowTimedShortfall=shortfall,proposalLimit=6,
+                        onAcceptedRoutine={onAccepted(stampRoutineSessionEquipment(it,session))},
+                        checkpoint={generationContext.ensureActive()})
+                        .map{stampRoutineSessionEquipment(it,session)}
+                }
+            }
+            println("REAL_BATCH ${case.mode}: ${batch.offers.size} routines in ${batch.elapsedMillis}ms")
+            assertTrue("real batch $case size=${batch.offers.size}",batch.offers.size in 2..6)
+            assertEquals(batch.offers.size,batch.offers.map(::generatedExerciseSignature).distinct().size)
+            assertTrue("generation time ${batch.elapsedMillis}ms",batch.elapsedMillis<=40_000)
+            batch.offers.forEach{row->
+                validate(row,session,"upper",case.minutes)
+                if(case.mode=="gym") {
+                    assertTrue(row.a("items").objects().any{catalog.byId.getValue(it.s("id")).gym})
+                    assertEquals(inventory.toSet(),routineExecutionProfile(p,row).a("gymEquipment23").strings().toSet())
+                }
+            }
             assertEquals(before,p.toString())
         }
     }
