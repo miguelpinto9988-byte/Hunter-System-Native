@@ -8,10 +8,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Verify the same dynamically rendered keys, not a second hand-maintained icon list. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ProfileSpecificIconsTest {
     @Test fun everyRealPersonalizeEquipmentKeyHasItsOwnExistingPictureOrVector() {
         val context=ApplicationProvider.getApplicationContext<Context>()
@@ -81,10 +83,16 @@ class ProfileSpecificIconsTest {
         val vector=profileEquipmentIconResource(key)
         assertTrue("Exactly one specific art resource is expected for $key",(asset!=null) xor (vector!=null))
         if(asset!=null){
-            val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
-            context.assets.open(asset).use{BitmapFactory.decodeStream(it,null,bounds)}
-            assertTrue("Missing/low-resolution source bitmap $asset",
-                bounds.outWidth>=200&&bounds.outHeight>=200)
+            val bitmap=checkNotNull(context.assets.open(asset).use{BitmapFactory.decodeStream(it)}){
+                "Cannot decode source bitmap $asset"
+            }
+            try {
+                assertTrue("Missing/low-resolution source bitmap $asset",bitmap.width>=200&&bitmap.height>=200)
+                val pixels=IntArray(bitmap.width*bitmap.height)
+                bitmap.getPixels(pixels,0,bitmap.width,0,0,bitmap.width,bitmap.height)
+                assertTrue("Expected nonempty artwork $asset",pixels.any{(it ushr 24)==255})
+                assertTrue("Expected transparent background $asset",pixels.any{(it ushr 24)==0})
+            } finally { bitmap.recycle() }
             return asset
         }
         val id=checkNotNull(vector)
