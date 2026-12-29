@@ -82,7 +82,12 @@ internal suspend fun collectRoutineBatch(
         val starter=allowedCounts.filter{it in 1..3}.maxOrNull()?:allowedCounts.minOrNull()
         if(starter!=null)probe(starter,true,1_500L,"$variation|initial")
     }
-    val direct=probe(null,false,if(specialized)budgetMillis else 15_000L,variation)
+    val directLimit=when {
+        specialized -> budgetMillis
+        requestedMinutes>=45 -> minOf(budgetMillis,30_000L)
+        else -> 15_000L
+    }
+    val direct=probe(null,false,directLimit,variation)
     coroutineContext.ensureActive()
     val directCounts=(direct.orEmpty()+snapshot()).map{it.a("items").length()}.toSet()
     // Authored cardio already enumerates its valid movements. General options
