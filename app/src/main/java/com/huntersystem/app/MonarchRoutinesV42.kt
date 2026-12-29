@@ -351,7 +351,7 @@ private fun RoutineExpandableHeader(label:String,expanded:Boolean,icon:String?=n
         verticalAlignment=Alignment.CenterVertically){
         if(icon!=null)RoutineApprovedIcon(icon,Modifier.size(24.dp),if(expanded)c.accent else c.muted)
         HText(label,Modifier.weight(1f),size=16,bold=true)
-        HText(if(expanded)"▴" else "▾",size=16,color=c.muted,bold=true)
+        HunterDisclosureIndicator(expanded,c.muted)
     }
 }
 
@@ -474,10 +474,9 @@ private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)-
                             RoutineCompactSearch(query){query=it}
                             HText("Nivel",size=15,color=c.muted,bold=true)
                             RoutineChoices(routineLevels,n.toString()){n=it.toInt()}
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                                HSelect("Categoría",category,routineCategories,Modifier.weight(1f)){category=it}
-                                HSelect("Duración",duration,routineDurations,Modifier.weight(1f)){duration=it}
-                            }
+                            HunterSelectGroup {
+                            HSelect("Categoría",category,routineCategories){category=it}
+                            HSelect("Duración",duration,routineDurations){duration=it}
                             RoutineOutlinedSection {
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),
                                     verticalAlignment=Alignment.CenterVertically){
@@ -488,7 +487,7 @@ private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)-
                                         horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                         RoutineApprovedIcon("settings",Modifier.size(24.dp),if(moreFilters)c.accent else c.muted)
                                         HText("Más filtros",Modifier.weight(1f),size=15,bold=true)
-                                        HText(if(moreFilters)"▴" else "▾",size=16,color=c.muted,bold=true)
+                                        HunterDisclosureIndicator(moreFilters,c.muted)
                                     }
                                     Box(Modifier.height(24.dp).width(1.dp).background(c.line))
                                     RoutineTextAction("Limpiar",Modifier.weight(1f)){clearFilters()}
@@ -497,6 +496,7 @@ private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)-
                             if(moreFilters){
                                 HSelect("Impacto y potencia",impact,routineImpact){impact=it}
                                 RoutineToggle("Solo rutinas aptas según restricciones de salud",safeOnly){safeOnly=it}
+                            }
                             }
                         }
                     }

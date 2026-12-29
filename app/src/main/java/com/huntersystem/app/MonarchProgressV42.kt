@@ -491,7 +491,7 @@ private fun ProgressDetailSection(title:String,glyph:String,content:@Composable 
             horizontalArrangement=Arrangement.spacedBy(10.dp)){
             FitnessIcon(glyph,Modifier.size(22.dp),tint=c.accent)
             HText(title,Modifier.weight(1f),size=15,bold=true)
-            HText(if(expanded)"⌃" else "⌄",size=22,color=c.accent,bold=true)
+            HunterDisclosureIndicator(expanded,c.accent)
         }
         if(expanded){
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.muted.copy(alpha=.22f)))

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -96,6 +97,7 @@ private class ProfilePalette(val dark:Boolean, accent:String?=null) {
 }
 private val LocalProfilePalette=staticCompositionLocalOf{ProfilePalette(false)}
 private val LocalProfileFieldScroll = staticCompositionLocalOf<ScrollState?> { null }
+private val LocalProfileExpandedPicker = staticCompositionLocalOf<MutableState<String?>> { error("Selector fuera del perfil") }
 
 @Composable
 private fun profileFieldVisibility(): Modifier {
@@ -140,7 +142,11 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
         gear.b("db") -> "db"
         else -> "body"
     })
-    fun field(id: String, value: String) { draftJson = JSONObject(draftJson).apply { getJSONObject("fields").put(id, value) }.toString() }
+    val expandedPicker=remember { mutableStateOf<String?>(null) }
+    fun field(id: String, value: String) {
+        if(id=="trainingMode")expandedPicker.value=null
+        draftJson = JSONObject(draftJson).apply { getJSONObject("fields").put(id, value) }.toString()
+    }
     fun equipment(id: String, enabled: Boolean) {
         draftJson = JSONObject(draftJson).apply { getJSONObject("gear").put(id, enabled) }.toString()
     }
@@ -150,9 +156,10 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
     var issue by rememberSaveable { mutableStateOf("") }
     val saveScope=rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
-    fun navigate(target: Int) { step = target; confirmed = false; issue = "" }
+    fun navigate(target: Int) { expandedPicker.value=null; step = target; confirmed = false; issue = "" }
     fun back() = when {
         saving -> Unit
+        expandedPicker.value!=null -> { expandedPicker.value=null }
         step == 4 -> ui.profileSaved()
         step > 0 -> navigate(step - 1)
         editing -> ui.closeProfile()
@@ -161,7 +168,7 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
     BackHandler(enabled = !overlayOpen) { back() }
 
     val palette = ProfilePalette(fields.s("theme") == "dark",fields.s("lightAccent"))
-    CompositionLocalProvider(LocalProfilePalette provides palette) {
+    CompositionLocalProvider(LocalProfilePalette provides palette,LocalProfileExpandedPicker provides expandedPicker) {
         Box(Modifier.fillMaxSize().background(palette.bottom).hunterShardBackground(light=!palette.dark,accent=HunterColors(HunterAppearanceV43.tokens(fields.s("theme"),"eclipse",fields.s("lightAccent"))).outlineAccent),contentAlignment=Alignment.TopCenter) {
             val landscape=LocalHunterLandscape.current
             val titleSize=if(landscape)24 else 22
@@ -389,7 +396,7 @@ private fun ProfileCompactPicker(title: String, options: List<Pair<String, Strin
         val optionIcons = optionFamily?.let { family ->
             options.map { (id,_) -> profileStepTwoIcon(family,id) }
         }.orEmpty()
-        ProfilePicker(title,options,value,icon,Modifier.fillMaxWidth(),optionIcons=optionIcons,compact=true,inlineTitle=inlineTitle,disabled=disabled,select=select)
+        ProfilePicker(title,options,value,icon,Modifier.fillMaxWidth(),optionIcons=optionIcons,inlineTitle=inlineTitle,disabled=disabled,select=select)
     }
 }
 
@@ -434,96 +441,74 @@ private fun ProfileChoices(options: List<Pair<String, String>>, value: String, i
     }
 }
 
+/** The options are measured inside the same field and the profile's existing
+ * vertical scroll. Opening a field changes layout, never creates a popup or dialog. */
 @Composable
 private fun ProfilePicker(title: String, options: List<Pair<String, String>>, value: String, icon: String,
-    modifier: Modifier = Modifier, artwork: ((String) -> String)? = null, hideNames: Boolean = false,
-    optionIcons: List<String> = emptyList(), swatches: List<Color> = emptyList(), compact: Boolean = false,
+    modifier: Modifier = Modifier, optionIcons: List<String> = emptyList(),
     inlineTitle:Boolean = false, disabled:Set<String> = emptySet(), select: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val p = LocalProfilePalette.current
-    val differentiated = compact && optionIcons.any { it.startsWith("step2:") }
-    BoxWithConstraints(modifier) {
-        val current = if (hideNames) "Elegir retrato" else options.toMap()[value] ?: "Opción guardada"
-        if (compact) {
-            val shape = RoundedCornerShape(7.dp)
-            // A compact paired field must not divide its already narrow text space
-            // between label and value. Keep both aligned as two readable lines.
-            val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-            val stackedTitle = inlineTitle && maxWidth < (320 * fontScale).dp
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(p.top)
-                .border(1.dp, p.line, shape)
-                .then(if(differentiated) Modifier.testTag("profile-picker:$title")
-                    .semantics { stateDescription = if(open) "Desplegado" else "Cerrado" } else Modifier)
-                .clickable(role = Role.Button) { open = true }
-                .padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                val choiceIndex = options.indexOfFirst { it.first == value }
-                optionIcons.getOrNull(choiceIndex)?.takeIf { it.startsWith("step2:") }?.let { currentIcon ->
-                    ProfileStepTwoOrLegacyIcon(currentIcon,p.highlight,17,dark=p.dark)
-                    Spacer(Modifier.width(6.dp))
-                }
-                if (stackedTitle) {
-                    Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                        Text(title, color=p.ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
-                        Text(current, color=p.ink,fontSize=12.sp)
-                    }
-                    Spacer(Modifier.width(6.dp))
-                } else if (inlineTitle) {
-                    Text(title, Modifier.weight(1f), color=p.ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
-                    Text(current, color=p.ink,fontSize=12.sp,textAlign=TextAlign.End,modifier=Modifier.weight(1f))
-                    Spacer(Modifier.width(6.dp))
-                } else Text(current, Modifier.weight(1f), color = p.ink, fontSize = 12.sp)
-                Text(if(open) "▴" else "▾", color = p.muted)
-            }
-        } else {
-            ProfileChoice("$title\n$current  ▾", Modifier.fillMaxWidth(), icon = icon) { open = true }
-        }
-        if(open) ProfileTrainingChooser(title,options,value,icon,optionIcons,disabled,
-            dismiss={open=false}, select={id->select(id);open=false})
-    }
-}
-
-/** The approved profile chooser: a titled system window, individual options, and
- * an immediate selection. It deliberately does not reuse the generic popup menu. */
-@Composable
-private fun ProfileTrainingChooser(title:String,options:List<Pair<String,String>>,value:String,
-    icon:String,optionIcons:List<String>,disabled:Set<String>,dismiss:()->Unit,select:(String)->Unit) {
+    val expandedPicker=LocalProfileExpandedPicker.current
+    val open=expandedPicker.value==title
     val p=LocalProfilePalette.current
-    HunterAtmosphereDialog(onDismissRequest=dismiss,properties=DialogProperties(usePlatformDefaultWidth=false)){
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(16.dp),contentAlignment=Alignment.Center){
-            val contentHeight=(maxHeight-96.dp).coerceIn(48.dp,580.dp)
-            Column(Modifier.widthIn(max=460.dp).fillMaxWidth().hunterSystemWindowFrame()
-                .testTag("profile-menu:$title").padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-                    horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    if(title=="Objetivo principal")ProfileStepTwoOrLegacyIcon("step2:objective:$value",p.highlight,24,dark=p.dark)
-                    Text(title,Modifier.weight(1f),color=p.ink,fontSize=19.sp,
-                        fontWeight=FontWeight.Bold,fontFamily=FitnessSans)
-                    Box(Modifier.size(44.dp).clickable(role=Role.Button,onClick=dismiss)
-                        .semantics{contentDescription="Cerrar $title"}.testTag("profile-menu-close:$title"),
-                        contentAlignment=Alignment.Center){
-                        Text("×",color=p.ink,fontSize=26.sp)
+    val shape=if(open)CutCornerShape(7.dp) else RoundedCornerShape(7.dp)
+    val current=options.toMap()[value]?:"Opción guardada"
+    BoxWithConstraints(modifier) {
+        val fontScale=LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val stackedTitle=inlineTitle&&maxWidth<(320*fontScale).dp
+        Column(Modifier.fillMaxWidth().clip(shape).background(p.top)
+            .border(1.dp,if(open)p.highlight else p.line,shape)
+            .then(if(open)Modifier.hunterInlineFieldCorners(p.highlight) else Modifier)
+            .testTag("profile-field:$title")){
+            Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
+                .then(if(open)Modifier.background(Brush.horizontalGradient(listOf(p.highlight.copy(alpha=.14f),p.highlight.copy(alpha=.05f)))) else Modifier)
+                .testTag("profile-picker:$title")
+                .semantics{stateDescription=if(open)"Desplegado" else "Cerrado"}
+                .clickable(role=Role.Button){expandedPicker.value=if(open)null else title}
+                .padding(start=8.dp,end=HunterInlineIndicatorInset,top=5.dp,bottom=5.dp),verticalAlignment=Alignment.CenterVertically){
+                // Open header is an instruction, not a second copy of the selected
+                // row. The current value appears exactly once in the checked option.
+                if(open){
+                    Text(if(inlineTitle)title else "Selecciona una opción",Modifier.weight(1f),
+                        color=p.ink,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+                }else{
+                    val choiceIndex=options.indexOfFirst{it.first==value}
+                    optionIcons.getOrNull(choiceIndex)?.takeIf{it.startsWith("step2:")}?.let{currentIcon->
+                        ProfileStepTwoOrLegacyIcon(currentIcon,p.highlight,19,dark=p.dark)
+                        Spacer(Modifier.width(6.dp))
                     }
-                }
-                Column(Modifier.fillMaxWidth().heightIn(max=contentHeight)
-                    .verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    options.forEachIndexed{index,(id,label)->
-                        val active=id==value
-                        val enabled=id !in disabled
-                        val shape=RoundedCornerShape(10.dp)
-                        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clip(shape)
-                            .background(if(active)p.highlight.copy(alpha=.13f) else p.top)
-                            .border(if(active)2.dp else 1.dp,if(active)p.highlight else p.line,shape)
-                            .selectable(selected=active,enabled=enabled,role=Role.RadioButton,onClick={select(id)})
-                            .testTag("profile-option:$title:$id").padding(horizontal=12.dp,vertical=8.dp),
-                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                            ProfileStepTwoOrLegacyIcon(optionIcons.getOrNull(index)?:icon,p.highlight,22,dark=p.dark)
-                            Text(if(enabled)label else "$label · No disponible",Modifier.weight(1f),
-                                color=if(enabled)p.ink else p.muted,fontSize=14.sp,
-                                fontWeight=FontWeight.SemiBold,fontFamily=FitnessSans)
-                            if(active||title!="Objetivo principal")ProfileGearMark(active)
+                    if(stackedTitle){
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                            Text(title,color=p.ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                            Text(current,color=p.ink,fontSize=12.sp)
                         }
-                    }
+                        Spacer(Modifier.width(6.dp))
+                    }else if(inlineTitle){
+                        Text(title,Modifier.weight(1f),color=p.ink,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                        Text(current,color=p.ink,fontSize=12.sp,textAlign=TextAlign.End,modifier=Modifier.weight(1f))
+                        Spacer(Modifier.width(6.dp))
+                    }else Text(current,Modifier.weight(1f),color=p.ink,fontSize=12.sp)
                 }
+                Box(Modifier.width(HunterInlineIndicatorWidth)
+                    .testTag("profile-picker-indicator:$title"),contentAlignment=Alignment.Center){
+                    Text(if(open)"▴" else "▾",color=p.muted,fontSize=15.sp)
+                }
+            }
+            if(open){
+                HorizontalDivider(color=p.highlight.copy(alpha=.7f),modifier=Modifier.padding(horizontal=7.dp))
+                HunterInlineOptions(value,options,disabled,
+                    modifier=Modifier.testTag("profile-menu:$title"),
+                    leading={id->
+                        val index=options.indexOfFirst{it.first==id}
+                        ProfileStepTwoOrLegacyIcon(optionIcons.getOrNull(index)?:icon,p.highlight,22,dark=p.dark)
+                    },
+                    optionTag={id->"profile-option:$title:$id"},
+                    ink=p.ink,muted=p.muted,accent=p.highlight,onAccent=p.onAccent,
+                    selectedBackground=p.highlight.copy(alpha=.16f),line=p.line,
+                    scrollOptions=false,optionTextSize=14,
+                    onSelect={id->
+                        // Closing does not modify or reset the current selection.
+                        if(id !in disabled){expandedPicker.value=null;select(id)}
+                    })
             }
         }
     }
@@ -1366,7 +1351,7 @@ private fun ProfileSummary(title: String, icon: String, lines: List<String>, sum
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ProfilePanelIcon(icon)
             Text(title, Modifier.weight(1f), color = p.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(if (expanded) "▴" else "▾", color = p.highlight)
+            HunterDisclosureIndicator(expanded,p.highlight)
         }
         Column(Modifier.padding(start=32.dp,end=10.dp,bottom=10.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
             summary.filter { it.isNotBlank() }.forEachIndexed { index, line ->
