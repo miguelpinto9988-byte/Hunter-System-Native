@@ -242,7 +242,7 @@ private fun HunterAlarmPermissions(ui:NativeUi,exactAllowed:Boolean,notification
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
             HunterApprovedIcon(HunterApprovedGlyph.REMINDERS,Modifier.size(23.dp),c.accent)
             HText("Permisos de avisos",Modifier.weight(1f),size=16,bold=true)
-            HText(if(expanded)"⌄" else "›",size=23,color=c.accent)
+            HunterDisclosureIndicator(expanded,c.accent)
         }
         // El estado importante queda visible incluso cuando el panel está cerrado.
         if(!notificationsAllowed)HText("Sin permiso de notificaciones no se mostrarán avisos.",

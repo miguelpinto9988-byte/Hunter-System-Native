@@ -11,6 +11,9 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.selected
@@ -22,6 +25,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,6 +33,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
@@ -252,70 +258,119 @@ fun HInput(
   )
  }
 }
-/** Shared native single-option selector used by the catalog, routine filters and surveys. */
+/** Small static bevel highlights shared by the inline selectors and profile pickers. */
+internal fun Modifier.hunterInlineFieldCorners(accent:Color):Modifier=drawWithContent{
+ drawContent()
+ val bevel=7.dp.toPx().coerceAtMost(size.minDimension*.2f)
+ val length=17.dp.toPx().coerceAtMost(size.width*.24f)
+ val stroke=1.5.dp.toPx()
+ drawLine(accent,Offset(1f,bevel),Offset(bevel,1f),stroke)
+ drawLine(accent,Offset(bevel,1f),Offset(bevel+length,1f),stroke)
+ drawLine(accent,Offset(size.width-1f,size.height-bevel),Offset(size.width-bevel,size.height-1f),stroke)
+ drawLine(accent,Offset(size.width-bevel,size.height-1f),Offset(size.width-bevel-length,size.height-1f),stroke)
+}
+
+internal val HunterInlineIndicatorInset=12.dp
+internal val HunterInlineIndicatorWidth=24.dp
+
+@Composable
+internal fun HunterDisclosureIndicator(expanded:Boolean,color:Color,modifier:Modifier=Modifier){
+ Box(modifier.width(HunterInlineIndicatorWidth),contentAlignment=Alignment.Center){
+  HText(if(expanded)"▴" else "▾",size=15,color=color,bold=true)
+ }
+}
+
+/** Shared native selection fields expand in context without opening a new window. */
+private val LocalHunterSelectGroup=compositionLocalOf<MutableState<String?>?>{null}
+
+@Composable
+internal fun HunterSelectGroup(content:@Composable ()->Unit){
+ val selected=remember{mutableStateOf<String?>(null)}
+ CompositionLocalProvider(LocalHunterSelectGroup provides selected,content=content)
+}
+
 @Composable
 fun HSelect(label:String,value:String,options:List<Pair<String,String>>,modifier:Modifier=Modifier,
  disabled:Set<String> = emptySet(),onChange:(String)->Unit){
- var expanded by remember{mutableStateOf(false)}
+ val c=LocalHunter.current
+ val local=remember{mutableStateOf<String?>(null)}
+ val opened=LocalHunterSelectGroup.current?:local
+ val fieldId=label.ifBlank{"Seleccionar opción"}
+ val expanded=opened.value==fieldId
+ val shape=CutCornerShape(7.dp)
+ val display=options.firstOrNull{it.first==value}?.second?:value
+ val marker=if(expanded)"▴" else "▾"
+ val header=if(expanded)"Selecciona una opción" else display
+ fun close(){if(expanded)opened.value=null}
+ androidx.activity.compose.BackHandler(enabled=expanded){close()}
  Column(modifier,verticalArrangement=Arrangement.spacedBy(5.dp)){
-  if(label.isNotEmpty())HText(label,size=16,color=LocalHunter.current.muted)
-  HButton((options.firstOrNull{it.first==value}?.second?:value)+"  ▾",Modifier.fillMaxWidth()){
-   expanded=true
+  if(label.isNotEmpty())HText(label,size=16,color=c.muted)
+  Column(Modifier.fillMaxWidth().clip(shape).background(c.input)
+   .border(1.dp,if(expanded)c.accent else c.line,shape)
+   .then(if(expanded)Modifier.hunterInlineFieldCorners(c.accent) else Modifier)){
+   Row(Modifier.fillMaxWidth().defaultMinSize(minHeight=48.dp)
+    .then(if(expanded)Modifier.background(Brush.horizontalGradient(listOf(
+        c.accent.copy(alpha=.14f),c.accent.copy(alpha=.05f)))) else Modifier)
+    .clickable(role=Role.Button){opened.value=if(expanded)null else fieldId}
+    .semantics{
+     stateDescription=if(expanded)"Expandido" else "Contraído"
+     text=AnnotatedString("$header  $marker")
+    }
+    .padding(start=12.dp,end=HunterInlineIndicatorInset,top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
+    HText(header,Modifier.weight(1f).clearAndSetSemantics{},size=15,color=c.text,bold=expanded)
+    Box(Modifier.width(HunterInlineIndicatorWidth).testTag("hunter-inline-header-indicator"),contentAlignment=Alignment.Center){
+     HText(marker,Modifier.clearAndSetSemantics{},size=15,color=c.muted,bold=true)
+    }
+   }
+   if(expanded){
+    Box(Modifier.fillMaxWidth().height(1.dp).background(c.accent.copy(alpha=.40f)))
+    HunterInlineOptions(value,options,disabled){id->close();onChange(id)}
+   }
   }
- }
- if(expanded){
-  HunterSelectionWindow(label.ifBlank{"Seleccionar opción"},value,options,disabled,
-   onDismiss={expanded=false},onSelect={id->expanded=false;onChange(id)})
  }
 }
 
 @Composable
-internal fun HunterSelectionWindow(
- title:String,value:String,options:List<Pair<String,String>>,disabled:Set<String> = emptySet(),
- onDismiss:()->Unit,onSelect:(String)->Unit
+internal fun HunterInlineOptions(
+ value:String,options:List<Pair<String,String>>,disabled:Set<String> = emptySet(),
+ modifier:Modifier=Modifier,leading:@Composable ((String)->Unit)?=null,
+ optionTag:((String)->String)?=null,ink:Color=LocalHunter.current.text,
+ muted:Color=LocalHunter.current.muted,accent:Color=LocalHunter.current.accent,
+ onAccent:Color=LocalHunter.current.onAccent,selectedBackground:Color=LocalHunter.current.selected,
+ line:Color=LocalHunter.current.line,maxHeight:Dp?=null,scrollOptions:Boolean=true,
+ optionTextSize:Int=16,onSelect:(String)->Unit
 ){
- val c=LocalHunter.current
- HunterAtmosphereDialog(onDismissRequest=onDismiss,
-  properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)){
-  BoxWithConstraints(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
-   val limit=(maxHeight*.88f).coerceAtLeast(1.dp)
-   Box(Modifier.padding(16.dp).widthIn(max=420.dp).fillMaxWidth().heightIn(max=limit)
-    .hunterSystemWindowFrame().testTag("hunter-selection-window")){
-    Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-      horizontalArrangement=Arrangement.spacedBy(8.dp)){
-      Heading(title,Modifier.weight(1f),size=23)
-      Box(Modifier.size(48.dp).clickable(role=Role.Button,onClick=onDismiss)
-       .semantics{contentDescription="Cerrar selección"},contentAlignment=Alignment.Center){
-       FitnessIcon("close",Modifier.size(20.dp),c.muted)
-      }
-     }
-     HunterWindowHeaderDivider()
-     Column(Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState()),
-      verticalArrangement=Arrangement.spacedBy(6.dp)){
-      options.forEach{(id,name)->
-       val active=id==value
-       val enabled=id !in disabled
-       val shape=RoundedCornerShape(10.dp)
-       Row(Modifier.fillMaxWidth().defaultMinSize(minHeight=52.dp).clip(shape)
-        .background(if(active)c.selected else c.input)
-        .monarchOutline(shape,active=active,enabled=enabled)
-        .selectable(selected=active,enabled=enabled,role=Role.RadioButton,onClick={onSelect(id)})
-        .padding(horizontal=12.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(10.dp)){
-        HText(if(enabled)name else "$name · No disponible",Modifier.weight(1f),size=17,
-         color=if(enabled)c.text else c.muted,bold=active)
-        Box(Modifier.size(22.dp).clip(CircleShape)
-         .background(if(active)c.accent else Color.Transparent)
-         .monarchOutline(CircleShape,active=active,enabled=enabled),contentAlignment=Alignment.Center){
-         if(active)HText("✓",size=15,color=c.onAccent,bold=true)
-        }
-       }
-      }
+ val limit=maxHeight?:((androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp*.40f)
+  .coerceIn(100f,240f).dp)
+ val scrolling=if(scrollOptions)Modifier.heightIn(max=limit).verticalScroll(rememberScrollState()) else Modifier
+ Column(modifier.fillMaxWidth()){
+ Column(Modifier.fillMaxWidth().then(scrolling) .testTag("hunter-inline-options"),
+    verticalArrangement=Arrangement.spacedBy(0.dp)){
+  options.forEachIndexed{index,(id,name)->
+   if(index>0)Box(Modifier.fillMaxWidth().padding(horizontal=8.dp).height(1.dp).background(line.copy(alpha=.65f)))
+   val active=id==value
+   val enabled=id !in disabled
+   Row(Modifier.fillMaxWidth().defaultMinSize(minHeight=48.dp)
+    .background(if(active)selectedBackground else Color.Transparent)
+    .selectable(selected=active,enabled=enabled,role=Role.RadioButton,onClick={onSelect(id)})
+    .then(optionTag?.let{Modifier.testTag(it(id))}?:Modifier)
+    .padding(start=8.dp,end=HunterInlineIndicatorInset,top=7.dp,bottom=7.dp),verticalAlignment=Alignment.CenterVertically,
+    horizontalArrangement=Arrangement.spacedBy(8.dp)){
+    Box(Modifier.width(3.dp).height(25.dp)
+       .clip(CutCornerShape(1.dp)).background(if(active)accent else Color.Transparent))
+    if(leading!=null)leading(id)
+    HText(if(enabled)name else "$name · No disponible",Modifier.weight(1f),size=optionTextSize,
+     color=if(enabled)ink else muted,bold=active)
+    Box(Modifier.width(HunterInlineIndicatorWidth).testTag("hunter-inline-option-indicator"),contentAlignment=Alignment.Center){
+     Box(Modifier.size(19.dp).clip(CircleShape)
+      .background(if(active)accent else Color.Transparent)
+      .border(1.dp,if(active)accent else line,CircleShape),contentAlignment=Alignment.Center){
+      if(active)HText("✓",size=13,color=onAccent,bold=true)
      }
     }
    }
   }
+ }
  }
 }
 @Composable fun HCheck(label:String,checked:Boolean,modifier:Modifier=Modifier,enabled:Boolean=true,onChange:()->Unit){val c=LocalHunter.current;Row(modifier.fillMaxWidth().heightIn(min=48.dp).toggleable(value=checked,enabled=enabled,role=Role.Checkbox,onValueChange={onChange()}).semantics { contentDescription=label; stateDescription=if(checked)"Activado" else "Desactivado" }.padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){Box(Modifier.size(23.dp).clip(RoundedCornerShape(4.dp)).background(if(checked)c.accent else c.input).monarchOutline(RoundedCornerShape(4.dp),active=checked,enabled=enabled),contentAlignment=Alignment.Center){if(checked)HText("✓",size=18,color=c.onAccent,bold=true)};HText(label,Modifier.weight(1f),size=17,color=if(enabled)c.text else c.muted)}}

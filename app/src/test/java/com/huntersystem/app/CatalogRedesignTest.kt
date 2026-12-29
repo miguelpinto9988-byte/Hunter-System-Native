@@ -101,7 +101,7 @@ class CatalogRedesignTest {
     }
 
     private fun chooseOption(label: String) {
-        val chooser=hasTestTag("hunter-selection-window")
+        val chooser=hasTestTag("hunter-inline-options")
         compose.onAllNodes(chooser).assertCountEquals(1)
         val related=hasAnyAncestor(chooser)
         compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Selected,true) and related).assertCountEquals(1)
@@ -123,10 +123,19 @@ class CatalogRedesignTest {
             compose.onNodeWithText(label).assertExists()
 
         filterControl("Todo  ▾").performScrollTo().performClick()
-        val chooser=hasTestTag("hunter-selection-window")
-        compose.onNode(hasText("Tipo") and hasAnyAncestor(chooser)).assertExists()
+        val chooser=hasTestTag("hunter-inline-options")
+        compose.onNode(hasText("Tipo") and hasAnyAncestor(isDialog())).assertExists()
+        compose.onAllNodes(isDialog()).assertCountEquals(1)
+        compose.onAllNodes(isPopup()).assertCountEquals(0)
         compose.onNode(hasText("Todo") and hasAnyAncestor(chooser) and hasClickAction()).assertIsSelected()
-        compose.onNodeWithContentDescription("Cerrar selección").performClick()
+        filterControl("Todo  ▴").assertDoesNotExist()
+        val headerMark=compose.onNode(hasTestTag("hunter-inline-header-indicator") and
+            hasAnyAncestor(hasText("Selecciona una opción  ▴")),useUnmergedTree=true).getUnclippedBoundsInRoot()
+        val chosenMark=compose.onNode(hasTestTag("hunter-inline-option-indicator") and
+            hasAnyAncestor(SemanticsMatcher.expectValue(SemanticsProperties.Selected,true)),
+            useUnmergedTree=true).getUnclippedBoundsInRoot()
+        assertTrue(kotlin.math.abs((headerMark.left.value+headerMark.right.value-chosenMark.left.value-chosenMark.right.value)/2f)<=1f)
+        filterControl("Selecciona una opción  ▴").performScrollTo().performClick()
         compose.onAllNodes(chooser).assertCountEquals(0)
         filterControl("Todo  ▾").assertExists().performClick()
         chooseOption("Entrenamiento dinámico")
@@ -138,8 +147,8 @@ class CatalogRedesignTest {
         compose.onAllNodes(hasText("Todos  ▾") and hasAnyAncestor(isDialog()))[1].performScrollTo().performClick()
         chooseOption("Sin equipo declarado")
         filterControl("Sin equipo declarado  ▾").assertExists()
-        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).performClick().assertIsOn()
-        compose.onNodeWithText("Listo").performClick()
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).performScrollTo().performClick().assertIsOn()
+        compose.onNodeWithText("Listo").performScrollTo().performClick()
         compose.onNodeWithText("Filtros").assertDoesNotExist()
 
         val p = store.adjusted()
@@ -152,7 +161,7 @@ class CatalogRedesignTest {
         })
         list.performScrollToNode(hasContentDescription("Más filtros"))
         compose.onNodeWithContentDescription("Más filtros").performClick()
-        compose.onNodeWithText("Limpiar").performClick()
+        compose.onNodeWithText("Limpiar").performScrollTo().performClick()
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).assertIsOff()
         compose.onNodeWithText("Todo  ▾").assertExists()
         compose.onAllNodesWithText("Todos  ▾").assertCountEquals(3)

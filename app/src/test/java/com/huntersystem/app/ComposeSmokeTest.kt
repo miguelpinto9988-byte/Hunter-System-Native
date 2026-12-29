@@ -114,9 +114,12 @@ class ComposeSmokeTest {
   compose.onAllNodes(hasSetTextAction())[1].performTextReplacement("26")
   fun choose(title: String, id: String, label: String) {
    val picker=compose.onNodeWithTag("profile-picker:$title")
+   val option=hasTestTag("profile-option:$title:$id") and hasAnyAncestor(hasTestTag("profile-field:$title"))
    picker.performScrollTo().performClick()
-   compose.onNodeWithTag("profile-menu:$title").assertExists()
-   compose.onNodeWithTag("profile-menu-close:$title").assertIsDisplayed().performClick()
+   compose.onNode(hasTestTag("profile-menu:$title") and hasAnyAncestor(hasTestTag("profile-field:$title")),useUnmergedTree=true).assertExists()
+   compose.onAllNodes(isDialog()).assertCountEquals(0)
+   compose.onNode(option,useUnmergedTree=true).assertExists()
+   picker.performScrollTo().performClick()
    compose.onNodeWithTag("profile-menu:$title").assertDoesNotExist()
    picker.performScrollTo().performClick()
    compose.onNodeWithTag("profile-option:$title:$id").performScrollTo().performClick()
@@ -124,7 +127,16 @@ class ComposeSmokeTest {
    picker.assertTextContains(label)
    picker.performScrollTo().performClick()
    compose.onNodeWithTag("profile-option:$title:$id").performScrollTo().assertIsSelected()
-   compose.onNodeWithTag("profile-menu-close:$title").performClick()
+   compose.onAllNodes(hasText(label) and hasAnyAncestor(hasTestTag("profile-field:$title")),
+    useUnmergedTree=true).assertCountEquals(1)
+   val arrow=compose.onNodeWithTag("profile-picker-indicator:$title",useUnmergedTree=true).getUnclippedBoundsInRoot()
+   val mark=compose.onNode(hasTestTag("hunter-inline-option-indicator") and
+    hasAnyAncestor(hasTestTag("profile-option:$title:$id")),useUnmergedTree=true).getUnclippedBoundsInRoot()
+   val arrowCenter=(arrow.left+arrow.right)/2
+   val markCenter=(mark.left+mark.right)/2
+   assertTrue("Arrow and option marker must share the same horizontal center",
+     kotlin.math.abs((arrowCenter-markCenter).value)<=1f)
+   compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
    compose.onNodeWithTag("profile-menu:$title").assertDoesNotExist()
    picker.assertTextContains(label)
   }

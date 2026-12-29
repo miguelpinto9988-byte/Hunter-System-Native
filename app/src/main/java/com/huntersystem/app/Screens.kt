@@ -447,16 +447,13 @@ fun ExercisesScreen(ui: NativeUi) {
                             }
                         }
                         HunterWindowHeaderDivider()
-                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        HunterSelectGroup {
                             HSelect("Tipo",focus.name,CatalogFocus.entries.filter{it!=CatalogFocus.MOBILITY}
-                                .map{it.name to it.label},Modifier.weight(1f)){focus=CatalogFocus.valueOf(it);group=""}
-                            HSelect("Familia",group,listOf(all)+families.map{it to it},Modifier.weight(1f)){group=it}
-                        }
-                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            HSelect("Nivel",difficulty,listOf(all)+levels.mapIndexed{index,label->index.toString() to label},
-                                Modifier.weight(1f)){difficulty=it}
+                                .map{it.name to it.label}){focus=CatalogFocus.valueOf(it);group=""}
+                            HSelect("Familia",group,listOf(all)+families.map{it to it}){group=it}
+                            HSelect("Nivel",difficulty,listOf(all)+levels.mapIndexed{index,label->index.toString() to label}){difficulty=it}
                             HSelect("Equipo",gear,listOf(all,"body" to "Sin equipo declarado")+
-                                store.catalog.originalEquipmentOptions,Modifier.weight(1f)){gear=it}
+                                store.catalog.originalEquipmentOptions){gear=it}
                         }
                         Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
                             Switch(checked=restricted,onCheckedChange={restricted=it})

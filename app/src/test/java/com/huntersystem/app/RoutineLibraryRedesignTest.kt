@@ -270,15 +270,19 @@ class RoutineLibraryRedesignTest {
         // Historical >30-minute duration must not match a shorter real guide.
         val categorySelector=hasText("Todas  ▾")
         list().performScrollToNode(categorySelector)
-        compose.onAllNodes(categorySelector).onLast().performClick()
+        compose.onAllNodes(categorySelector).onLast().performScrollTo().performClick()
+        val inlineMenu=hasTestTag("hunter-inline-options")
+        fun durationOption(text:String)=compose.onNode(hasText(text) and hasAnyAncestor(inlineMenu) and hasClickAction())
+        compose.onAllNodes(inlineMenu).assertCountEquals(1)
+        compose.onAllNodes(isPopup()).assertCountEquals(0)
         if(expected<=30){
-            compose.onNodeWithText("Más de 30").performClick()
+            durationOption("Más de 30").performScrollTo().performClick()
             list().performScrollToNode(hasText("0 rutinas encontradas"))
             list().performScrollToNode(hasText("Más de 30  ▾"))
             compose.onNodeWithText("Más de 30  ▾").performClick()
-            compose.onNodeWithText("Todas").performClick()
+            durationOption("Todas").performScrollTo().performClick()
         }else{
-            compose.onNodeWithText("Todas").performClick()
+            durationOption("Todas").performScrollTo().performClick()
         }
         val entry="routine-result-open-${r.s("id")}"
         list().performScrollToNode(hasTestTag(entry))
