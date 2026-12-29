@@ -1,0 +1,77 @@
+name: Hunter - generación explícita QA
+on:
+  push:
+    branches: [qa/manual-generation-147]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: "17"
+    - name: Android SDK
+      run: |
+        yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+    - uses: gradle/actions/setup-gradle@v4
+    - name: Comprobar controles y catálogo
+      run: python3 tools/check_v42_phase6.py
+    - name: Compilar aplicación y pruebas Android
+      run: bash gradlew --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+    - uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/monarca-robolectric-m2/org/robolectric/android-all-instrumented/15-robolectric-12650502-i7
+        key: ${{ runner.os }}-monarca-robolectric-android-35-i7
+    - name: Pruebas focalizadas de generadores, tutorial y sesión
+      env:
+        MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
+      run: |
+        bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests '*RoutineLibraryRedesignTest' --tests '*ComposeSmokeTest' --tests '*HunterTutorialTest' --tests '*RoutineGeneratorSessionRegressionTest'
+        mkdir -p /tmp/hunter-focused
+        cp -a app/build/test-results/testDebugUnitTest/*.xml /tmp/hunter-focused/
+    - name: Suite completa
+      env:
+        MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
+      run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: hunter-manual-generation-test-results
+        path: |
+          /tmp/hunter-focused
+          app/build/test-results/testDebugUnitTest
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: "17"
+    - name: Android SDK
+      run: |
+        yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+    - uses: gradle/actions/setup-gradle@v4
+    - name: APK aislada y AndroidTest
+      run: bash gradlew --no-daemon --max-workers=2 -PmonarcaParallelQa=true :app:assembleDebug :app:assembleDebugAndroidTest
+    - name: Verificar paquete y checksum
+      run: |
+        mkdir -p preview
+        cp app/build/outputs/apk/debug/app-debug.apk preview/Hunter-System-Manual-Generation-QA.apk
+        cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk preview/Hunter-System-Manual-Generation-QA-test.apk
+        "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging preview/Hunter-System-Manual-Generation-QA.apk | grep "package: name='com.huntersystem.app.progressqa'"
+        "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging preview/Hunter-System-Manual-Generation-QA-test.apk | grep "package: name='com.huntersystem.app.progressqa.test'"
+        (cd preview && sha256sum *.apk > SHA256SUMS)
+    - uses: actions/upload-artifact@v4
+      with:
+        name: hunter-manual-generation-preview
+        path: preview
+        if-no-files-found: error
