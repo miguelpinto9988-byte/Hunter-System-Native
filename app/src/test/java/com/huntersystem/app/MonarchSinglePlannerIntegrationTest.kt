@@ -380,27 +380,42 @@ class MonarchSinglePlannerIntegrationTest {
         val day = LocalDate.now()
         val p = store.adjusted().copyJson().put("bodyAvailable",true)
             .put("dumbbellsAvailable",true).put("equipment","db").put("bench",true)
-        val offers = store.planner.generateRoutineOptions("offline","upper",0,10,
-            "solo-corporal",p,store.logs,day,onlyBody=true,avoidImpact=true)
-        assertTrue(offers.isNotEmpty())
-        for (offer in offers) {
-            assertTrue(offer.b("optionalBodyOnly"))
-            assertTrue(offer.b("optionalImpactLimited"))
-            assertEquals(offer.i("minutes"),store.planner.minutes(offer,p))
-            assertTrue(offer.i("minutes") in 1..10)
-            for (step in store.planner.steps(offer,p)) {
-                val id = step.s("id")
-                if (id.isBlank()) continue
-                val exercise=store.catalog.byId.getValue(id)
-                assertTrue(id,exercise.equipmentKeys.isEmpty())
-                assertFalse(id,exercise.impact||exercise.power)
+        // Clear space is not equipment, but it still has to be explicitly
+        // declared. Retain all other deliberately incompatible inventory
+        // in the input to prove the body-only session does not grant it.
+        val originalMaterials=p.a("materials46").strings()
+        val space=store.catalog.byId.getValue("cardio-box-jab-upper")
+        assertEquals(setOf("space"),space.equipmentKeys)
+        assertFalse(space.impact||space.power)
+        for (declaresSpace in listOf(true,false)) {
+            val profile=p.copyJson().put("materials46",arr(
+                originalMaterials.filter{it!="space"}+(if(declaresSpace)listOf("space")else emptyList())))
+            val before=profile.toString()
+            val offers=store.planner.generateRoutineOptions("offline","upper",0,10,
+                "solo-corporal",profile,store.logs,day,onlyBody=true,avoidImpact=true)
+            assertTrue("body-only proposals, declared space=$declaresSpace",offers.isNotEmpty())
+            val allowed=if(declaresSpace)setOf("space")else emptySet<String>()
+            for (offer in offers) {
+                assertTrue(offer.b("optionalBodyOnly"))
+                assertTrue(offer.b("optionalImpactLimited"))
+                assertEquals(offer.i("minutes"),store.planner.minutes(offer,profile))
+                assertTrue(offer.i("minutes") in 1..10)
+                for (step in store.planner.steps(offer,profile)) {
+                    val id = step.s("id")
+                    if (id.isBlank()) continue
+                    val exercise=store.catalog.byId.getValue(id)
+                    assertTrue("$id requires undeclared/hardware equipment: ${exercise.equipmentKeys}",
+                        exercise.equipmentKeys.all{it in allowed})
+                    assertFalse(id,exercise.impact||exercise.power)
+                }
             }
+            assertEquals(before,profile.toString())
+            assertTrue(profile.b("dumbbellsAvailable"))
+            assertFalse(profile.o("restrictions").b("noImpact"))
+            val disabled=profile.copyJson().put("bodyAvailable",false)
+            assertTrue(store.planner.generateRoutineOptions("offline","upper",0,10,
+                "solo-corporal",disabled,store.logs,day,onlyBody=true).isEmpty())
         }
-        assertTrue(p.b("dumbbellsAvailable"))
-        assertFalse(p.o("restrictions").b("noImpact"))
-        val disabled = p.copyJson().put("bodyAvailable",false)
-        assertTrue(store.planner.generateRoutineOptions("offline","upper",0,10,
-            "solo-corporal",disabled,store.logs,day,onlyBody=true).isEmpty())
     }
 
     @Test fun outdoorIntervalsRemainPlayableAndRespondToProfileRestrictions() {

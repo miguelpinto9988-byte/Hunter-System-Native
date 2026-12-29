@@ -32,16 +32,20 @@ internal suspend fun collectRoutineBatch(
     fun exact(row:JSONObject)=nominal(row) in band&&!row.b("coordinatedTimeLimitedByDose")
     fun snapshot()=synchronized(lock){candidates.values.toList()}
     fun signatures()=synchronized(lock){candidates.keys.toList()}
-    fun accept(row:JSONObject){
+    fun valid(row:JSONObject):Boolean{
         val duration=nominal(row)
         val estimated=maxOf(duration,row.i("learnedEstimatedSeconds",row.i("coordinatedSeconds")).toLong())
         val ids=row.a("items").objects().map{it.s("id")}
         if(ids.size !in 1..10||ids.any(String::isBlank)||ids.distinct().size!=ids.size||
-            duration<=0||estimated>band.last) return
+            duration<=0||estimated>band.last) return false
         // A short strength option is allowed only when the existing planner
         // explicitly found compatible measured shortfall. Specialized cardio
         // retains its own authored timing (which can be shorter by design).
-        if(!specialized && duration !in band && !row.b("coordinatedTimeLimitedByDose"))return
+        return specialized || duration in band || row.b("coordinatedTimeLimitedByDose")
+    }
+    fun accept(row:JSONObject){
+        if(!valid(row))return
+        val duration=nominal(row)
         val key=generatedExerciseSignature(row)
         synchronized(lock){
             val old=candidates[key]
@@ -51,40 +55,37 @@ internal suspend fun collectRoutineBatch(
             }
         }
     }
-    suspend fun probe(count:Int?,shortfall:Boolean,limitMillis:Long,seed:String){
+    suspend fun probe(count:Int?,shortfall:Boolean,limitMillis:Long,seed:String):List<JSONObject>?{
         coroutineContext.ensureActive()
         val allowance=minOf(remaining(),limitMillis)
-        if(allowance<=0){timedOut=true;return}
+        if(allowance<=0){timedOut=true;return null}
         if(count!=null)probed+=count
         val rows=withTimeoutOrNull(allowance){
             generate(count,seed,(recent+signatures()).distinct(),shortfall,::accept)
         }
         if(rows==null)timedOut=true
         else rows.forEach(::accept)
+        return rows?.filter(::valid)?.distinctBy(::generatedExerciseSignature)
     }
-    // The authored formats already enumerate their valid movements; do not
-    // substitute synthetic variants or alter their interval/continuous dose.
-    if(specialized) probe(null,false,budgetMillis,variation)
-    else if(strength){
+    // Preserve the established automatic planner as the first and ordinary
+    // path. A successful six-result batch is returned in its ORIGINAL order,
+    // without running any fixed-count searches or replacing its selections.
+    val direct=probe(null,false,if(specialized)budgetMillis else 15_000L,variation)
+    coroutineContext.ensureActive()
+    if(!specialized && direct!=null && direct.size>=6 && direct.take(6).all(::exact))
+        return RoutineBatchResult(direct.take(6),elapsed(),timedOut)
+    // Only a genuinely incomplete/constrained direct search triggers bounded
+    // fallback. Authored cardio formats already enumerate their movements.
+    if(!specialized && snapshot().count(::exact)<6 && strength){
         val preferred=allowedCounts.filter{it>=3}.ifEmpty{allowedCounts}.distinct()
-        // A shortfall-enabled fixed-count search can find real compatible
-        // sets early, including a complete option when one fits. Search nearby
-        // counts before the expensive strict global duration fallback.
-        for(size in preferred.take(3)){
-            if(remaining()<=0)break
-            probe(size,true,8_000L,if(probed.isEmpty())variation else "$variation|batch-$size")
-            if(snapshot().count(::exact)>=6&&probed.size>=2)break
+        for(size in preferred){
+            if(remaining()<=0||snapshot().count(::exact)>=6)break
+            // A complete set of safe short alternatives needs no additional
+            // probes after the nearby counts have had a chance to fit exactly.
+            if(snapshot().size>=6&&probed.size>=2)break
+            probe(size,true,if(probed.size<2)8_000L else 5_000L,"$variation|batch-$size")
         }
-        if(snapshot().count(::exact)<6&&remaining()>0)
-            probe(null,false,10_000L,"$variation|strict")
-        // Do not stop merely because one row was returned. Try further
-        // permitted counts within the SAME time budget.
-        for(size in preferred.filterNot{it in probed}){
-            if(snapshot().size>=6||remaining()<=0)break
-            probe(size,true,5_000L,"$variation|batch-$size")
-        }
-    }else{
-        probe(null,false,15_000L,variation)
+    }else if(!specialized && !strength && snapshot().size<6){
         val initialSize=when{
             requestedMinutes<=15->3
             requestedMinutes<=20->4
