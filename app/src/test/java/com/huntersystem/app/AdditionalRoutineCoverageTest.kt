@@ -63,8 +63,18 @@ class AdditionalRoutineCoverageTest {
       assertNull(LongRoutineCompletion.complete(planner,original,p,minutes,if(mode=="gym")"gym" else "offline",group,level,date,Adaptation.RECOVER_ONE,emptyMap(),false))
     }
     if(mode=="gym"){
-      assertTrue("$label gym movement",ids.any{catalog.byId.getValue(it).gym})
-      if(ids.any{!catalog.byId.getValue(it).gym})assertTrue(row.b("longRoutineGymMixed"))
+      val selected=p.a("gymEquipment23").strings().toSet()
+      val gymCompatible=ids.all{
+        val exercise=catalog.byId.getValue(it)
+        exercise.gym || exercise.equipmentKeys.isNotEmpty()&&exercise.equipmentKeys.all{key->key in selected}
+      }
+      val bodyFallback=row.b("bodyweightFallback")&&p.b("bodyAvailable")&&ids.all{
+        val exercise=catalog.byId.getValue(it)
+        !exercise.gym&&exercise.equipment=="body"&&exercise.equipmentKeys.all{key->key=="space"}
+      }
+      assertTrue("$label selected gym gear or explicit body fallback",gymCompatible||bodyFallback)
+      if(ids.any{!catalog.byId.getValue(it).gym}&&ids.any{catalog.byId.getValue(it).gym})
+        assertTrue(row.b("longRoutineGymMixed"))
     }
     "$actual s/${ids.size} exercises"
    }

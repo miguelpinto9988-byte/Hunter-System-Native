@@ -38,7 +38,12 @@ class BodyMapGeneratorIntegrationTest {
         val actual=steps.sumOf{it.i("seconds")}
         assertTrue("Duration must be actual and within original selected budget",actual in 1..maximumMinutes*60)
         assertEquals(actual,row.i("coordinatedSeconds"))
-        if(shortfall!=null)assertEquals(shortfall,row.b("coordinatedTimeLimitedByDose"))
+        if(shortfall!=null){
+            val outsideBand=actual.toLong() !in com.huntersystem.app.planning.RoutineDurationPolicy.band(maximumMinutes)
+            assertEquals("Time-limit flag must reflect the measured guide",outsideBand,row.b("coordinatedTimeLimitedByDose"))
+            assertEquals("Body-map shortfall is only set for a measured short guide",
+                shortfall&&outsideBand,row.b("bodyMapCompatibleShortfall"))
+        }
         if(row.has("availableMinutes"))assertEquals(maximumMinutes,row.i("availableMinutes"))
         items.forEach{item->
             val id=item.s("id")

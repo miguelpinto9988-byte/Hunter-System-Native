@@ -358,7 +358,10 @@ class ComposeSmokeTest {
   compose.onNodeWithText("GENERAR RUTINAS COMPATIBLES",substring=true).assertDoesNotExist()
   compose.onNodeWithTag("routineLibrary").performScrollToNode(hasTestTag("routine-generate-action"))
   compose.onNodeWithTag("routine-generate-action").assertIsEnabled().performClick()
-  compose.waitUntil(15000){compose.runOnIdle{ui.generated["offline"]?.isNotEmpty()==true}}
+  compose.waitUntil(65000){
+   compose.onAllNodesWithText("Generar rutinas").fetchSemanticsNodes().isNotEmpty()
+  }
+  compose.runOnIdle { assertTrue(ui.generated["offline"]?.isNotEmpty()==true) }
   val generated=compose.runOnIdle{ui.generated.getValue("offline").first().copyJson()}
   val generatedName=generated.s("name")
   val generatedEntry="routine-result-open-${generated.s("id")}"

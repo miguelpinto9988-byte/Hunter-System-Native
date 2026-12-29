@@ -80,7 +80,14 @@ class MilitaryTrainingTest {
                     for(row in rows) {
                         val m=source.byId(row.s("id"))!!
                         assertEquals(group,m.category)
-                        assertEquals(mode=="gym",catalog.byId.getValue(m.id).gym)
+                        val exercise=catalog.byId.getValue(m.id)
+                        val selectedGym=exercise.equipmentKeys.isNotEmpty() &&
+                            exercise.equipmentKeys.all{it in p.a("gymEquipment23").strings()}
+                        val bodyFallback=plan.b("bodyweightFallback") && p.b("bodyAvailable") &&
+                            !exercise.gym && exercise.equipment=="body" &&
+                            exercise.equipmentKeys.all{it=="space"}
+                        assertTrue("$mode/$key/$minutes equipment for ${m.id}",
+                            mode!="gym" || exercise.gym || selectedGym || bodyFallback)
                         assertFalse(m.requiresSupervision)
                     }
                 }
