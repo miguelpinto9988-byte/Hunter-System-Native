@@ -196,6 +196,57 @@ object CompanionDialogue {
   }
   return if(opening.isBlank())instruction else "$opening $instruction"
  }
+ /**
+  * Detailed controls can be described as one checklist or successive short
+  * speech bubbles. Each version preserves the same actions and precautions.
+  * A page never changes the tutorial's actual focus or performs an action.
+  */
+ fun tutorialPages(asset:String,step:String,instruction:String,userName:String?=null):List<String>{
+  val specific=when(step){
+   "profile-body-map"->when(asset){
+    "igris"->listOf("1. Selecciona la zona afectada.\n2. Indica la condición.\n3. Confirma las zonas.\nLas precauciones siguen aunque pauses los filtros opcionales. El mapa no diagnostica ni sustituye una evaluación profesional.")
+    "iron"->listOf("¡Señala dónde tienes la molestia! Elige su condición y confirma las zonas. Esas precauciones se mantienen incluso con los filtros en pausa. Esto no es un diagnóstico ni reemplaza una evaluación profesional.")
+    "tank"->listOf("Si alguna zona te molesta, tómate un momento. Tócala en el mapa, indica su condición y confirma las zonas.","Aunque pauses los filtros opcionales, el Sistema sigue respetando esas precauciones. El mapa no diagnostica ni reemplaza una evaluación profesional.")
+    "beru"->listOf("Marque la zona afectada, mi rey. Indique su condición y confirme las zonas para que el Sistema las tenga en cuenta.","Incluso si pausa los filtros opcionales, sus precauciones permanecen. El mapa no ofrece diagnósticos ni sustituye una evaluación profesional.")
+    "tusk"->listOf("Primero, toca la zona del cuerpo afectada.","Después, indica qué condición tiene y confirma las zonas seleccionadas.","El Sistema mantendrá esas precauciones aunque pauses los filtros opcionales. Recuerda: el mapa no diagnostica ni sustituye una evaluación profesional.")
+    else->listOf("Registra la zona afectada y su condición. Confirma las zonas para aplicar sus precauciones.","Estas precauciones permanecen con los filtros opcionales en pausa. El mapa no diagnostica ni sustituye una evaluación profesional.")
+   }
+   "profile-organization"->when(asset){
+    "igris"->listOf("• Por rondas: una serie de cada ejercicio; después repites el ciclo.\n• Por ejercicios: completa todas las series de uno antes de pasar al siguiente.")
+    "iron"->listOf("¡Dos maneras de organizarte! Haz una serie de cada ejercicio y repite la ronda, o termina todas las series de un ejercicio antes de pasar al siguiente.")
+    "tank"->listOf("Puedes ir alternando: una serie de cada ejercicio y después repites el ciclo. O puedes terminar las series de un ejercicio antes de pasar a otro. Escoge lo que te resulte cómodo.")
+    "beru"->listOf("Por rondas, mi rey: una serie de cada movimiento y se repite el ciclo. Por ejercicios, completa todas las series de uno antes de continuar al siguiente.")
+    "tusk"->listOf("Por rondas: haces una serie de cada ejercicio. Cuando terminas el ciclo, empiezas otra ronda.","Por ejercicios: completas todas las series del primer ejercicio antes de pasar al siguiente.")
+    else->null
+   }
+   "profile-rest"->when(asset){
+    "igris"->listOf("Selecciona 30, 60 o 90 segundos.\n• Por ejercicios: entre series y al cambiar de ejercicio.\n• Por rondas: entre rondas completas.\nEl plan puede ajustar la pausa.")
+    "iron"->listOf("¡Recupera energía! Elige 30, 60 o 90 segundos. Descansas entre series y ejercicios, o entre rondas completas si entrenas por rondas. El plan puede ajustar esa pausa.")
+    "tank"->listOf("Escoge una pausa de 30, 60 o 90 segundos, según te resulte cómodo. Por ejercicios se aplica entre series y al cambiar de ejercicio; por rondas, entre rondas completas. El plan puede ajustar ese descanso.")
+    "beru"->listOf("Elija 30, 60 o 90 segundos de recuperación. Su descanso se aplica entre series y ejercicios, o entre rondas completas, según la organización escogida. El plan puede ajustar la pausa.")
+    "tusk"->listOf("Elige 30, 60 o 90 segundos para recuperarte.","Por ejercicios, la pausa llega entre series y al cambiar de ejercicio. Por rondas, después de completar la ronda. El plan puede ajustar esa pausa.")
+    else->null
+   }
+   "profile-health"->when(asset){
+    "igris"->listOf("Activos: se aplican los filtros opcionales marcados.\nEn pausa: dejan de aplicarse y pueden aparecer alternativas antes excluidas.\nLas restricciones de salud y zonas del mapa corporal se respetan siempre.")
+    "iron"->listOf("Con los filtros activos se respetan tus indicaciones opcionales. En pausa, el Sistema puede ofrecer más opciones. ¡Las restricciones de salud y del mapa corporal siguen aplicándose siempre!")
+    "tank"->listOf("Al activar los filtros, el Sistema aplica las indicaciones opcionales que marcaste. Si los pausas, pueden aparecer alternativas antes excluidas.","No te preocupes: las restricciones de salud y del mapa corporal se respetan siempre.")
+    "beru"->listOf("Con los filtros activos, el Sistema sigue las indicaciones opcionales que haya marcado. Si los pausa, pueden aparecer alternativas antes excluidas.","Sus restricciones de salud y las zonas del mapa corporal se respetan siempre. Esas precauciones no se pausan.")
+    "tusk"->listOf("Activos: se aplican los filtros opcionales marcados.","En pausa: dejan de aplicarse y pueden aparecer alternativas antes excluidas.","Las restricciones de salud y zonas del mapa corporal se respetan siempre.")
+    else->null
+   }
+   "generator","gym-generator"->when(asset){
+    "igris"->listOf("1. Elige grupo, nivel y tiempo.\n2. Selecciona equipo y Ajustes extra.\n3. Pulsa Generar rutinas para obtener las combinaciones compatibles.")
+    "iron"->listOf("¡Construye tu sesión! Elige grupo, nivel, tiempo, equipo y Ajustes extra. Después pulsa Generar rutinas para obtener combinaciones compatibles.")
+    "tank"->listOf("Puedes adaptar la sesión a lo que necesitas: elige grupo, nivel, tiempo, equipo y Ajustes extra. Cuando estés listo, pulsa Generar rutinas para ver las combinaciones compatibles.")
+    "beru"->listOf("Elija el grupo, nivel, tiempo, equipo y Ajustes extra, mi rey. Al pulsar Generar rutinas, el Sistema preparará combinaciones compatibles con su selección.")
+    "tusk"->listOf("Configura el grupo, nivel, tiempo, equipo y Ajustes extra según la sesión que buscas.","Cuando hayas terminado de elegir, pulsa Generar rutinas. El Sistema buscará las combinaciones compatibles con esos ajustes.")
+    else->null
+   }
+   else->null
+  }
+  return specific?:listOf(tutorialInstruction(asset,step,instruction,userName))
+ }
  fun message(profile:JSONObject?,tier:VisualTier,context:DialogueContext,date:String=today()):String {
   val id=character(profile)
   val short=shortLine(id,context.moment)

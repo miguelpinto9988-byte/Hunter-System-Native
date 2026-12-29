@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -451,11 +452,22 @@ private fun HunterTutorialLayer(ui:NativeUi,step:HunterTutorialStep,
     val tour=ui.tutorial
     val c=LocalHunter.current
     val density=LocalDensity.current
+    val userName=if(tour.profileActive)tour.draftName else ui.store.profile?.s("name")
+    val pages=when{
+        step.id=="profile-intro"->listOf(CompanionDialogue.tutorialIntroduction(companion,userName))
+        tour.profileActive&&tour.companionIntroduction==companion.id->
+            listOf(CompanionDialogue.tutorialIntroduction(companion,userName)+" "+step.message)
+        else->CompanionDialogue.tutorialPages(companion.asset,step.id,step.message,userName)
+    }
+    var page by rememberSaveable(tour.flow.key,step.id,companion.asset){mutableIntStateOf(0)}
+    val currentPage=page.coerceIn(0,pages.lastIndex)
+    val advance:()->Unit={if(currentPage<pages.lastIndex)page=currentPage+1 else ui.nextTutorialStep()}
+    val goBack:()->Unit={if(currentPage>0)page=currentPage-1 else ui.previousTutorialStep()}
     // Let normal Android Back and the keyboard behave as usual while the
     // profile is being configured. The optional speech card resumes after typing.
     if(tour.profileActive&&WindowInsets.ime.getBottom(density)>0)return
     BackHandler(enabled=!tour.profileActive) {
-        if(tour.index>0)ui.previousTutorialStep() else ui.stopTutorial()
+        if(currentPage>0||tour.index>0)goBack() else ui.stopTutorial()
     }
     BoxWithConstraints(modifier.testTag("hunter-tutorial-overlay").semantics{
         paneTitle="Recorrido de Hunter System"
@@ -557,21 +569,14 @@ private fun HunterTutorialLayer(ui:NativeUi,step:HunterTutorialStep,
         // Never obscure the spotlight even on a low-height split-screen.
         // Only the text area scrolls when its available speech region is short.
         val panelHeight=(space-14.dp).coerceAtLeast(1.dp).coerceAtMost((maxHeight-wizardFooter-10.dp).coerceAtLeast(1.dp))
-        val userName=if(tour.profileActive)tour.draftName else ui.store.profile?.s("name")
-        val spoken=when{
-            step.id=="profile-intro"->CompanionDialogue.tutorialIntroduction(companion,userName)
-            tour.profileActive&&tour.companionIntroduction==companion.id->
-                CompanionDialogue.tutorialIntroduction(companion,userName)+" "+step.message
-            else->CompanionDialogue.tutorialInstruction(companion.asset,step.id,step.message,userName)
-        }
         HunterTutorialSpeech(
-            companion=companion,step=step,spoken=spoken,index=(tour.visiblePosition-1).coerceAtLeast(0),total=tour.visibleTotal,
+            companion=companion,step=step,spoken=pages[currentPage],page=currentPage,pageTotal=pages.size,index=(tour.visiblePosition-1).coerceAtLeast(0),total=tour.visibleTotal,
             compact=maxHeight<480.dp||panelWidth<340.dp,profileGuide=tour.profileActive,
             modifier=Modifier.align(speechAlign).padding(
                 start=5.dp,end=5.dp,top=5.dp,bottom=5.dp+
                     if(tour.profileActive&&(side||speechAlign==Alignment.BottomCenter))wizardFooter else 0.dp
             ).width(panelWidth).heightIn(max=panelHeight),
-            onBack=ui::previousTutorialStep,onSkip=ui::stopTutorial,onNext=ui::nextTutorialStep
+            onBack=goBack,onSkip=ui::stopTutorial,onNext=advance
         )
     }
 }
@@ -583,7 +588,7 @@ private fun HunterTutorialLayer(ui:NativeUi,step:HunterTutorialStep,
  */
 @Composable
 private fun HunterTutorialSpeech(
-    companion:MonarchCompanionSpec,step:HunterTutorialStep,spoken:String,index:Int,total:Int,compact:Boolean,profileGuide:Boolean,
+    companion:MonarchCompanionSpec,step:HunterTutorialStep,spoken:String,page:Int,pageTotal:Int,index:Int,total:Int,compact:Boolean,profileGuide:Boolean,
     modifier:Modifier,onBack:()->Unit,onSkip:()->Unit,onNext:()->Unit
 ){
     val c=LocalHunter.current
@@ -633,9 +638,10 @@ private fun HunterTutorialSpeech(
                             size=if(short)10 else 11,color=muted,bold=true)
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(accent.copy(alpha=.35f)))
-                    Column(Modifier.weight(1f,fill=false).fillMaxWidth().verticalScroll(rememberScrollState())
+                    Column(Modifier.weight(1f,fill=false).fillMaxWidth().verticalScroll(remember(spoken){androidx.compose.foundation.ScrollState(0)})
                         .semantics{liveRegion=LiveRegionMode.Polite},verticalArrangement=Arrangement.spacedBy(4.dp)){
                         HText(step.title,size=if(short)16 else 18,bold=true,color=ink)
+                        if(pageTotal>1)HText("${page+1} de $pageTotal",Modifier.testTag("hunter-tutorial-page"),size=11,color=muted)
                         HText(spoken,Modifier.testTag("hunter-tutorial-dialogue"),size=if(short)12 else 14,color=ink)
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(accent.copy(alpha=.35f)))
@@ -643,13 +649,13 @@ private fun HunterTutorialSpeech(
                         verticalAlignment=Alignment.CenterVertically){
                         Box(Modifier.heightIn(min=32.dp).clickable(onClick=onSkip).testTag("hunter-tutorial-skip"),
                             contentAlignment=Alignment.Center){HText("Omitir",size=if(short)11 else 12,color=muted,bold=true)}
-                        if(index>0)Box(Modifier.heightIn(min=32.dp).clickable(onClick=onBack).testTag("hunter-tutorial-back"),
+                        if(index>0||page>0)Box(Modifier.heightIn(min=32.dp).clickable(onClick=onBack).testTag("hunter-tutorial-back"),
                             contentAlignment=Alignment.Center){HText("Atrás",size=if(short)11 else 12,color=muted)}
                         Spacer(Modifier.weight(1f))
                         Box(Modifier.heightIn(min=32.dp).clip(RoundedCornerShape(6.dp)).background(accent)
                             .clickable(role=Role.Button,onClick=onNext).testTag("hunter-tutorial-next")
                             .padding(horizontal=if(short)7.dp else 10.dp),contentAlignment=Alignment.Center){
-                            HText(if(index==total-1)"Terminar" else "Siguiente",size=if(short)11 else 13,
+                            HText(if(index==total-1&&page==pageTotal-1)"Terminar" else "Siguiente",size=if(short)11 else 13,
                                 color=buttonInk,bold=true)
                         }
                     }
