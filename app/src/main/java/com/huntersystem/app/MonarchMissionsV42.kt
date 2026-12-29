@@ -130,9 +130,7 @@ fun MonarchMissionsScreen(ui:NativeUi) {
     SceneColumn(ui) {
         MonarchMissionsTitle(store)
         key(revision) {
-            Box(Modifier.fillMaxWidth().hunterTutorialAnchor("plan-week")){
-                MonarchMissionsWeekProgress(ui,selected){ selected=it }
-            }
+            MonarchMissionsWeekProgress(ui,selected){ selected=it }
         }
         val mission: @Composable () -> Unit = {
             MonarchMissionContent(ui,selected)
@@ -192,7 +190,7 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
     val day=remember(s,date,revision) { s.missionForDisplay(date) }
     if(day==null){
         HPanel(Modifier.testTag("mission-selected-summary:$date"),padding=18) {
-            Eyebrow("02  ·  MISIÓN SELECCIONADA")
+            Box(Modifier.hunterTutorialAnchor("mission-selected")){Eyebrow("02  ·  MISIÓN SELECCIONADA")}
             Heading("Sin misión guardada",size=27)
             HText(date,size=15,bold=true,color=c.accent)
             HNotice("No hay una misión o sesión registrada en esta fecha.")
@@ -215,7 +213,7 @@ fun MonarchMissionContent(ui:NativeUi,date:String,notificationStyle:Boolean=fals
         // La misma sesión nativa se muestra, ejecuta y registra en todos los casos.
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
           HPanel(Modifier.testTag("mission-selected-summary:$date"),padding=12,decor=false) {
-            Row(Modifier.fillMaxWidth(),
+            Row(Modifier.fillMaxWidth().hunterTutorialAnchor("mission-selected"),
                 horizontalArrangement=Arrangement.SpaceBetween,
                 verticalAlignment=Alignment.CenterVertically) {
                 Eyebrow("02  ·  MISIÓN SELECCIONADA")

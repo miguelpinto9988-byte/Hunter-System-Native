@@ -376,7 +376,7 @@ private fun MonarchBossBanner(
             0f to Color(0xDC081324),.35f to Color(0xA8081324),.68f to Color.Transparent)))
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(
             .56f to Color.Transparent,1f to if(dashboard)Color(0xC2081324) else Color(0x69091221))))
-        Column(Modifier.align(Alignment.BottomStart).padding(15.dp)){
+        Column(Modifier.align(Alignment.BottomStart).then(if(!dashboard)Modifier.hunterTutorialAnchor("boss-window-banner") else Modifier).padding(15.dp)){
             HText(if(dashboard)"DESAFÍO ACTIVO" else "JEFE MONARCA",size=13,bold=true,color=bossBlue)
             val titleSize=if(dashboard || compact) { if(boss==MonarchBoss.TUSK)30 else 36 } else 26
             HText(boss.title,size=titleSize,bold=true,color=bossGold)

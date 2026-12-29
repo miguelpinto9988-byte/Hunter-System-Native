@@ -196,7 +196,7 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,gym:Boolean,
     color:Color,asset:String,onClick:()->Unit){
     val frameShape=remember(gym){routineModeFrameShape(gym,outer=true)}
     val artShape=remember(gym){routineModeFrameShape(gym,outer=false)}
-    BoxWithConstraints(Modifier.fillMaxWidth().then(if(!gym)Modifier.hunterTutorialAnchor("routine-offline") else Modifier)
+    BoxWithConstraints(Modifier.fillMaxWidth()
         .testTag(if(gym)"routine-entry-Modo gimnasio" else "routine-entry-Biblioteca Hunter")
         .semantics(mergeDescendants = true) { contentDescription="$title, $subtitle. Abrir biblioteca." }
         .clickable(role=Role.Button,onClick=onClick)){
@@ -210,7 +210,8 @@ private fun MonarchRoutineModeCard(title:String,subtitle:String,gym:Boolean,
                 AssetImage(asset,Modifier.matchParentSize(),scale=ContentScale.Crop,alignment=Alignment.CenterEnd,filterQuality=FilterQuality.High)
                 Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
                     0f to Color(0xF20B101A),0.43f to Color(0xD00B101A),0.67f to Color(0x250B101A),1f to Color.Transparent)))
-                Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.58f).padding(start=23.dp,end=3.dp),
+                Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.58f).padding(start=23.dp,end=3.dp)
+                    .hunterTutorialAnchor(if(gym)"routine-gym" else "routine-offline"),
                     verticalArrangement=Arrangement.spacedBy(8.dp)){
                     HText(title,size=if(compact)24 else 28,color=Color.White,bold=true)
                     HText(subtitle,size=if(compact)12 else 13,color=Color(0xFFDFE6F7),bold=true)
@@ -343,9 +344,11 @@ private fun RoutineToggle(label:String,checked:Boolean,onChange:(Boolean)->Unit)
 }
 
 @Composable
-private fun RoutineExpandableHeader(label:String,expanded:Boolean,icon:String?=null,onClick:()->Unit){
+private fun RoutineExpandableHeader(label:String,expanded:Boolean,icon:String?=null,
+    tutorialAnchor:String?=null,onClick:()->Unit){
     val c=LocalHunter.current
     Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
+        .then(tutorialAnchor?.let{Modifier.hunterTutorialAnchor(it,if(expanded)"Abierto" else "Cerrado",onClick)}?:Modifier)
         .routineDisclosureBackground(expanded)
         .clickable(role=Role.Button,onClick=onClick)
         .semantics{stateDescription=if(expanded)"Abierto" else "Cerrado"}
@@ -419,7 +422,9 @@ private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)-
     val revision=s.revision.intValue
     var savedTab by rememberSaveable(mode){mutableStateOf("generate")}
     val tutorialLibrary=ui.tutorial.active
-    val tab=if(tutorialLibrary)"generate" else savedTab
+    // Actual library tabs, never a mock, but walkthrough navigation does not
+    // persist tab preferences or start the routine engine.
+    val tab=if(tutorialLibrary)ui.tutorial.step?.libraryTab?:"generate" else savedTab
     var n by rememberSaveable(mode){mutableIntStateOf(level(s.profile?:JSONObject()))}
     var category by rememberSaveable(mode){mutableStateOf("")}
     var duration by rememberSaveable(mode){mutableStateOf("")}
@@ -470,7 +475,7 @@ private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)-
             Row(Modifier.fillMaxWidth().padding(vertical=2.dp),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(5.dp)){
                 val backShape=RoundedCornerShape(10.dp)
-                Box(Modifier.size(48.dp).clickable(role=Role.Button){ui.library=""}
+                Box(Modifier.size(48.dp).hunterTutorialAnchor("routine-center-back").clickable(role=Role.Button){ui.library=""}
                     .semantics{contentDescription="Volver al centro"},contentAlignment=Alignment.Center){
                     Box(Modifier.size(36.dp).clip(backShape).background(c.surface).monarchOutline(backShape),
                         contentAlignment=Alignment.Center){
@@ -481,7 +486,7 @@ private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)-
             }
             Row(Modifier.widthIn(max=246.dp).fillMaxWidth().padding(bottom=6.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 RoutineChoice("Generar",tab=="generate",Modifier.weight(1f),short=true){savedTab="generate"}
-                RoutineChoice("Buscar",tab=="search",Modifier.weight(1f),short=true){savedTab="search"}
+                RoutineChoice("Buscar",tab=="search",Modifier.weight(1f).hunterTutorialAnchor("routine-search-tab"),short=true){savedTab="search"}
             }
             LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("routineLibrary"),
                 state=if(tab=="generate")generatedScroll else searchScroll,
@@ -496,7 +501,9 @@ private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)-
                 }else{
                     item(key="search-filters"){
                         HPanel(padding=12,decor=false){
-                            RoutineCompactSearch(query){query=it}
+                            Box(Modifier.fillMaxWidth().hunterTutorialAnchor("routine-search-field")){
+                                RoutineCompactSearch(query){query=it}
+                            }
                             HText("Nivel",size=15,color=c.muted,bold=true)
                             RoutineChoices(routineLevels,n.toString()){n=it.toInt()}
                             HunterSelectGroup {
@@ -586,7 +593,8 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
     var gymSelection by rememberSaveable(mode){mutableStateOf(savedProfile.a("gymEquipment23").strings()
         .filter{it in allowedGymKeys}.distinct().joinToString(","))}
     var gymConfirmed by rememberSaveable(mode){mutableStateOf(false)}
-    var gymOpen by rememberSaveable(mode){mutableStateOf(true)}
+    // Every new visit starts folded; selection/confirmation remain independent.
+    var gymOpen by remember(mode){mutableStateOf(false)}
     var gymDumbbells by rememberSaveable(mode){mutableStateOf(savedWeights.isNotEmpty() &&
         savedProfile.b("dumbbellsAvailable",savedProfile.s("equipment") in setOf("db","gym")))}
     val gymInventory=gymSelection.split(',').filter{it in allowedGymKeys}.distinct()
@@ -722,10 +730,10 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
 
 }
     return AutomaticRoutineUi(completed==key) {
-        HPanel(Modifier.hunterTutorialAnchor("routine-generator"),padding=12,decor=false){
+        HPanel(padding=12,decor=false){
             Eyebrow("GENERADOR MONARCA  /  100 % LOCAL")
             Heading("Genera una rutina",size=26)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            Row(Modifier.fillMaxWidth().hunterTutorialAnchor("routine-generator"),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 listOf("upper" to "Superior","lower" to "Inferior","core" to "Central").forEach{(id,label)->
                     RoutineChoice(label,selected==id,Modifier.weight(1f),icon="week_$id",large=true){
                         selected=id;info=""
@@ -838,7 +846,8 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
             }else{
                 RoutineOutlinedSection(gymOpen) {
                     RoutineExpandableHeader(if(gymConfirmed)"Equipo confirmado · ${gymInventory.size} opciones"
-                        else "Selecciona el equipo disponible",gymOpen,"dumbbell"){gymOpen=!gymOpen}
+                        else "Selecciona el equipo disponible",gymOpen,"dumbbell",
+                        tutorialAnchor="routine-gym-equipment"){gymOpen=!gymOpen}
                     if(gymOpen)RoutineExpandedBody {
                         HText("Fuerza",size=14,color=c.accent,bold=true)
                         RoutineGymChecks(gymOptions.filter{it.first !in routineCardioGear},

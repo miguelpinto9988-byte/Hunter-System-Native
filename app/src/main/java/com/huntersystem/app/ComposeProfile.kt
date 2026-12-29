@@ -152,9 +152,9 @@ internal fun ComposeHunterProfile(ui: NativeUi, registration: ProfileRegistratio
     }
     var step by rememberSaveable { mutableIntStateOf(0) }
     val editing = rememberSaveable { registration.editing }
-    LaunchedEffect(step,editing,fields.s("companionCharacter"),fields.s("theme"),fields.s("lightAccent"),fields.s("trainingMode")){
+    LaunchedEffect(step,editing,fields.s("companionCharacter"),fields.s("theme"),fields.s("lightAccent"),fields.s("trainingMode"),fields.s("name")){
         ui.tutorial.profileStage(step,editing,fields.s("companionCharacter"),
-            fields.s("theme","dark"),fields.s("lightAccent"),fields.s("trainingMode","challenges"))
+            fields.s("theme","dark"),fields.s("lightAccent"),fields.s("trainingMode","challenges"),fields.s("name"))
     }
     var confirmed by rememberSaveable { mutableStateOf(false) }
     var issue by rememberSaveable { mutableStateOf("") }
@@ -364,13 +364,7 @@ private fun FrameAction(label: String, modifier: Modifier, primary: Boolean, ena
 @Composable
 private fun ProfileModule(title: String, icon: String, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalProfilePalette.current
-    val tutorialAnchor=when(title){
-        "Equipo disponible"->"profile-equipment"
-        "Indicaciones y restricciones"->"profile-restrictions"
-        "Apariencia"->"profile-appearance"
-        else->null
-    }
-    Column(Modifier.fillMaxWidth().then(tutorialAnchor?.let{Modifier.hunterTutorialAnchor(it)}?:Modifier)
+    Column(Modifier.fillMaxWidth()
         .clip(RoundedCornerShape(13.dp)).background(p.card)
         .border(1.dp, p.line.copy(alpha = .82f), RoundedCornerShape(13.dp)).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -470,7 +464,16 @@ private fun ProfilePicker(title: String, options: List<Pair<String, String>>, va
             .border(1.dp,if(open)p.highlight else p.line,shape)
             .then(if(open)Modifier.hunterInlineFieldCorners(p.highlight) else Modifier)
             .testTag("profile-field:$title")){
+            val anchorId=when(title){
+                "Objetivo principal"->"profile-objective"
+                "Tiempo disponible"->"profile-routines-time"
+                "Cantidad de misiones"->"profile-mission-count"
+                "Descanso"->"profile-rest"
+                "Organización"->"profile-organization"
+                else->null
+            }
             Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
+                .then(anchorId?.let{Modifier.hunterTutorialAnchor(it)}?:Modifier)
                 .then(if(open)Modifier.background(Brush.horizontalGradient(listOf(p.highlight.copy(alpha=.14f),p.highlight.copy(alpha=.05f)))) else Modifier)
                 .testTag("profile-picker:$title")
                 .semantics{stateDescription=if(open)"Desplegado" else "Cerrado"}
@@ -637,7 +640,7 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
         if (fields.s("difficulty") == "advanced") {
             HText("Tu progreso depende de tus registros y encuestas. Puedes superar las marcas de referencia militar.", size = 15)
         }
-        Box(Modifier.fillMaxWidth().hunterTutorialAnchor("profile-objective")){
+        Box(Modifier.fillMaxWidth()){
             ProfileCompactPicker("Objetivo principal", objectives.toList(), fields.s("objective"), "heart", optionFamily="objective") { set("objective", it) }
         }
         Box(Modifier.fillMaxWidth().hunterTutorialAnchor("profile-custom-goal")){
@@ -655,12 +658,12 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
                 .distinct().sorted().map { "$it" to "$it minutos" }
             var customOpen by rememberSaveable { mutableStateOf(false) }
             var customMinutes by rememberSaveable { mutableStateOf(currentMinutes) }
-            Box(Modifier.fillMaxWidth().hunterTutorialAnchor("profile-routines-time")){
+            Box(Modifier.fillMaxWidth()){
                 ProfileCompactPicker("Tiempo disponible", quickTimes, currentMinutes, "clock",
                     optionFamily="minutes") { set("minutes",it); customOpen=false }
             }
             Text(if(customOpen)"Ocultar tiempo personalizado" else "+ Tiempo personalizado",
-                Modifier.fillMaxWidth().heightIn(min=38.dp).clickable(role=Role.Button){
+                Modifier.fillMaxWidth().heightIn(min=38.dp).hunterTutorialAnchor("profile-custom-time").clickable(role=Role.Button){
                     customMinutes=currentMinutes
                     customOpen=!customOpen
                 }.padding(vertical=8.dp),color=LocalProfilePalette.current.highlight,fontSize=11.sp,fontWeight=FontWeight.Bold)
@@ -683,7 +686,7 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
             }))
             ProfileNote("La cantidad de ejercicios se ajusta al tiempo. El cardio y la movilidad cuentan solo para la duración.")
         } else {
-            Box(Modifier.fillMaxWidth().hunterTutorialAnchor("profile-mission-count")){
+            Box(Modifier.fillMaxWidth()){
                 ProfileCompactPicker("Cantidad de misiones", missions, fields.s("dailyMissions"), "flag", optionFamily="missions") { set("dailyMissions", it) }
             }
             ProfileNote("Las misiones pueden incluir actividades ligeras, aprendizaje y descansos.")
@@ -693,7 +696,7 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
     }, second = {
     ProfileModule("Planificación semanal", "calendar") {
         val p=LocalProfilePalette.current
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.fillMaxWidth().hunterTutorialAnchor("profile-week"),horizontalArrangement=Arrangement.spacedBy(2.dp)) {
             week.forEachIndexed { index,group ->
                 val color=categoryColors[group]
                 Box(Modifier.weight(1f).heightIn(min=48.dp).clickable(role=Role.Button){cycleDay(index)}
@@ -730,7 +733,7 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
     ProfileModule("Indicaciones y restricciones","shield") {
         val p=LocalProfilePalette.current
         val active=fields.s("optionalFiltersEnabled","true")=="true"
-        Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
+        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).hunterTutorialAnchor("profile-restrictions")
             .toggleable(value=active,role=Role.Switch,onValueChange={set("optionalFiltersEnabled",it.toString())})
             .semantics { contentDescription="Filtros opcionales" },
             horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -740,17 +743,23 @@ private fun ProfileTraining(fields: JSONObject, gear: JSONObject, week: List<Int
             Switch(checked=active,onCheckedChange=null)
         }
         ProfileColumns(minCell=220,cells=listOf({
-            ProfileCheck("Evitar saltos e impactos",fields.s("optionalNoImpact")=="true","step2:no-impact",enabled=active){set("optionalNoImpact",it.toString())}
+            Box(Modifier.fillMaxWidth().hunterTutorialAnchor("profile-no-impact")){
+                ProfileCheck("Evitar saltos e impactos",fields.s("optionalNoImpact")=="true","step2:no-impact",enabled=active){set("optionalNoImpact",it.toString())}
+            }
         }, {
-            ProfileCheck("Evitar carga externa",fields.s("optionalNoLoad")=="true","step2:no-load",enabled=active){set("optionalNoLoad",it.toString())}
+            Box(Modifier.fillMaxWidth().hunterTutorialAnchor("profile-no-load")){
+                ProfileCheck("Evitar carga externa",fields.s("optionalNoLoad")=="true","step2:no-load",enabled=active){set("optionalNoLoad",it.toString())}
+            }
         }))
         ProfileNote("Pausar los filtros opcionales no elimina las restricciones de salud ni las zonas marcadas.")
         HorizontalDivider(color=p.line)
-        ProfileCheck("Solo ejercicios sentado",registration.healthValues["r_seatedOnly"]=="true","step2:health"){
-            registration.healthValues["r_seatedOnly"]=it.toString()
+        Box(Modifier.fillMaxWidth().hunterTutorialAnchor("profile-seated")){
+            ProfileCheck("Solo ejercicios sentado",registration.healthValues["r_seatedOnly"]=="true","step2:health"){
+                registration.healthValues["r_seatedOnly"]=it.toString()
+            }
         }
         ProfileRetainedHealth(registration)
-        ProfileChoice("Mapa corporal 3D",Modifier.fillMaxWidth().semantics { contentDescription="Mapa corporal 3D" },icon="step2:health",onClick=health)
+        ProfileChoice("Mapa corporal 3D",Modifier.fillMaxWidth().hunterTutorialAnchor("profile-body-map").semantics { contentDescription="Mapa corporal 3D" },icon="step2:health",onClick=health)
     }
     })
 
@@ -884,7 +893,7 @@ private fun ProfileQuickEquipment(fields:JSONObject,gear:JSONObject,registration
     var detailJson by rememberSaveable{mutableStateOf("{}")}
     ProfileModule("Equipo disponible","dumbbell"){
         // Independent flags: a person may train with body weight, dumbbells and gym equipment.
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+        Row(Modifier.fillMaxWidth().hunterTutorialAnchor("profile-equipment"),horizontalArrangement=Arrangement.spacedBy(5.dp)){
             listOf("body" to "Sin equipo","db" to "Mancuernas","gym" to "Gimnasio").forEach{(id,label)->
                 ProfileGearTile(id,label,gear,Modifier.weight(1f),equipment)
             }
@@ -951,7 +960,7 @@ private fun ProfileQuickEquipment(fields:JSONObject,gear:JSONObject,registration
                 }
             }
         }
-        Text("Personalizar equipo",Modifier.fillMaxWidth().heightIn(min=42.dp).clickable(role=Role.Button){
+        Text("Personalizar equipo",Modifier.fillMaxWidth().heightIn(min=42.dp).hunterTutorialAnchor("profile-personalize-equipment").clickable(role=Role.Button){
             detailJson=gear.toString();detail="choose"
         }.testTag("profile-personalize-equipment").padding(vertical=9.dp),textAlign=TextAlign.Center,
             color=p.highlight,fontWeight=FontWeight.Bold,fontSize=12.sp)
@@ -1284,7 +1293,9 @@ private fun ProfileAppearance(fields: JSONObject, rank: String,
         }
     }
     ProfileModule("Apariencia", "frame") {
-        ProfileChoices(listOf("light" to "Claro", "dark" to "Oscuro"), fields.s("theme"), emptyList()) { set("theme", it) }
+        Box(Modifier.fillMaxWidth().hunterTutorialAnchor("profile-appearance")){
+            ProfileChoices(listOf("light" to "Claro", "dark" to "Oscuro"), fields.s("theme"), emptyList()) { set("theme", it) }
+        }
         HunterLightAccentPicker(fields.s("theme"),fields.s("lightAccent"),compact=true){
             set("lightAccent",it)
         }

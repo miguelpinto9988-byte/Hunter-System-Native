@@ -119,7 +119,6 @@ class RoutineLibraryRedesignTest {
         choose("15 min")
         val header="Selecciona el equipo disponible"
         list().performScrollToNode(hasText(header))
-        choice(header).performClick()
         choice("Confirmar equipo de hoy").assertDoesNotExist()
         choice(header).performClick()
         val keys=listOf("cable","machine","bench","barbell","smith")
@@ -209,6 +208,9 @@ class RoutineLibraryRedesignTest {
         choose("Avanzado")
         choose("20 min")
         compose.onNodeWithText("Cantidad de ejercicios").assertDoesNotExist()
+        list().performScrollToNode(hasText("Selecciona el equipo disponible"))
+        choice("Confirmar equipo de hoy").assertDoesNotExist()
+        choice("Selecciona el equipo disponible").performClick()
         list().performScrollToNode(hasText("Confirmar equipo de hoy"))
         choice("Confirmar equipo de hoy").assertIsNotEnabled()
         list().performScrollToNode(hasText("Selecciona el equipo disponible"))

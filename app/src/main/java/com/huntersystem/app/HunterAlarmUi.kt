@@ -503,7 +503,7 @@ fun HunterAlarmScreen(ui:NativeUi){
                 .replaceFirstChar{it.titlecase(Locale("es"))}+" · "+at.toLocalDate()
         } ?: "Añade una alarma o activa una existente.")
     HunterAlarmPermissions(ui,exactAllowed,notificationsAllowed)
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),
+    Row(Modifier.fillMaxWidth().hunterTutorialAnchor("reminders-alarms"),horizontalArrangement=Arrangement.spacedBy(8.dp),
         verticalAlignment=Alignment.CenterVertically){
         Heading("Mis alarmas · "+alarms.size+"/12",Modifier.weight(1f),size=21)
         HButton("+ Nueva",Modifier.testTag("alarm-new"),primary=true,enabled=alarms.size<12){edit()}

@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -30,7 +31,9 @@ import org.json.JSONArray
 import java.time.LocalDate
 import kotlin.math.*
 
-@Composable fun OverlayRoot(ui:NativeUi,overlay:Overlay){val c=LocalHunter.current;HunterAtmosphereDialog(onDismissRequest={ui.back()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
+@Composable fun OverlayRoot(ui:NativeUi,overlay:Overlay){val c=LocalHunter.current
+ val tutorialWindow=ui.tutorialWindowExpected(overlay.type)
+ HunterAtmosphereDialog(onDismissRequest={if(tutorialWindow)ui.previousTutorialStep() else ui.back()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
  val landscape=LocalHunterLandscape.current
  val guided=overlay.type=="session"
  // Compact content windows (including both goals dialogs) wrap their own height.
@@ -38,7 +41,7 @@ import kotlin.math.*
  val goalWindow=overlay.type in setOf("goal-edit","delete-goal")
  val autoHeight=goalWindow||overlay.type in setOf("routine","mission","record","custom")
  val frameTag=if(overlay.type=="routine")"routine-detail-frame" else "${overlay.type}-detail-frame"
- BoxWithConstraints(contentAlignment=Alignment.Center){
+ BoxWithConstraints(if(tutorialWindow)Modifier.fillMaxSize() else Modifier,contentAlignment=Alignment.Center){
  val short=(landscape||goalWindow) && maxHeight<480.dp
  val side=if(short)8.dp else 16.dp
  val edge=if(short)4.dp else 10.dp
@@ -53,7 +56,8 @@ import kotlin.math.*
      .then(if(guided)Modifier.fillMaxHeight() else Modifier)
     else->Modifier.fillMaxWidth().fillMaxHeight(.96f).padding(horizontal=10.dp,vertical=8.dp)
  }
- Box(shell.hunterSystemWindowFrame().then(if(autoHeight)Modifier.testTag(frameTag) else Modifier)){
+ Box(shell.hunterSystemWindowFrame().then(if(autoHeight)Modifier.testTag(frameTag) else Modifier)
+  .then(if(tutorialWindow)Modifier.clearAndSetSemantics{} else Modifier)){
  val inset=if(short||overlay.type=="routine")10.dp else if(autoHeight)12.dp else if(landscape)20.dp else 16.dp
  Column((if((!landscape&&!autoHeight)||guided)Modifier.fillMaxSize() else Modifier.fillMaxWidth()).padding(inset)){
  if(overlay.type=="session"){
@@ -136,7 +140,11 @@ import kotlin.math.*
  else->HNotice("Selecciona una sección para continuar.")
  }}}
  }
- }}}}}
+ }}
+ // Render inside the real Dialog window so its own root coordinates, focus
+ // and pointer blocker are correct. No imitation of the application's modal.
+ if(tutorialWindow)HunterTutorialOverlay(ui,Modifier.matchParentSize())
+ }}}
 @Composable fun ExerciseDetail(ui:NativeUi,id:String,originalCatalog:Boolean=false){val s=ui.store;val e=(if(originalCatalog)s.catalog.originalExercise(id) else s.catalog.byId[id])?:return;val c=LocalHunter.current;var mirror by remember(id){mutableStateOf(false)}
  var play by remember(id){mutableStateOf(true)}
  var demoPlayable by remember(id){mutableStateOf(false)}

@@ -160,6 +160,9 @@ class ProfileOnDeviceTest {
             requiredInputs[1].text = "14"
             awaitText("SIGUIENTE").click()
             awaitText("PASO 2 DE 4")
+            // The first contextual guide is a real new-install feature. Its
+            // skip path leaves the existing profile validation test unchanged.
+            awaitText("Omitir").click()
             awaitText("Rutinas").click()
             checkNotNull(device.wait(Until.findObject(By.textContains("Tiempo disponible")),25_000))
             assertTrue("Routine quantity must no longer be a profile control",
@@ -339,6 +342,9 @@ class ProfileOnDeviceTest {
                 throw failure
             }
             awaitText("ENTRAR AL SISTEMA").click()
+            // The separate Panel introduction starts only after successful
+            // activation. Skip explicitly, then verify the actual application.
+            awaitText("Omitir").click()
             awaitText("Ejercicios")
             scenario.recreate()
             scenario.onActivity { it.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }

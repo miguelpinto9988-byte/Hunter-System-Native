@@ -132,14 +132,15 @@ private fun HunterRootContent(ui:NativeUi,dailyForeground:String?){
     val hasWindow=ui.stack.isNotEmpty()
     val rankPromotion=store.rankPromotion
     val tutorialActive=ui.tutorial.active
+    val tutorialWindow=ui.stack.lastOrNull()?.type?.let(ui::tutorialWindowExpected)==true
     LaunchedEffect(ui.tutorial.pending,showNavigation,hasWindow,rankPromotion,dailyForeground) {
         if(showNavigation&&!hasWindow&&rankPromotion==null&&dailyForeground!=null)
             ui.startPendingTutorial()
     }
-    LaunchedEffect(tutorialActive,hasWindow,rankPromotion,store.readError) {
+    LaunchedEffect(tutorialActive,hasWindow,tutorialWindow,rankPromotion,store.readError) {
         // An external alarm, a genuine promotion or recovery wins over the
         // optional introduction. The once-per-install offer remains claimed.
-        if(tutorialActive&&(hasWindow||rankPromotion!=null||store.readError!=null))ui.stopTutorial()
+        if(tutorialActive&&((hasWindow&&!tutorialWindow)||rankPromotion!=null||store.readError!=null))ui.stopTutorial()
     }
     LaunchedEffect(dailyForeground,showNavigation,hasWindow,rankPromotion,tutorialActive,store.revision.intValue) {
         val date=dailyForeground ?: return@LaunchedEffect

@@ -3,6 +3,8 @@ package com.huntersystem.app
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import org.json.JSONArray
@@ -38,6 +40,47 @@ class HunterTutorialTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithContentDescription("Acompañante $name").assertIsDisplayed()
+    }
+
+    @Test fun spotlightNeverSlicesAControlOrExpandsBeyondItsPadding(){
+        // Phone portrait, short landscape and tablet: identical geometry policy.
+        for((w,h) in listOf(393f to 851f,851f to 393f,1000f to 720f)){
+            val view=Rect(0f,0f,w,h)
+            val complete=Rect(25f,80f,w-25f,140f)
+            assertEquals(complete,tutorialCompleteBounds(complete,complete))
+            assertNull(tutorialCompleteBounds(complete,Rect(25f,93f,w-25f,140f)))
+            assertNull(tutorialCompleteBounds(complete,Rect(25f,80f,w-25f,132f)))
+            assertEquals(Rect(20f,75f,w-20f,145f),tutorialFocusBounds(complete,view,5f))
+            // An edge can trim padding, never part of the actual target.
+            val edge=Rect(1f,0f,w-1f,50f)
+            assertEquals(Rect(0f,0f,w,55f),tutorialFocusBounds(edge,view,5f))
+            assertNull(tutorialFocusBounds(Rect(25f,-2f,w-25f,60f),view,5f))
+        }
+    }
+
+    @Test fun profileGuideSkipsHiddenModeControlsAndAdaptsToRealDraft(){
+        val tour=HunterTutorialController(context,true)
+        fun draft(mode:String)=tour.profileStage(1,false,"knight","dark","",mode,"Miky")
+        draft("challenges")
+        while(tour.step?.id!="profile-modality")assertTrue(tour.next())
+        assertTrue(tour.next())
+        assertEquals("profile-mission-count",tour.step?.id)
+        assertTrue(tour.next())
+        assertEquals("profile-equipment",tour.step?.id)
+        assertTrue(tour.previous())
+        assertEquals("profile-mission-count",tour.step?.id)
+        draft("routines")
+        assertEquals("profile-time",tour.step?.id)
+        for(id in listOf("profile-custom-time","profile-rest","profile-organization","profile-equipment")){
+            assertTrue(tour.next())
+            assertEquals(id,tour.step?.id)
+        }
+        assertTrue(tour.previous())
+        assertEquals("profile-organization",tour.step?.id)
+        draft("challenges")
+        assertEquals("profile-mission-count",tour.step?.id)
+        assertTrue(tour.next())
+        assertEquals("profile-equipment",tour.step?.id)
     }
 
     @Test fun existingProfileNeverAutomaticallyStartsAndManualReplayIsOptional(){
@@ -112,14 +155,29 @@ class HunterTutorialTest {
                     assertEquals(step.route,ui.tab)
                     assertEquals(step.library,ui.library)
                 }
+                assertEquals(step.window,ui.stack.lastOrNull()?.type)
+                if(step.window!=null)assertTrue(ui.tutorialWindowExpected(step.window))
             }
             // Every anchor belongs to real route layout and must be visible.
             compose.waitUntil(8_000L){
                 val r=ui.tutorial.bounds[step.anchor]
                 r!=null&&r.width>1f&&r.height>1f
             }
+            compose.onNodeWithTag("hunter-tutorial-focus").assertIsDisplayed()
+            val focus=compose.onNodeWithTag("hunter-tutorial-focus").fetchSemanticsNode().boundsInRoot
+            val speech=compose.onNodeWithTag("hunter-tutorial-speech").fetchSemanticsNode().boundsInRoot
+            assertFalse("Speech overlaps ${step.id}",focus.overlaps(speech))
             compose.onNodeWithTag("hunter-tutorial-next").assertIsDisplayed()
             compose.onNodeWithTag("hunter-tutorial-skip").assertIsDisplayed()
+            if(step.id=="gym-equipment"){
+                val selector=compose.onNodeWithTag("hunter-tutorial-inspect")
+                selector.assertIsDisplayed().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Cerrado"))
+                selector.performTouchInput{click(center)}
+                selector.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Abierto"))
+                selector.performTouchInput{click(center)}
+                selector.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,"Cerrado"))
+                compose.runOnIdle{assertTrue(ui.generated.isEmpty())}
+            }
             if(step.tapLabel!=null)compose.onNodeWithTag("hunter-tutorial-target")
                 .assertIsDisplayed().assertHasClickAction().performTouchInput{click(center)}
             else compose.onNodeWithTag("hunter-tutorial-next").performClick()
@@ -163,16 +221,20 @@ class HunterTutorialTest {
         compose.setContent{HunterTheme(store){HunterRoot(ui,today())}}
         compose.waitForIdle()
         compose.onNodeWithTag("hunter-tutorial-overlay").assertDoesNotExist()
-        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("Cazador de prueba")
+        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("Miky Álvarez")
         compose.onAllNodes(hasSetTextAction())[1].performTextReplacement("26")
         compose.onNodeWithText("SIGUIENTE").performClick()
         compose.waitForIdle()
         compose.runOnIdle{
             assertEquals(HunterTutorialFlow.PROFILE_TRAINING,ui.tutorial.flow)
-            assertEquals("profile-level",ui.tutorial.step?.id)
+            assertEquals("profile-intro",ui.tutorial.step?.id)
+            assertEquals("Miky Álvarez",ui.tutorial.draftName)
             assertNull(store.profile)
         }
         awaitSpeaker("IGRIS")
+        compose.onNodeWithTag("hunter-tutorial-dialogue").assertTextContains("Miky Álvarez, soy Igris.",substring=true)
+        compose.onNodeWithTag("hunter-tutorial-next").performClick()
+        compose.runOnIdle{assertEquals("profile-level",ui.tutorial.step?.id)}
         repeat(3){compose.onNodeWithTag("hunter-tutorial-next").performClick();compose.waitForIdle()}
         compose.runOnIdle{assertEquals("profile-modality",ui.tutorial.step?.id)}
         // This is a real wizard choice, not a simulated tutorial selection.
@@ -183,8 +245,52 @@ class HunterTutorialTest {
         compose.onNodeWithText("Rutinas",substring=false).assertIsSelected()
         compose.runOnIdle{assertEquals("routines",ui.tutorial.draftMode)}
         compose.onNodeWithTag("hunter-tutorial-next").performClick()
-        compose.runOnIdle{assertEquals("profile-routines-time",ui.tutorial.step?.anchor)}
-        repeat(3){compose.onNodeWithTag("hunter-tutorial-next").performClick();compose.waitForIdle()}
+        for(id in listOf("profile-time","profile-custom-time","profile-rest","profile-organization")){
+            compose.runOnIdle{assertEquals(id,ui.tutorial.step?.id)}
+            val anchor=ui.tutorial.step!!.anchor
+            compose.waitUntil(8_000L){ui.tutorial.bounds[anchor]?.width?.let{it>0f}==true}
+            compose.onNodeWithTag("hunter-tutorial-next").performClick()
+            compose.waitForIdle()
+        }
+        compose.runOnIdle{assertEquals("profile-equipment",ui.tutorial.step?.id)}
+        compose.waitUntil(8_000L){ui.tutorial.bounds["profile-equipment"]?.width?.let{it>0f}==true}
+        // The first spotlight contains all three actual equipment choices.
+        val equipmentFocus=compose.onNodeWithTag("hunter-tutorial-focus").fetchSemanticsNode().boundsInRoot
+        for(id in listOf("body","db","gym")){
+            val bounds=compose.onNodeWithTag("profile-gear:$id").fetchSemanticsNode().boundsInRoot
+            assertTrue(bounds.left>=equipmentFocus.left && bounds.right<=equipmentFocus.right &&
+                bounds.top>=equipmentFocus.top && bounds.bottom<=equipmentFocus.bottom)
+        }
+        compose.onNodeWithTag("profile-gear:gym").performTouchInput{click(center)}
+        compose.onNodeWithTag("hunter-tutorial-next").performClick()
+        compose.runOnIdle{assertEquals("profile-extra-equipment",ui.tutorial.step?.id)}
+        compose.waitUntil(8_000L){ui.tutorial.bounds["profile-personalize-equipment"]?.width?.let{it>0f}==true}
+        compose.onNodeWithTag("profile-personalize-equipment").assertIsDisplayed().performTouchInput{click(center)}
+        compose.onNodeWithTag("profile-entry-gym").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("profile-group-open:gym-basic").performScrollTo().performClick()
+        compose.onNodeWithTag("profile-item:gym_cable").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithTag("profile-equipment-additional").performScrollTo().performClick()
+        compose.onNodeWithTag("profile-detail-done").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        compose.runOnIdle{assertEquals("profile-extra-equipment",ui.tutorial.step?.id);assertNull(store.profile)}
+        compose.onNodeWithTag("hunter-tutorial-next").assertIsDisplayed().performClick()
+        compose.runOnIdle{assertEquals("profile-week",ui.tutorial.step?.id)}
+        compose.waitUntil(8_000L){ui.tutorial.bounds["profile-week"]?.width?.let{it>0f}==true}
+        compose.onNodeWithTag("hunter-tutorial-next").performClick()
+        compose.runOnIdle{assertEquals("profile-health",ui.tutorial.step?.id)}
+        compose.onNodeWithTag("hunter-tutorial-dialogue").assertTextContains("En pausa:",substring=true)
+        compose.onNodeWithTag("hunter-tutorial-dialogue").assertTextContains("se respetan siempre",substring=true)
+        compose.onNodeWithTag("hunter-tutorial-next").performClick()
+        for(id in listOf("profile-impact","profile-load","profile-seated")){
+            compose.runOnIdle{assertEquals(id,ui.tutorial.step?.id)}
+            val anchor=ui.tutorial.step!!.anchor
+            compose.waitUntil(8_000L){ui.tutorial.bounds[anchor]?.width?.let{it>0f}==true}
+            compose.onNodeWithTag("hunter-tutorial-next").performClick()
+            compose.waitForIdle()
+        }
+        compose.runOnIdle{assertEquals("profile-body-map",ui.tutorial.step?.id)}
+        compose.waitUntil(8_000L){ui.tutorial.bounds["profile-body-map"]?.width?.let{it>0f}==true}
+        compose.onNodeWithTag("hunter-tutorial-next").performClick()
         compose.runOnIdle{assertFalse(ui.tutorial.active);assertNull(store.profile)}
         compose.onNodeWithText("SIGUIENTE").performClick()
         compose.waitForIdle()
@@ -200,14 +306,28 @@ class HunterTutorialTest {
                 .performScrollTo().assertIsDisplayed().performTouchInput{click(center)}
             compose.waitForIdle()
             awaitSpeaker("$name")
+            val introduction=if(id=="insect")"¡Oh, mi rey, Miky Álvarez! Soy Beru."
+                else "Miky Álvarez, soy Tank."
+            compose.onNodeWithTag("hunter-tutorial-dialogue").assertTextContains(introduction,substring=true)
             compose.runOnIdle{
                 assertEquals(id,ui.tutorial.draftCompanion)
                 assertEquals("profile-companion",ui.tutorial.step?.id)
+                assertEquals(id,ui.tutorial.companionIntroduction)
                 assertNull(store.profile) // no persistent profile until actual activation
             }
         }
+        // Return to a speaker already presented: changes immediately, but the
+        // presentation does not repeat and the step is never reset.
+        compose.onNodeWithContentDescription("Acompañante 2")
+            .performScrollTo().assertIsDisplayed().performTouchInput{click(center)}
+        compose.waitForIdle()
+        awaitSpeaker("BERU")
+        compose.runOnIdle{
+            assertEquals("profile-companion",ui.tutorial.step?.id)
+            assertNull(ui.tutorial.companionIntroduction)
+        }
         compose.onNodeWithTag("hunter-tutorial-next").performClick()
-        awaitSpeaker("TANK")
+        awaitSpeaker("BERU")
         compose.onNodeWithTag("hunter-tutorial-skip").performClick()
         compose.runOnIdle{assertFalse(ui.tutorial.active);assertNull(store.profile)}
         // Return to the previous wizard stage; its tour has already been offered.
@@ -219,10 +339,22 @@ class HunterTutorialTest {
     @Test fun actualCompanionRosterUsesDistinctTextWithoutChangingTheInstruction(){
         val instruction="Toca Misiones para consultar tu calendario."
         val lines=MonarchCompanions.all.map{
-            CompanionDialogue.tutorialInstruction(it.asset,"missions-entry",instruction)
+            CompanionDialogue.tutorialInstruction(it.asset,"missions-entry",instruction,"Miky Álvarez")
         }
         assertEquals(MonarchCompanions.all.size,lines.distinct().size)
         assertTrue(lines.all{it.endsWith(instruction)})
         assertNotEquals(lines[0],lines[3])
+        assertTrue(lines.all{it.contains("Miky Álvarez")&&!it.contains("cazador",ignoreCase=true)})
+        assertTrue(lines[3].contains("mi rey, Miky Álvarez"))
+        val presentations=MonarchCompanions.all.map{
+            CompanionDialogue.tutorialIntroduction(it,"  Miky  Álvarez  ")
+        }
+        assertEquals(MonarchCompanions.all.size,presentations.distinct().size)
+        assertTrue(presentations.all{it.contains("Miky Álvarez")})
+        assertTrue(presentations[3].startsWith("¡Oh, mi rey, Miky Álvarez! Soy Beru."))
+        assertTrue(CompanionDialogue.tutorialIntroduction(MonarchCompanions.all[0],null).startsWith("Soy Igris."))
+        assertEquals("Miky Álvarez",CompanionDialogue.tutorialDisplayName("  Miky\n Álvarez\u202E  "))
+        val transition=CompanionDialogue.tutorialInstruction("beru","profile-entry",instruction,"Miky Álvarez")
+        assertTrue(transition.startsWith("¡Oh, mi rey, Miky Álvarez! Continuemos."))
     }
 }
