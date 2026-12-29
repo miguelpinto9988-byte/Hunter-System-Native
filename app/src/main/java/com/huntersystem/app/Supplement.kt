@@ -88,6 +88,10 @@ internal fun goalTimingLabel(goal:JSONObject):String {
    ui.back()
   }
  }
+ // A saved goal can be removed here, without a second competing action on every row.
+ if(id.isNotBlank())HButton("Eliminar objetivo",Modifier.fillMaxWidth()){
+  ui.open("delete-goal",data)
+ }
 }
 @Composable fun HistoryDetail(ui:NativeUi,date:String){val l=ui.store.logs.o(date);Eyebrow(date);Heading(kindLabel(l.s("kind")),size=34);HText("${if(l.b("complete"))"Completado" else if(l.b("pain"))"Detenido" else "Parcial"} · Esfuerzo ${l.i("rpe")}/10");val items=l.a("items").objects();HunterWindowCards(items.size){j->val x=items[j];HPanel(padding=16){Heading(ui.store.catalog.byId[x.s("id")]?.name?:x.s("id"),size=26);for((i,a)in x.a("actual").objects().withIndex())if(a.b("done"))HText("✓ Serie ${i+1}: ${a.n("value")} · ${a.n("kg")} kg",size=16);if(x.b("missionState"))HText("Objetivo marcado",size=15,color=LocalHunter.current.muted)}};HText(l.s("notes"));if(date==today()&&!l.b("complete")&&!l.b("pain"))HButton("Continuar registro"){ui.open("record",obj("date" to date))}}
 /** Compatibilidad con la ruta histórica de recordatorios. */
@@ -169,3 +173,4 @@ fun coachAnswer(s:NativeStore,question:String):String{val q=normalize(question);
  })
 
 }
+

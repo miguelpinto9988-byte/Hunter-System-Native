@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Switch
@@ -344,23 +345,43 @@ private fun RoutineToggle(label:String,checked:Boolean,onChange:(Boolean)->Unit)
 private fun RoutineExpandableHeader(label:String,expanded:Boolean,icon:String?=null,onClick:()->Unit){
     val c=LocalHunter.current
     Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
+        .routineDisclosureBackground(expanded)
         .clickable(role=Role.Button,onClick=onClick)
         .semantics{stateDescription=if(expanded)"Abierto" else "Cerrado"}
-        .padding(horizontal=3.dp,vertical=6.dp),
+        .padding(start=12.dp,end=HunterInlineIndicatorInset,top=8.dp,bottom=8.dp),
         horizontalArrangement=Arrangement.spacedBy(8.dp),
         verticalAlignment=Alignment.CenterVertically){
         if(icon!=null)RoutineApprovedIcon(icon,Modifier.size(24.dp),if(expanded)c.accent else c.muted)
-        HText(label,Modifier.weight(1f),size=16,bold=true)
+        HText(label,Modifier.weight(1f),size=15,bold=expanded)
         HunterDisclosureIndicator(expanded,c.muted)
     }
 }
 
+/** Same inline V3 frame as HSelect; the header and its multiple choices
+ * are one surface with one continuous bevel, not detached cards or a modal. */
 @Composable
-private fun RoutineOutlinedSection(content:@Composable ColumnScope.()->Unit){
+private fun Modifier.routineDisclosureBackground(expanded:Boolean):Modifier{
     val c=LocalHunter.current
-    val shape=RoundedCornerShape(12.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(c.surface).monarchOutline(shape)
-        .padding(horizontal=9.dp),verticalArrangement=Arrangement.spacedBy(4.dp),content=content)
+    return then(if(expanded)Modifier.background(Brush.horizontalGradient(listOf(
+        c.accent.copy(alpha=.14f),c.accent.copy(alpha=.05f)))) else Modifier)
+}
+
+@Composable
+private fun RoutineOutlinedSection(expanded:Boolean,content:@Composable ColumnScope.()->Unit){
+    val c=LocalHunter.current
+    val shape=CutCornerShape(7.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(c.input)
+        .border(1.dp,if(expanded)c.accent else c.line,shape)
+        .then(if(expanded)Modifier.hunterInlineFieldCorners(c.accent) else Modifier),
+        content=content)
+}
+
+@Composable
+private fun RoutineExpandedBody(content:@Composable ColumnScope.()->Unit){
+    val c=LocalHunter.current
+    Box(Modifier.fillMaxWidth().height(1.dp).background(c.accent.copy(alpha=.40f)))
+    Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),
+        verticalArrangement=Arrangement.spacedBy(6.dp),content=content)
 }
 
 @Composable
@@ -477,8 +498,9 @@ private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)-
                             HunterSelectGroup {
                             HSelect("Categoría",category,routineCategories){category=it}
                             HSelect("Duración",duration,routineDurations){duration=it}
-                            RoutineOutlinedSection {
-                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),
+                            RoutineOutlinedSection(moreFilters) {
+                                Row(Modifier.fillMaxWidth().routineDisclosureBackground(moreFilters)
+                                    .padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),
                                     verticalAlignment=Alignment.CenterVertically){
                                     Row(Modifier.weight(2f).heightIn(min=48.dp)
                                         .clickable(role=Role.Button){moreFilters=!moreFilters}
@@ -486,31 +508,33 @@ private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)-
                                         verticalAlignment=Alignment.CenterVertically,
                                         horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                         RoutineApprovedIcon("settings",Modifier.size(24.dp),if(moreFilters)c.accent else c.muted)
-                                        HText("Más filtros",Modifier.weight(1f),size=15,bold=true)
+                                        HText("Más filtros",Modifier.weight(1f),size=15,bold=moreFilters)
                                         HunterDisclosureIndicator(moreFilters,c.muted)
                                     }
                                     Box(Modifier.height(24.dp).width(1.dp).background(c.line))
                                     RoutineTextAction("Limpiar",Modifier.weight(1f)){clearFilters()}
                                 }
-                            }
-                            if(moreFilters){
-                                HSelect("Impacto y potencia",impact,routineImpact){impact=it}
-                                RoutineToggle("Solo rutinas aptas según restricciones de salud",safeOnly){safeOnly=it}
+                                if(moreFilters)RoutineExpandedBody {
+                                    HSelect("Impacto y potencia",impact,routineImpact){impact=it}
+                                    RoutineToggle("Solo rutinas aptas según restricciones de salud",safeOnly){safeOnly=it}
+                                }
                             }
                             }
                         }
                     }
                     item(key="search-equipment"){
-                        RoutineOutlinedSection {
-                            Row(Modifier.fillMaxWidth().heightIn(min=44.dp)
+                        RoutineOutlinedSection(equipmentOpen) {
+                            Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
+                                .routineDisclosureBackground(equipmentOpen)
                                 .clickable(role=Role.Button){equipmentOpen=!equipmentOpen}
-                                .semantics{contentDescription="Editar filtro de equipo"},
+                                .semantics{contentDescription="Editar filtro de equipo";stateDescription=if(equipmentOpen)"Abierto" else "Cerrado"}
+                                .padding(start=12.dp,end=HunterInlineIndicatorInset,top=8.dp,bottom=8.dp),
                                 horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
                                 HText("Equipo de hoy: "+(routineSearchEquipment(mode).firstOrNull{it.first==equipment}?.second?:"Todas"),
                                     Modifier.weight(1f),size=15,bold=true)
                                 RoutineApprovedIcon("edit",Modifier.size(26.dp),c.accent)
                             }
-                            if(equipmentOpen){
+                            if(equipmentOpen)RoutineExpandedBody {
                                 RoutineChoices(routineSearchEquipment(mode),equipment,columns=if(mode=="gym")2 else 3){equipment=it;equipmentOpen=false}
                             }
                         }
@@ -599,14 +623,13 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
         if(!active || completed==key && !ui.generated[mode].isNullOrEmpty())return@LaunchedEffect
         completed=null
         ui.generated.remove(mode)
-        info="Preparando sesiones compatibles con tu perfil…"
+        info=if(mode=="gym"&&!equipmentReady)"" else "Preparando sesiones compatibles con tu perfil…"
         kotlinx.coroutines.delay(300)
         val gate=s.rules.gate(s.adjusted())
         when {
             selected.isEmpty()->info="Selecciona una categoría."
             !gate.ok->info=gate.reason
-            !equipmentReady -> info=if(mode=="gym") "Confirma qué equipo tienes hoy para preparar rutinas de gimnasio."
-                else "Indica y confirma los pesos disponibles hoy."
+            !equipmentReady -> info=if(mode=="gym") "" else "Indica y confirma los pesos disponibles hoy."
             else -> {
                 val p=sessionRoutineProfile(s.adjusted().copyJson(),mode,sessionGear,
                     gymEquipment=if(mode=="gym")gymInventory else emptyList(),dumbbellWeights=selectedWeights)
@@ -809,13 +832,10 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
                     }
                 }
             }else{
-                RoutineOutlinedSection {
+                RoutineOutlinedSection(gymOpen) {
                     RoutineExpandableHeader(if(gymConfirmed)"Equipo confirmado · ${gymInventory.size} opciones"
                         else "Selecciona el equipo disponible",gymOpen,"dumbbell"){gymOpen=!gymOpen}
-                    if(!gymOpen&&!gymConfirmed){
-                        HText("Equipo pendiente de confirmar · ${gymInventory.size} opciones. Ábrelo para confirmar.",size=12,color=c.muted)
-                    }
-                    if(gymOpen){
+                    if(gymOpen)RoutineExpandedBody {
                         HText("Fuerza",size=14,color=c.accent,bold=true)
                         RoutineGymChecks(gymOptions.filter{it.first !in routineCardioGear},
                             checked={it in gymInventory},onToggle=::toggleGym)
@@ -839,10 +859,9 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
                     }
                 }
             }
-            RoutineOutlinedSection {
+            RoutineOutlinedSection(extras) {
                 RoutineExpandableHeader("Ajustes extra",extras,"settings"){extras=!extras}
-                if(extras){
-                    HunterWindowHeaderDivider()
+                if(extras)RoutineExpandedBody {
                     if(selected=="cardio"){
                         val formats=listOf("" to "General","intervals" to "Por intervalos")
                         HSelect("Formato de cardio",cardioFormat,

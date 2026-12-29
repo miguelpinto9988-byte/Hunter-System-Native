@@ -154,9 +154,9 @@ private fun HunterRootContent(ui:NativeUi,dailyForeground:String?){
                                 else -> {
                                     // Missions and both libraries keep the original floating
                                     // companion. Their scroll viewport is never shortened for it.
-                                    val compactCompanion=ui.tab=="plan" ||
+                                    val interactiveCompanion=ui.tab=="plan" ||
                                         (ui.tab=="routines" && ui.library.isNotBlank())
-                                    HunterCompanionSurface(ui,compactCompanion,ui.tab !in setOf("book","stats")){
+                                    HunterCompanionSurface(ui,interactiveCompanion,ui.tab !in setOf("book","stats")){
                                         MonarchScreenTransition(ui.tab,Modifier.fillMaxSize()){route->
                                             saveableScreens.SaveableStateProvider(route){
                                                 when(route){
@@ -195,36 +195,29 @@ private fun HunterRootContent(ui:NativeUi,dailyForeground:String?){
 }
 
 /** Extra scrollable bottom space only: no fixed strip and no side rail.
- * The last control can scroll entirely above the compact floating companion.
+ * The last control can scroll entirely above the unchanged native companion.
  */
 @Composable
 internal fun HunterCompanionScrollClearance():Dp{
     val tier=LocalVisualTier.current
-    return when{
-        tier==VisualTier.SAVER -> 0.dp
-        LocalHunterShortLandscape.current -> 76.dp
-        tier==VisualTier.MAX -> 102.dp
-        else -> 92.dp
-    }
+    if(tier==VisualTier.SAVER)return 0.dp
+    val short=LocalHunterShortLandscape.current
+    // Shared native artwork height plus margin and floating-motion clearance.
+    return floatingCompanionHeight(tier,short).dp + if(short)16.dp else 24.dp
 }
 
 @Composable
-private fun HunterCompanionSurface(ui:NativeUi,compact:Boolean,floating:Boolean,content:@Composable ()->Unit){
-    Box(Modifier.fillMaxSize().then(if(compact)Modifier.testTag("floating-companion-surface") else Modifier)){
-        Box(Modifier.fillMaxSize().then(if(compact)Modifier.testTag("floating-companion-content") else Modifier)){
+private fun HunterCompanionSurface(ui:NativeUi,interactive:Boolean,floating:Boolean,content:@Composable ()->Unit){
+    Box(Modifier.fillMaxSize().then(if(interactive)Modifier.testTag("floating-companion-surface") else Modifier)){
+        Box(Modifier.fillMaxSize().then(if(interactive)Modifier.testTag("floating-companion-content") else Modifier)){
             content()
         }
         if(floating){
-            val tier=LocalVisualTier.current
             val landscape=LocalHunterLandscape.current
-            val short=LocalHunterShortLandscape.current
-            val artWidth=if(short)48.dp else if(tier==VisualTier.MAX)62.dp else 55.dp
-            val artHeight=if(short)64.dp else if(tier==VisualTier.MAX)82.dp else 72.dp
-            // The image itself is the only hit target. It overlays, rather
-            // than measures or clips, the full-size scrolling route.
+            // All destinations share the exact same native renderer and size.
+            // The artwork floats over the available route without reserving height.
             FloatingCompanion(ui,Modifier.align(Alignment.BottomEnd)
-                .padding(end=if(landscape)7.dp else 14.dp,bottom=if(landscape)4.dp else 12.dp)
-                .then(if(compact)Modifier.size(artWidth,artHeight) else Modifier))
+                .padding(end=if(landscape)7.dp else 14.dp,bottom=if(landscape)4.dp else 12.dp))
         }
     }
 }
