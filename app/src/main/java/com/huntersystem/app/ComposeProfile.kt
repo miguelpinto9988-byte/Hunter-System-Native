@@ -761,8 +761,19 @@ private fun profileGearGroups(registration:ProfileRegistration, gear:JSONObject,
     fun items(vararg pairs:Triple<String,String,String?>)=pairs.mapNotNull{(key,label,art)->
         if(key in available)ProfileGearItem(key,label,art) else null
     }
+    // The active catalog uses trapbar4120 for the same hex bar label.
+    // Keep its actual material key and place it where the approved design names it.
+    val specialized=profileGymSpecial.items.mapNotNull{item->
+        when{
+            item.key=="gym_smith"||item.key in available->item
+            item.key=="trapbar"&&"trapbar4120" in available->item.copy(key="trapbar4120")
+            else->null
+        }
+    }
+    val specializedDescription=if(specialized.size==profileGymSpecial.items.size)profileGymSpecial.description
+        else specialized.joinToString(", "){it.label}
     val groups=if(gym)listOf(
-        profileGymBasic,profileGymCardio,profileGymSpecial.copy(items=profileGymSpecial.items.filter{it.key=="gym_smith"||it.key in available})
+        profileGymBasic,profileGymCardio,profileGymSpecial.copy(items=specialized,description=specializedDescription)
     ) else listOf(
         ProfileGearGroup("home","Equipo de casa","Colchoneta, silla, pared y escalón","mat",items(
             Triple("mat","Colchoneta","mat"),Triple("chair","Silla estable","chair"),

@@ -142,6 +142,13 @@ class ComposeSmokeTest {
   compose.onNodeWithTag("profile-item:mat").performScrollTo().assertIsOn()
   compose.onNodeWithTag("profile-item:wall").performScrollTo().performClick().assertIsOff()
   compose.onNodeWithTag("profile-detail-done").assertIsDisplayed().performClick()
+  compose.onNodeWithTag("profile-personalize-equipment").performScrollTo().performClick()
+  compose.onNodeWithTag("profile-entry-gym").performScrollTo().performClick()
+  compose.onNodeWithTag("profile-group-open:gym-special").performScrollTo().performClick()
+  val hexBarKey=if(store.catalog.originalEquipmentOptions.any{it.first=="trapbar"})"trapbar" else "trapbar4120"
+  compose.onNodeWithTag("profile-item:$hexBarKey").performScrollTo().assertIsDisplayed().performClick().assertIsOn()
+  compose.onAllNodesWithText("Barra hexagonal").assertCountEquals(1)
+  compose.onNodeWithTag("profile-detail-done").assertIsDisplayed().performClick()
  }
  @Test(timeout=120000) fun composeProfileNavigatesAndRequiresConsent() {
   compose.runOnIdle { store.state.put("profile", JSONObject.NULL); store.save(); ui.openProfile() }
