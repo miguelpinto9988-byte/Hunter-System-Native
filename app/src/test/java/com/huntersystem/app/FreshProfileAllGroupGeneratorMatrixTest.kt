@@ -36,12 +36,12 @@ class FreshProfileAllGroupGeneratorMatrixTest {
         "animate" to false
     )
 
-    private fun withEditedLevels(action:(NativeStore,String)->Unit){
+    private fun withEditedLevels(initial:JSONObject=profile(),action:(NativeStore,String)->Unit){
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val folder=File(ctx.cacheDir,"all-groups-"+UUID.randomUUID()).apply{mkdirs()}
         try {
             val s=NativeStore(object:ContextWrapper(ctx){override fun getFilesDir()=folder})
-            s.saveProfile(profile())
+            s.saveProfile(initial)
             for(level in levels) {
                 if(s.profile!!.s("difficulty")!=level)s.saveProfile(s.profile!!.copyJson().put("difficulty",level))
                 assertEquals(level,s.profile!!.s("difficulty"))
@@ -58,6 +58,26 @@ class FreshProfileAllGroupGeneratorMatrixTest {
     @Test(timeout=420000)
     fun gymAllStrengthGroupsAcrossIndependentRequestedLevels(){
         strengthMatrix("gym")
+    }
+
+    @Test(timeout=420000)
+    fun explicitHomeOrDumbbellGearOverridesSavedGymInventory(){
+        val errors=mutableListOf<String>()
+        val savedGym=profile().put("equipment","gym").put("bodyAvailable",false)
+            .put("gymEquipment23",arr(listOf("bench"))).put("materials46",arr(listOf("bench")))
+        withEditedLevels(savedGym) { s,profileLevel ->
+            assertEquals("gym",s.profile!!.s("equipment"))
+            for(gear in listOf("body","db"))for(group in groups){
+                val label="saved-gym/$profileLevel->$gear/$group/30"
+                try {
+                    val p=sessionRoutineProfile(s.adjusted(),"offline",gear,
+                        dumbbellWeights=if(gear=="db")listOf(2.5,5.0) else emptyList())
+                    assertTrue(label,p.a("gymEquipment23").strings().isEmpty())
+                    checkCase(s,p,"offline",group,levels.indexOf(profileLevel),30,label,expectAvailable=true)
+                } catch(e:AssertionError){errors+="$label: ${e.message}"}
+            }
+        }
+        assertTrue(errors.joinToString("\n"),errors.isEmpty())
     }
 
     private fun strengthMatrix(mode:String){
