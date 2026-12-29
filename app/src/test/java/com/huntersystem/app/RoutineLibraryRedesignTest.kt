@@ -398,6 +398,9 @@ class RoutineLibraryRedesignTest {
         val gymBounds=assertFloatingCompanion().fetchSemanticsNode().boundsInRoot
         assertEquals(centerBounds.width,gymBounds.width,.5f)
         assertEquals(centerBounds.height,gymBounds.height,.5f)
+        list().performScrollToNode(hasText("Selecciona el equipo disponible"))
+        choice("Confirmar equipo de hoy").assertDoesNotExist()
+        choice("Selecciona el equipo disponible").performClick()
         list().performScrollToNode(hasText("Confirmar equipo de hoy"))
         choice("Confirmar equipo de hoy").assertIsNotEnabled()
         // Scroll the final controls above the avatar so the guide's own
