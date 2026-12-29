@@ -70,16 +70,55 @@ object CompanionDialogue {
  }
  /** Same established local personalities, with the exact tutorial instruction
   * unchanged. Never reuse a training-specific sentence that misstates an UI action. */
- fun tutorialInstruction(asset:String,step:String,instruction:String):String {
-  val openings=when(asset){
-   "igris"->listOf("Orden y constancia.","Cazador, con precisión.")
-   "iron"->listOf("¡Vamos, equipo!","¡Con determinación!")
-   "tank"->listOf("Estoy aquí. A tu ritmo.","No hace falta apresurarse.")
-   "beru"->listOf("¡Adelante, cazador!","¡Que el desafío sea digno!")
-   "tusk"->listOf("Controla el ritmo.","Paso a paso, prepara lo necesario.")
-   else->listOf("Revisemos la siguiente opción.","Pensemos en el siguiente dato útil.")
+ // Actual registration/saved name, never a hard-coded or generic address.
+ // Preserve accents, spaces and punctuation while removing control/format marks.
+ internal fun tutorialDisplayName(raw:String?):String=
+  raw.orEmpty().map{if(it.isWhitespace())' ' else it}.joinToString("")
+   .filter{!Character.isISOControl(it)&&Character.getType(it)!=Character.FORMAT.toInt()}
+   .trim().replace(Regex(" +")," ").take(40).trim()
+
+ private fun companionPresentationName(spec:MonarchCompanionSpec)=
+  spec.title.split(" ").joinToString(" "){it.lowercase().replaceFirstChar{c->c.uppercase()}}
+
+ internal fun tutorialIntroduction(spec:MonarchCompanionSpec,userName:String?):String{
+  val name=tutorialDisplayName(userName)
+  val own=companionPresentationName(spec)
+  val introduction=if(name.isEmpty())"Soy" else "$name, soy"
+  val beru=if(name.isEmpty())"¡Oh, mi rey!" else "¡Oh, mi rey, $name!"
+  return when(spec.asset){
+   "igris"->"$introduction $own. Seré tu acompañante y te guiaré en tu camino de entrenamiento, con disciplina."
+   "iron"->if(name.isEmpty())"¡Soy $own! Te acompañaré y guiaré durante tu entrenamiento, con determinación."
+       else "¡$name, soy $own! Te acompañaré y guiaré durante tu entrenamiento, con determinación."
+   "tank"->"$introduction $own. Estoy aquí para acompañarte y guiarte durante tu entrenamiento, a tu ritmo."
+   "beru"->"$beru Soy $own. Lo acompañaré y guiaré durante su camino de entrenamiento."
+   "tusk"->"$introduction $own. Te acompañaré y guiaré durante tu entrenamiento, paso a paso y a tu ritmo."
+   else->"$introduction $own. Te acompañaré y guiaré durante tu entrenamiento; revisaremos juntos las opciones."
   }
-  return openings[step.hashCode().ushr(1)%openings.size]+" "+instruction
+ }
+
+ fun tutorialInstruction(asset:String,step:String,instruction:String,userName:String?=null):String {
+  val name=tutorialDisplayName(userName)
+  val comma=if(name.isEmpty())"" else ", $name"
+  // A short transition when the main tour starts, not another full introduction.
+  val opening=if(step=="profile-entry")when(asset){
+   "igris"->"Continuemos nuestro recorrido$comma."
+   "iron"->"¡Sigamos con determinación$comma!"
+   "tank"->"Seguimos a tu ritmo$comma."
+   "beru"->"¡Oh, mi rey$comma! Continuemos."
+   "tusk"->"Sigamos paso a paso$comma."
+   else->"Continuemos con las opciones$comma."
+  }else{
+   val variants=when(asset){
+    "igris"->listOf("Orden y constancia$comma.","Con precisión$comma.")
+    "iron"->listOf("¡Vamos$comma!","¡Con determinación$comma!")
+    "tank"->listOf("A tu ritmo$comma.","Sin prisa$comma.")
+    "beru"->listOf("¡Oh, mi rey$comma!","¡Adelante, mi rey$comma!")
+    "tusk"->listOf("Controla el ritmo$comma.","Paso a paso$comma.")
+    else->listOf("Revisemos esta opción$comma.","Pensemos en el siguiente dato útil$comma.")
+   }
+   variants[step.hashCode().ushr(1)%variants.size]
+  }
+  return "$opening $instruction"
  }
  fun message(profile:JSONObject?,tier:VisualTier,context:DialogueContext,date:String=today()):String {
   val id=character(profile)

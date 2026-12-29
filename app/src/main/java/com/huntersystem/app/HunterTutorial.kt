@@ -19,11 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ClipOp
@@ -39,6 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -57,7 +55,11 @@ internal data class HunterTutorialStep(
     val message:String,
     val library:String="",
     val tapLabel:String?=null,
-    val allowUnderlying:Boolean=false
+    val allowUnderlying:Boolean=false,
+    val mode:String?=null,
+    val window:String?=null,
+    val libraryTab:String="generate",
+    val inspectLabel:String?=null
 )
 
 internal val hunterTutorialSteps=listOf(
@@ -66,35 +68,66 @@ internal val hunterTutorialSteps=listOf(
         tapLabel="Abrir el perfil señalado"),
     HunterTutorialStep("profile","profile","profile-config","Configura tu cazador",
         "Aquí ajustas tus datos, nivel, equipo, restricciones y apariencia. Durante el recorrido no guardaremos cambios."),
+    HunterTutorialStep("reminders-entry","home","home-reminders","Avisos",
+        "Toca Avisos para organizar recordatorios de tus misiones, descansos y logros.",
+        tapLabel="Abrir Avisos"),
+    HunterTutorialStep("reminders","home","reminders-alarms","Recordatorios",
+        "Aquí puedes añadir alarmas, elegir hora y días, activarlas o editarlas. El recorrido no configura ninguna.",
+        window="reminders"),
     HunterTutorialStep("boss","home","home-boss","Desafío Monarca",
-        "Este reto es opcional: puedes elegir un jefe y revisar su desafío. Desde Avisos, arriba en el Panel, puedes configurar recordatorios si los necesitas."),
+        "Este desafío es opcional. Toca la tarjeta para consultar el reto.",
+        tapLabel="Abrir Desafío Monarca"),
+    HunterTutorialStep("boss-window","home","boss-window-banner","Desafío Monarca",
+        "Si aún no tienes un desafío activo, elige un jefe y revisa los objetivos: cinco ejercicios según tu perfil, acumulados durante cinco días desde que aceptas. No necesitas aceptar ningún reto durante el tutorial.",
+        window="monarch-boss"),
+    HunterTutorialStep("evolution","home","home-evolution","Tu evolución",
+        "Aquí ves tu rango y la experiencia acumulada. Completa misiones o rutinas para ganar XP; al alcanzar el umbral de experiencia avanzas al siguiente rango."),
     HunterTutorialStep("today","home","home-mission","Entrenamiento de hoy",
         "Aquí está la sesión de tu calendario. Abre la misión para consultar ejercicios y registrar lo que realices."),
-    HunterTutorialStep("progress","home","home-progress","Tu evolución y progreso",
-        "Tu evolución muestra rango y XP por tus misiones. Tu progreso resume las series, ejercicios y sesiones de la semana."),
     HunterTutorialStep("missions-entry","home","nav-plan","Tus misiones",
         "Toca Misiones para consultar el calendario y gestionar el entrenamiento de cada día.",
         tapLabel="Abrir Misiones"),
-    HunterTutorialStep("missions","plan","plan-week","Planifica y registra",
-        "Elige un día, consulta la misión y registra tus series. El Sistema revisa los últimos 7, 14 y 21 días de cada grupo para adaptar el entrenamiento."),
+    HunterTutorialStep("missions","plan","plan-week","Tu progreso",
+        "Esta gráfica muestra tu semana por grupo. El Sistema revisa continuamente los registros de los últimos 7, 14 y 21 días al generar o actualizar tu entrenamiento. Toca un día para consultar su misión."),
+    HunterTutorialStep("mission-record","plan","mission-selected","Planifica y registra",
+        "Consulta la misión del día elegido y registra las series que realices. Ver progreso permite revisar el historial y estadísticas."),
     HunterTutorialStep("routines-entry","plan","nav-routines","Centro de rutinas",
         "Toca Rutinas para buscar o generar una sesión adicional, sin cambiar tu misión diaria.",
         tapLabel="Abrir Rutinas"),
-    HunterTutorialStep("library-entry","routines","routine-offline","Biblioteca y gimnasio",
-        "Biblioteca Hunter permite entrenar con o sin equipo. Modo Gimnasio utiliza las máquinas y pesas disponibles. Toca Biblioteca.",
+    HunterTutorialStep("library-entry","routines","routine-offline","Biblioteca Hunter",
+        "Toca Biblioteca Hunter para generar o buscar sesiones con o sin equipo.",
         tapLabel="Abrir Biblioteca Hunter"),
-    HunterTutorialStep("generator","routines","routine-generator","Configura tu rutina",
-        "Elige categoría, nivel, tiempo, equipo y Ajustes extra. Configúralo a tu manera; el Sistema encuentra opciones compatibles.",
+    HunterTutorialStep("generator","routines","routine-generator","Generar rutinas",
+        "Elige grupo, nivel, tiempo, equipo y Ajustes extra. El Sistema encuentra varias combinaciones compatibles con tu selección.",
         library="offline"),
+    HunterTutorialStep("search-entry","routines","routine-search-tab","Buscar",
+        "Toca Buscar para consultar rutinas que ya existen en la biblioteca.",
+        library="offline",tapLabel="Abrir Buscar"),
+    HunterTutorialStep("search","routines","routine-search-field","Buscar rutinas",
+        "La biblioteca muestra las rutinas guardadas que coinciden con los filtros de nombre, nivel, categoría, tiempo y equipo.",
+        library="offline",libraryTab="search"),
+    HunterTutorialStep("routine-center","routines","routine-center-back","Volver al centro",
+        "Toca Atrás para regresar al Centro de rutinas y conocer Modo Gimnasio.",
+        library="offline",libraryTab="search",tapLabel="Volver al centro"),
+    HunterTutorialStep("gym-entry","routines","routine-gym","Modo Gimnasio",
+        "Toca Modo Gimnasio para configurar rutinas con máquinas y pesas.",
+        tapLabel="Abrir Modo Gimnasio"),
+    HunterTutorialStep("gym-generator","routines","routine-generator","Generar en Gimnasio",
+        "Igual que Biblioteca: elige grupo, nivel, tiempo y ajustes según el entrenamiento que quieras hacer.",
+        library="gym"),
+    HunterTutorialStep("gym-equipment","routines","routine-gym-equipment","Equipo disponible",
+        "Abre este desplegable cuando lo necesites; puedes marcar varias máquinas y pesas que tengas hoy y confirmar el equipo. Durante el tutorial solo lo exploramos.",
+        library="gym",inspectLabel="Abrir o cerrar equipo disponible"),
     HunterTutorialStep("exercises-entry","routines","nav-book","Catálogo de ejercicios",
         "Toca Ejercicios para explorar el catálogo y aprender a realizar los movimientos.",
-        library="offline",tapLabel="Abrir Ejercicios"),
+        library="gym",tapLabel="Abrir Ejercicios"),
     HunterTutorialStep("exercises","book","exercise-search","Encuentra un ejercicio",
         "Busca por nombre o filtra por equipo, categoría y nivel. Abre una ficha para ver su demostración.")
 )
 
 /** A separate, contextual introduction inside the actual first profile form. */
 private val profileTrainingTutorial=listOf(
+    HunterTutorialStep("profile-intro","profile","profile-config","Tu acompañante",""),
     HunterTutorialStep("profile-level","profile","profile-difficulty","Nivel técnico",
         "Básico es para aprender movimientos iniciales; intermedio, si ya tienes experiencia; avanzado propone técnicas más complejas. No es tu rango de XP."),
     HunterTutorialStep("profile-objective","profile","profile-objective","Objetivo principal",
@@ -104,12 +137,39 @@ private val profileTrainingTutorial=listOf(
     HunterTutorialStep("profile-modality","profile","profile-training-mode","Modalidad",
         "Misiones diarias reúne actividades en objetivos del día; Rutinas crea sesiones según el tiempo disponible. Puedes elegir cualquiera y cambiarlo después.",
         allowUnderlying=true),
-    HunterTutorialStep("profile-mode-settings","profile","profile-mission-count","Configura la modalidad",
-        "Elige cuántas misiones quieres. En Rutinas, el tiempo es lo disponible, descanso es la pausa entre series: por rondas alternas ejercicios y repites el ciclo; por ejercicios completas todas las series de uno antes del siguiente."),
+    HunterTutorialStep("profile-mission-count","profile","profile-mission-count","Cantidad de misiones",
+        "Elige de una a siete misiones para cada día. Pueden incluir entrenamiento, actividades ligeras, aprendizaje y descansos.",
+        mode="challenges"),
+    HunterTutorialStep("profile-time","profile","profile-routines-time","Tiempo disponible",
+        "Elige los minutos totales de tu rutina, incluidos descansos. El Sistema adapta la cantidad de ejercicios a ese tiempo.",
+        mode="routines"),
+    HunterTutorialStep("profile-custom-time","profile","profile-custom-time","Tiempo personalizado",
+        "Si necesitas otra duración, toca Tiempo personalizado y escribe entre 10 y 60 minutos.",
+        mode="routines"),
+    HunterTutorialStep("profile-rest","profile","profile-rest","Descanso",
+        "Selecciona 30, 60 o 90 segundos de recuperación. Por ejercicios descansas entre series y al cambiar de ejercicio; por rondas, entre rondas completas. El plan puede ajustar esa pausa.",
+        mode="routines"),
+    HunterTutorialStep("profile-organization","profile","profile-organization","Organización",
+        "Por rondas haces una serie de cada ejercicio y repites el ciclo. Por ejercicios completas todas sus series antes del siguiente.",
+        mode="routines"),
     HunterTutorialStep("profile-equipment","profile","profile-equipment","Equipo disponible",
-        "Marca solo el equipo que tienes. En Personalizar equipo eliges grupos de casa, gimnasio o cardio, sus elementos y los pesos que realmente tienes."),
-    HunterTutorialStep("profile-health","profile","profile-restrictions","Indicaciones y restricciones",
-        "Pausar filtros opcionales (impacto o carga externa) no elimina las restricciones de salud. En Mapa corporal 3D toca la zona afectada, indica su condición y confirma; el mapa orienta precauciones, no diagnostica.")
+        "Marca el equipo que tengas: Sin equipo, Mancuernas o Gimnasio. Cuando estés listo, toca Siguiente.",
+        allowUnderlying=true),
+    HunterTutorialStep("profile-extra-equipment","profile","profile-personalize-equipment","Personalizar equipo",
+        "Si tocas Personalizar equipo, se abren más opciones desplegables para seleccionar material específico. Cuando estés listo, toca Siguiente.",
+        allowUnderlying=true),
+    HunterTutorialStep("profile-week","profile","profile-week","Planificación semanal",
+        "Cada color identifica Superior, Central, Inferior o Descanso. Toca un día para recorrer esas opciones en ese orden; el grupo elegido determina la misión o rutina diaria de ese día."),
+    HunterTutorialStep("profile-health","profile","profile-restrictions","Filtros activos o en pausa",
+        "Activos: se aplican los filtros opcionales marcados. En pausa: dejan de aplicarse y pueden aparecer alternativas antes excluidas. Las restricciones de salud y zonas del mapa corporal se respetan siempre."),
+    HunterTutorialStep("profile-impact","profile","profile-no-impact","Evitar saltos e impactos",
+        "Si activas esta indicación y los filtros están activos, el Sistema excluye ejercicios con saltos e impactos."),
+    HunterTutorialStep("profile-load","profile","profile-no-load","Evitar carga externa",
+        "Con los filtros activos, esta indicación evita ejercicios con carga externa; no elimina las restricciones de salud."),
+    HunterTutorialStep("profile-seated","profile","profile-seated","Solo ejercicios sentado",
+        "Si necesitas limitar el entrenamiento a ejercicios sentado, marca esta opción. Es una condición de salud independiente de los filtros opcionales."),
+    HunterTutorialStep("profile-body-map","profile","profile-body-map","Mapa corporal 3D",
+        "Toca la zona afectada, indica su condición y confirma las zonas. Sus precauciones siguen aplicándose aunque pauses los filtros opcionales; el mapa no diagnostica ni sustituye una evaluación profesional.")
 )
 private val profileAppearanceTutorial=listOf(
     HunterTutorialStep("profile-companion","profile","profile-companion-picker","Elige tu acompañante",
@@ -145,34 +205,59 @@ internal class HunterTutorialController(context:Context,internal val permitFirst
         private set
     var draftCompanion by mutableStateOf("knight")
         private set
+    var draftName by mutableStateOf("")
+        private set
+    var companionIntroduction by mutableStateOf<String?>(null)
+        private set
+    private fun claimIntroduction(id:String):Boolean{
+        val seen=prefs.getStringSet(INTRODUCED,emptySet()).orEmpty().toSet()
+        if(id in seen)return false
+        // This is a guide presentation marker only, not a training/profile record.
+        prefs.edit().putStringSet(INTRODUCED,seen+id).apply()
+        return true
+    }
     var draftTheme by mutableStateOf("dark")
         private set
     var draftAccent by mutableStateOf("")
         private set
     var draftMode by mutableStateOf("challenges")
         private set
-    val step:HunterTutorialStep? get()=flow.steps.getOrNull(index)?.let{item->
-        if(item.id=="profile-mode-settings"&&draftMode=="routines")
-            item.copy(anchor="profile-routines-time",title="Tiempo, descanso y organización",
-                message="Tiempo disponible es la duración máxima elegida y descanso es la pausa entre series. Por rondas alternas ejercicios y repites el ciclo; por ejercicios completas todas las series de uno antes del siguiente.")
-        else item
+    // Keep a stable master index for Activity restoration; conditional options
+    // are skipped if the real draft hides their controls. Never change the mode.
+    private fun eligible(item:HunterTutorialStep)=item.mode==null||item.mode==draftMode
+    val step:HunterTutorialStep? get()=flow.steps.getOrNull(index)
+    val visiblePosition:Int get()=flow.steps.take(index.coerceAtLeast(0)+1).count(::eligible)
+    val visibleTotal:Int get()=flow.steps.count(::eligible)
+    private fun normalizeModeStep(){
+        if(flow!=HunterTutorialFlow.PROFILE_TRAINING||index<0)return
+        val current=flow.steps.getOrNull(index)?:return
+        if(eligible(current))return
+        val modeStart=flow.steps.indexOfFirst{it.mode!=null}
+        val replacement=flow.steps.indices.firstOrNull{it>=modeStart&&flow.steps[it].mode==draftMode}
+        if(replacement!=null)index=replacement
     }
     val active:Boolean get()=step!=null
     val profileActive:Boolean get()=active&&flow.isProfile
     val bounds=mutableStateMapOf<String,Rect>()
+    // Read-only disclosure actions: the main tour never forwards a write.
+    val inspectActions=mutableMapOf<String,()->Unit>()
+    val inspectStates=mutableStateMapOf<String,String>()
 
     fun profileCompleted(){
         if(permitFirstUse && !prefs.getBoolean(HunterTutorialFlow.MAIN.preferencesKey,false) && !active)pending=true
     }
 
-    fun profileStage(stage:Int,editing:Boolean,companionId:String,theme:String,accent:String,mode:String){
+    fun profileStage(stage:Int,editing:Boolean,companionId:String,theme:String,accent:String,mode:String,userName:String){
         if(editing)return
         // The current registration draft is the source, not the saved profile.
         // Selection is reflected immediately without writing profile state.
+        val previousCompanion=draftCompanion
+        draftName=CompanionDialogue.tutorialDisplayName(userName)
         draftCompanion=MonarchCompanions.forId(companionId).id
         draftTheme=theme
         draftAccent=accent
         draftMode=mode
+        normalizeModeStep()
         val candidate=when(stage){
             1->HunterTutorialFlow.PROFILE_TRAINING
             2->HunterTutorialFlow.PROFILE_APPEARANCE
@@ -181,11 +266,18 @@ internal class HunterTutorialController(context:Context,internal val permitFirst
         // The real wizard remains usable. If the user moves to another page,
         // close the previous tip; never advance or choose their profile values.
         if(profileActive && flow!=candidate)exit()
+        // Selecting another portrait updates the same tip in place. A speaker
+        // presents itself only on the first selection, never resets the tour.
+        if(profileActive&&flow==HunterTutorialFlow.PROFILE_APPEARANCE&&previousCompanion!=draftCompanion){
+            companionIntroduction=if(claimIntroduction(draftCompanion))draftCompanion else null
+        }
         if(!permitFirstUse||active||candidate==null)return
         if(prefs.getBoolean(candidate.preferencesKey,false))return
         if(!prefs.edit().putBoolean(candidate.preferencesKey,true).commit())return
         bounds.clear()
+        companionIntroduction=null
         flow=candidate
+        if(candidate==HunterTutorialFlow.PROFILE_TRAINING)claimIntroduction("knight")
         index=0
     }
 
@@ -197,6 +289,7 @@ internal class HunterTutorialController(context:Context,internal val permitFirst
         // surprise the user with a second automatic introduction.
         if(!prefs.edit().putBoolean(HunterTutorialFlow.MAIN.preferencesKey,true).commit())return false
         flow=HunterTutorialFlow.MAIN
+        companionIntroduction=null
         index=0
         return true
     }
@@ -205,6 +298,7 @@ internal class HunterTutorialController(context:Context,internal val permitFirst
         pending=false
         prefs.edit().putBoolean(HunterTutorialFlow.MAIN.preferencesKey,true).apply()
         bounds.clear()
+        companionIntroduction=null
         flow=HunterTutorialFlow.MAIN
         index=0
     }
@@ -214,6 +308,7 @@ internal class HunterTutorialController(context:Context,internal val permitFirst
         val candidate=HunterTutorialFlow.entries.firstOrNull{it.key==savedFlow}?:return false
         if(sessionIndex !in candidate.steps.indices || !prefs.getBoolean(candidate.preferencesKey,false))return false
         pending=false
+        companionIntroduction=null
         flow=candidate
         index=sessionIndex
         return true
@@ -221,14 +316,17 @@ internal class HunterTutorialController(context:Context,internal val permitFirst
 
     fun next():Boolean {
         if(!active)return false
-        if(index==flow.steps.lastIndex){exit();return false}
-        index++
+        val next=flow.steps.indices.firstOrNull{it>index&&eligible(flow.steps[it])}
+        if(next==null){exit();return false}
+        companionIntroduction=null
+        index=next
         return true
     }
 
     fun previous():Boolean {
-        if(index<=0)return false
-        index--
+        val previous=flow.steps.indices.lastOrNull{it<index&&eligible(flow.steps[it])}?:return false
+        companionIntroduction=null
+        index=previous
         return true
     }
 
@@ -243,12 +341,14 @@ internal class HunterTutorialController(context:Context,internal val permitFirst
 
     fun exit(){
         pending=false
+        companionIntroduction=null
         index=-1
         bounds.clear()
     }
 
     companion object {
         internal const val PREFS="hunter_interactive_intro"
+        private const val INTRODUCED="profile_companions_introduced"
     }
 }
 
@@ -257,11 +357,22 @@ internal class HunterTutorialController(context:Context,internal val permitFirst
 internal val LocalHunterTutorial=staticCompositionLocalOf<HunterTutorialController?>{null}
 
 @OptIn(ExperimentalFoundationApi::class)
-internal fun Modifier.hunterTutorialAnchor(id:String):Modifier=composed {
+internal fun Modifier.hunterTutorialAnchor(id:String,inspectState:String?=null,onInspect:(()->Unit)?=null):Modifier=composed {
     val tour=LocalHunterTutorial.current
     if(tour==null)this else {
         val requester=remember{BringIntoViewRequester()}
-        DisposableEffect(tour,id){onDispose{tour.bounds.remove(id)}}
+        val latestInspect by rememberUpdatedState(onInspect)
+        DisposableEffect(tour,id,onInspect!=null){
+            if(onInspect!=null)tour.inspectActions[id]={latestInspect?.invoke()}
+            onDispose{
+                tour.bounds.remove(id)
+                tour.inspectActions.remove(id)
+                tour.inspectStates.remove(id)
+            }
+        }
+        SideEffect{
+            if(inspectState!=null)tour.inspectStates[id]=inspectState
+        }
         LaunchedEffect(tour.index,tour.step?.anchor,id){
             if(tour.step?.anchor==id){
                 // The target belongs to the current real screen; scroll its own
@@ -272,9 +383,14 @@ internal fun Modifier.hunterTutorialAnchor(id:String):Modifier=composed {
         }
         this.bringIntoViewRequester(requester).onGloballyPositioned{coordinates->
             if(coordinates.isAttached){
-                val area=coordinates.boundsInRoot()
-                if(area.width>0f&&area.height>0f)tour.bounds[id]=area
-                else tour.bounds.remove(id)
+                val clipped=coordinates.boundsInRoot()
+                val origin=coordinates.localToRoot(Offset.Zero)
+                val extent=coordinates.localToRoot(Offset(coordinates.size.width.toFloat(),coordinates.size.height.toFloat()))
+                val full=Rect(origin,extent)
+                // Never reuse a partially visible row as a spotlight: that is
+                // exactly what cuts through words while scrolling.
+                val area=tutorialCompleteBounds(full,clipped)
+                if(area!=null)tour.bounds[id]=area else tour.bounds.remove(id)
             }
         }
     }
@@ -292,6 +408,39 @@ internal fun HunterTutorialOverlay(ui:NativeUi,modifier:Modifier=Modifier){
             HunterWindowPaletteTheme(colors){HunterTutorialLayer(ui,step,companion,modifier)}
         }
     }else HunterTutorialLayer(ui,step,companion,modifier)
+}
+
+/** Native Monarca bevel cut: preserve the visible control, not a round neon card. */
+private fun tutorialBevel(rect:Rect,corner:Float):Path{
+    val cut=corner.coerceIn(0f,minOf(rect.width,rect.height)*.24f)
+    return Path().apply{
+        moveTo(rect.left+cut,rect.top)
+        lineTo(rect.right-cut,rect.top);lineTo(rect.right,rect.top+cut)
+        lineTo(rect.right,rect.bottom-cut);lineTo(rect.right-cut,rect.bottom)
+        lineTo(rect.left+cut,rect.bottom);lineTo(rect.left,rect.bottom-cut)
+        lineTo(rect.left,rect.top+cut);close()
+    }
+}
+private fun tutorialExpand(rect:Rect,amount:Float)=
+    Rect(rect.left-amount,rect.top-amount,rect.right+amount,rect.bottom+amount)
+
+/** Clipping must not turn half of a label into a tutorial target. */
+internal fun tutorialCompleteBounds(full:Rect,visible:Rect):Rect? {
+    if(full.width<=0f || full.height<=0f)return null
+    val tolerance=.75f // subpixel layout rounding, never a whole glyph
+    if(kotlin.math.abs(full.left-visible.left)>tolerance ||
+        kotlin.math.abs(full.top-visible.top)>tolerance ||
+        kotlin.math.abs(full.right-visible.right)>tolerance ||
+        kotlin.math.abs(full.bottom-visible.bottom)>tolerance)return null
+    return full
+}
+
+/** Keep the whole semantic control; trim only optional padding at viewport edges. */
+internal fun tutorialFocusBounds(raw:Rect,viewport:Rect,pad:Float):Rect? {
+    if(raw.width<=0f||raw.height<=0f||raw.left<viewport.left||raw.top<viewport.top||
+        raw.right>viewport.right||raw.bottom>viewport.bottom)return null
+    return Rect(maxOf(viewport.left,raw.left-pad),maxOf(viewport.top,raw.top-pad),
+        minOf(viewport.right,raw.right+pad),minOf(viewport.bottom,raw.bottom+pad))
 }
 
 @Composable
@@ -312,36 +461,48 @@ private fun HunterTutorialLayer(ui:NativeUi,step:HunterTutorialStep,
         val viewportWidth=with(density){maxWidth.toPx()}
         val viewportHeight=with(density){maxHeight.toPx()}
         val pad=with(density){5.dp.toPx()}
-        // A very tall card gets a clear spotlight on its header/first controls,
-        // rather than a huge hole that makes the speech bubble cover its target.
-        val maxTargetHeight=with(density){(if(maxHeight<450.dp)68.dp else 178.dp).toPx()}
-        val target=tour.bounds[step.anchor]?.let{raw->
-            val left=(raw.left-pad).coerceIn(0f,viewportWidth)
-            val top=(raw.top-pad).coerceIn(0f,viewportHeight)
-            val right=(raw.right+pad).coerceIn(0f,viewportWidth)
-            val bottom=(if(step.allowUnderlying)raw.bottom+pad else minOf(raw.bottom+pad,top+maxTargetHeight))
-                .coerceIn(0f,viewportHeight)
-            if(right-left>3f && bottom-top>3f)Rect(left,top,right,bottom) else null
-        }
+        // Semantic anchors are entire controls/rows, not arbitrary slices
+        // through a larger card. During scrolling or clipping, wait until the
+        // full control is visible; avoid adding a misleading partial contour.
+        val viewport=Rect(0f,0f,viewportWidth,viewportHeight)
+        val target=tour.bounds[step.anchor]?.let{tutorialFocusBounds(it,viewport,pad)}
         Canvas(Modifier.matchParentSize()){
             if(target==null&&!tour.profileActive)drawRect(Color.Black.copy(alpha=.54f))
             else if(target!=null){
-                val radius=10.dp.toPx()
-                val hole=Path().apply{
-                    addRoundRect(RoundRect(target,CornerRadius(radius)))
+                val cut=minOf(8.dp.toPx(),minOf(target.width,target.height)*.24f)
+                val feather=15.dp.toPx()
+                val dim=if(tour.profileActive).23f else .55f
+                // Feathered dimming: seven narrow opacity bands, no bitmap,
+                // offscreen RenderEffect or blur over the real target.
+                val bands=7
+                val rims=(0..bands).map{index->
+                    val expansion=feather*index/bands
+                    tutorialBevel(tutorialExpand(target,expansion),cut+expansion*.7f)
                 }
-                // Dimming rather than blurring the spotlight preserves the
-                // actual label, art and color for visual learning and TalkBack.
-                clipPath(hole,clipOp=ClipOp.Difference){
-                    drawRect(Color.Black.copy(alpha=if(tour.profileActive).20f else .56f))
+                clipPath(rims.last(),clipOp=ClipOp.Difference){
+                    drawRect(Color.Black.copy(alpha=dim))
                 }
-                drawRoundRect(c.outlineAccent.copy(alpha=.35f),
-                    topLeft=Offset(target.left,target.top),
-                    size=Size(target.width,target.height),cornerRadius=CornerRadius(radius),
-                    style=Stroke(width=7.dp.toPx()))
-                drawRoundRect(c.accent,topLeft=Offset(target.left,target.top),
-                    size=Size(target.width,target.height),cornerRadius=CornerRadius(radius),
-                    style=Stroke(width=2.dp.toPx()))
+                for(i in 0 until bands){
+                    clipPath(rims[i+1]){
+                        clipPath(rims[i],clipOp=ClipOp.Difference){
+                            val x=(i+.5f)/bands
+                            drawRect(Color.Black.copy(alpha=dim*x*x*(3f-2f*x)))
+                        }
+                    }
+                }
+                // Fine double chamfered contour, aligned with the V3 native
+                // frame, plus two small diagonal corner lights. No thick glow.
+                drawPath(tutorialBevel(tutorialExpand(target,2.6.dp.toPx()),cut+2.dp.toPx()),
+                    c.outlineAccent.copy(alpha=.42f),style=Stroke(.8.dp.toPx()))
+                drawPath(rims.first(),c.outlineAccent.copy(alpha=.86f),
+                    style=Stroke(1.2.dp.toPx()))
+                val gleam=minOf(11.dp.toPx(),target.width*.16f,target.height*.24f)
+                if(gleam>0f){
+                    val a=Offset(target.left+cut,target.top)
+                    val b=Offset(target.right-cut,target.bottom)
+                    drawLine(c.accent.copy(alpha=.95f),a,Offset(a.x+gleam,a.y),1.5.dp.toPx())
+                    drawLine(c.accent.copy(alpha=.95f),b,Offset(b.x-gleam,b.y),1.5.dp.toPx())
+                }
             }
         }
         // Main-tour foreground is modal to accidental touches. Only a marked safe
@@ -352,15 +513,27 @@ private fun HunterTutorialLayer(ui:NativeUi,step:HunterTutorialStep,
         // even outside the spotlight. The later main tour only allows safe
         // navigation targets, never exercise/recording actions beneath it.
         if(!tour.profileActive)Box(Modifier.matchParentSize().pointerInput(Unit){detectTapGestures{}})
-        if(target!=null&&step.tapLabel!=null){
+        if(target!=null){
+            Box(Modifier.offset{IntOffset(target.left.roundToInt(),target.top.roundToInt())}
+                .size(with(density){target.width.toDp()},with(density){target.height.toDp()})
+                .testTag("hunter-tutorial-focus"))
+        }
+        val interactionLabel=step.tapLabel?:step.inspectLabel
+        if(target!=null&&interactionLabel!=null){
             val width=with(density){target.width.toDp()}
             val height=with(density){target.height.toDp()}
             Box(Modifier.offset{IntOffset(target.left.roundToInt(),target.top.roundToInt())}
-                .size(width,height).testTag("hunter-tutorial-target")
+                .size(width,height).testTag(if(step.inspectLabel!=null)"hunter-tutorial-inspect" else "hunter-tutorial-target")
                 .clip(RoundedCornerShape(10.dp))
                 .clickable(interactionSource=remember{MutableInteractionSource()},indication=null,
-                    role=Role.Button,onClick=ui::nextTutorialStep)
-                .semantics{contentDescription=step.tapLabel})
+                    role=Role.Button,onClick={
+                        if(step.inspectLabel!=null)tour.inspectActions[step.anchor]?.invoke()
+                        else ui.nextTutorialStep()
+                    })
+                .semantics{
+                    contentDescription=interactionLabel
+                    tour.inspectStates[step.anchor]?.let{stateDescription=it}
+                })
         }
 
         val wizardFooter=if(tour.profileActive)66.dp else 0.dp
@@ -382,8 +555,15 @@ private fun HunterTutorialLayer(ui:NativeUi,step:HunterTutorialStep,
         // Never obscure the spotlight even on a low-height split-screen.
         // Only the text area scrolls when its available speech region is short.
         val panelHeight=(space-14.dp).coerceAtLeast(1.dp).coerceAtMost((maxHeight-wizardFooter-10.dp).coerceAtLeast(1.dp))
+        val userName=if(tour.profileActive)tour.draftName else ui.store.profile?.s("name")
+        val spoken=when{
+            step.id=="profile-intro"->CompanionDialogue.tutorialIntroduction(companion,userName)
+            tour.profileActive&&tour.companionIntroduction==companion.id->
+                CompanionDialogue.tutorialIntroduction(companion,userName)+" "+step.message
+            else->CompanionDialogue.tutorialInstruction(companion.asset,step.id,step.message,userName)
+        }
         HunterTutorialSpeech(
-            companion=companion,step=step,index=tour.index,total=tour.flow.steps.size,
+            companion=companion,step=step,spoken=spoken,index=(tour.visiblePosition-1).coerceAtLeast(0),total=tour.visibleTotal,
             compact=maxHeight<480.dp||panelWidth<340.dp,
             modifier=Modifier.align(speechAlign).padding(
                 start=5.dp,end=5.dp,top=5.dp,bottom=5.dp+
@@ -396,7 +576,7 @@ private fun HunterTutorialLayer(ui:NativeUi,step:HunterTutorialStep,
 
 @Composable
 private fun HunterTutorialSpeech(
-    companion:MonarchCompanionSpec,step:HunterTutorialStep,index:Int,total:Int,compact:Boolean,
+    companion:MonarchCompanionSpec,step:HunterTutorialStep,spoken:String,index:Int,total:Int,compact:Boolean,
     modifier:Modifier,onBack:()->Unit,onSkip:()->Unit,onNext:()->Unit
 ){
     val c=LocalHunter.current
@@ -412,7 +592,7 @@ private fun HunterTutorialSpeech(
                 .semantics{liveRegion=LiveRegionMode.Polite},verticalArrangement=Arrangement.spacedBy(3.dp)){
                 Eyebrow("${companion.title} · ${index+1}/$total")
                 Heading(step.title,size=if(compact)19 else 22)
-                HText(CompanionDialogue.tutorialInstruction(companion.asset,step.id,step.message),size=if(compact)13 else 15)
+                HText(spoken,Modifier.testTag("hunter-tutorial-dialogue"),size=if(compact)13 else 15)
             }
             Canvas(Modifier.width(9.dp).height(17.dp)){
                 val tail=Path().apply{

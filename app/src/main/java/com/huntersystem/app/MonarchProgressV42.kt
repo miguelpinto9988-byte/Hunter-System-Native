@@ -321,7 +321,7 @@ internal fun MonarchWeeklyProgressContent(
     HText("${data.loggedExercises} ejercicios · ${data.loggedSets} series · ${data.completed} sesiones",size=14,bold=true)
     HunterWindowHeaderDivider()
     val strengthGroups=listOf("upper","lower","core")
-    Row(Modifier.fillMaxWidth().testTag("weekly-series-chart"),horizontalArrangement=Arrangement.spacedBy(3.dp),
+    Row(Modifier.fillMaxWidth().hunterTutorialAnchor(if(selectable)"plan-week" else "home-progress").testTag("weekly-series-chart"),horizontalArrangement=Arrangement.spacedBy(3.dp),
         verticalAlignment=Alignment.CenterVertically){
         for((i,b)in data.buckets.withIndex()){
             val date=start.plusDays(i.toLong())

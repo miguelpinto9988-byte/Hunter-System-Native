@@ -111,14 +111,25 @@ class NativeUi(val store:NativeStore,automaticTutorial:Boolean=false,resumeFirst
  internal fun previousTutorialStep(){
   if(tutorial.previous()&&tutorial.flow==HunterTutorialFlow.MAIN)showTutorialStep()
  }
- internal fun stopTutorial(){tutorial.skip()}
+ internal fun tutorialWindowExpected(type:String):Boolean =
+  tutorial.active && tutorial.step?.window==type && stack.size==1 && stack.lastOrNull()?.type==type
+ internal fun stopTutorial(){
+  val guidedWindow=stack.lastOrNull()?.type?.let(::tutorialWindowExpected)==true
+  tutorial.skip()
+  if(guidedWindow)stack.clear()
+ }
  private fun showTutorialStep(){
   val step=tutorial.step?:return
   if(step.route=="profile"){
    if(!profileEditorOpen)openProfile()
-  }else if(profileEditorOpen||tab!=step.route||library!=step.library||stack.isNotEmpty()){
-   go(step.route)
-   library=step.library
+  }else{
+   val expected=step.window
+   val correctStack=if(expected==null)stack.isEmpty() else stack.size==1&&stack.last().type==expected
+   if(profileEditorOpen||tab!=step.route||library!=step.library||!correctStack){
+    go(step.route)
+    library=step.library
+    if(expected!=null)open(expected)
+   }
   }
  }
  fun go(t:String){
@@ -238,7 +249,7 @@ fun HomeScreen(ui:NativeUi) {
   MonarchSpecialMissionsPanel(ui)
   MonarchHero(ui,stats)
   MonarchDashboardMission(ui)
-  Box(Modifier.fillMaxWidth().hunterTutorialAnchor("home-progress")){MonarchHomeProgressStrip(ui)}
+  MonarchHomeProgressStrip(ui)
   MonarchDashboardCompanion(ui)
   MonarchDashboardGoals(ui)
   // The full-size companion floats over the scene; keep the last dashboard

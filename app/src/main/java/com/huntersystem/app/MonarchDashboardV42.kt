@@ -74,7 +74,7 @@ fun MonarchDashboardHero(ui: NativeUi, stats: JSONObject) {
         HunterCardArtwork(appearance.s("collection", "hunter"), profile.s("gender"), rank, selectedScene, c.panel,
             floatingCompanionInset=companionArtInset)
         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-            Column(Modifier.fillMaxWidth(.58f),verticalArrangement=Arrangement.spacedBy(5.dp)){
+            Column(Modifier.fillMaxWidth(.58f).hunterTutorialAnchor("home-evolution"),verticalArrangement=Arrangement.spacedBy(5.dp)){
                 Eyebrow("SISTEMA MONARCA")
                 Heading("Tu evolución",size=23)
                 HText(name,size=14,color=c.muted)
@@ -96,7 +96,7 @@ fun MonarchDashboardWelcome(ui: NativeUi) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         Heading("Bienvenido, $first", Modifier.weight(1f), size = 24)
-        Row(Modifier.defaultMinSize(minHeight=48.dp).clip(shape)
+        Row(Modifier.defaultMinSize(minHeight=48.dp).hunterTutorialAnchor("home-reminders").clip(shape)
             .background(c.panel).monarchOutline(shape,active=true)
             .clickable(role=Role.Button){ui.open("reminders")}
             .padding(horizontal=12.dp,vertical=8.dp),
