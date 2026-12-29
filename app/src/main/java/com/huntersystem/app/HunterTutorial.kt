@@ -24,6 +24,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
@@ -471,7 +473,7 @@ private fun HunterTutorialLayer(ui:NativeUi,step:HunterTutorialStep,
             else if(target!=null){
                 val cut=minOf(8.dp.toPx(),minOf(target.width,target.height)*.24f)
                 val feather=15.dp.toPx()
-                val dim=if(tour.profileActive).23f else .55f
+                val dim=if(tour.profileActive).48f else .55f
                 // Feathered dimming: seven narrow opacity bands, no bitmap,
                 // offscreen RenderEffect or blur over the real target.
                 val bands=7
@@ -564,7 +566,7 @@ private fun HunterTutorialLayer(ui:NativeUi,step:HunterTutorialStep,
         }
         HunterTutorialSpeech(
             companion=companion,step=step,spoken=spoken,index=(tour.visiblePosition-1).coerceAtLeast(0),total=tour.visibleTotal,
-            compact=maxHeight<480.dp||panelWidth<340.dp,
+            compact=maxHeight<480.dp||panelWidth<340.dp,profileGuide=tour.profileActive,
             modifier=Modifier.align(speechAlign).padding(
                 start=5.dp,end=5.dp,top=5.dp,bottom=5.dp+
                     if(tour.profileActive&&(side||speechAlign==Alignment.BottomCenter))wizardFooter else 0.dp
@@ -574,35 +576,96 @@ private fun HunterTutorialLayer(ui:NativeUi,step:HunterTutorialStep,
     }
 }
 
+/**
+ * V4-approved dialogue: a separate, theme-adaptive chamfered speech frame pointing
+ * at the full-size floating companion. The avatar never lives inside the
+ * text background; controls and the progress bar stay inside the frame.
+ */
 @Composable
 private fun HunterTutorialSpeech(
-    companion:MonarchCompanionSpec,step:HunterTutorialStep,spoken:String,index:Int,total:Int,compact:Boolean,
+    companion:MonarchCompanionSpec,step:HunterTutorialStep,spoken:String,index:Int,total:Int,compact:Boolean,profileGuide:Boolean,
     modifier:Modifier,onBack:()->Unit,onSkip:()->Unit,onNext:()->Unit
 ){
     val c=LocalHunter.current
-    val shape=RoundedCornerShape(15.dp)
-    // One native speech panel and the chosen original art in front of the
-    // dimmed application. The tail points toward the speaker.
-    Column(modifier.clip(shape).background(c.panel).monarchOutline(shape,active=true)
-        .hunterInlineFieldCorners(c.outlineAccent).padding(10.dp)
-        .testTag("hunter-tutorial-speech"),verticalArrangement=Arrangement.spacedBy(5.dp)){
-        Row(Modifier.weight(1f,fill=false).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())
-                .semantics{liveRegion=LiveRegionMode.Polite},verticalArrangement=Arrangement.spacedBy(3.dp)){
-                Eyebrow("${companion.title} · ${index+1}/$total")
-                Heading(step.title,size=if(compact)19 else 22)
-                HText(spoken,Modifier.testTag("hunter-tutorial-dialogue"),size=if(compact)13 else 15)
-            }
-            Canvas(Modifier.width(9.dp).height(17.dp)){
-                val tail=Path().apply{
-                    moveTo(0f,0f);lineTo(size.width,size.height/2f);lineTo(0f,size.height);close()
+    val light=c.panel.luminance()>.5f
+    val paper=if(light)c.panel else Color(0xFF131A2A)
+    val ink=if(light)c.text else Color(0xFFF1F5FF)
+    val muted=if(light)c.muted else Color(0xFFABBBD5)
+    val accent=if(light)c.accent else if(c.accent.luminance()<.32f)lerp(c.accent,Color.White,.50f)else c.accent
+    val buttonInk=if(accent.luminance()>.33f)Color(0xFF111A2A)else Color.White
+    BoxWithConstraints(modifier.testTag("hunter-tutorial-speech")){
+        val portraitSize=minOf(maxWidth*.29f,maxHeight*.80f,if(compact)110.dp else 148.dp)
+        val short=compact || maxHeight<190.dp
+        val inset=if(short)8.dp else 11.dp
+        val tailWidth=if(short)12.dp else 16.dp
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+            Box(Modifier.weight(1f).testTag("hunter-tutorial-bubble")){
+                Canvas(Modifier.matchParentSize()){
+                    val edge=1.dp.toPx()
+                    val tip=tailWidth.toPx()
+                    val right=size.width-tip-edge
+                    val bot=size.height-edge
+                    val cut=minOf(8.dp.toPx(),minOf(right,bot)*.14f)
+                    val tailCenter=size.height*.48f
+                    val half=minOf(13.dp.toPx(),size.height*.10f)
+                    val outline=Path().apply{
+                        moveTo(edge+cut,edge)
+                        lineTo(right-cut,edge);lineTo(right,edge+cut)
+                        lineTo(right,tailCenter-half);lineTo(size.width-edge,tailCenter)
+                        lineTo(right,tailCenter+half);lineTo(right,bot-cut)
+                        lineTo(right-cut,bot);lineTo(edge+cut,bot)
+                        lineTo(edge,bot-cut);lineTo(edge,edge+cut);close()
+                    }
+                    drawPath(outline,paper)
+                    drawPath(outline,accent.copy(alpha=.92f),style=Stroke(1.3.dp.toPx()))
+                    val inside=2.5.dp.toPx()
+                    drawLine(accent.copy(alpha=.55f),Offset(edge+cut+inside,edge+inside),
+                        Offset(right-cut-inside,edge+inside),.7.dp.toPx())
+                    drawLine(accent.copy(alpha=.95f),Offset(edge+cut,edge),Offset(edge+cut+22.dp.toPx(),edge),2.dp.toPx())
+                    drawLine(accent.copy(alpha=.95f),Offset(right-cut-23.dp.toPx(),bot),Offset(right-cut,bot),2.dp.toPx())
                 }
-                drawPath(tail,c.outlineAccent.copy(alpha=.8f))
+                Column(Modifier.fillMaxWidth().padding(start=inset,top=inset,end=inset+tailWidth,bottom=inset),
+                    verticalArrangement=Arrangement.spacedBy(if(short)3.dp else 5.dp)){
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                        HText("${companion.title} · ${if(profileGuide)"PERFIL" else "GUÍA"}",
+                            Modifier.weight(1f),size=if(short)10 else 11,color=accent,bold=true)
+                        HText("${(index+1).toString().padStart(2,'0')}/${total.toString().padStart(2,'0')}",
+                            size=if(short)10 else 11,color=muted,bold=true)
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(accent.copy(alpha=.35f)))
+                    Column(Modifier.weight(1f,fill=false).fillMaxWidth().verticalScroll(rememberScrollState())
+                        .semantics{liveRegion=LiveRegionMode.Polite},verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        HText(step.title,size=if(short)16 else 18,bold=true,color=ink)
+                        HText(spoken,Modifier.testTag("hunter-tutorial-dialogue"),size=if(short)12 else 14,color=ink)
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(accent.copy(alpha=.35f)))
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp),
+                        verticalAlignment=Alignment.CenterVertically){
+                        Box(Modifier.heightIn(min=32.dp).clickable(onClick=onSkip).testTag("hunter-tutorial-skip"),
+                            contentAlignment=Alignment.Center){HText("Omitir",size=if(short)11 else 12,color=muted,bold=true)}
+                        if(index>0)Box(Modifier.heightIn(min=32.dp).clickable(onClick=onBack).testTag("hunter-tutorial-back"),
+                            contentAlignment=Alignment.Center){HText("Atrás",size=if(short)11 else 12,color=muted)}
+                        Spacer(Modifier.weight(1f))
+                        Box(Modifier.heightIn(min=32.dp).clip(RoundedCornerShape(6.dp)).background(accent)
+                            .clickable(role=Role.Button,onClick=onNext).testTag("hunter-tutorial-next")
+                            .padding(horizontal=if(short)7.dp else 10.dp),contentAlignment=Alignment.Center){
+                            HText(if(index==total-1)"Terminar" else "Siguiente",size=if(short)11 else 13,
+                                color=buttonInk,bold=true)
+                        }
+                    }
+                    Canvas(Modifier.fillMaxWidth().height(2.dp)){
+                        val count=total.coerceAtLeast(1)
+                        val gap=2.dp.toPx()
+                        val w=((size.width-gap*(count-1))/count).coerceAtLeast(1f)
+                        for(i in 0 until count){
+                            val x=i*(w+gap)
+                            drawLine(if(i<=index)accent else accent.copy(alpha=.28f),
+                                Offset(x,size.height*.5f),Offset(x+w,size.height*.5f),size.height)
+                        }
+                    }
+                }
             }
-            // Re-key the loader to discard the previous companion bitmap
-            // immediately; a fixed slot avoids layout jumps while decoding.
-            Box(Modifier.width(if(compact)62.dp else 86.dp).height(if(compact)82.dp else 112.dp),
+            Box(Modifier.width(portraitSize).height(portraitSize*1.10f),
                 contentAlignment=Alignment.Center){
                 key(companion.asset){
                     AssetImage("ui33/companion-${companion.asset}.webp",Modifier.matchParentSize()
@@ -610,22 +673,6 @@ private fun HunterTutorialSpeech(
                         description="Acompañante ${companion.title}")
                 }
             }
-        }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),
-            verticalAlignment=Alignment.CenterVertically){
-            // These controls remain reachable even in short landscape windows.
-            androidx.compose.material3.TextButton(onClick=onSkip,
-                modifier=Modifier.testTag("hunter-tutorial-skip")){
-                HText("Omitir",size=13,color=c.muted)
-            }
-            if(index>0)androidx.compose.material3.TextButton(onClick=onBack,
-                modifier=Modifier.testTag("hunter-tutorial-back")){
-                HText("Atrás",size=13,color=c.text)
-            }
-            Spacer(Modifier.weight(1f))
-            HButton(if(index==total-1)"Terminar" else "Siguiente",
-                Modifier.widthIn(min=92.dp).testTag("hunter-tutorial-next"),
-                primary=true,onClick=onNext)
         }
     }
 }

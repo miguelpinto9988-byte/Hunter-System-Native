@@ -142,6 +142,11 @@ class HunterTutorialTest {
         compose.waitForIdle()
         compose.onNodeWithTag("hunter-tutorial-overlay").assertIsDisplayed()
         awaitSpeaker("BERU")
+        val introBubble=compose.onNodeWithTag("hunter-tutorial-bubble").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val introAvatar=compose.onNodeWithTag("hunter-tutorial-companion").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val introSpeech=compose.onNodeWithTag("hunter-tutorial-speech").fetchSemanticsNode().boundsInRoot
+        assertTrue("V4 portrait must be beside, not inside, the outlined bubble",introAvatar.left>=introBubble.right-1f)
+        assertTrue("V4 portrait must occupy a substantial external slot",introAvatar.width>=introSpeech.width*.22f)
 
         val seen=mutableListOf<String>()
         for(step in hunterTutorialSteps){
