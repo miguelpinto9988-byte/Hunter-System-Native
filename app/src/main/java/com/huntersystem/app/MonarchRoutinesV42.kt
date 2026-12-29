@@ -644,7 +644,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
                 }.orEmpty()
                 suspend fun generate(candidateCount:Int?=null,seed:String=variation,
                     recent:List<String> = recentlyShown,allowShortfall:Boolean=false,
-                    proposalLimit:Int=6,onAccepted:((JSONObject)->Unit)?=null):List<JSONObject> = withContext(Dispatchers.Default) {
+                    proposalLimit:Int?=null,onAccepted:((JSONObject)->Unit)?=null):List<JSONObject> = withContext(Dispatchers.Default) {
                     val generationContext=coroutineContext
                     s.planner.generateRoutineOptions(mode,category,requestedLevel,
                         requestedMinutes,seed,p,logs,avoidImpact=avoidImpact,onlyBody=onlyBody,
@@ -662,7 +662,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
                         allowedCounts,p.i("routineExerciseCount",p.i("dailyMissions",3)),variation,recentlyShown) {
                             count,seed,recent,allowShortfall,onAccepted ->
                         generate(count,seed,recent,allowShortfall=allowShortfall,
-                            proposalLimit=6,onAccepted=onAccepted)
+                            proposalLimit=null,onAccepted=onAccepted)
                     }
                     coroutineContext.ensureActive()
                     if(s.revision.intValue!=requestedRevision){

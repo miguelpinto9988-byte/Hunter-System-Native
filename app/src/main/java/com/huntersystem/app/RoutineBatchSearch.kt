@@ -67,25 +67,21 @@ internal suspend fun collectRoutineBatch(
         else rows.forEach(::accept)
         return rows?.filter(::valid)?.distinctBy(::generatedExerciseSignature)
     }
-    // Preserve the established automatic planner as the first and ordinary
-    // path. A successful six-result batch is returned in its ORIGINAL order,
-    // without running any fixed-count searches or replacing its selections.
+    // Preserve the established automatic planner as the first path. Collect
+    // the accepted original options and, when there is time, other permitted
+    // exercise counts. No card count truncates the bounded search or display.
     val direct=probe(null,false,if(specialized)budgetMillis else 15_000L,variation)
     coroutineContext.ensureActive()
-    if(!specialized && direct!=null && direct.size>=6 && direct.take(6).all(::exact))
-        return RoutineBatchResult(direct.take(6),elapsed(),timedOut)
-    // Only a genuinely incomplete/constrained direct search triggers bounded
-    // fallback. Authored cardio formats already enumerate their movements.
-    if(!specialized && snapshot().count(::exact)<6 && strength){
+    val directCounts=(direct.orEmpty()+snapshot()).map{it.a("items").length()}.toSet()
+    // Authored cardio already enumerates its valid movements. General options
+    // and strength use the same total time budget in both libraries.
+    if(!specialized && strength){
         val preferred=allowedCounts.filter{it>=3}.ifEmpty{allowedCounts}.distinct()
-        for(size in preferred){
-            if(remaining()<=0||snapshot().count(::exact)>=6)break
-            // A complete set of safe short alternatives needs no additional
-            // probes after the nearby counts have had a chance to fit exactly.
-            if(snapshot().size>=6&&probed.size>=2)break
+        for(size in preferred.filterNot{it in directCounts}){
+            if(remaining()<=0)break
             probe(size,true,if(probed.size<2)8_000L else 5_000L,"$variation|batch-$size")
         }
-    }else if(!specialized && !strength && snapshot().size<6){
+    }else if(!specialized){
         val initialSize=when{
             requestedMinutes<=15->3
             requestedMinutes<=20->4
@@ -94,22 +90,26 @@ internal suspend fun collectRoutineBatch(
         }
         val ordered=(allowedCounts.sortedBy{abs(it-initialSize)}+
             listOf(profilePreference).filter{it in allowedCounts}).distinct()
-        for(size in ordered){
-            if(snapshot().size>=6||remaining()<=0)break
+        for(size in ordered.filterNot{it in directCounts}){
+            if(remaining()<=0)break
             probe(size,false,5_000L,"$variation|batch-$size")
         }
     }
     coroutineContext.ensureActive()
     val seen=recent.toSet()
+    val directOrder=direct.orEmpty().map(::generatedExerciseSignature).withIndex().associate{it.value to it.index}
     val sorted=snapshot().sortedWith(compareByDescending<JSONObject>{exact(it)}
-        .thenBy{generatedExerciseSignature(it) in seen}.thenByDescending(::nominal))
+        .thenBy{generatedExerciseSignature(it) in seen}
+        .thenBy{directOrder[generatedExerciseSignature(it)]?:Int.MAX_VALUE}
+        .thenByDescending(::nominal))
     val result=if(specialized)sorted else {
-        // Prioritize genuine full-duration results, but fill open positions
-        // with independently valid shorter alternatives. Vary exercise count
-        // before filling from the same count whenever those choices exist.
-        fun diverse(rows:List<JSONObject>)=rows.distinctBy{it.a("items").length()}+
-            rows.filterNot{it in rows.distinctBy{r->r.a("items").length()}}
-        (diverse(sorted.filter(::exact))+diverse(sorted.filterNot(::exact))).take(6)
+        // Preserve full-duration priority and expose different counts early.
+        // Every remaining distinct accepted row is retained in the list.
+        fun diverse(rows:List<JSONObject>):List<JSONObject>{
+            val first=rows.distinctBy{it.a("items").length()}
+            return first+rows.filterNot{it in first}
+        }
+        diverse(sorted.filter(::exact))+diverse(sorted.filterNot(::exact))
     }
     return RoutineBatchResult(result,elapsed(),timedOut||remaining()==0L)
 }

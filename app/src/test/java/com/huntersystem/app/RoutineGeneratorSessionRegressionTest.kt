@@ -105,14 +105,15 @@ class RoutineGeneratorSessionRegressionTest {
                     val generationContext=coroutineContext
                     planner.generateRoutineOptions(case.mode,"upper",case.level,case.minutes,seed,session,JSONObject(),date,
                         onlyBody=case.gear=="body",automaticStrengthCount=true,requestedCount=count,
-                        recentCombinations=recent,allowTimedShortfall=shortfall,proposalLimit=6,
+                        recentCombinations=recent,allowTimedShortfall=shortfall,proposalLimit=null,
                         onAcceptedRoutine={onAccepted(stampRoutineSessionEquipment(it,session))},
                         checkpoint={generationContext.ensureActive()})
                         .map{stampRoutineSessionEquipment(it,session)}
                 }
             }
             println("REAL_BATCH ${case.mode}: ${batch.offers.size} routines in ${batch.elapsedMillis}ms")
-            assertTrue("real batch $case size=${batch.offers.size}",batch.offers.size in 2..6)
+            assertTrue("real batch $case size=${batch.offers.size}",batch.offers.size>=2)
+            if(case.mode=="gym")assertTrue("uncapped compatible gym candidates: ${batch.offers.size}",batch.offers.size>6)
             assertEquals(batch.offers.size,batch.offers.map(::generatedExerciseSignature).distinct().size)
             assertTrue("generation time ${batch.elapsedMillis}ms",batch.elapsedMillis<=40_000)
             batch.offers.forEach{row->

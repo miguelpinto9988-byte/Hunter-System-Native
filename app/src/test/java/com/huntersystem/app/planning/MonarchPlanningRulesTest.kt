@@ -560,6 +560,18 @@ class MonarchPlanningRulesTest {
             profile(), repo).first().ids.size)
         assertEquals(a.size, a.map { it.ids }.distinct().size)
     }
+    @Test fun allDiscoveredProposalModeKeepsMoreThanSixWithoutRemovingTechnicalEligibility() {
+        val allowed=(1..40).map{activity("eligible-$it")}
+        val forbidden=(1..10).map{activity("blocked-$it",level=5)}
+        val repo=FakeRepo(allowed+forbidden)
+        val req=RoutineRequest(Category.UPPER,20,RoutineLevel.BASIC,date,"uncapped-discovery")
+        val all=RoutineGenerator.generate(req,profile(),repo,maxProposals=null)
+        assertTrue("distinct discovered options: ${all.size}",all.size>6)
+        assertEquals(all.size,all.map{it.ids.sorted()}.distinct().size)
+        assertTrue(all.all{row->row.ids.size==4&&row.ids.all{id->allowed.any{it.id==id}}})
+        assertEquals(all,RoutineGenerator.generate(req,profile(),repo,maxProposals=null))
+        assertTrue(RoutineGenerator.generate(req,profile(),repo).size<=6)
+    }
     @Test fun routineGeneratorsUseDifferentVariantsFromTheSameFamily() {
         for (category in Category.values()) {
             val rows=listOf(activity("variant-a",category=category,family="same-family"),
