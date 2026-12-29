@@ -1096,13 +1096,13 @@ class Planner(val catalog:Catalog,val rules:Rules){
   }
   return blocked
  }
- private fun routineEligibleMetadata(mode:String,effective:JSONObject,avoidImpact:Boolean,onlyBody:Boolean,allowGymBodyAssist:Boolean=false,checkpoint:()->Unit={}) =
+ private fun routineEligibleMetadata(mode:String,effective:JSONObject,requestedPlanningLevel:Int,avoidImpact:Boolean,onlyBody:Boolean,allowGymBodyAssist:Boolean=false,checkpoint:()->Unit={}) =
   planningSource(effective).verified().filter { row ->
    checkpoint()
    val exercise=catalog.byId[row.id]?:return@filter false
    (if(mode=="gym")exercise.gym || allowGymBodyAssist&&effective.b("bodyAvailable",true)&&!exercise.gym&&exercise.equipment=="body" else !exercise.gym) &&
     (!avoidImpact||!exercise.impact&&!exercise.power) &&
-    (!onlyBody||row.equipment.all{it=="space"})&&rules.compatible(exercise,effective)
+    (!onlyBody||row.equipment.all{it=="space"})&&rules.compatible(exercise,effective,maxPlanningLevel=requestedPlanningLevel)
   }
  internal fun generatorProvenUnavailable(mode:String,type:String,requestedLevel:Int,p:JSONObject,
    logs:JSONObject,avoidImpact:Boolean,onlyBody:Boolean,history:TrainingHistory,
@@ -1148,7 +1148,10 @@ class Planner(val catalog:Catalog,val rules:Rules){
    return if(proposalLimit==null)plans.sortedBy{generatedExerciseSignature(it) in recentCombinations}
    else RoutineVariety.preferFresh(plans,recentCombinations,::generatedExerciseSignature)
   }
-  val metadata=routineEligibleMetadata(mode,effective,avoidImpact,onlyBody,allowGymBodyAssist,checkpoint)
+  // An optional routine's explicit level owns the material/planning filter.
+  // Preserve the real profile for clinical checks, experience technical cap,
+  // intensity, equipment and dose. Never rewrite its saved difficulty.
+  val metadata=routineEligibleMetadata(mode,effective,effectiveLevel,avoidImpact,onlyBody,allowGymBodyAssist,checkpoint)
   checkpoint()
   val source = object : ActivityRepositoryInterface {
    override val revision = "routine"
