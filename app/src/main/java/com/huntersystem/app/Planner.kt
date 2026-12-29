@@ -1184,7 +1184,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
     checkpoint()
     val offers=generateRoutineOptions(mode,type,requestedLevel,duration,variation,p,logs,date,avoidImpact,
      onlyBody,cardioIntervals,cardioContinuous,history,size,learnedPace,learnedPriorities,
-     timedSearchTrace=timedSearchTrace,automaticStrengthCount=true,recentCombinations=recentCombinations,checkpoint=checkpoint)
+     timedSearchTrace=timedSearchTrace,automaticStrengthCount=true,recentCombinations=recentCombinations,checkpoint=checkpoint,
+     proposalLimit=proposalLimit,onAcceptedRoutine=onAcceptedRoutine)
     val valid=offers.filter { it.i("coordinatedSeconds").toLong() in band && !it.b("coordinatedTimeLimitedByDose") }
     if(bodyMapLimited){
      val shorter=offers.filter { it.b("coordinatedTimeLimitedByDose") &&
@@ -1200,7 +1201,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
      timedSearchTrace?.invoke("RITMO_APRENDIDO_SIN_GUIA_COMPATIBLE")
      val nominal=generateRoutineOptions(mode,type,requestedLevel,duration,variation,p,logs,date,avoidImpact,
       onlyBody,cardioIntervals,cardioContinuous,history,size,emptyMap(),learnedPriorities,
-      timedSearchTrace=timedSearchTrace,automaticStrengthCount=true,recentCombinations=recentCombinations,checkpoint=checkpoint)
+      timedSearchTrace=timedSearchTrace,automaticStrengthCount=true,recentCombinations=recentCombinations,checkpoint=checkpoint,
+     proposalLimit=proposalLimit,onAcceptedRoutine=onAcceptedRoutine)
       .filter{it.i("coordinatedSeconds").toLong() in band}
      unseen(nominal).takeIf{it.isNotEmpty()}?.let{return it}
     }
@@ -1216,7 +1218,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     val candidates=generateRoutineOptions(mode,type,requestedLevel,duration,variation,p,logs,date,avoidImpact,
      onlyBody,cardioIntervals,cardioContinuous,history,size,learnedPace,learnedPriorities,
      timedSearchTrace=timedSearchTrace,automaticStrengthCount=true,recentCombinations=recentCombinations,
-     checkpoint=checkpoint,allowTimedShortfall=true)
+     checkpoint=checkpoint,allowTimedShortfall=true,proposalLimit=proposalLimit,onAcceptedRoutine=onAcceptedRoutine)
      .filter{it.b("coordinatedTimeLimitedByDose") && BodyMapRestrictions.withinRequestedBudget(
       it.i("coordinatedSeconds").toLong(),it.i("learnedEstimatedSeconds",it.i("coordinatedSeconds")).toLong(),duration)}
     if((candidates.maxOfOrNull{it.i("coordinatedSeconds")}?:0)>(shorter.maxOfOrNull{it.i("coordinatedSeconds")}?:0))shorter=candidates
@@ -1238,7 +1240,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
      val rows=generateRoutineOptions(mode,type,requestedLevel,duration,variation,p,logs,date,avoidImpact,
       onlyBody,cardioIntervals,cardioContinuous,history,size,learnedPace,learnedPriorities,
       timedSearchTrace=timedSearchTrace,automaticStrengthCount=true,recentCombinations=recentCombinations,
-      checkpoint=checkpoint,allowTimedShortfall=true,allowGymBodyAssist=true)
+      checkpoint=checkpoint,allowTimedShortfall=true,allowGymBodyAssist=true,proposalLimit=proposalLimit,onAcceptedRoutine=onAcceptedRoutine)
      val complete=rows.filter{it.i("coordinatedSeconds").toLong() in band&&!it.b("coordinatedTimeLimitedByDose")}
      if(complete.isNotEmpty())return complete
      if((rows.maxOfOrNull{it.i("coordinatedSeconds")}?:0)>(mixed.maxOfOrNull{it.i("coordinatedSeconds")}?:0))mixed=rows

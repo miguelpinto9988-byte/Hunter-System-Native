@@ -40,10 +40,7 @@ import com.huntersystem.app.planning.AutomaticTimedCount
 import com.huntersystem.app.planning.RoutineDurationPolicy
 import com.huntersystem.app.planning.ProfileSignature
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -635,7 +632,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
                     if(intervals)"intervals" else if(continuous)"continuous" else "general")
                 val recentlyShown=RoutineGenerationMemory.read(s.context,memoryScope)
                 val variation=if(recentlyShown.isEmpty())"default" else java.util.UUID.randomUUID().toString()
-                info="Construyendo sesiones compatibles con tu perfil…"
+                info="Buscando rutinas compatibles con tu perfil…"
                 // Counts are a search option, not a fixed prescription. The first
                 // answer still uses the established generator and its exact timing,
                 // eligibility, dose and recovery checks. A specialist cardio guide
@@ -660,163 +657,34 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
                         })
                         .map{stampRoutineSessionEquipment(it,p)}
                 }
-                fun describe(results:List<JSONObject>):String {
-                    val sizes=results.map{it.a("items").length()}.distinct().sorted()
-                    val base=when {
-                        results.all{it.b("bodyMapCompatibleShortfall")} ->
-                            "Mantienes el objetivo de $requestedMinutes min. Estas opciones muestran el tiempo compatible real; no se amplía la dosis para llenar el tiempo."
-                        results.all{it.b("coordinatedTimeLimitedByDose")} ->
-                            "No se alcanzó el tiempo elegido. Estas son alternativas compatibles más cortas."
-                        intervals||continuous -> "${results.size} rutinas generadas."
-                        sizes.size>1 -> "${results.size} rutinas generadas con ${sizes.first()}–${sizes.last()} ejercicios principales."
-                        else -> "${results.size} rutinas generadas con ${sizes.first()} ejercicios principales."
-                    }
-                    return if(recentlyShown.isNotEmpty()&&results.all{generatedExerciseSignature(it) in recentlyShown})
-                        "$base No se encontró una combinación nueva en esta búsqueda; se muestran opciones válidas ya vistas."
-                    else base
-                }
-                var provisional=emptyList<JSONObject>()
                 try {
-                    // A real validated starter is visible while the longer exact-duration
-                    // search continues. Never invent a movement, time or dose.
-                    if(strengthGroup&&allowedCounts.isNotEmpty()){
-                        val accepted=java.util.concurrent.atomic.AtomicReference<JSONObject?>(null)
-                        val preferred=allowedCounts.filter{it>=3}.ifEmpty{allowedCounts}
-                        val timeBand=RoutineDurationPolicy.band(requestedMinutes)
-                        fun validStarter(row:JSONObject):Boolean{
-                            val nominal=row.i("coordinatedSeconds").toLong()
-                            val estimated=maxOf(nominal,row.i("learnedEstimatedSeconds",row.i("coordinatedSeconds")).toLong())
-                            val ids=row.a("items").objects().map{it.s("id")}
-                            return ids.size in 1..10 && ids.distinct().size==ids.size &&
-                                nominal>0 && estimated<=timeBand.last &&
-                                (nominal in timeBand || row.b("coordinatedTimeLimitedByDose"))
-                        }
-                        val early=withTimeoutOrNull(10_000L){
-                            for(size in preferred.take(2)){
-                                coroutineContext.ensureActive()
-                                val rows=generate(size,variation,recentlyShown,allowShortfall=true,proposalLimit=1,
-                                    onAccepted={row->if(validStarter(row))accepted.compareAndSet(null,row)})
-                                    .filter(::validStarter)
-                                if(rows.isNotEmpty())return@withTimeoutOrNull rows
-                            }
-                            emptyList()
-                        }.orEmpty()
-                        coroutineContext.ensureActive()
-                        provisional=early.ifEmpty{listOfNotNull(accepted.get())}.filter(::validStarter)
-                        if(provisional.isNotEmpty()&&s.revision.intValue==requestedRevision){
-                            ui.generated[mode]=provisional
-                            completed=key
-                            info=describe(provisional)
-                            RoutineGenerationMemory.record(s.context,memoryScope,provisional.map(::generatedExerciseSignature))
-                        }
-                    }
-                    val result=withTimeout(60_000L) {
-                        val initial=generate()
-                        if(initial.isNotEmpty() || strengthGroup || intervals || continuous) initial
-                        else {
-                            // The general generator's automatic branch already
-                            // searches its duration-based count downward. Only
-                            // if nothing fits, try the remaining higher counts
-                            // (up to ten) and the previous profile preference as
-                            // a fallback candidate, never as a required count.
-                            val initialSize=when {
-                                requestedMinutes<=15->3
-                                requestedMinutes<=20->4
-                                requestedMinutes<=30->5
-                                else->6
-                            }
-                            val profilePreference=p.i("routineExerciseCount",p.i("dailyMissions",3))
-                            val trialCounts=(allowedCounts.filter{it>initialSize}+
-                                listOf(profilePreference).filter{it in allowedCounts}).distinct()
-                            var fallback=emptyList<JSONObject>()
-                            for(size in trialCounts) {
-                                coroutineContext.ensureActive()
-                                fallback=generate(size)
-                                if(fallback.isNotEmpty())break
-                            }
-                            fallback
-                        }
+                    val batch=collectRoutineBatch(requestedMinutes,strengthGroup,intervals||continuous,
+                        allowedCounts,p.i("routineExerciseCount",p.i("dailyMissions",3)),variation,recentlyShown) {
+                            count,seed,recent,allowShortfall,onAccepted ->
+                        generate(count,seed,recent,allowShortfall=allowShortfall,
+                            proposalLimit=6,onAccepted=onAccepted)
                     }
                     coroutineContext.ensureActive()
                     if(s.revision.intValue!=requestedRevision){
                         info="Actualizando las propuestas según tu perfil."
-                    }else if(result.isEmpty()&&provisional.isNotEmpty()){
-                        // A trustworthy starter must not disappear just because no
-                        // further exact-duration combination can be found.
-                        completed=key
-                        info=describe(provisional)
-                    }else if(result.isEmpty()){
-                        ui.generated[mode]=emptyList()
-                        info=if(s.rules.gate(p).ok.not()) s.rules.gate(p).reason
-                        else if(BodyMapRestrictions.hasSelection(p)) "No hay una combinación compatible con las zonas marcadas, la categoría y el material elegido. Puedes elegir otra categoría sin quitar las restricciones."
-                        else if(intervals||continuous)
-                            "No hay combinaciones compatibles para este formato, material y duración."
-                        else "No se encontró una rutina compatible en el rango de $requestedMinutes min. Cambia el tiempo o revisa los filtros."
                     }else{
-                        val seen=recentlyShown.toSet()
-                        val band=RoutineDurationPolicy.band(requestedMinutes)
-                        val exact=result.filter { row ->
-                            !row.b("coordinatedTimeLimitedByDose") &&
-                                row.i("coordinatedSeconds").toLong() in band &&
-                                maxOf(row.i("coordinatedSeconds"),row.i("learnedEstimatedSeconds")).toLong()<=band.last
-                        }
-                        val chosen=exact.ifEmpty {
-                            if(provisional.isEmpty())result else
-                                (result+provisional).distinctBy(::generatedExerciseSignature)
-                                    .sortedByDescending{it.i("coordinatedSeconds")}.take(6)
-                        }
-                        val ranked=chosen.sortedBy{generatedExerciseSignature(it) in seen}
-                        ui.generated[mode]=ranked
+                        val rows=batch.offers
+                        // Publish one complete batch, never a single starter followed
+                        // by a sequence of partial UI results. New settings invalidate it.
+                        ui.generated[mode]=rows
                         completed=key
-                        RoutineGenerationMemory.record(s.context,memoryScope,ranked.map(::generatedExerciseSignature))
-                        info=describe(ranked)
-
-                        // Show and retain the first valid result immediately.
-                        // Bounded, optional nearby-count probes may contribute
-                        // one genuinely different-size routine per count while
-                        // using the same planner; they cannot erase or delay it.
-                        if(!intervals&&!continuous){
-                            val existingSizes=ranked.map{it.a("items").length()}.toMutableSet()
-                            val anchor=ranked.first().a("items").length()
-                            val trialCounts=allowedCounts.filter{it !in existingSizes}
-                                .sortedWith(compareBy<Int>{kotlin.math.abs(it-anchor)}.thenBy{it}).take(2)
-                            val distinctAlternatives=mutableListOf<JSONObject>()
-                            val signatures=ranked.mapTo(mutableSetOf(),::generatedExerciseSignature)
-                            val timeBand=RoutineDurationPolicy.band(requestedMinutes)
-                            for(size in trialCounts){
-                                coroutineContext.ensureActive()
-                                if(s.revision.intValue!=requestedRevision) break
-                                val additional=try {
-                                    withTimeoutOrNull(2_500L){
-                                        generate(size,"$variation|auto-count-$size",recentlyShown+signatures)
-                                    }.orEmpty()
-                                }catch(e:kotlinx.coroutines.CancellationException){throw e}
-                                catch(_:Exception){emptyList()}
-                                val alternative=additional.firstOrNull {
-                                    val count=it.a("items").length()
-                                    val nominal=it.i("coordinatedSeconds").toLong()
-                                    val estimated=maxOf(nominal,it.i("learnedEstimatedSeconds").toLong())
-                                    count in allowedCounts && count !in existingSizes &&
-                                        !it.b("coordinatedTimeLimitedByDose") &&
-                                        nominal in timeBand && estimated in timeBand &&
-                                        generatedExerciseSignature(it) !in signatures
-                                }
-                                if(alternative!=null && s.revision.intValue==requestedRevision){
-                                    existingSizes+=alternative.a("items").length()
-                                    signatures+=generatedExerciseSignature(alternative)
-                                    distinctAlternatives+=alternative
-                                    val merged=(ranked.take(1)+distinctAlternatives+ranked.drop(1))
-                                        .distinctBy(::generatedExerciseSignature).take(6)
-                                    ui.generated[mode]=merged
-                                    RoutineGenerationMemory.record(s.context,memoryScope,merged.map(::generatedExerciseSignature))
-                                    info=describe(merged)
-                                }
-                            }
+                        if(rows.isNotEmpty())
+                            RoutineGenerationMemory.record(s.context,memoryScope,rows.map(::generatedExerciseSignature))
+                        info=when {
+                            rows.size==1 -> "Solo se encontró una rutina compatible con estos ajustes en esta búsqueda. Puedes cambiar el tiempo, categoría o equipo sin quitar las restricciones."
+                            rows.isNotEmpty() -> ""
+                            !s.rules.gate(p).ok -> s.rules.gate(p).reason
+                            BodyMapRestrictions.hasSelection(p) -> "No hay una combinación compatible con las zonas marcadas, categoría y material elegido en esta búsqueda. Puedes elegir otra categoría sin quitar las restricciones."
+                            intervals||continuous -> "No se encontraron combinaciones compatibles para este formato, material y duración."
+                            batch.timedOut -> "La búsqueda terminó sin encontrar una rutina compatible. Cambia la duración o revisa el equipo disponible."
+                            else -> "No se encontró una rutina compatible en el rango de $requestedMinutes min. Cambia el tiempo o revisa los filtros."
                         }
                     }
-                }catch(e:TimeoutCancellationException){
-                    info=if(provisional.isNotEmpty())describe(provisional)
-                        else "Se agotó el tiempo de búsqueda con estos ajustes. Cambia la duración o revisa el equipo disponible."
                 }catch(e:kotlinx.coroutines.CancellationException){
                     throw e
                 }catch(e:Exception){
@@ -996,7 +864,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
             }
             // Loading, invalid equipment and genuine empty/error cases retain
             // their explanation; avoid repeating a success count over result cards.
-            if(info.isNotBlank()&&ui.generated[mode].isNullOrEmpty())HText(info,size=13,color=c.muted)
+            if(info.isNotBlank()&&(ui.generated[mode].isNullOrEmpty() || completed==key&&ui.generated[mode]?.size==1))HText(info,size=13,color=c.muted)
         }
     }
 }
