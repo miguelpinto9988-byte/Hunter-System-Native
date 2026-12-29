@@ -108,17 +108,93 @@ object CompanionDialogue {
    "tusk"->"Sigamos paso a paso$comma."
    else->"Continuemos con las opciones$comma."
   }else{
-   val variants=when(asset){
-    "igris"->listOf("Orden y constancia$comma.","Con precisión$comma.")
-    "iron"->listOf("¡Vamos$comma!","¡Con determinación$comma!")
-    "tank"->listOf("A tu ritmo$comma.","Sin prisa$comma.")
-    "beru"->listOf("¡Oh, mi rey$comma!","¡Adelante, mi rey$comma!")
-    "tusk"->listOf("Controla el ritmo$comma.","Paso a paso$comma.")
-    else->listOf("Revisemos esta opción$comma.","Pensemos en el siguiente dato útil$comma.")
+   // Use character-specific transitions at meaningful changes of subject only.
+   // Explanations in between are direct; no recurring catchphrase is attached
+   // mechanically to every control. The actual instruction is never altered.
+   val voice=when(asset){"igris"->0;"iron"->1;"tank"->2;"beru"->3;"tusk"->4;else->5}
+   val contextual=when(step){
+    "profile-level"->listOf(
+      "Elige un esfuerzo acorde a tu experiencia$comma.",
+      "¡Empecemos por donde estás hoy$comma!",
+      "Encuentra un nivel cómodo para empezar$comma.",
+      "Mi rey$comma, el nivel debe ajustarse a su experiencia.",
+      "Valora tu técnica antes de avanzar$comma.",
+      "Empecemos por tu experiencia$comma.")
+    "profile-modality"->listOf(
+      "Ahora define cómo organizarás tu entrenamiento.",
+      "¡Decide cómo quieres entrenar!",
+      "Escoge la modalidad que mejor encaje en tu día.",
+      "El Sistema seguirá la modalidad que prefiera.",
+      "La estructura del entrenamiento importa.",
+      "Puedes elegir tu forma de entrenar.")
+    "profile-equipment"->listOf(
+      "Prepararemos el entrenamiento con los recursos reales.",
+      "¡Trabajemos con lo que tienes!",
+      "No necesitas tener todo el equipo.",
+      "Usaremos el material a su alcance.",
+      "Identifica primero tu material disponible.",
+      "Veamos qué equipo tienes.")
+    "profile-week"->listOf(
+      "Distribuye el esfuerzo y la recuperación.",
+      "¡Cada jornada cuenta, incluido el descanso!",
+      "También está bien reservar días de descanso.",
+      "Su calendario marcará el ritmo de las sesiones.",
+      "Organizar la semana facilita la recuperación.",
+      "Organiza tus días según puedas entrenar.")
+    "profile-health"->listOf(
+      "Las precauciones tienen prioridad.",
+      "Entrenar bien también significa cuidarse.",
+      "Pon tu bienestar por delante del esfuerzo.",
+      "Su bienestar es lo primero.",
+      "Respeta las señales de tu cuerpo.",
+      "Revisa estas precauciones antes de seguir.")
+    "profile-companion"->listOf(
+      "Puedes escoger quién te acompañará.",
+      "¡Elige a tu compañero de entrenamiento!",
+      "Elige a quien te haga sentir cómodo.",
+      "Puede elegir quién estará a su lado.",
+      "El acompañante es una elección personal.",
+      "Escoge a quien prefieras.")
+    "boss"->listOf(
+      "Este reto requiere preparación.",
+      "¡Aquí tienes un reto extra!",
+      "Puedes dejar este reto para otro día.",
+      "Aquí hay un desafío adicional, mi rey.",
+      "Considera el reto cuando estés preparado.",
+      "Conoce este reto opcional.")
+    "missions-entry"->listOf(
+      "Revisa tu entrenamiento previsto$comma.",
+      "¡Vamos a ver lo que tienes por delante$comma!",
+      "Veamos qué tienes previsto para hoy$comma.",
+      "Aquí están sus misiones, mi rey$comma.",
+      "Consultemos tu planificación$comma.",
+      "Revisemos tu calendario$comma.")
+    "routines-entry"->listOf(
+      "Una sesión adicional es una decisión tuya.",
+      "¡También puedes entrenar por tu cuenta!",
+      "Si te apetece otra sesión, aquí tienes opciones.",
+      "Puede elegir sesiones adicionales a voluntad.",
+      "Aquí puedes complementar tu plan.",
+      "Explora entrenamientos adicionales.")
+    "gym-entry"->listOf(
+      "Si entrenas con máquinas, entra aquí.",
+      "¡Veamos qué puedes hacer en el gimnasio!",
+      "Si hoy tienes máquinas disponibles, esta es tu sección.",
+      "Aquí está su espacio de entrenamiento con máquinas.",
+      "Pasemos a las sesiones con equipamiento.",
+      "Aquí se preparan las sesiones de gimnasio.")
+    "exercises-entry"->listOf(
+      "Conoce los movimientos antes de practicarlos.",
+      "¡Descubre cómo se hace cada movimiento!",
+      "Aprende cada ejercicio a tu ritmo.",
+      "Aquí puede consultar cada movimiento.",
+      "Observa la técnica de cada ejercicio.",
+      "Consulta cómo realizar los ejercicios.")
+    else->null
    }
-   variants[step.hashCode().ushr(1)%variants.size]
+   contextual?.get(voice).orEmpty()
   }
-  return "$opening $instruction"
+  return if(opening.isBlank())instruction else "$opening $instruction"
  }
  fun message(profile:JSONObject?,tier:VisualTier,context:DialogueContext,date:String=today()):String {
   val id=character(profile)

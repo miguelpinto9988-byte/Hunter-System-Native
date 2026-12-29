@@ -362,4 +362,20 @@ class HunterTutorialTest {
         val transition=CompanionDialogue.tutorialInstruction("beru","profile-entry",instruction,"Miky Álvarez")
         assertTrue(transition.startsWith("¡Oh, mi rey, Miky Álvarez! Continuemos."))
     }
+    @Test fun tutorialDoesNotAttachRepetitiveCatchphrasesToEveryStep(){
+        val steps=HunterTutorialFlow.entries.flatMap{it.steps}.filter{it.message.isNotBlank()}
+        val name="Miguel"
+        for(companion in MonarchCompanions.all){
+            val openings=steps.mapNotNull{step->
+                val line=CompanionDialogue.tutorialInstruction(companion.asset,step.id,step.message,name)
+                assertTrue(line.endsWith(step.message))
+                if(line==step.message)null else line.removeSuffix(step.message).trim()
+            }
+            assertTrue(openings.isNotEmpty())
+            assertTrue(openings.size<steps.size/2)
+            assertEquals(openings.size,openings.distinct().size)
+            assertTrue(openings.none{it.contains("Orden y constancia")||it.contains("Con precisión")})
+        }
+    }
+
 }
