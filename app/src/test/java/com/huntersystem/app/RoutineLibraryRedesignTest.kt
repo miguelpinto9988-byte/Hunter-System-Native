@@ -204,12 +204,32 @@ class RoutineLibraryRedesignTest {
         compose.onNodeWithText("Cantidad de ejercicios").assertDoesNotExist()
         list().performScrollToNode(hasText("Confirmar equipo de hoy"))
         choice("Confirmar equipo de hoy").assertIsNotEnabled()
-        val label=gymOptions.first{it.first=="bench"}.second
-        list().performScrollToNode(hasContentDescription(label))
-        compose.onNodeWithContentDescription(label).assertIsOff().performClick().assertIsOn()
+        list().performScrollToNode(hasText("Selecciona el equipo disponible"))
+        choice("Selecciona el equipo disponible").performClick()
+        choice("Confirmar equipo de hoy").assertDoesNotExist()
+        compose.onNodeWithText("Equipo pendiente de confirmar",substring=true).assertDoesNotExist()
+        compose.onNodeWithText("Confirma qué equipo tienes hoy",substring=true).assertDoesNotExist()
+        choice("Selecciona el equipo disponible").performClick()
+        val labels=gymOptions.filter{it.first in setOf("bench","machine")}.map{it.second}
+        assertEquals(2,labels.size)
+        labels.forEach{label->
+            list().performScrollToNode(hasContentDescription(label))
+            compose.onNodeWithContentDescription(label).assertIsOff().performClick().assertIsOn()
+        }
+        list().performScrollToNode(hasText("Selecciona el equipo disponible"))
+        choice("Selecciona el equipo disponible").performClick()
+        choice("Confirmar equipo de hoy").assertDoesNotExist()
+        choice("Selecciona el equipo disponible").performClick()
+        labels.forEach{label->
+            list().performScrollToNode(hasContentDescription(label))
+            compose.onNodeWithContentDescription(label).assertIsOn()
+        }
+        compose.runOnIdle{assertTrue(ui.generated["gym"].isNullOrEmpty())}
         list().performScrollToNode(hasText("Confirmar equipo de hoy"))
         choice("Confirmar equipo de hoy").assertIsEnabled().performClick()
-        list().performScrollToNode(hasText("Equipo confirmado · 1 opciones"))
+        list().performScrollToNode(hasText("Equipo confirmado · 2 opciones"))
+        choice("Confirmar equipo de hoy").assertDoesNotExist()
+        compose.onNodeWithText("Equipo pendiente de confirmar",substring=true).assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(before,s.profile!!.toString())
             assertEquals("gym",ui.library)
@@ -302,7 +322,7 @@ class RoutineLibraryRedesignTest {
         val avatar=guide.fetchSemanticsNode().boundsInRoot
         assertEquals("Route must retain all available width",surface.width,content.width,.5f)
         assertEquals("Route must retain all available height",surface.height,content.height,.5f)
-        assertTrue("Compact guide should float inside the lower-right part of the route",
+        assertTrue("Native guide should float inside the lower-right part of the route",
             avatar.right<=content.right+.5f && avatar.bottom<=content.bottom+.5f &&
                 avatar.left>=content.left+content.width*.50f &&
                 avatar.width<content.width*.35f)
@@ -313,7 +333,7 @@ class RoutineLibraryRedesignTest {
     fun libraryCompanionFloatsWithoutShrinkingEitherLibrary() {
         val s=store(true)
         val ui=open(s)
-        assertFloatingCompanion()
+        val offlineBounds=assertFloatingCompanion().fetchSemanticsNode().boundsInRoot
         list().performScrollToNode(hasTestTag("routine-custom-time"))
         compose.onNodeWithTag("routine-custom-time").assertExists().performClick()
         compose.onNodeWithText("Aplicar tiempo").performScrollTo().assertIsDisplayed()
@@ -322,8 +342,14 @@ class RoutineLibraryRedesignTest {
         list().performScrollToNode(hasContentDescription("Editar filtro de equipo"))
         assertFloatingCompanion()
         compose.onNodeWithContentDescription("Volver al centro").performClick()
+        val centerBounds=compose.onNodeWithContentDescription("Abrir guía de",substring=true)
+            .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertEquals(centerBounds.width,offlineBounds.width,.5f)
+        assertEquals(centerBounds.height,offlineBounds.height,.5f)
         compose.onNodeWithTag("routine-entry-Modo gimnasio").performScrollTo().performClick()
-        assertFloatingCompanion()
+        val gymBounds=assertFloatingCompanion().fetchSemanticsNode().boundsInRoot
+        assertEquals(centerBounds.width,gymBounds.width,.5f)
+        assertEquals(centerBounds.height,gymBounds.height,.5f)
         list().performScrollToNode(hasText("Confirmar equipo de hoy"))
         choice("Confirmar equipo de hoy").assertIsNotEnabled()
         assertFloatingCompanion().performClick()
@@ -340,8 +366,13 @@ class RoutineLibraryRedesignTest {
         val s=store(true)
         val ui=NativeUi(s)
         compose.setContent{HunterTheme(s){HunterRoot(ui)}}
+        compose.runOnIdle{ui.go("home")}
+        val panelBounds=compose.onNodeWithContentDescription("Abrir guía de",substring=true)
+            .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         compose.runOnIdle{ui.go("plan")}
-        assertFloatingCompanion()
+        val missionBounds=assertFloatingCompanion().fetchSemanticsNode().boundsInRoot
+        assertEquals(panelBounds.width,missionBounds.width,.5f)
+        assertEquals(panelBounds.height,missionBounds.height,.5f)
         compose.onNodeWithText("Consultar acompañante").performScrollTo().assertIsDisplayed()
         assertFloatingCompanion().performClick()
         compose.runOnIdle{assertEquals("coach",ui.stack.last().type)}

@@ -98,7 +98,19 @@ import kotlin.math.*
  "coach"->CoachPanel(ui)
  "reminders"->ReminderPanel(ui)
  "goal-edit"->GoalEditor(ui,overlay.data)
- "delete-goal"->{Heading("Eliminar objetivo");HText(overlay.data.s("title",overlay.data.s("text")));HButton("Eliminar",primary=true){ui.store.removeGoal(overlay.data.s("id"));ui.back()}}
+ "delete-goal"->{
+  Heading("Eliminar objetivo")
+  HText(overlay.data.s("title",overlay.data.s("text")))
+  HButton("Eliminar",primary=true){
+   ui.attempt{
+    val id=overlay.data.s("id")
+    ui.store.removeGoal(id)
+    ui.back()
+    // Deleting from an editor must not return to a stale draft for the removed ID.
+    if(ui.stack.lastOrNull()?.let{it.type=="goal-edit"&&it.data.s("id")==id}==true)ui.back()
+   }
+  }
+ }
  "confirm-import"->{
   Heading("Restaurar copia")
   HText("Se sustituirá el guardado de este dispositivo por el contenido de la copia seleccionada.")
@@ -641,3 +653,4 @@ import kotlin.math.*
      else navigation()
  }
 }
+

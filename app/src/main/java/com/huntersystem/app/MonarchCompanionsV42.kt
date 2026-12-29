@@ -134,7 +134,8 @@ fun MonarchCompanionMood(p:JSONObject?,modifier:Modifier=Modifier) {
 }
 
 /** Movimiento suave y opcional; sin temporizador, WebView ni red. */
-private fun floatingCompanionHeight(tier:VisualTier)=if(tier==VisualTier.MAX)130 else 106
+internal fun floatingCompanionHeight(tier:VisualTier,short:Boolean)=
+    if(short)86 else if(tier==VisualTier.MAX)130 else 106
 
 @Composable
 fun MonarchFloatingCompanion(ui:NativeUi, modifier:Modifier=Modifier){
@@ -144,7 +145,7 @@ fun MonarchFloatingCompanion(ui:NativeUi, modifier:Modifier=Modifier){
     val character=MonarchCompanions.forId(p?.s("companionCharacter"))
     val short=LocalHunterShortLandscape.current
     val width=if(short)65 else if(tier==VisualTier.MAX)98 else 80
-    val height=if(short)86 else floatingCompanionHeight(tier)
+    val height=floatingCompanionHeight(tier,short)
     val cycleMs=if(tier==VisualTier.MAX)1650 else 2850
     val amplitude=if(tier==VisualTier.MAX)7f else 3f
     val dy=if(LocalMonarchMotion.current.reduced || amplitude==0f) 0f else {
