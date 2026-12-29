@@ -141,6 +141,9 @@ fun MonarchMissionsScreen(ui:NativeUi) {
             mission()
             MonarchMissionsActions(ui)
         }
+        // Clearance is part of the scroll content, never a fixed bottom band.
+        val companionClearance=HunterCompanionScrollClearance()
+        if(companionClearance>25.dp)Spacer(Modifier.height(companionClearance-25.dp))
     }
 }
 
@@ -160,75 +163,19 @@ private fun MonarchMissionsTitle(store:NativeStore) {
 /** Planificación y gráfica real reunidas sin duplicar tarjetas ni destinos. */
 @Composable
 private fun MonarchMissionsWeekProgress(ui:NativeUi, selected:String, onSelect:(String)->Unit) {
-    val s=ui.store
-    val current=LocalDate.parse(today())
-    val monday=current.minusDays((current.dayOfWeek.value-1).toLong())
-    val revision=s.revision.intValue
-    val days=remember(s,monday,revision) { s.missionCalendarDays(monday,7) }
     HPanel(Modifier.testTag("missions-week-progress"),padding=12,decor=false) {
         Eyebrow("01  ·  SEMANA ACTUAL")
         Heading("Tu progreso",size=23)
-        HunterWindowSections(minimumWidth=650,firstFraction=.5f,spacing=10,
-            first={MonarchMissionWeekDates(s,monday,days,selected,onSelect)},
-            second={MonarchWeeklyProgressContent(ui,missions=true)})
-        // El calendario mensual y las estadísticas se conservan en el mismo centro.
+        MonarchWeeklyProgressContent(ui,selected,onSelect)
         HButton("Ver progreso",Modifier.fillMaxWidth().semantics {
             contentDescription="Ver progreso y calendario"
         },primary=true){ui.go("stats")}
     }
 }
 
-@Composable
-private fun MonarchMissionWeekDates(
-    s:NativeStore,monday:LocalDate,days:List<MissionCalendarDay>,selected:String,onSelect:(String)->Unit
-) {
-    val c=LocalHunter.current
-    val sunday=monday.plusDays(6)
-    val shortMonth=DateTimeFormatter.ofPattern("MMM",Locale("es","PE"))
-    val range=if(monday.month==sunday.month&&monday.year==sunday.year)
-        "${monday.dayOfMonth}–${sunday.dayOfMonth} ${sunday.format(shortMonth)}"
-        else "${monday.dayOfMonth} ${monday.format(shortMonth)}–${sunday.dayOfMonth} ${sunday.format(shortMonth)}"
-    val names=listOf("LU","MA","MI","JU","VI","SA","DO")
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-        horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        HText("Escoge tu día",Modifier.weight(1f),size=14,bold=true)
-        HText(range,size=12,bold=true,color=c.accent,textAlign=TextAlign.End)
-    }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-        days.forEachIndexed { i,day ->
-            val date=day.date
-            val style=missionDayStyle(day.kind,day.category)
-            val complete=day.completed
-            val isSelected=selected==date
-            val shape=RoundedCornerShape(10.dp)
-            Column(Modifier.weight(1f).defaultMinSize(minHeight=74.dp)
-                .clip(shape)
-                .background(if(isSelected)c.selected else c.input)
-                .monarchPressable(shape,active=isSelected,role=Role.Button){onSelect(date)}
-                .testTag("mission-week-date:$date")
-                .semantics {
-                    this.selected=isSelected
-                    contentDescription = "${names[i]}, ${style.title}, ${if(complete)"completado" else missionState(s.logs.optJSONObject(date),date)}, $date"
-                }
-                .padding(horizontal=1.dp,vertical=5.dp),
-                horizontalAlignment=Alignment.CenterHorizontally,
-                verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                HText(names[i],size=11,color=if(isSelected)c.accent else c.muted,bold=true)
-                HText(if(complete)"✓" else LocalDate.parse(date).dayOfMonth.toString(),
-                    size=17,color=c.text,bold=isSelected||complete)
-                Box(Modifier.size(17.dp,4.dp).clip(RoundedCornerShape(3.dp))
-                    .background(style.tint))
-                HText(style.short,size=10,color=style.tint,bold=true)
-            }
-        }
-    }
-    // Solo las abreviaturas que no están en la leyenda de los grupos.
-    if(days.any{it.kind=="rest"||it.kind=="mixed"}) HText(
-        listOfNotNull(
-            "DES: descanso".takeIf{days.any{it.kind=="rest"}},
-            "MIX: mixto".takeIf{days.any{it.kind=="mixed"}}
-        ).joinToString(" · "),size=11,color=c.muted)
-    HunterWindowHeaderDivider()
+internal fun NativeStore.missionWeekDayDescription(day:MissionCalendarDay):String {
+    val style=missionDayStyle(day.kind,day.category)
+    return "${day.date}, ${style.title}, ${if(day.completed)"completado" else missionState(logs.optJSONObject(day.date),day.date)}"
 }
 
 /** Los días pasados se consultan, no se recalculan con el perfil actual. */

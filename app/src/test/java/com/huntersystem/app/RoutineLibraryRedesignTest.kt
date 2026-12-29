@@ -287,43 +287,48 @@ class RoutineLibraryRedesignTest {
         assertEquals(before,r.toString())
     }
 
-    // The companion lives in an independent measured slot, not in the
-    // LazyColumn footer or an overlay intercepting exercise controls.
-    private fun assertSafeCompanion():SemanticsNodeInteraction {
+    // The companion floats over the original, full-size scroll viewport.
+    // In particular, there is no fixed footer band or landscape rail.
+    private fun assertFloatingCompanion():SemanticsNodeInteraction {
         val guideMatcher=hasContentDescription("Abrir guía de",substring=true)
-        val dockMatcher=hasTestTag("safe-companion-dock")
-        val dock=compose.onNode(dockMatcher).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        val content=compose.onNodeWithTag("safe-companion-content").assertIsDisplayed()
-            .fetchSemanticsNode().boundsInRoot
-        assertTrue("Companion slot overlaps the scroll surface: $dock / $content",
-            dock.top>=content.bottom-0.5f || dock.left>=content.right-0.5f)
         compose.onAllNodes(guideMatcher).assertCountEquals(1)
-        return compose.onNode(guideMatcher and hasAnyAncestor(dockMatcher)).assertIsDisplayed()
+        val guide=compose.onNode(guideMatcher).assertIsDisplayed()
+        val surface=compose.onNodeWithTag("floating-companion-surface").fetchSemanticsNode().boundsInRoot
+        val content=compose.onNodeWithTag("floating-companion-content").fetchSemanticsNode().boundsInRoot
+        val avatar=guide.fetchSemanticsNode().boundsInRoot
+        assertEquals("Route must retain all available width",surface.width,content.width,.5f)
+        assertEquals("Route must retain all available height",surface.height,content.height,.5f)
+        assertTrue("Compact guide should float inside the lower-right part of the route",
+            avatar.right<=content.right+.5f && avatar.bottom<=content.bottom+.5f &&
+                avatar.left>=content.left+content.width*.50f &&
+                avatar.width<content.width*.35f)
+        return guide
     }
 
     @Test(timeout=120000)
-    fun libraryCompanionStaysVisibleAndSeparateInBothLibraries() {
+    fun libraryCompanionFloatsWithoutShrinkingEitherLibrary() {
         val s=store(true)
         val ui=open(s)
-        assertSafeCompanion()
+        assertFloatingCompanion()
         list().performScrollToNode(hasTestTag("routine-custom-time"))
         compose.onNodeWithTag("routine-custom-time").assertExists().performClick()
         compose.onNodeWithText("Aplicar tiempo").performScrollTo().assertIsDisplayed()
-        assertSafeCompanion()
+        assertFloatingCompanion()
         choice("Buscar").performClick()
         list().performScrollToNode(hasContentDescription("Editar filtro de equipo"))
-        assertSafeCompanion()
+        assertFloatingCompanion()
         compose.onNodeWithContentDescription("Volver al centro").performClick()
         compose.onNodeWithTag("routine-entry-Modo gimnasio").performScrollTo().performClick()
-        assertSafeCompanion()
+        assertFloatingCompanion()
         list().performScrollToNode(hasText("Confirmar equipo de hoy"))
         choice("Confirmar equipo de hoy").assertIsNotEnabled()
-        assertSafeCompanion().performClick()
+        assertFloatingCompanion().performClick()
         compose.runOnIdle{
             assertEquals("gym",ui.library)
             assertEquals("coach",ui.stack.last().type)
         }
         compose.onNodeWithTag("routine-library-companion").assertDoesNotExist()
+        compose.onNodeWithTag("safe-companion-dock").assertDoesNotExist()
     }
 
     @Test(timeout=120000)
@@ -332,24 +337,27 @@ class RoutineLibraryRedesignTest {
         val ui=NativeUi(s)
         compose.setContent{HunterTheme(s){HunterRoot(ui)}}
         compose.runOnIdle{ui.go("plan")}
-        assertSafeCompanion()
+        assertFloatingCompanion()
         compose.onNodeWithText("Consultar acompañante").performScrollTo().assertIsDisplayed()
-        assertSafeCompanion().performClick()
+        assertFloatingCompanion().performClick()
         compose.runOnIdle{assertEquals("coach",ui.stack.last().type)}
     }
 
     @Test(timeout=120000)
     @Config(qualifiers="w851dp-h393dp-mdpi")
-    fun landscapeCompanionUsesSideSpaceWithoutCoveringLibrary() {
+    fun landscapeCompanionFloatsWithoutTakingSideSpace() {
         val s=store(true)
         open(s)
-        assertSafeCompanion()
-        val dock=compose.onNodeWithTag("safe-companion-dock").fetchSemanticsNode().boundsInRoot
-        val content=compose.onNodeWithTag("safe-companion-content").fetchSemanticsNode().boundsInRoot
-        assertTrue("Landscape dock must sit outside the horizontal content",dock.left>=content.right-0.5f)
+        assertFloatingCompanion()
         list().performScrollToNode(hasTestTag("routine-custom-time"))
         compose.onNodeWithTag("routine-custom-time").assertIsDisplayed()
-        assertSafeCompanion()
+        assertFloatingCompanion()
+    }
+
+    @Test fun routineDurationPresetsRemainAscendingIncludingCustomTime() {
+        assertEquals(listOf(10,15,20,30,45,60),routineOrderedTimeOptions(30))
+        assertEquals(listOf(10,15,20,30,37,45,60),routineOrderedTimeOptions(37))
+        assertEquals(listOf(10,12,15,20,30,45,60),routineOrderedTimeOptions(12))
     }
 
     @Test(timeout=120000)

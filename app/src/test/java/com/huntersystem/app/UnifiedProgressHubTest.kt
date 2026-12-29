@@ -42,7 +42,11 @@ class UnifiedProgressHubTest {
         for(tab in listOf("home","plan")){
             compose.runOnIdle{ui.go(tab)}
             compose.onAllNodesWithText("Tu progreso").assertCountEquals(1)
-            compose.onAllNodesWithContentDescription("Sin series registradas",substring=true).assertCountEquals(7)
+            val chart=hasTestTag("weekly-series-chart")
+            compose.onAllNodes(chart,useUnmergedTree=true).assertCountEquals(1)
+            compose.onAllNodes(hasContentDescription("Sin series registradas",substring=true) and hasAnyAncestor(chart),
+                useUnmergedTree=true).assertCountEquals(7)
+            compose.onNodeWithText("Últimos 7 días",substring=true).assertDoesNotExist()
             compose.onAllNodesWithText("Ver progreso").assertCountEquals(1)
             compose.onNodeWithText("Ver progreso").performScrollTo().performClick()
             compose.runOnIdle{assertEquals("stats",ui.tab)}
@@ -62,16 +66,26 @@ class UnifiedProgressHubTest {
         val monday=current.minusDays((current.dayOfWeek.value-1).toLong())
         val card=hasTestTag("missions-week-progress")
         val withinCard=hasAnyAncestor(card)
+        val chart=hasTestTag("weekly-series-chart")
+        val withinChart=hasAnyAncestor(chart)
         compose.onAllNodes(card,useUnmergedTree=true).assertCountEquals(1)
         compose.onNode(hasText("Tu progreso") and withinCard,useUnmergedTree=true).assertExists()
-        compose.onAllNodes(hasContentDescription("Sin series registradas",substring=true) and withinCard,
+        compose.onNode(chart and withinCard,useUnmergedTree=true).assertExists()
+        compose.onAllNodes(hasContentDescription("Sin series registradas",substring=true) and withinChart,
             useUnmergedTree=true).assertCountEquals(7)
         compose.onAllNodes(hasText("Ver progreso") and withinCard,useUnmergedTree=true).assertCountEquals(1)
         compose.onNodeWithText("REVISAR OTRAS FECHAS",substring=true).assertDoesNotExist()
         repeat(7){offset->
             val date=monday.plusDays(offset.toLong()).toString()
-            compose.onNode(hasTestTag("mission-week-date:$date") and withinCard,useUnmergedTree=true).assertExists()
+            val day=hasTestTag("mission-week-date:$date")
+            compose.onNode(day and withinChart,useUnmergedTree=true).assertExists()
+            compose.onNode(hasContentDescription("Sin series registradas",substring=true) and hasAnyAncestor(day),
+                useUnmergedTree=true).assertExists()
         }
+        for(label in listOf("Superior","Inferior","Central"))
+            compose.onAllNodes(hasText(label) and withinCard,useUnmergedTree=true).assertCountEquals(1)
+        for(label in listOf("Cardio","Movilidad","Últimos 7 días"))
+            compose.onNode(hasText(label,substring=true) and withinCard,useUnmergedTree=true).assertDoesNotExist()
         val todayTag="mission-selected-summary:$current"
         val panelBounds=compose.onNodeWithTag("missions-week-progress",useUnmergedTree=true).getUnclippedBoundsInRoot()
         val missionBounds=compose.onNodeWithTag(todayTag,useUnmergedTree=true).getUnclippedBoundsInRoot()
@@ -86,6 +100,26 @@ class UnifiedProgressHubTest {
         compose.onNodeWithTag(todayTag).assertExists()
         // Consultar el plan no registra ejercicios ni inventa series.
         compose.runOnIdle{assertEquals(beforeLogs,store.logs.toString())}
+    }
+
+    @Test(timeout=90000) fun weeklyChartProjectsOnlyThreeStrengthGroupsWithoutLosingOtherHistory(){
+        compose.runOnIdle{
+            val current=LocalDate.parse(today())
+            val monday=current.minusDays((current.dayOfWeek.value-1).toLong())
+            val groups=listOf("upper","lower","core","cardio","mobility")
+            val exercises=groups.map{g->store.catalog.activeExercises.first{GroupEvolution.exerciseGroup(it)==g}}
+            val items=exercises.map{e->obj("id" to e.id,"actual" to arr(listOf(obj("done" to true,"value" to 10))))}
+            store.logs.put(current.toString(),obj("complete" to true,"kind" to "mixed","items" to arr(items)))
+            val before=store.logs.toString()
+            val weekly=weeklyStrengthProgress(store,monday)
+            val bucket=weekly.buckets[current.dayOfWeek.value-1]
+            assertEquals(mapOf("upper" to 1,"lower" to 1,"core" to 1),bucket.byGroup)
+            assertEquals(3,weekly.loggedSets)
+            assertEquals(3,weekly.loggedExercises)
+            assertEquals(1,weekly.completed)
+            assertEquals(5,MonarchAnalytics.calculate(store,7,current).loggedSets)
+            assertEquals(before,store.logs.toString())
+        }
     }
 
     @Test(timeout=90000) fun welcomeShortcutOpensRemindersWithoutDuplicatingMissionHeader(){

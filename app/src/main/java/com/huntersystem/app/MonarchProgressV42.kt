@@ -15,6 +15,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
@@ -250,69 +253,115 @@ fun MonarchHomeProgressStrip(ui:NativeUi){
     }
 }
 
-/** Shared actual trailing-seven-day graph, usable inside the unified Missions card. */
+internal data class WeeklyStrengthBucket(val title:String,val byGroup:Map<String,Int>,val exercises:Int,val completed:Boolean) {
+    val sets:Int get()=byGroup.values.sum()
+}
+internal data class WeeklyStrengthProgress(val buckets:List<WeeklyStrengthBucket>) {
+    val loggedSets:Int get()=buckets.sumOf{it.sets}
+    val loggedExercises:Int get()=buckets.sumOf{it.exercises}
+    val completed:Int get()=buckets.count{it.completed && it.sets>0}
+}
+/** Presentation-only projection: other families stay intact in all stored logs and historical analytics. */
+internal fun weeklyStrengthProgress(s:NativeStore,monday:LocalDate):WeeklyStrengthProgress {
+    val strengthGroups=setOf("upper","lower","core")
+    return WeeklyStrengthProgress(List(7){offset->
+        val date=monday.plusDays(offset.toLong())
+        val log=s.logs.optJSONObject(date.toString())
+        val setsByGroup=mutableMapOf<String,Int>()
+        var exercises=0
+        log?.a("items")?.objects()?.forEach{item->
+            val group=GroupEvolution.exerciseGroup(s.catalog.byId[item.s("id")])
+            if(group==null||group !in strengthGroups) return@forEach
+            val confirmed=item.a("actual").objects().count{it.b("done")}
+            if(confirmed==0)return@forEach
+            setsByGroup[group]=setsByGroup.getOrDefault(group,0)+confirmed
+            exercises++
+        }
+        val label=date.dayOfWeek.getDisplayName(TextStyle.SHORT,Locale("es","PE"))
+            .replaceFirstChar{it.uppercase()}
+        WeeklyStrengthBucket(label,setsByGroup.toMap(),exercises,log?.b("complete")==true)
+    })
+}
+
+/** One actual calendar week; the same bars are the selectable days in Missions. */
 @Composable
-internal fun MonarchWeeklyProgressContent(ui:NativeUi,missions:Boolean=false){
+internal fun MonarchWeeklyProgressContent(
+    ui:NativeUi,selected:String?=null,onSelect:((String)->Unit)?=null
+){
     val s=ui.store
     val revision=s.revision.intValue
     val today=LocalDate.parse(today())
-    val start=today.minusDays(6)
-    val data=remember(revision,today){
-        hunterPanelTrace("Hunter.Panel.WeeklyGraph"){MonarchAnalytics.calculate(s,7,today)}
+    val start=today.minusDays((today.dayOfWeek.value-1).toLong())
+    val end=start.plusDays(6)
+    val data=remember(s,revision,start){
+        hunterPanelTrace("Hunter.Panel.WeeklyGraph"){weeklyStrengthProgress(s,start)}
+    }
+    val selectable=onSelect!=null
+    val planned=remember(s,revision,start,selectable){
+        if(selectable)s.missionCalendarDays(start,7) else emptyList()
     }
     val c=LocalHunter.current
     val locale=Locale("es","PE")
     val month=DateTimeFormatter.ofPattern("MMMM",locale)
-    val range=if(start.month==today.month) "${start.dayOfMonth}–${today.dayOfMonth} de ${today.format(month)}"
-        else "${start.dayOfMonth} de ${start.format(month)} – ${today.dayOfMonth} de ${today.format(month)}"
+    val range=if(start.month==end.month) "${start.dayOfMonth}–${end.dayOfMonth} de ${end.format(month)}"
+        else "${start.dayOfMonth} de ${start.format(month)} – ${end.dayOfMonth} de ${end.format(month)}"
     val maxSets=max(1,data.buckets.maxOf{it.sets})
-    HText(if(missions)"Últimos 7 días · $range" else "$range · Últimos 7 días",size=13,color=c.muted)
-    if(!missions){
-        HText("${data.loggedExercises} ejercicios · ${data.loggedSets} series · ${data.completed} sesiones",size=14,bold=true)
-        HunterWindowHeaderDivider()
-    }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),
+    HText(if(selectable)"Escoge tu día · $range" else "Esta semana · $range",size=13,color=c.muted)
+    HText("${data.loggedExercises} ejercicios · ${data.loggedSets} series · ${data.completed} sesiones",size=14,bold=true)
+    HunterWindowHeaderDivider()
+    val strengthGroups=listOf("upper","lower","core")
+    Row(Modifier.fillMaxWidth().testTag("weekly-series-chart"),horizontalArrangement=Arrangement.spacedBy(3.dp),
         verticalAlignment=Alignment.CenterVertically){
         for((i,b)in data.buckets.withIndex()){
-            val groupColor=b.trainingGroup?.let{routineGroupColors[it]}
-            val barColor=if(b.sets==0)c.input else groupColor?:c.muted
+            val date=start.plusDays(i.toLong())
+            val key=date.toString()
+            val isSelected=if(selectable)selected==key else date==today
             val detail=if(b.sets==0)"Sin series registradas"
-                else "${b.sets} series"+(b.trainingGroup?.let{", ${GroupEvolution.label(it)}"}?:"")
-            Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally,
-                verticalArrangement=Arrangement.spacedBy(5.dp)){
+                else "${b.sets} series · "+strengthGroups.filter{(b.byGroup[it]?:0)>0}
+                    .joinToString(" · "){"${GroupEvolution.label(it)}: ${b.byGroup.getValue(it)}"}
+            val shape=RoundedCornerShape(9.dp)
+            val dayModifier=if(onSelect!=null) Modifier.clip(shape)
+                .background(if(isSelected)c.selected else Color.Transparent)
+                .monarchPressable(shape,active=isSelected,role=Role.Button){onSelect(key)}
+                .testTag("mission-week-date:$key")
+                .semantics{
+                    this.selected=isSelected
+                    contentDescription=s.missionWeekDayDescription(planned[i])
+                }
+            else Modifier
+            Column(Modifier.weight(1f).then(dayModifier).padding(horizontal=1.dp,vertical=4.dp),
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
                 Box(Modifier.fillMaxWidth().height(46.dp),contentAlignment=Alignment.BottomCenter){
-                    Box(Modifier.fillMaxWidth(.7f)
+                    Column(Modifier.fillMaxWidth(.7f)
                         .height((4f+b.sets.toFloat()/maxSets*36f).dp)
                         .clip(RoundedCornerShape(5.dp))
-                        .background(barColor)
-                        .semantics{contentDescription="${b.title}: $detail"})
+                        .semantics{contentDescription="${b.title}: $detail"}){
+                        if(b.sets==0)Box(Modifier.fillMaxSize().background(c.input))
+                        else strengthGroups.forEach{group->
+                            val count=b.byGroup[group]?:0
+                            if(count>0)Box(Modifier.fillMaxWidth().weight(count.toFloat())
+                                .background(routineGroupColors.getValue(group)))
+                        }
+                    }
                 }
-                HText(b.title,size=11,color=if(i==data.buckets.lastIndex)c.accent else c.muted,
-                    bold=i==data.buckets.lastIndex,maxLines=1)
+                HText(b.title,size=11,color=if(isSelected)c.accent else c.muted,
+                    bold=isSelected,maxLines=1)
+                HText(date.dayOfMonth.toString(),size=12,color=if(isSelected)c.accent else c.text,
+                    bold=isSelected,maxLines=1)
+                if(selectable&&planned[i].completed)HText("✓",size=10,color=c.accent,bold=true)
+                else if(selectable)Spacer(Modifier.height(14.dp))
             }
         }
     }
-    // En Misiones esta misma leyenda también identifica los marcadores del plan.
-    val extraGroups=if(missions)listOf("cardio","mobility")
-        else listOf("cardio","mobility").filter{group->data.buckets.any{it.trainingGroup==group}}
-    fun groupName(group:String)=when(group){
-        "upper"->"Superior"
-        "lower"->"Inferior"
-        "core"->"Central"
-        else->GroupEvolution.label(group)
-    }
-    for(groups in (listOf(listOf("upper","lower","core"))+listOf(extraGroups).filter{it.isNotEmpty()})){
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-            groups.forEach{group->
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(routineGroupColors.getValue(group)))
-                    HText(groupName(group),size=12,color=c.muted)
-                }
+    // Solo tres familias de fuerza; los demás registros se conservan en las estadísticas completas.
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+        listOf("upper" to "Superior","lower" to "Inferior","core" to "Central").forEach{(group,label)->
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                Box(Modifier.size(8.dp).clip(CircleShape).background(routineGroupColors.getValue(group)))
+                HText(label,size=12,color=c.muted)
             }
         }
     }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(c.muted.copy(alpha=.22f)))
-    if(missions) HText("${data.loggedExercises} ejercicios · ${data.loggedSets} series · ${data.completed} sesiones",size=14,bold=true)
 }
 
 /**

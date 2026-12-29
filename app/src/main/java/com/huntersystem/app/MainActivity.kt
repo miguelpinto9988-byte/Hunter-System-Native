@@ -21,7 +21,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.graphics.graphicsLayer
@@ -153,13 +152,11 @@ private fun HunterRootContent(ui:NativeUi,dailyForeground:String?){
                                 store.readError!=null -> MonarchRecoveryScreen(ui,store.readError!!)
                                 profileStandalone -> ProfileScreen(ui)
                                 else -> {
-                                    // Keep the chosen companion available throughout Missions and
-                                    // both library modes. Give it its own measured viewport rather
-                                    // than covering any scrolling controls or hiding it at the end.
-                                    val companionDock=ui.tab=="plan" ||
+                                    // Missions and both libraries keep the original floating
+                                    // companion. Their scroll viewport is never shortened for it.
+                                    val compactCompanion=ui.tab=="plan" ||
                                         (ui.tab=="routines" && ui.library.isNotBlank())
-                                    val interactiveSurface=companionDock || ui.tab in setOf("book","stats")
-                                    HunterCompanionSafeSurface(ui,companionDock,!interactiveSurface){
+                                    HunterCompanionSurface(ui,compactCompanion,ui.tab !in setOf("book","stats")){
                                         MonarchScreenTransition(ui.tab,Modifier.fillMaxSize()){route->
                                             saveableScreens.SaveableStateProvider(route){
                                                 when(route){
@@ -197,49 +194,37 @@ private fun HunterRootContent(ui:NativeUi,dailyForeground:String?){
     }
 }
 
-/**
- * Fixed, non-overlapping companion viewport above bottom navigation on phones
- * and beside the scroll content on wide/landscape windows. Only the artwork
- * is interactive; the transparent reserved space never captures taps.
+/** Extra scrollable bottom space only: no fixed strip and no side rail.
+ * The last control can scroll entirely above the compact floating companion.
  */
 @Composable
-private fun HunterCompanionSafeSurface(ui:NativeUi,docked:Boolean,floating:Boolean,content:@Composable ()->Unit){
-    BoxWithConstraints(Modifier.fillMaxSize()){
-        val tier=LocalVisualTier.current
-        val landscape=LocalHunterLandscape.current
-        val showDock=docked && tier!=VisualTier.SAVER
-        val side=landscape || maxWidth>=700.dp
-        val short=maxHeight<480.dp
-        val artWidth=if(short)48.dp else if(tier==VisualTier.MAX)62.dp else 55.dp
-        val artHeight=if(short)64.dp else if(tier==VisualTier.MAX)82.dp else 72.dp
-        val dockWidth=artWidth+14.dp
-        val dockHeight=artHeight+14.dp
-        // Keep the route composition in place when opening a library or
-        // changing orientation, preserving its saved scroll/filter state.
-        // Padding is physically reserved before the route is measured.
-        Box(Modifier.fillMaxSize().padding(
-            end=if(showDock&&side)dockWidth else 0.dp,
-            bottom=if(showDock&&!side)dockHeight else 0.dp
-        )){
-            Box(Modifier.fillMaxSize().then(if(showDock)Modifier.clipToBounds()
-                .testTag("safe-companion-content") else Modifier)){
-                content()
-            }
+internal fun HunterCompanionScrollClearance():Dp{
+    val tier=LocalVisualTier.current
+    return when{
+        tier==VisualTier.SAVER -> 0.dp
+        LocalHunterShortLandscape.current -> 76.dp
+        tier==VisualTier.MAX -> 102.dp
+        else -> 92.dp
+    }
+}
+
+@Composable
+private fun HunterCompanionSurface(ui:NativeUi,compact:Boolean,floating:Boolean,content:@Composable ()->Unit){
+    Box(Modifier.fillMaxSize().then(if(compact)Modifier.testTag("floating-companion-surface") else Modifier)){
+        Box(Modifier.fillMaxSize().then(if(compact)Modifier.testTag("floating-companion-content") else Modifier)){
+            content()
         }
-        if(showDock){
-            val dockSize=if(side)Modifier.width(dockWidth).fillMaxHeight()
-                else Modifier.fillMaxWidth().height(dockHeight)
-            Box(Modifier.align(Alignment.BottomEnd).then(dockSize)
-                .clipToBounds().testTag("safe-companion-dock"),
-                contentAlignment=if(side)Alignment.BottomCenter else Alignment.BottomEnd){
-                // A little extra clearance permits the original floating motion.
-                FloatingCompanion(ui,Modifier.padding(
-                    end=if(side)0.dp else 14.dp,bottom=if(side)8.dp else 6.dp
-                ).size(artWidth,artHeight))
-            }
-        }else if(floating){
+        if(floating){
+            val tier=LocalVisualTier.current
+            val landscape=LocalHunterLandscape.current
+            val short=LocalHunterShortLandscape.current
+            val artWidth=if(short)48.dp else if(tier==VisualTier.MAX)62.dp else 55.dp
+            val artHeight=if(short)64.dp else if(tier==VisualTier.MAX)82.dp else 72.dp
+            // The image itself is the only hit target. It overlays, rather
+            // than measures or clips, the full-size scrolling route.
             FloatingCompanion(ui,Modifier.align(Alignment.BottomEnd)
-                .padding(end=if(landscape)7.dp else 14.dp,bottom=if(landscape)4.dp else 12.dp))
+                .padding(end=if(landscape)7.dp else 14.dp,bottom=if(landscape)4.dp else 12.dp)
+                .then(if(compact)Modifier.size(artWidth,artHeight) else Modifier))
         }
     }
 }

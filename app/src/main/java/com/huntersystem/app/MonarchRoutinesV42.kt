@@ -56,6 +56,8 @@ internal val routineGroupColors = mapOf(
     "cardio" to Color(0xFFFFBD61)
 )
 private val routineLevels = listOf("0" to "Básico","1" to "Intermedio","2" to "Avanzado")
+internal fun routineOrderedTimeOptions(current:Int?):List<Int> =
+    (timedStrengthDurations+listOfNotNull(current)).distinct().sorted()
 private val routineDurations = listOf("" to "Todas","short" to "5–10 min","medium" to "10–20 min","long" to "21–30 min", "extra" to "Más de 30")
 private val routineCategories = listOf("" to "Todas","Fuerza" to "Fuerza","Cardio" to "Cardio","Movilidad" to "Movilidad","Mixta" to "Mixta")
 private val routineImpact = listOf("all" to "Todos","low" to "Sin saltos","jumps" to "Con saltos")
@@ -462,7 +464,7 @@ private fun RoutineGymChecks(options:List<Pair<String,String>>,checked:(String)-
             LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("routineLibrary"),
                 state=if(tab=="generate")generatedScroll else searchScroll,
                 verticalArrangement=Arrangement.spacedBy(11.dp),
-                contentPadding=PaddingValues(top=6.dp,bottom=35.dp)){
+                contentPadding=PaddingValues(top=6.dp,bottom=maxOf(35.dp,HunterCompanionScrollClearance()))){
                 if(tab=="generate"){
                     item(key="generator"){controls.content()}
                     item(key="generator-title"){Heading("Rutinas sugeridas",size=24)}
@@ -848,9 +850,8 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
             HText("Tiempo disponible",size=15,color=c.muted,bold=true)
             // Keep the approved compact strip without partially clipping a
             // time tile. Extra presets and a custom value remain available.
-            val mainTimes=listOf(15,30,45,60)
-            val timeOptions=(mainTimes+timedStrengthDurations.filter{it !in mainTimes}+
-                listOfNotNull(duration.toIntOrNull())).distinct()
+            val timeOptions=routineOrderedTimeOptions(duration.toIntOrNull())
+            val mainTimes=timeOptions.take(4)
             val chooseTime:(Int)->Unit={minutes->
                 duration=minutes.toString();info="";customTime=duration;customTimeOpen=false
             }
