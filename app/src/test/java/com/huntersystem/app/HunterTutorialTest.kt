@@ -362,4 +362,68 @@ class HunterTutorialTest {
         val transition=CompanionDialogue.tutorialInstruction("beru","profile-entry",instruction,"Miky Álvarez")
         assertTrue(transition.startsWith("¡Oh, mi rey, Miky Álvarez! Continuemos."))
     }
+    @Test fun tutorialDoesNotAttachRepetitiveCatchphrasesToEveryStep(){
+        val steps=HunterTutorialFlow.entries.flatMap{it.steps}.filter{it.message.isNotBlank()}
+        val name="Miguel"
+        for(companion in MonarchCompanions.all){
+            val openings=steps.mapNotNull{step->
+                val line=CompanionDialogue.tutorialInstruction(companion.asset,step.id,step.message,name)
+                assertTrue(line.endsWith(step.message))
+                if(line==step.message)null else line.removeSuffix(step.message).trim()
+            }
+            assertTrue(openings.isNotEmpty())
+            assertTrue(openings.size<steps.size/2)
+            assertEquals(openings.size,openings.distinct().size)
+            assertTrue(openings.none{it.contains("Orden y constancia")||it.contains("Con precisión")})
+        }
+    }
+
+    @Test fun everyCompanionHasDistinctNaturalBodyMapExplanation(){
+        val step=HunterTutorialFlow.PROFILE_TRAINING.steps.first{it.id=="profile-body-map"}
+        val pages=MonarchCompanions.all.map{CompanionDialogue.tutorialPages(it.asset,step.id,step.message,"Miguel")}
+        assertEquals(pages.size,pages.distinct().size)
+        for(line in pages){
+            val joined=line.joinToString(" ")
+            assertTrue(joined.contains("zona",ignoreCase=true))
+            assertTrue(joined.contains("condición",ignoreCase=true))
+            assertTrue(joined.contains("confirma",ignoreCase=true))
+            assertTrue(joined.contains("pausa",ignoreCase=true))
+            assertTrue(joined.contains("precauciones",ignoreCase=true))
+            assertTrue(joined.contains("diagnóstic",ignoreCase=true)||joined.contains("diagnostica",ignoreCase=true))
+            assertTrue(joined.contains("evaluación profesional"))
+        }
+        assertEquals(3,CompanionDialogue.tutorialPages("tusk",step.id,step.message).size)
+        assertEquals(1,CompanionDialogue.tutorialPages("igris",step.id,step.message).size)
+        assertTrue(CompanionDialogue.tutorialPages("igris",step.id,step.message).first().contains("3."))
+    }
+
+    @Test(timeout=120000) fun tuskSpeechPagesKeepTheRealGeneratorFocusUntilLastPage(){
+        val store=NativeStore(context)
+        val ui=NativeUi(store,automaticTutorial=true)
+        store.saveProfile(profile("tusk"))
+        ui.replayTutorial()
+        while(ui.tutorial.active&&ui.tutorial.step?.id!="generator")ui.nextTutorialStep()
+        assertEquals("generator",ui.tutorial.step?.id)
+        compose.setContent { HunterTheme(store){HunterRoot(ui,today())} }
+        compose.waitForIdle()
+        awaitSpeaker("TUSK")
+        compose.onNodeWithTag("hunter-tutorial-page").assertTextEquals("1 de 2")
+        compose.onNodeWithTag("hunter-tutorial-next").performClick()
+        compose.onNodeWithTag("hunter-tutorial-page").assertTextEquals("2 de 2")
+        compose.runOnIdle{
+            assertEquals("generator",ui.tutorial.step?.id)
+            assertTrue(ui.generated.isEmpty())
+        }
+        compose.onNodeWithTag("hunter-tutorial-dialogue").assertTextContains("Generar rutinas",substring=true)
+        compose.onNodeWithTag("hunter-tutorial-back").performClick()
+        compose.onNodeWithTag("hunter-tutorial-page").assertTextEquals("1 de 2")
+        compose.onNodeWithTag("hunter-tutorial-next").performClick()
+        compose.onNodeWithTag("hunter-tutorial-next").performClick()
+        compose.runOnIdle{
+            assertEquals("search-entry",ui.tutorial.step?.id)
+            assertTrue(ui.generated.isEmpty())
+        }
+        compose.onNodeWithTag("hunter-tutorial-page").assertDoesNotExist()
+    }
+
 }
