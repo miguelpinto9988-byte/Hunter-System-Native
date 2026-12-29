@@ -175,8 +175,13 @@ class GeneratorProfileCombinationMatrixTest {
         val label = "$flow/$mode/$categoryKey/$level/${goal.first}/$minutes/$rest/$format/$filterMask/$count"
         val profileForPlanning = checkNotNull(MonarchProfileAdapter.from(p, day))
         val plans = if (flow == "perfil") {
+            val kind = when (category) {
+                Category.CARDIO -> "cardio"
+                Category.MOBILITY -> "recovery"
+                else -> "strength"
+            }
             listOf(planner.choose(
-                p, "strength", label, logs = logs, date = day.toString(),
+                p, kind, label, logs = logs, date = day.toString(),
                 trainingProfile = profileForPlanning
             ))
         } else {
