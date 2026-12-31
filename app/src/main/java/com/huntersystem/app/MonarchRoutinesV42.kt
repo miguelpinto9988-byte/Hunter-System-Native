@@ -706,6 +706,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
                     val batch=collectRoutineBatch(requestedMinutes,strengthGroup,intervals||continuous,
                         allowedCounts,p.i("routineExerciseCount",p.i("dailyMissions",3)),variation,recentlyShown,
                         quickPreview=strengthGroup&&(mode=="offline"||gymInventory.size<=1),
+                        familyOf={ id -> s.catalog.byId[id]?.family ?: id },
                         onProgress={ discovered ->
                             launch {
                                 if(request==pending&&completed!=pending&&s.revision.intValue==requestedRevision){

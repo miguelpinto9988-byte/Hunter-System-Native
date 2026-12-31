@@ -29,6 +29,53 @@ internal object RoutineVariety {
         return counts.mapValues { (_, count) -> minOf(96, count * 12) }
     }
 
+    /** Order valid proposals by overlap with those already shown. IDs identify
+     * individual variants. The input order breaks ties and remains the quality
+     * preference. Every proposal is retained, even when the pool is small. */
+    fun <T> diversify(offers: List<T>, previous: List<String>, familyOf: (String) -> String = { it },
+                      signature: (T) -> String): List<T> {
+        if (offers.size < 2) return offers
+        fun ids(key: String) = key.split('|').filter(String::isNotBlank).toSet()
+        data class Entry<T>(val value: T, val key: String, val ids: Set<String>, val index: Int,
+                            val familyRepeat: Int, val families: Set<String>, var overlap: Int = 0,
+                            var familyOverlap: Int = 0)
+        val pending = offers.mapIndexed { index, value ->
+            val key = signature(value)
+            val individual = ids(key)
+            val families = individual.map(familyOf).toSet()
+            Entry(value, key, individual, index,
+                (individual.size - families.size) * 1000 / maxOf(1, individual.size), families)
+        }.toMutableList()
+        val recent = recent(previous)
+        val seen = recent.toSet()
+        val counts = penalties(recent).toMutableMap()
+        val result = ArrayList<T>(offers.size)
+        // Bound the ordering work for very large result sets. Keep the rest.
+        while (pending.isNotEmpty() && result.size < 128) {
+            val next = pending.minWithOrNull(compareBy<Entry<T>> { it.key in seen }
+                .thenBy { it.familyRepeat }
+                .thenBy { it.overlap }
+                .thenBy { it.familyOverlap }
+                .thenBy { entry -> entry.ids.sumOf { counts[it] ?: 0 } / maxOf(1, entry.ids.size) }
+                .thenBy { it.index }) ?: break
+            pending.remove(next)
+            result += next.value
+            for (id in next.ids) counts[id] = (counts[id] ?: 0) + 12
+            for (entry in pending) {
+                val shared = entry.ids.count { it in next.ids }
+                val union = entry.ids.size + next.ids.size - shared
+                val similarity = if (union == 0) 0 else shared * 1000 / union
+                entry.overlap = maxOf(entry.overlap, similarity)
+                val sharedFamilies = entry.families.count { it in next.families }
+                val familyUnion = entry.families.size + next.families.size - sharedFamilies
+                val familySimilarity = if (familyUnion == 0) 0 else sharedFamilies * 1000 / familyUnion
+                entry.familyOverlap = maxOf(entry.familyOverlap, familySimilarity)
+            }
+        }
+        result.addAll(pending.map { it.value })
+        return result
+    }
+
     /** Never hide every valid offer when no fresh one is found in the budget. */
     fun <T> preferFresh(offers: List<T>, previous: List<String>, signature: (T) -> String): List<T> {
         val seen = recent(previous).toSet()

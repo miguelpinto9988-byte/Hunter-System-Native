@@ -6,7 +6,7 @@ import groovy.json.JsonSlurper
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id("org.jetbrains.kotlin.plugin.compose") }
 android {
  namespace = "com.huntersystem.app"; compileSdk = 36; buildToolsVersion = "36.0.0"
- defaultConfig { applicationId = "com.huntersystem.app"; minSdk = 26; targetSdk = 35; versionCode = 279; versionName = "43.12.147-monarca-eclipse"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; manifestPlaceholders["hunterLauncherLabel"] = "Hunter System" }
+ defaultConfig { applicationId = "com.huntersystem.app"; minSdk = 26; targetSdk = 35; versionCode = 280; versionName = "43.12.148-monarca-eclipse"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; manifestPlaceholders["hunterLauncherLabel"] = "Hunter System" }
  signingConfigs { create("release") { val path = System.getenv("HUNTER_KEYSTORE"); if (path != null) { storeFile = file(path); storePassword = System.getenv("HUNTER_STORE_PASSWORD"); keyAlias = "hunter-system-release"; keyPassword = System.getenv("HUNTER_STORE_PASSWORD"); storeType = "PKCS12" } } }
  buildTypes {
   getByName("debug") { if (providers.gradleProperty("monarcaParallelQa").orNull == "true") {
@@ -25,6 +25,11 @@ android {
    t.systemProperty("maven.repo.local", providers.environmentVariable("MONARCA_ROBOLECTRIC_MAVEN_REPO").orNull
       ?: rootProject.file("../dev-tools/maven-cache").absolutePath)
    t.maxHeapSize="1536m"
+   t.systemProperty("hunter.matrix.slice", System.getenv("HUNTER_MATRIX_SLICE") ?: "")
+   if (providers.gradleProperty("hunterSeparateMatrix").orNull == "true" ||
+       providers.gradleProperty("monarcaReleaseUnitGroup").isPresent) {
+     t.exclude("**/GeneratorProfileCombinationMatrixTest*class")
+   }
    providers.gradleProperty("monarcaReleaseUnitGroup").orNull?.let { group ->
      val index = group.removePrefix("general-").toIntOrNull()
      require(group == "timed" || group == "compose" || (group.startsWith("general-") && index != null && index in 0..3))
