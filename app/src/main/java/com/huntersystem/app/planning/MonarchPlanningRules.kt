@@ -461,7 +461,7 @@ object DailyMissionPlanner {
                 (adaptation == Adaptation.MAINTAIN || adaptation == Adaptation.EQUIVALENT_VARIATION),
             flexibleMix = allowFlexibleMix && profile.experience == Experience.ADVANCED && !profile.lowIntensityOnly &&
                 maxLevel >= 3 && adaptation in setOf(Adaptation.MAINTAIN, Adaptation.EQUIVALENT_VARIATION),
-            selectionKey={if(profile.mode=="rutinas")it.id else it.familyId})
+            selectionKey={it.id})
         val final = if (adaptation == Adaptation.EQUIVALENT_VARIATION &&
             weekly == WeeklyDecision.EQUIVALENT_VARIATION)
             rotateEquivalent(selected, candidates, participation, efforts, date, category, seed)
@@ -594,8 +594,9 @@ object RoutineGenerator {
         if (target == 0) return emptyList()
         for (size in min(count, compatibleCount) downTo minimumCount) {
             val tested = mutableSetOf<List<String>>()
-            val explorer = if (recent.isEmpty()) null else RoutineVariety.explore(
+            val explorer = RoutineVariety.explore(
                 byKey.values.toList(), size, "$seed|explore|$size", 12).iterator()
+            val exploredPreferences = noveltyPreferences.toMutableMap()
             var freshCount = 0
             fun select(rows: List<ActivityMetadata>, index: Int, priorities: Map<String, Int>) =
                 DeterministicSelection.select(rows, size, "$seed|$index",
@@ -609,6 +610,7 @@ object RoutineGenerator {
                 val proposal = RoutineProposal(ids, request.duration, "Propuesta opcional con filtros técnicos y materiales.")
                 if (accept(proposal)) {
                     distinct[combination] = proposal
+                    ids.forEach { id -> exploredPreferences[id] = (exploredPreferences[id] ?: 0) - 12 }
                     if (RoutineVariety.signature(ids) !in seen) freshCount++
                 }
             }
@@ -618,15 +620,15 @@ object RoutineGenerator {
                 // Keep the legacy ranked search, add bounded novelty and
                 // sample distinct combinations after the eligibility filter.
                 consider(when {
-                    explorer == null || index % 3 == 0 -> select(pool, index, preferences)
-                    index % 3 == 1 -> select(pool, index, noveltyPreferences)
-                    explorer.hasNext() -> select(explorer.next().flatten(), index, noveltyPreferences)
-                    else -> select(pool, index, noveltyPreferences)
+                    index % 3 == 0 -> select(pool, index, preferences)
+                    index % 3 == 1 -> select(pool, index, exploredPreferences)
+                    explorer.hasNext() -> select(explorer.next().flatten(), index, exploredPreferences)
+                    else -> select(pool, index, exploredPreferences)
                 })
             }
             // Novelty must not turn an existing feasible routine into a
             // false negative. If none fits, finish the original ranked search.
-            if (explorer != null && distinct.isEmpty()) for (index in 0 until 36) {
+            if (recent.isNotEmpty() && distinct.isEmpty()) for (index in 0 until 36) {
                 checkpoint()
                 if (index % 3 == 0) continue
                 consider(select(pool, index, preferences))
@@ -642,7 +644,9 @@ object RoutineGenerator {
             RoutineVariety.signature(it.ids)
         }
         val ranked=quality?.let { offers.sortedByDescending(it) } ?: offers
-        return maxProposals?.let{ranked.take(it)}?:ranked
+        return maxProposals?.let {
+            RoutineVariety.diversify(ranked, recent) { proposal -> RoutineVariety.signature(proposal.ids) }.take(it)
+        }?:ranked
     }
 }
 data class MonarchPlan(val start: LocalDate, val accepted: Boolean, val days: List<DailyMission>)

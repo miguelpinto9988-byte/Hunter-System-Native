@@ -480,7 +480,7 @@ class MonarchPlanningRulesTest {
             p, Category.UPPER, date.plusDays(1), evidence, offered.phase).decision)
     }
 
-    @Test fun technicalMixUsesTargetsAndNeverRepeatsAFamily() {
+    @Test fun technicalMixUsesTargetsAndNeverRepeatsAnIndividual() {
         val rows = (1..10).flatMap { person ->
             (1..3).map { level -> activity("synthetic-$person-$level", level = level,
                 family = "family-$person") }
@@ -497,7 +497,7 @@ class MonarchPlanningRulesTest {
             val chosen = plan.ids.map { repository.byId(it)!! }
             assertEquals(7, chosen.size)
             assertEquals(count, chosen.count { it.technicalLevel == 3 })
-            assertEquals(7, chosen.map { it.familyId }.distinct().size)
+            assertEquals(7, chosen.map { it.id }.distinct().size)
         }
         val recovery = DailyMissionPlanner.plan(date, intermediate, repository, emptyList(),
             interruptions = listOf(SessionInterruption(date.minusDays(1), Category.UPPER)))

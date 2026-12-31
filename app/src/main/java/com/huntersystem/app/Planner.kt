@@ -106,8 +106,9 @@ class Planner(val catalog:Catalog,val rules:Rules){
   for((day,log) in recent(logs,date,21)) {
    if(!log.b("complete"))continue
    for(item in log.a("items").objects()) {
-    val family=catalog.byId[item.s("id")]?.family?:continue
-    if(day>(lastUse[family]?:""))lastUse[family]=day
+    val id=item.s("id")
+    if(catalog.byId[id]==null)continue
+    if(day>(lastUse[id]?:""))lastUse[id]=day
    }
   }
   val preferences=TrainingSessionCoordinator.movementPreferences(localDate,
@@ -127,7 +128,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     val e=catalog.byId[item.id]?:return@mapNotNull null
     val primary=if("prefer_main_patterns" in evidenceActions&&e.role=="primary")3 else 0
     val variation=if("prefer_equivalent_variants" in evidenceActions&&item.id !in anchorIds&&
-     item.technicalLevel<=1&&lastUse[e.family]!=null)2 else 0
+     item.technicalLevel<=1&&lastUse[item.id]!=null)2 else 0
     (primary+variation).takeIf{it>0}?.let{item.id to it}
    }.toMap()
   val group=when(requested){
@@ -147,7 +148,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     -min(24,(load.first[e.group]?:0)*2)
     -min(15,(load.second[e.pattern]?:0)*2)
     -min(25,(load.third[e.oldFamily]?:0)*7)
-    -(lastUse[e.family]?.let{(30-distance(it,date).toInt()).coerceAtLeast(0)}?:0)
+    -(lastUse[item.id]?.let{(30-distance(it,date).toInt()).coerceAtLeast(0)}?:0)
     -min(20,planned.filter{distance(it.date,date)<=6&&it.group==e.group}.sumOf{it.sets}*2)
     +((if(challenges)null else learnedPriorities[e.id])?:preferences[e.id]?:0)
     -(varietyPenalties[item.id]?:0)
@@ -165,11 +166,11 @@ class Planner(val catalog:Catalog,val rules:Rules){
     rules.compatible(it,p,maxPlanningLevel=rankLevel)}==true)
   val candidateFresh=source.all().asSequence().filter{item->
    item.category==requested && mapLevelEligible(item) &&
-    catalog.byId[item.id]?.family !in usedBases &&
+    item.id !in usedBases &&
     com.huntersystem.app.planning.EligibilityPolicy.compatible(item,profile)
-  }.map{it.familyId}.distinct().count()>=profile.dailyLimit
+  }.map{it.id}.distinct().count()>=profile.dailyLimit
   val excluded=if(candidateFresh)source.all().filter{item->
-    catalog.byId[item.id]?.let{e->e.family in usedBases}?:true
+    catalog.byId[item.id]==null || item.id in usedBases
   }.map{it.id}.toSet() - anchorIds else emptySet()
   val trialHistory=if(trainingProfile!=null&&kind=="strength") compatibleTrials(logs,date,requested) else emptyList()
   val rejectedTrials=trialHistory.groupBy{it.id}.values.mapNotNull{rows->rows.maxByOrNull{it.day}}
