@@ -208,7 +208,27 @@ class NativeStoreTest {
   assertTrue(store.replannedSessionLogs().isEmpty())
  }
 
- @Test fun profileReplanChangesStartedSessionAndKeepsRecordedWork(){
+ @Test fun planningChangesRecreateOnlyUnstartedAutomaticToday(){
+  val s=store()
+  s.saveProfile(s.profile!!.copyJson().put("trainingMode","routines").put("minutes",30)
+   .put("weeklyCategories",arr(List(7){0})))
+  val p=s.adjusted()
+  assertFalse(s.todayPlanningChanged(p,p.copyJson().put("name","Otro nombre")))
+  for((field,value) in listOf("finalTarget" to (if(p.s("finalTarget")=="endurance")"strength" else "endurance"),
+    "equipment" to (if(p.s("equipment")=="gym")"body" else "gym"),
+    "restSeconds" to (if(p.i("restSeconds")==90)60 else 90),
+    "optionalFiltersEnabled" to !p.b("optionalFiltersEnabled"))){
+   assertTrue(field,s.todayPlanningChanged(p,p.copyJson().put(field,value)))
+  }
+  val original=s.day(today()).s("progressSettingsHash")
+  s.saveProfile(s.profile!!.copyJson().put("minutes",45))
+  assertNotEquals(original,s.day(today()).s("progressSettingsHash"))
+  val log=s.log(today())
+  log.a("items").getJSONObject(0).a("actual").getJSONObject(0).put("done",true)
+  assertFalse(s.todayPlanningChanged(s.adjusted(),s.adjusted().put("weeklyCategories",arr(List(7){2}))))
+ }
+
+ @Test fun profileChangesKeepStartedSessionAndRecordedWork(){
   val s=NativeStore(context)
   val date=today()
   val lower=profile().put("trainingMode","routines").put("minutes",30)
@@ -224,15 +244,15 @@ class NativeStoreTest {
   val series=s.stats().i("series")
   assertEquals(1,series)
   s.saveProfile(lower.copyJson().put("weeklyCategories",arr(List(7){0})))
-  assertEquals("Tren superior",s.day(date).s("title").substringBefore(" ·"))
-  assertEquals(before,s.replannedSessionLogs().single().toString())
-  assertEquals(cursor.toString(),s.state.a("replannedProfileSessions").getJSONObject(0).o("guide").toString())
-  assertNull(s.state.o("guidedSessions").optJSONObject(date))
-  assertFalse(s.log(date).a("items").objects().any{it.s("id")==id})
+  assertEquals("Tren inferior",s.day(date).s("title").substringBefore(" ·"))
+  assertEquals(before,s.log(date).toString())
+  assertEquals(cursor.toString(),s.state.o("guidedSessions").o(date).toString())
+  assertTrue(s.replannedSessionLogs().isEmpty())
+  assertTrue(s.log(date).a("items").objects().any{it.s("id")==id})
   assertEquals(series,s.stats().i("series"))
   val reopened=NativeStore(context)
   assertEquals(series,reopened.stats().i("series"))
-  assertEquals(before,reopened.replannedSessionLogs().single().toString())
+  assertEquals(before,reopened.log(date).toString())
  }
 
  @Test fun profileReplanDoesNotReplaceFinishedSessionsOrClearPain(){
@@ -240,8 +260,9 @@ class NativeStoreTest {
   val date=today()
   val changed=s.profile!!.copyJson().put("weeklyCategories",arr(List(7){2}))
   s.pain(date,"Molestia durante la rutina")
+  val originalDay=s.day(date).toString()
   s.saveProfile(changed)
-  assertEquals("Tren inferior",s.day(date).s("title").substringBefore(" ·"))
+  assertEquals(originalDay,s.day(date).toString())
   val kept=s.log(date)
   assertTrue(kept.b("pain"))
   assertEquals("Molestia durante la rutina",kept.s("notes"))
