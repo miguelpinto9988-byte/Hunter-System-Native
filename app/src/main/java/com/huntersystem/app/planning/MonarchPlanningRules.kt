@@ -388,7 +388,7 @@ object DeterministicSelection {
                baseLevel: Int = experience.ordinal + 1,
                stretchSlots: Int = if (phase > 0) 1 else 0,
                primaryGoal: String = "",
-               selectionKey:(ActivityMetadata)->String = { it.familyId }): List<ActivityMetadata> {
+               selectionKey:(ActivityMetadata)->String = { it.id }): List<ActivityMetadata> {
         val selected = mutableListOf<ActivityMetadata>()
         val usedFamilies = mutableSetOf<String>()
         var stretches = 0

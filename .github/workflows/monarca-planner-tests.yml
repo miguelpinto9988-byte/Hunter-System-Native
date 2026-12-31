@@ -75,4 +75,4 @@ jobs:
       - name: Compile and run isolated rules tests
         env:
           MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
-        run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests "com.huntersystem.app.planning.MonarchPlanningRulesTest" --tests "com.huntersystem.app.MonarchPlanningPersistenceTest"
+        run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest --tests "com.huntersystem.app.planning.MonarchPlanningRulesTest" --tests "com.huntersystem.app.planning.RoutineVarietyTest" --tests "com.huntersystem.app.MonarchPlanningPersistenceTest"
