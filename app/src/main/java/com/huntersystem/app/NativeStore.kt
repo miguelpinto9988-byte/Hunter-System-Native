@@ -472,7 +472,7 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
    replanToday&&date==today()->makeDayWithHistory(date,planned,used,false,history).also{archiveReplacedToday(date,old,it)}
    locked(old)->removeRetiredItems(old)
    else->makeDayWithHistory(date,planned,used,true,history)
-  };history.rememberDay(d);used+=d.a("items").objects().mapNotNull{catalog.byId[it.s("id")]?.family};d};c.put("days",arr(newDays));newDays.firstOrNull{it.s("date")==today()}?.let{
+  };history.rememberDay(d);used+=d.a("items").objects().map{it.s("id")};d};c.put("days",arr(newDays));newDays.firstOrNull{it.s("date")==today()}?.let{
    MonarchProgressRepository(this).syncVolumeBlocks(LocalDate.parse(today()),it)
   };c.put("nativeKey",key);c.put("profile",profile!!.copyJson());c.put("dynamicVersion381","38.49");c.put("decision","Generación dinámica de sesiones: calendario, objetivo, historial y restricciones. Se conservan sesiones registradas.");save()
  }

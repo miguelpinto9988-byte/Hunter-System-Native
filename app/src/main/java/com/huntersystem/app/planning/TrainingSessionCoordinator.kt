@@ -236,16 +236,14 @@ object TrainingSessionCoordinator {
         val practiced = history.participation.filter { it.date < date && it.category == category &&
             it.status == ParticipationStatus.COMPLETED }.map { it.variantId }.toSet()
         val used = selected.map { it.id }.toMutableSet()
-        val usedFamilies = selected.associate { it.id to it.familyId }.toMutableMap()
         val additions = mutableListOf<TechnicalTrial>()
         fun insert(row: ActivityMetadata, slot: ActivityMetadata, milestone: Int, isNew: Boolean) {
             additions += TechnicalTrial(row.id,slot.id,milestone,isNew)
             used.remove(slot.id); used.add(row.id)
-            usedFamilies.remove(slot.id); usedFamilies[row.id] = row.familyId
         }
         fun compatibleVariant(row: ActivityMetadata, slot: ActivityMetadata) =
             row.id !in used && row.category == category && row.workUnit == slot.workUnit &&
-                row.typeId == slot.typeId && row.familyId !in usedFamilies.filterKeys { it != slot.id }.values
+                row.typeId == slot.typeId
         val completed = latest.values.filter { !it.interrupted && (it.effort ?: 0) in 1..7 }
         for (accepted in completed.sortedWith(compareByDescending<RecordedTrial>{it.day}.thenBy{it.id})) {
             if(accepted.id in used) {

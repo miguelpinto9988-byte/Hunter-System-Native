@@ -453,10 +453,10 @@ class TimedAssignmentMatrixTest {
         val p = settings(fixtures[2], false, emptyList(), 20, 5, Category.UPPER)
         val profile = checkNotNull(MonarchProfileAdapter.from(p, day.minusDays(1)))
         val first = planner.choose(p, "strength", "a", date = day.toString(), trainingProfile = profile)
-        val firstFamilies = first.a("items").objects().map { planner.catalog.byId.getValue(it.s("id")).family }.toSet()
+        val firstIds = first.a("items").objects().map { it.s("id") }.toSet()
         assertEquals(5, first.a("items").objects().map { it.s("id") }.toSet().size)
         val next = planner.choose(p, "strength", "b", date = day.plusDays(1).toString(),
-            usedBases = firstFamilies, trainingProfile = profile)
+            usedBases = firstIds, trainingProfile = profile)
         assertEquals(5, next.a("items").length())
         assertNotEquals(generatedExerciseSignature(first), generatedExerciseSignature(next))
     }

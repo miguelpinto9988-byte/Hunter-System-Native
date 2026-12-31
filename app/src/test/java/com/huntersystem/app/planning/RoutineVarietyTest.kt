@@ -23,6 +23,19 @@ class RoutineVarietyTest {
         override fun all()=rows
     }
 
+    @Test fun diversityUsesIndividualIdsAndKeepsEveryValidOffer() {
+        val offers=listOf("a|b|c", "a|b|d", "e|f|g", "a|c|h")
+        val ranked=RoutineVariety.diversify(offers,emptyList()){it}
+        assertEquals("a|b|c",ranked.first())
+        assertEquals("e|f|g",ranked[1])
+        assertEquals(offers.toSet(),ranked.toSet())
+        val rows=listOf(exercise("variant-a"),exercise("variant-b"),exercise("variant-c"))
+        val req=RoutineRequest(Category.UPPER,20,RoutineLevel.INTERMEDIATE,date,"variants",3)
+        val result=RoutineGenerator.generate(req,profile,repo(rows))
+        assertTrue(result.isNotEmpty())
+        assertEquals(rows.map{it.id}.toSet(),result.first().ids.toSet())
+    }
+
     @Test fun customMinutesPreserveOriginalBoundsAndEveryMinuteIsSupported() {
         val known = mapOf(10 to 480L,15 to 780L,20 to 1080L,30 to 1620L,45 to 2580L,60 to 3300L)
         var previous=0L

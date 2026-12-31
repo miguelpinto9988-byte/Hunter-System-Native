@@ -1,6 +1,7 @@
 package com.huntersystem.app
 
 import com.huntersystem.app.planning.RoutineDurationPolicy
+import com.huntersystem.app.planning.RoutineVariety
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
@@ -57,7 +58,9 @@ internal suspend fun collectRoutineBatch(
                 val now=elapsed()
                 if(onProgress!=null&&(lastPublished<0||now-lastPublished>=500L)){
                     lastPublished=now
-                    candidates.values.sortedByDescending(::exact).map{it.copyJson()}
+                    val rows=candidates.values.sortedByDescending(::exact)
+                    (RoutineVariety.diversify(rows.filter(::exact),recent,::generatedExerciseSignature)+
+                        RoutineVariety.diversify(rows.filterNot(::exact),recent,::generatedExerciseSignature)).map{it.copyJson()}
                 }else null
             }else null
         }
@@ -119,14 +122,9 @@ internal suspend fun collectRoutineBatch(
         .thenBy{generatedExerciseSignature(it) in seen}
         .thenBy{directOrder[generatedExerciseSignature(it)]?:Int.MAX_VALUE}
         .thenByDescending(::nominal))
-    val result=if(specialized)sorted else {
-        // Preserve full-duration priority and expose different counts early.
-        // Every remaining distinct accepted row is retained in the list.
-        fun diverse(rows:List<JSONObject>):List<JSONObject>{
-            val first=rows.distinctBy{it.a("items").length()}
-            return first+rows.filterNot{it in first}
-        }
-        diverse(sorted.filter(::exact))+diverse(sorted.filterNot(::exact))
-    }
+    // Keep the duration and dosage priority. Within each group, put routines
+    // with less overlap first, including alternatives with the same count.
+    val result=RoutineVariety.diversify(sorted.filter(::exact),recent,::generatedExerciseSignature)+
+        RoutineVariety.diversify(sorted.filterNot(::exact),recent,::generatedExerciseSignature)
     return RoutineBatchResult(result,elapsed(),timedOut||remaining()==0L)
 }
