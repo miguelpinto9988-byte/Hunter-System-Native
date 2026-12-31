@@ -375,7 +375,10 @@ object DeterministicSelection {
         val sportPenalty = if (item.sport.isBlank()) 0 else selected.count { it.sport == item.sport } * 14
         val patternPenalty = selected.count { it.typeId.substringAfterLast('/') ==
             item.typeId.substringAfterLast('/') } * 18
-        return priority + goalScore(item, primaryGoal, writtenTags) + variety - sportPenalty - patternPenalty -
+        // Variants remain individual candidates. Prefer another family when
+        // comparable choices exist, and allow repeats when the pool is limited.
+        val familyPenalty = selected.count { it.familyId == item.familyId } * 40
+        return priority + goalScore(item, primaryGoal, writtenTags) + variety - sportPenalty - patternPenalty - familyPenalty -
             (baseLevel - item.technicalLevel).coerceAtLeast(0) * 12
     }
 
@@ -645,7 +648,10 @@ object RoutineGenerator {
         }
         val ranked=quality?.let { offers.sortedByDescending(it) } ?: offers
         return maxProposals?.let {
-            RoutineVariety.diversify(ranked, recent) { proposal -> RoutineVariety.signature(proposal.ids) }.take(it)
+            val families = pool.associate { row -> row.id to row.familyId }
+            RoutineVariety.diversify(ranked, recent, { id -> families[id] ?: id }) { proposal ->
+                RoutineVariety.signature(proposal.ids)
+            }.take(it)
         }?:ranked
     }
 }

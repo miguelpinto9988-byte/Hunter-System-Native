@@ -36,6 +36,17 @@ class RoutineVarietyTest {
         assertEquals(rows.map{it.id}.toSet(),result.first().ids.toSet())
     }
 
+    @Test fun variantsRemainAvailableWhileComparableFamiliesAreSpread() {
+        val rows=listOf(exercise("a1").copy(familyId="a"),exercise("a2").copy(familyId="a"),
+            exercise("b1").copy(familyId="b"))
+        val selected=DeterministicSelection.select(rows,2,"seed",emptySet(),Experience.INTERMEDIATE,0)
+        assertEquals(2,selected.map{it.familyId}.distinct().size)
+        val offers=listOf("a1|a2", "a1|b1")
+        val ranked=RoutineVariety.diversify(offers,emptyList(),{it.take(1)}){it}
+        assertEquals(listOf("a1|b1","a1|a2"),ranked)
+        assertEquals(2,DeterministicSelection.select(rows.take(2),2,"seed",emptySet(),Experience.INTERMEDIATE,0).size)
+    }
+
     @Test fun customMinutesPreserveOriginalBoundsAndEveryMinuteIsSupported() {
         val known = mapOf(10 to 480L,15 to 780L,20 to 1080L,30 to 1620L,45 to 2580L,60 to 3300L)
         var previous=0L

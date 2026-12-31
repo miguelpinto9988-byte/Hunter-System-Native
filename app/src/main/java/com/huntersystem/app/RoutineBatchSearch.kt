@@ -19,7 +19,7 @@ internal suspend fun collectRoutineBatch(
     requestedMinutes:Int,strength:Boolean,specialized:Boolean,allowedCounts:List<Int>,
     profilePreference:Int,variation:String,recent:List<String>,
     budgetMillis:Long=35_000L,quickPreview:Boolean=false,
-    onProgress:((List<JSONObject>)->Unit)?=null,generate:RoutineBatchProbe
+    onProgress:((List<JSONObject>)->Unit)?=null,familyOf:(String)->String={it},generate:RoutineBatchProbe
 ):RoutineBatchResult {
     require(budgetMillis>0)
     val started=System.nanoTime()
@@ -59,8 +59,8 @@ internal suspend fun collectRoutineBatch(
                 if(onProgress!=null&&(lastPublished<0||now-lastPublished>=500L)){
                     lastPublished=now
                     val rows=candidates.values.sortedByDescending(::exact)
-                    (RoutineVariety.diversify(rows.filter(::exact),recent,::generatedExerciseSignature)+
-                        RoutineVariety.diversify(rows.filterNot(::exact),recent,::generatedExerciseSignature)).map{it.copyJson()}
+                    (RoutineVariety.diversify(rows.filter(::exact),recent,familyOf,::generatedExerciseSignature)+
+                        RoutineVariety.diversify(rows.filterNot(::exact),recent,familyOf,::generatedExerciseSignature)).map{it.copyJson()}
                 }else null
             }else null
         }
@@ -124,7 +124,7 @@ internal suspend fun collectRoutineBatch(
         .thenByDescending(::nominal))
     // Keep the duration and dosage priority. Within each group, put routines
     // with less overlap first, including alternatives with the same count.
-    val result=RoutineVariety.diversify(sorted.filter(::exact),recent,::generatedExerciseSignature)+
-        RoutineVariety.diversify(sorted.filterNot(::exact),recent,::generatedExerciseSignature)
+    val result=RoutineVariety.diversify(sorted.filter(::exact),recent,familyOf,::generatedExerciseSignature)+
+        RoutineVariety.diversify(sorted.filterNot(::exact),recent,familyOf,::generatedExerciseSignature)
     return RoutineBatchResult(result,elapsed(),timedOut||remaining()==0L)
 }
