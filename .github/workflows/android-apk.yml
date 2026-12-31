@@ -134,8 +134,10 @@ jobs:
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: warn
           retention-days: 7
+  generator-matrix:
+    uses: ./.github/workflows/hunter-generator-matrix.yml
   build:
-    needs: [demo3d, unit]
+    needs: [demo3d, unit, generator-matrix]
     name: APK release firmada
     outputs:
       publish_140: ${{ steps.distribution.outputs.publish_140 }}

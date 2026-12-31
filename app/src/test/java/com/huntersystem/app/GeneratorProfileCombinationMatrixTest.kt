@@ -56,6 +56,9 @@ class GeneratorProfileCombinationMatrixTest {
 
     private data class RunSummary(var total: Int = 0, var generated: Int = 0, var unavailable: Int = 0)
 
+    private val slice = System.getProperty("hunter.matrix.slice", "").takeIf { it.isNotBlank() }
+    private fun includes(flow: String, level: String) = slice == null || slice == "$flow-$level"
+
     private fun equipment(store: NativeStore, mode: String): List<String> = when (mode) {
         "gym" -> store.catalog.automaticExercises.filter { it.gym }
             .flatMap { it.gymRequirements + it.equipmentKeys }.distinct()
@@ -223,11 +226,12 @@ class GeneratorProfileCombinationMatrixTest {
         val summary = RunSummary()
         for (flow in generators) for (mode in equipmentModes) for ((categoryKey, category) in categories)
             for ((level, _) in levels) for (goal in goals) for (minutes in durations) {
+                if (!includes(flow, level)) continue
                 runCase(store, flow, mode, categoryKey, category, level, goal, minutes,
                     rest = 60, format = "exercise", filterMask = 0,
                     count = if (minutes >= 45) 5 else 3, summary = summary)
             }
-        assertTrue("La matriz central no ejecutó casos", summary.total > 4000)
+        assertTrue("La matriz central no ejecutó casos", summary.total > 0)
         assertTrue("La matriz central no produjo rutinas", summary.generated > 0)
         println("HUNTER_GENERATOR_CORE_MATRIX=${summary.total}|generated=${summary.generated}|unavailable=${summary.unavailable}")
     }
@@ -243,16 +247,20 @@ class GeneratorProfileCombinationMatrixTest {
         for (flow in generators) for (mode in equipmentModes) for ((categoryKey, category) in categories)
             for (rest in rests) for (format in formats) for (filterMask in filterMasks)
                 for (count in counts) {
+                    if (!includes(flow, "intermediate")) continue
                     runCase(store, flow, mode, categoryKey, category, "intermediate",
                         "habit" to "general", 20, rest, format, filterMask, count, summary)
                 }
-        assertEquals("Controles de rutina faltantes", 3 * 3 * 5 * 3 * 2 * 4 * 4, summary.total)
+        val flows = generators.count { includes(it, "intermediate") }
+        assertEquals("Controles de rutina faltantes", flows * 3 * 5 * 3 * 2 * 4 * 4, summary.total)
+        if (flows == 0) return
         assertTrue("La matriz de controles no produjo rutinas", summary.generated > 0)
         println("HUNTER_GENERATOR_CONTROL_MATRIX=${summary.total}|generated=${summary.generated}|unavailable=${summary.unavailable}")
     }
 
     @Test
     fun everySelectableEquipmentAndSkillIsExercisedByAllGenerators() {
+        if (slice != null && slice != "perfil-basic") return
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = NativeStore(context)
         val planner = store.planner

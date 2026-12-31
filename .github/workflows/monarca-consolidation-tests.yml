@@ -64,4 +64,6 @@ jobs:
       - name: Compile and run all Android JVM tests
         env:
           MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
-        run: bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest
+        run: bash gradlew --no-daemon --max-workers=2 -PhunterSeparateMatrix=true :app:testDebugUnitTest
+  generator-matrix:
+    uses: ./.github/workflows/hunter-generator-matrix.yml

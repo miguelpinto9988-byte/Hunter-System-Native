@@ -25,6 +25,11 @@ android {
    t.systemProperty("maven.repo.local", providers.environmentVariable("MONARCA_ROBOLECTRIC_MAVEN_REPO").orNull
       ?: rootProject.file("../dev-tools/maven-cache").absolutePath)
    t.maxHeapSize="1536m"
+   t.systemProperty("hunter.matrix.slice", System.getenv("HUNTER_MATRIX_SLICE") ?: "")
+   if (providers.gradleProperty("hunterSeparateMatrix").orNull == "true" ||
+       providers.gradleProperty("monarcaReleaseUnitGroup").isPresent) {
+     t.exclude("**/GeneratorProfileCombinationMatrixTest*class")
+   }
    providers.gradleProperty("monarcaReleaseUnitGroup").orNull?.let { group ->
      val index = group.removePrefix("general-").toIntOrNull()
      require(group == "timed" || group == "compose" || (group.startsWith("general-") && index != null && index in 0..3))
