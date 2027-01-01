@@ -47,7 +47,7 @@ internal object LongRoutineCompletion {
             }
         }
         if(before.sumOf{it.i("seconds")}>600||after.filter{it.s("kind")=="cooldown"}.sumOf{it.i("seconds")}>600||
-           after.filter{it.s("kind") in setOf("conditioning","rest")}.sumOf{it.i("seconds")}>1080||
+           after.filter{it.s("kind") in setOf("conditioning","rest")}.sumOf{it.i("seconds")}>1140||
            before.any{!valid(it,true)}||after.any{!valid(it,false)})return emptyList<JSONObject>() to emptyList()
         return before to after
     }
@@ -115,7 +115,7 @@ internal object LongRoutineCompletion {
         addPhase(before,usedBefore,"preparation",opening,initialPhase)
         addPhase(cooling,usedAfter,"cooldown",closing,initialPhase)
         if(extra<required){
-            val maxBlock=minOf(1080L,budget-extra,minutes*18L)
+            val maxBlock=minOf(1140L,budget-extra,minutes*19L)
             val remaining=(required-extra).coerceAtMost(maxBlock)
             // Reuse the established level-zero cardio session options and
             // their authored work/rest intervals, never extrapolate vigorous work.
