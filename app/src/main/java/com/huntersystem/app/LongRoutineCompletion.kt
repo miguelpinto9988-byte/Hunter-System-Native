@@ -47,7 +47,7 @@ internal object LongRoutineCompletion {
             }
         }
         if(before.sumOf{it.i("seconds")}>600||after.filter{it.s("kind")=="cooldown"}.sumOf{it.i("seconds")}>600||
-           after.filter{it.s("kind") in setOf("conditioning","rest")}.sumOf{it.i("seconds")}>900||
+           after.filter{it.s("kind") in setOf("conditioning","rest")}.sumOf{it.i("seconds")}>1080||
            before.any{!valid(it,true)}||after.any{!valid(it,false)})return emptyList<JSONObject>() to emptyList()
         return before to after
     }
@@ -74,8 +74,8 @@ internal object LongRoutineCompletion {
         }
         val nominal=base.sumOf{it.i("seconds").toLong()};val estimate=predicted(base)
         // Preserve a substantial strength block before adding low-demand
-        // phases; a third of the guided minimum keeps extended sessions balanced.
-        if(nominal*3<band.first || estimate*3<band.first)return null
+        // phases; a third of the guided minimum allows one minute of timing tolerance.
+        if(nominal*3+180<band.first || estimate*3+180<band.first)return null
         val required=maxOf(band.first-nominal,band.first-estimate)
         val budget=minOf(band.last-nominal,band.last-estimate)
         if(required<=0 || budget<required)return null
@@ -115,7 +115,7 @@ internal object LongRoutineCompletion {
         addPhase(before,usedBefore,"preparation",opening,initialPhase)
         addPhase(cooling,usedAfter,"cooldown",closing,initialPhase)
         if(extra<required){
-            val maxBlock=minOf(900L,budget-extra,minutes*15L)
+            val maxBlock=minOf(1080L,budget-extra,minutes*18L)
             val remaining=(required-extra).coerceAtMost(maxBlock)
             // Reuse the established level-zero cardio session options and
             // their authored work/rest intervals, never extrapolate vigorous work.
