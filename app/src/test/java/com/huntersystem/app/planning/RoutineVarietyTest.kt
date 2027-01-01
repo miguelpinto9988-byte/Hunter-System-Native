@@ -14,7 +14,7 @@ class RoutineVarietyTest {
     private fun exercise(id:String,category:Category=Category.UPPER,level:Int=1,
                          gear:Set<String> = emptySet(), restriction:Set<String> = emptySet(),
                          intensity:Intensity=Intensity.LOW) =
-        ActivityMetadata(id,category,"${category.code}-pattern","${category.code}-type",level,intensity,
+        ActivityMetadata(id,category,id,"${category.code}/$id",level,intensity,
             gear,"strength",false,true,tags=setOf("role:primary"),restrictionTags=restriction,
             workUnit=VolumeUnit.REPETITIONS)
 
@@ -29,7 +29,8 @@ class RoutineVarietyTest {
         assertEquals("a|b|c",ranked.first())
         assertEquals("e|f|g",ranked[1])
         assertEquals(offers.toSet(),ranked.toSet())
-        val rows=listOf(exercise("variant-a"),exercise("variant-b"),exercise("variant-c"))
+        val rows=listOf(exercise("variant-a").copy(familyId="family-a"),
+            exercise("variant-b").copy(familyId="family-b"),exercise("variant-c").copy(familyId="family-c"))
         val req=RoutineRequest(Category.UPPER,20,RoutineLevel.INTERMEDIATE,date,"variants",3)
         val result=RoutineGenerator.generate(req,profile,repo(rows))
         assertTrue(result.isNotEmpty())
@@ -81,11 +82,13 @@ class RoutineVarietyTest {
     }
 
     @Test fun sustainableRepeatedGenerationPrefersUnseenEligibleCombinations() {
-        val rows=(1..28).map { exercise("variant-$it") } + listOf(
+        val rows=(1..28).map { exercise("variant-$it").copy(familyId="family-$it") } + listOf(
             exercise("forbidden",gear=setOf("gym")),exercise("limited",restriction=setOf("limited")),
             exercise("too-complex",level=3),exercise("different",category=Category.LOWER),
             exercise("high",intensity=Intensity.HIGH))
         val catalog=repo(rows)
+        val familyById=rows.associate{it.id to it.familyId}
+        fun signature(ids:Iterable<String>)=RoutineVariety.signature(ids.map{familyById.getValue(it)})
         var recent=emptyList<String>()
         val all=mutableSetOf<String>()
         repeat(50){ index ->
@@ -94,7 +97,7 @@ class RoutineVarietyTest {
             assertTrue("generation $index",offers.isNotEmpty())
             assertTrue(offers.all{it.ids.size==5 && it.ids.distinct().size==5 &&
                 it.ids.all{id->id.startsWith("variant-")}})
-            val keys=offers.map{RoutineVariety.signature(it.ids)}
+            val keys=offers.map{signature(it.ids)}
             assertEquals(keys.size,keys.toSet().size)
             assertTrue("generation $index has recently repeated combinations",keys.none{it in recent})
             recent=RoutineVariety.record(recent,keys)
@@ -106,14 +109,18 @@ class RoutineVarietyTest {
     }
 
     @Test fun finitePoolsAndRecoveryReturnValidFallbacksWithoutInventingExercises() {
-        val catalog=repo(listOf(exercise("only-a"),exercise("only-b"),exercise("gym",gear=setOf("gym")),
-            exercise("hard",level=3)))
+        val rows=listOf(exercise("only-a").copy(familyId="family-a"),
+            exercise("only-b").copy(familyId="family-b"),exercise("gym",gear=setOf("gym")),
+            exercise("hard",level=3))
+        val catalog=repo(rows)
+        val familyById=rows.associate{it.id to it.familyId}
+        fun signature(ids:Iterable<String>)=RoutineVariety.signature(ids.map{familyById.getValue(it)})
         val req=RoutineRequest(Category.UPPER,25,RoutineLevel.INTERMEDIATE,date,"small",2)
         val a=RoutineGenerator.generate(req,profile,catalog)
-        val history=a.map{RoutineVariety.signature(it.ids)}
+        val history=a.map{signature(it.ids)}
         val b=RoutineGenerator.generate(req.copy(variation="new"),profile,catalog,recentCombinations=history)
         assertEquals(1,b.size)
-        assertEquals(history,b.map{RoutineVariety.signature(it.ids)})
+        assertEquals(history,b.map{signature(it.ids)})
         val recover=RoutineGenerator.generate(req,profile,catalog,recentCombinations=history,
             efforts=listOf(EffortObservation(date.minusDays(1),Category.UPPER,9,true)))
         assertTrue(recover.isNotEmpty())

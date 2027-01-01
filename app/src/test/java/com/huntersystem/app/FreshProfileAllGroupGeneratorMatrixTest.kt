@@ -157,6 +157,8 @@ class FreshProfileAllGroupGeneratorMatrixTest {
         for(row in offers){
             val ids=row.a("items").objects().map{it.s("id")}
             assertTrue(label,ids.size in 1..10 && ids.distinct().size==ids.size)
+            val families=ids.map{routineCatalogFamily(s.catalog,it)}
+            assertEquals("$label repeats a tempo family",families.size,families.toSet().size)
             assertTrue(label,ids.all{s.catalog.classification(it)?.category==cat})
             assertTrue(label,ids.all{ id->
                 val e=s.catalog.byId.getValue(id)

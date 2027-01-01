@@ -77,7 +77,8 @@ class MonarchActivitySource(
                     (listOf(e.name, e.sport, e.pattern) + this.toList()).joinToString(" ")
                 ))
             }, e.raw.a("restrictionTags").strings().toSet(), e.sport, e.name,
-            when (e.unit) { "sec" -> VolumeUnit.SECONDS; "reps" -> VolumeUnit.REPETITIONS; else -> null })
+            when (e.unit) { "sec" -> VolumeUnit.SECONDS; "reps" -> VolumeUnit.REPETITIONS; else -> null },
+            routineFamilyId = catalog.routineFamily(e.id))
     }
     private val validatedRows by lazy {
         catalog.automaticExercises.mapNotNull(::metadata).also(ActivityCatalogValidator::verify)

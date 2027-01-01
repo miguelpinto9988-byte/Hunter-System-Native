@@ -31,6 +31,7 @@ internal suspend fun collectRoutineBatch(
     val probed=mutableSetOf<Int>()
     fun elapsed()=(System.nanoTime()-started)/1_000_000
     fun remaining()=(budgetMillis-elapsed()).coerceAtLeast(0)
+    fun signature(row:JSONObject)=generatedExerciseSignature(row,familyOf)
     fun nominal(row:JSONObject)=row.i("coordinatedSeconds").toLong()
     fun exact(row:JSONObject)=nominal(row) in band&&!row.b("coordinatedTimeLimitedByDose")
     fun snapshot()=synchronized(lock){candidates.values.toList()}
@@ -49,7 +50,7 @@ internal suspend fun collectRoutineBatch(
     fun accept(row:JSONObject){
         if(!valid(row))return
         val duration=nominal(row)
-        val key=generatedExerciseSignature(row)
+        val key=signature(row)
         val update=synchronized(lock){
             val old=candidates[key]
             if(old==null || exact(row)&&!exact(old) ||
@@ -59,8 +60,8 @@ internal suspend fun collectRoutineBatch(
                 if(onProgress!=null&&(lastPublished<0||now-lastPublished>=500L)){
                     lastPublished=now
                     val rows=candidates.values.sortedByDescending(::exact)
-                    (RoutineVariety.diversify(rows.filter(::exact),recent,familyOf,::generatedExerciseSignature)+
-                        RoutineVariety.diversify(rows.filterNot(::exact),recent,familyOf,::generatedExerciseSignature)).map{it.copyJson()}
+                    (RoutineVariety.diversify(rows.filter(::exact),recent,familyOf,::signature)+
+                        RoutineVariety.diversify(rows.filterNot(::exact),recent,familyOf,::signature)).map{it.copyJson()}
                 }else null
             }else null
         }
@@ -76,7 +77,7 @@ internal suspend fun collectRoutineBatch(
         }
         if(rows==null)timedOut=true
         else rows.forEach(::accept)
-        return rows?.filter(::valid)?.distinctBy(::generatedExerciseSignature)
+        return rows?.filter(::valid)?.distinctBy(::signature)
     }
     // Preserve the established automatic planner as the first path. Collect
     // the accepted original options and, when there is time, other permitted
@@ -117,14 +118,14 @@ internal suspend fun collectRoutineBatch(
     }
     coroutineContext.ensureActive()
     val seen=recent.toSet()
-    val directOrder=direct.orEmpty().map(::generatedExerciseSignature).withIndex().associate{it.value to it.index}
+    val directOrder=direct.orEmpty().map(::signature).withIndex().associate{it.value to it.index}
     val sorted=snapshot().sortedWith(compareByDescending<JSONObject>{exact(it)}
-        .thenBy{generatedExerciseSignature(it) in seen}
-        .thenBy{directOrder[generatedExerciseSignature(it)]?:Int.MAX_VALUE}
+        .thenBy{signature(it) in seen}
+        .thenBy{directOrder[signature(it)]?:Int.MAX_VALUE}
         .thenByDescending(::nominal))
     // Keep the duration and dosage priority. Within each group, put routines
     // with less overlap first, including alternatives with the same count.
-    val result=RoutineVariety.diversify(sorted.filter(::exact),recent,familyOf,::generatedExerciseSignature)+
-        RoutineVariety.diversify(sorted.filterNot(::exact),recent,familyOf,::generatedExerciseSignature)
+    val result=RoutineVariety.diversify(sorted.filter(::exact),recent,familyOf,::signature)+
+        RoutineVariety.diversify(sorted.filterNot(::exact),recent,familyOf,::signature)
     return RoutineBatchResult(result,elapsed(),timedOut||remaining()==0L)
 }

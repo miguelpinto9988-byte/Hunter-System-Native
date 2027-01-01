@@ -301,6 +301,7 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
    it.a("actual").objects().any{a->a.b("done")}})
  fun locked(day:JSONObject)=day.b("customized")||day.b("reviewReducedNative")||day.has("routineId")||day.b("creatorAssigned")||day.b("manual")||activeLog(logs.optJSONObject(day.s("date")))||(state.o("guidedSessions").optJSONObject(day.s("date"))?.length()?:0)>0||day.a("tasks").objects().any{it.b("done")}
  fun allDays()=state.a("cycles").objects().flatMap{it.a("days").objects()}
+ private fun routineFamilySignature(plan:JSONObject)=generatedExerciseSignature(plan){id->routineCatalogFamily(catalog,id)}
  private inner class WeekHistory {
   // Keep the current planning pass in memory so tomorrow sees today's
   // selection before the entire week has been persisted.
@@ -311,7 +312,7 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
   fun recent(date:String,category:String):List<String> = RoutineVariety.recent(
    plans.asSequence().filter{(key,day)->key<date && day.s("progressCategory")==category}
     .sortedByDescending{it.key}.take(RoutineVariety.MAX_RECENT)
-    .map{generatedExerciseSignature(it.value)}.toList().asReversed())
+    .map{routineFamilySignature(it.value)}.toList().asReversed())
   val progress=MonarchProgressRepository(this@NativeStore)
   val learning by lazy { coordinatorLearning() }
   val efforts by lazy { progress.efforts() }
@@ -364,21 +365,21 @@ class NativeStore private constructor(val context:Context,val catalog:Catalog,pr
    val initialSize=rows.size
    val original=attempt("$date|unificado",rows,emptyMap())
    if(category==null || pinned!=null || original.a("items").length()==0 || recent.isEmpty() ||
-    generatedExerciseSignature(original) !in recent || original.o("progressEquivalentFrom").length()>0 ||
+    routineFamilySignature(original) !in recent || original.o("progressEquivalentFrom").length()>0 ||
     original.a("items").objects().any{it.has("coordinatedTrial")} ||
     com.huntersystem.app.planning.CategoryEffortPolicy.decide(efforts,localDate,category,interrupts)!=
      com.huntersystem.app.planning.Adaptation.MAINTAIN) return original
    val base=rows.take(initialSize)
    val band=com.huntersystem.app.planning.TrainingSessionCoordinator.durationBand(profile.minutes)
    val oldCount=original.a("items").objects().count{!it.b("cardioExtra")}
-   val tried=mutableSetOf(generatedExerciseSignature(original))
+   val tried=mutableSetOf(routineFamilySignature(original))
    var best=original
    var bestRows=rows.toList()
-   var oldest=recent.indexOf(generatedExerciseSignature(original))
+   var oldest=recent.indexOf(routineFamilySignature(original))
    for(index in 1..(if(profile.mode=="rutinas")2 else 5)){
     val draft=base.toMutableList()
     val candidate=attempt("$date|variedad|$index",draft,penalties)
-    val signature=generatedExerciseSignature(candidate)
+    val signature=routineFamilySignature(candidate)
     val items=candidate.a("items").objects()
     if(signature.isBlank() || !tried.add(signature) || candidate.s("blocked").isNotEmpty() ||
      items.any{it.has("coordinatedTrial")} || items.count{!it.b("cardioExtra")}!=oldCount ||

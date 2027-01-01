@@ -97,4 +97,18 @@ class RoutineBatchSearchTest {
         assertEquals(setOf(4,5,6),batch.offers.map{it.a("items").length()}.toSet())
         assertEquals(4,batch.offers.map(::generatedExerciseSignature).distinct().size)
     }
+
+    @Test fun tempoVariantsOfTheSameExerciseCollapseAcrossRoutineOptions()=runBlocking {
+        fun variant(first:String,second:String,seconds:Int)=row(first,2,seconds,false).put("items",arr(listOf(
+            obj("id" to first),obj("id" to second))))
+        val base=variant("hinge","row",1700)
+        val slow=variant("hinge-slow","row",1760)
+        val familyOf:(String)->String={id->if(id.startsWith("hinge"))"hinge" else id}
+        val batch=collectRoutineBatch(30,true,false,listOf(2),2,"tempo",emptyList(),
+            budgetMillis=1_000,familyOf=familyOf) { _,_,_,_,accepted ->
+            accepted(base);accepted(slow);listOf(base,slow)
+        }
+        assertEquals(1,batch.offers.size)
+        assertEquals("hinge|row",generatedExerciseSignature(batch.offers.single(),familyOf))
+    }
 }

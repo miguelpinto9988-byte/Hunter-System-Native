@@ -16,6 +16,33 @@ class ExerciseTaxonomyTest {
     private val profile = obj("name" to "Auditoría", "age" to 30, "difficulty" to "basic",
         "bodyAvailable" to true, "dailyMissions" to 3, "minutes" to 30)
 
+    @Test fun everyTempoAndDurationVariantUsesItsBaseCatalogFamily() {
+        val temporalVariants=catalog.activeExercises.filter {
+            it.raw.s("variant") in setOf("pause","controlled","slow","short","easy") ||
+                it.raw.s("variantDescription").lowercase().startsWith("variante de cadencia propia") ||
+                it.raw.s("variantDescription").lowercase().let{description->
+                    (description.contains("segundo")||description.contains("pausa")||description.contains("retorno lento"))&&
+                        !description.contains("trayectoria 2d")
+                }
+        }
+        assertTrue(temporalVariants.isNotEmpty())
+        val mismatches=temporalVariants.mapNotNull { variant ->
+            val base=catalog.originalExercise(variant.raw.s("baseId"))
+            if(base==null||routineCatalogFamily(catalog,base.id)!=routineCatalogFamily(catalog,variant.id))
+                "${variant.id} → ${variant.raw.s("baseId")}" else null
+        }
+        assertTrue("Variantes temporales fuera de la familia base: ${mismatches.take(12)}",mismatches.isEmpty())
+        assertTrue(temporalVariants.all { variant ->
+            catalog.routineFamily(variant.id)==catalog.routineFamily(variant.raw.s("baseId")) &&
+                catalog.originalExercise(catalog.routineFamily(variant.id))!=null
+        })
+        assertEquals(catalog.routineFamily("kneepush"),catalog.routineFamily("kneepush-control18"))
+        assertNotEquals(catalog.routineFamily("pushup"),catalog.routineFamily("pushup-control19"))
+        assertEquals(catalog.routineFamily("bird"),catalog.routineFamily("birdcontrolled"))
+        assertEquals(catalog.routineFamily("row"),catalog.routineFamily("rowhold"))
+        assertEquals(catalog.routineFamily("standingabduct"),catalog.routineFamily("abductcontrolled"))
+    }
+
     @Test fun catalogFocusSeparatesMobilityAndHoldsFromDynamicTraining() {
         fun includes(focus: CatalogFocus, id: String): Boolean {
             val exercise = checkNotNull(catalog.originalExercise(id))

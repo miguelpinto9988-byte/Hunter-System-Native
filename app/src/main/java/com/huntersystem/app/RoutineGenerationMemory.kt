@@ -6,17 +6,22 @@ import com.huntersystem.app.planning.RoutineVariety
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal fun generatedExerciseSignature(plan: JSONObject): String =
-    RoutineVariety.signature(plan.a("items").objects().filterNot { it.b("cardioExtra") }.map { it.s("id") })
+internal fun generatedExerciseSignature(plan: JSONObject,
+                                        familyOf: (String) -> String = { it }): String =
+    RoutineVariety.signature(plan.a("items").objects().filterNot { it.b("cardioExtra") }
+        .map { row -> row.s("id").let(familyOf) })
+
+internal fun routineCatalogFamily(catalog: Catalog, id: String): String =
+    catalog.byId[id]?.let { catalog.routineFamily(it.id) } ?: id
 
 /** Local preview history only. No logs, XP, pinned plans, or progression data. */
 internal object RoutineGenerationMemory {
-    private const val PREFS = "hunter-coordinator-variety-v1"
+    private const val PREFS = "hunter-coordinator-variety-v2"
     private const val STATE = "scopes"
 
     fun scope(profileKey: String, mode: String, category: String, level: Int, minutes: Int,
               count: Int?, impact: Boolean, body: Boolean, format: String): String =
-        ProfileSignature.stable("routine-preview-v1", listOf(
+        ProfileSignature.stable("routine-preview-v2-family", listOf(
             profileKey,mode,category,level,minutes,count ?: "auto",impact,body,format
         ).joinToString("|"))
 

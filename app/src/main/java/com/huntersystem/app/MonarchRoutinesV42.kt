@@ -706,7 +706,7 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
                     val batch=collectRoutineBatch(requestedMinutes,strengthGroup,intervals||continuous,
                         allowedCounts,p.i("routineExerciseCount",p.i("dailyMissions",3)),variation,recentlyShown,
                         quickPreview=strengthGroup&&(mode=="offline"||gymInventory.size<=1),
-                        familyOf={ id -> s.catalog.byId[id]?.family ?: id },
+                        familyOf={ id -> routineCatalogFamily(s.catalog,id) },
                         onProgress={ discovered ->
                             launch {
                                 if(request==pending&&completed!=pending&&s.revision.intValue==requestedRevision){
@@ -728,7 +728,9 @@ private fun automaticRoutineControls(ui:NativeUi,mode:String,active:Boolean): Au
                         // are only visible for the same explicit request.
                         ui.generated[mode]=rows
                         if(rows.isNotEmpty())
-                            RoutineGenerationMemory.record(s.context,memoryScope,rows.map(::generatedExerciseSignature))
+                            RoutineGenerationMemory.record(s.context,memoryScope,rows.map{row->
+                                generatedExerciseSignature(row){id->routineCatalogFamily(s.catalog,id)}
+                            })
                         info=when {
                             rows.size==1 -> "Solo se encontró una rutina compatible con estos ajustes en esta búsqueda. Puedes cambiar el tiempo, categoría o equipo sin quitar las restricciones."
                             rows.isNotEmpty() -> ""
