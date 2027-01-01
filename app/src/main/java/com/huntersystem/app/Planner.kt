@@ -151,7 +151,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
     -(lastUse[item.id]?.let{(30-distance(it,date).toInt()).coerceAtLeast(0)}?:0)
     -min(20,planned.filter{distance(it.date,date)<=6&&it.group==e.group}.sumOf{it.sets}*2)
     +((if(challenges)null else learnedPriorities[e.id])?:preferences[e.id]?:0)
-    -(varietyPenalties[item.familyId]?:varietyPenalties[item.id]?:0)
+    -(varietyPenalties[if(profile.mode=="rutinas")item.routineFamilyId else item.familyId]
+      ?:varietyPenalties[item.id]?:0)
     +supportScore(e,p)
     +(if(advanced) MilitaryTraining.priority(e,requested) else 0)
     +(rules.score(e,p,kind,emptyList())/5.0).coerceIn(-25.0,25.0).roundToInt()
@@ -166,8 +167,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
     rules.compatible(it,p,maxPlanningLevel=rankLevel)}==true)
   val routineFamilies=profile.mode=="rutinas"
   val usedKeys=if(routineFamilies)source.all().asSequence().filter{it.id in usedBases}
-   .map{it.familyId}.toSet() else usedBases
-  fun uniquenessKey(item:ActivityMetadata)=if(routineFamilies)item.familyId else item.id
+   .map{it.routineFamilyId}.toSet() else usedBases
+  fun uniquenessKey(item:ActivityMetadata)=if(routineFamilies)item.routineFamilyId else item.id
   val candidateFresh=source.all().asSequence().filter{item->
    item.category==requested && mapLevelEligible(item) &&
     uniquenessKey(item) !in usedKeys &&
@@ -995,7 +996,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   pace:Map<String,Double>,seed:String,
   affinity:(ActivityMetadata,JSONObject)->Int={_,_->0},choices:(Exercise)->List<JSONObject>
  ):List<List<TimedFamilyChoice<JSONObject>>> {
-  return pool.groupBy{it.familyId}.values.map { family ->
+  return pool.groupBy{it.routineFamilyId}.values.map { family ->
    family.flatMap { meta ->
     val e=catalog.byId.getValue(meta.id)
     val variety=(ProfileSignature.stable(seed,e.id).hashCode() and 31)
@@ -1081,7 +1082,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val source=planningSource(p)
   return profile.weekly.distinct().filter{it in 0..2}.map { group ->
    source.compatible(profile,Category.values()[group],if(profile.experience==Experience.BEGINNER)2 else 3)
-    .map{it.familyId}.distinct().size
+    .map{it.routineFamilyId}.distinct().size
   }.minOrNull()
  }
  internal fun profileProvenUnavailable(p:JSONObject,logs:JSONObject,date:LocalDate=LocalDate.now()):Set<TimedStrengthOption> {
@@ -1534,7 +1535,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     timedWarmupSeconds(steps,effective,duration,rows.size,band.first-predictedSeconds(steps,learnedPace))
    },timedSearchTrace,checkpoint=checkpoint) { meta,row ->
     (goalWork(row,catalog.byId.getValue(meta.id),meta,profile.primaryGoal,tags)/100L+100L).toInt()+
-     (evidencePriority[meta.id]?:0)-(recentPenalty[meta.familyId]?:recentPenalty[meta.id]?:0)
+     (evidencePriority[meta.id]?:0)-(recentPenalty[meta.routineFamilyId]?:recentPenalty[meta.id]?:0)
    } ?: return emptyList()
   val ids=extra.map{it.s("id")}
   val proposal=RoutineProposal(ids,duration,"Propuesta compatible con el tiempo, nivel y materiales elegidos.")
@@ -1575,10 +1576,11 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val bodyMapLimited=BodyMapRestrictions.permitsCompatibleShortfall(adjusted)
   val minimumCount=if(adaptation==Adaptation.RECOVER_ONE||bodyMapLimited)1 else 2
   val minimumMinutes=if(adaptation in setOf(Adaptation.RECOVER_ONE,Adaptation.REDUCE_TWO)||bodyMapLimited)0 else low
-  for(count in minimumCount..min(candidates.size,adaptedCount)){val picked=mutableListOf<Exercise>();val used=mutableSetOf<String>();val groups=mutableMapOf<String,Int>();while(picked.size<count){val possible=candidates.filter{it.id !in used};val preferred=rules.selection(possible,picked,count,adjusted,kind,type,ready);val allowed=if(bodyMapLimited&&preferred.isEmpty())possible.filter{!it.impact&&!it.power} else preferred;if(allowed.isEmpty())break;val selectedMetadata=picked.mapNotNull{safeMetadata[it.id]};val e=allowed.maxWithOrNull(compareBy<Exercise>{
+  val availableFamilies=candidates.mapTo(mutableSetOf()){it.routineFamily}
+  for(count in minimumCount..min(availableFamilies.size,adaptedCount)){val picked=mutableListOf<Exercise>();val used=mutableSetOf<String>();val usedFamilies=mutableSetOf<String>();val groups=mutableMapOf<String,Int>();while(picked.size<count){val possible=candidates.filter{it.id !in used&&it.routineFamily !in usedFamilies};val preferred=rules.selection(possible,picked,count,adjusted,kind,type,ready);val allowed=if(bodyMapLimited&&preferred.isEmpty())possible.filter{!it.impact&&!it.power} else preferred;if(allowed.isEmpty())break;val selectedMetadata=picked.mapNotNull{safeMetadata[it.id]};val e=allowed.maxWithOrNull(compareBy<Exercise>{
       DeterministicSelection.rankScore(safeMetadata.getValue(it.id),selectedMetadata,seed,maxTechnical,
        rules.score(it,adjusted,kind,picked)-(groups[it.group]?:0)*14, nativeProfile.primaryGoal, goalTags)
-     }.thenBy{it.id})?:break;picked+=e;used+=e.id;groups[e.group]=(groups[e.group]?:0)+1};if(picked.size<count)break;if(mode=="gym"&&picked.none{it.gym})continue
+     }.thenBy{it.id})?:break;picked+=e;used+=e.id;usedFamilies+=e.routineFamily;groups[e.group]=(groups[e.group]?:0)+1};if(picked.size<count)break;if(mode=="gym"&&picked.none{it.gym})continue
    for(sets in 1..if(adaptation==Adaptation.RECOVER_ONE)1 else 3){val items=picked.map{e->val localDose=localInitialDose(e,adjusted,kind,logs,date,adaptation in setOf(Adaptation.RECOVER_ONE,Adaptation.REDUCE_TWO)||fb.strain);val base=localDose?:libraryDose(e,adjusted,kind);val x=obj("id" to e.id,"unit" to base.s("unit",e.unit),"sets" to min(sets,base.i("sets",1)).coerceAtLeast(1),"target" to base.i("target",8).coerceIn(1,if(base.s("unit",e.unit)=="sec")50 else 15),"rest" to max(30,base.i("rest",60)),"libraryGen3845" to true);GroupEvolution.apply(e,if(localDose!=null)rules.groupDose(e,adjusted,kind,x.put("noAutoLoad",true).put("localInitialDose",true),logs,date,status,true) else cap(e,adjusted,rules.groupDose(e,adjusted,kind,x,logs,date,status,fb.strain),logs,date,status,fb),evolution)};val mins=minutes(obj("items" to arr(items),"autoRoutineExtras" to (kind=="strength")),adjusted);if(mins !in minimumMinutes..high)continue;val aim=if(range=="short")8 else if(range=="medium")15 else 25;val score=abs(aim-mins)*10.0+abs(count-if(range=="short")3 else 5)*2;if(score<winScore){winner=items;winMinutes=mins;winScore=score}}
   }
   val result=winner?:return null;return obj("id" to "hlib3845-$mode-$epoch-$type-$n-$variant","name" to "${groupLabels[type]} · ${listOf("Básico","Intermedio","Avanzado")[n]} · ${if(mode=="gym")"Gimnasio" else "Sin conexión"} ${variant+1}","category" to kindLabel(kind),"focus3845" to type,"mode3845" to mode,"level" to effectiveLevel,"requestedLevel" to n,"items" to arr(result),"autoRoutineExtras" to (kind=="strength"),"gymOnly23" to (mode=="gym"),"gymRequirements23" to arr(result.flatMap{catalog.byId[it.s("id")]!!.gymRequirements}.distinct()),"minutes" to winMinutes,"impact" to if(result.any{catalog.byId[it.s("id")]!!.impact})"Con saltos" else "Sin saltos","family" to "dynamic","safe381" to true,"description" to "Secuencia generada por categoría, equipo y restricciones del perfil. Estimación de tiempo con descansos. No altera las misiones del día.")

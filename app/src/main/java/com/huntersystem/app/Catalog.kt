@@ -13,6 +13,7 @@ private val catalogEquipmentLabels = mapOf(
 
 class Exercise(val raw:JSONObject){
  val id=raw.s("id");val name=raw.s("name");val group=raw.s("group");val category=raw.s("category");val unit=raw.s("unit");val equipment=raw.s("equipment");val meta=raw.o("planning49");val type=meta.s("group");val family=meta.s("family",id);val oldFamily=raw.s("baseId",raw.s("family",id));val pattern=meta.s("pattern");val role=meta.s("role");val primary=meta.b("primary");val power=meta.b("power");val impact=meta.b("impact");val planningLevel=meta.i("level");val sides=raw.b("sides");val sport=raw.s("sport")
+ val routineFamily=if(raw.s("variant") in temporalRoutineVariants)raw.s("baseId",id) else id
  internal val recordsExternalLoad=equipment!="body"||raw.b("recordExternalLoad")
  val hunter2000=raw.b("sourceExpansion2k")
  val gym=raw.b("gymOnly23")||hunter2000&&(equipment=="gym"||
@@ -36,6 +37,7 @@ class Exercise(val raw:JSONObject){
   else->null
  }
 }
+private val temporalRoutineVariants=setOf("pause","controlled","slow","short","easy")
 class Catalog(val context:Context?=null,val loader:((String)->String)?=null,
  val binaryLoader:((String)->java.io.InputStream?)?=null){
  internal fun openBinary(path:String)=binaryLoader?.invoke(path)?:context?.assets?.open(path)

@@ -50,10 +50,11 @@ data class ActivityMetadata(
     val technicalLevel: Int, val intensity: Intensity, val equipment: Set<String>,
     val modality: String, val requiresSupervision: Boolean, val automaticEligible: Boolean,
     val tags: Set<String> = emptySet(), val restrictionTags: Set<String> = emptySet(),
-    val sport: String = "", val displayName: String = "", val workUnit: VolumeUnit? = null
+    val sport: String = "", val displayName: String = "", val workUnit: VolumeUnit? = null,
+    val routineFamilyId: String = familyId
 ) {
     init {
-        require(id.isNotBlank() && familyId.isNotBlank() && typeId.isNotBlank())
+        require(id.isNotBlank() && familyId.isNotBlank() && typeId.isNotBlank() && routineFamilyId.isNotBlank())
         require(technicalLevel in 0..5)
         require(equipment.none { it.isBlank() })
     }
@@ -206,7 +207,7 @@ object ProfileSignature {
         profile.primaryGoal, profile.mode, profile.restSeconds.toString(), profile.rounds.toString()
     ).joinToString("\u001f"))
     fun source(rows: List<ActivityMetadata>): String = hash(rows.sortedBy { it.id }.joinToString("\u001f") {
-        listOf(it.id, it.category.code, it.familyId, it.typeId, it.technicalLevel,
+        listOf(it.id, it.category.code, it.familyId, it.routineFamilyId, it.typeId, it.technicalLevel,
             it.intensity, it.equipment.sorted(), it.modality, it.requiresSupervision,
             it.automaticEligible, it.tags.sorted(), it.restrictionTags.sorted(), it.sport, it.workUnit).joinToString("|")
     })
@@ -464,7 +465,7 @@ object DailyMissionPlanner {
                 (adaptation == Adaptation.MAINTAIN || adaptation == Adaptation.EQUIVALENT_VARIATION),
             flexibleMix = allowFlexibleMix && profile.experience == Experience.ADVANCED && !profile.lowIntensityOnly &&
                 maxLevel >= 3 && adaptation in setOf(Adaptation.MAINTAIN, Adaptation.EQUIVALENT_VARIATION),
-            selectionKey={if(profile.mode=="rutinas")it.familyId else it.id},
+            selectionKey={if(profile.mode=="rutinas")it.routineFamilyId else it.id},
             allowRepeatedFamilies=profile.mode!="rutinas")
         val final = if (adaptation == Adaptation.EQUIVALENT_VARIATION &&
             weekly == WeeklyDecision.EQUIVALENT_VARIATION)
@@ -578,13 +579,13 @@ object RoutineGenerator {
         val timeKey=if(quality!=null&&request.requestedCount!=null)"fixed" else request.duration.toString()
         val seed = "${request.date}|${request.category.code}|$timeKey|${request.level}|" +
             "${request.variation}|${ProfileSignature.of(profile)}"
-        val familyById = pool.associate { it.id to it.familyId }
+        val familyById = pool.associate { it.id to it.routineFamilyId }
         fun familyKeys(ids: Iterable<String>) = ids.map { familyById[it] ?: it }.sorted()
         fun familySignature(ids: Iterable<String>) = RoutineVariety.signature(familyKeys(ids))
         val distinct = linkedMapOf<List<String>, RoutineProposal>()
         // If no full-length option fits, try smaller lists instead of returning no compatible routine.
         // Prefer the largest feasible list and bound the deterministic search at each size.
-        val selectionKey:(ActivityMetadata)->String = { it.familyId }
+        val selectionKey:(ActivityMetadata)->String = { it.routineFamilyId }
         val byKey = pool.groupBy(selectionKey).toSortedMap()
         val compatibleCount = byKey.size
         val minimumCount = if (request.requestedCount == null) 1 else count
@@ -593,7 +594,7 @@ object RoutineGenerator {
         val penalties = RoutineVariety.penalties(recent)
         val noveltyPreferences = preferences.toMutableMap().apply {
             pool.forEach { row ->
-                val penalty = penalties[row.familyId] ?: 0
+                val penalty = penalties[row.routineFamilyId] ?: 0
                 if (penalty > 0) put(row.id, (get(row.id) ?: 0) - penalty)
             }
         }
@@ -654,7 +655,7 @@ object RoutineGenerator {
         }
         val ranked=quality?.let { offers.sortedByDescending(it) } ?: offers
         return maxProposals?.let {
-            val families = pool.associate { row -> row.id to row.familyId }
+            val families = pool.associate { row -> row.id to row.routineFamilyId }
             RoutineVariety.diversify(ranked, recent, { id -> families[id] ?: id }) { proposal ->
                 RoutineVariety.signature(proposal.ids)
             }.take(it)

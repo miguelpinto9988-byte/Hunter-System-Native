@@ -23,10 +23,14 @@ class ExerciseTaxonomyTest {
         assertTrue(temporalVariants.isNotEmpty())
         val mismatches=temporalVariants.mapNotNull { variant ->
             val base=catalog.originalExercise(variant.raw.s("baseId"))
-            if(base==null||catalog.classification(base.id)?.family!=catalog.classification(variant.id)?.family)
+            if(base==null||routineCatalogFamily(catalog,base.id)!=routineCatalogFamily(catalog,variant.id))
                 "${variant.id} → ${variant.raw.s("baseId")}" else null
         }
         assertTrue("Variantes temporales fuera de la familia base: ${mismatches.take(12)}",mismatches.isEmpty())
+        assertTrue(temporalVariants.all { variant ->
+            variant.routineFamily==variant.raw.s("baseId") &&
+                catalog.originalExercise(variant.routineFamily)!=null
+        })
     }
 
     @Test fun catalogFocusSeparatesMobilityAndHoldsFromDynamicTraining() {

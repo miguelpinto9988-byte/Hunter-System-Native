@@ -129,6 +129,8 @@ class ParityTest {
    val items=actual.a("items").objects()
    assertTrue(items.isNotEmpty())
    assertEquals(items.size,items.map{it.s("id")}.toSet().size)
+   assertEquals("${test.s("mode")}/${type}: variante de tempo repetida",
+    items.size,items.map{routineCatalogFamily(c,it.s("id"))}.toSet().size)
    for(item in items){
     val e=c.byId[item.s("id")]!!
     val metadata=source.byId(e.id)!!
