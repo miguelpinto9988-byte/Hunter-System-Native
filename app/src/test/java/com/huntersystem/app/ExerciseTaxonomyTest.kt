@@ -19,7 +19,11 @@ class ExerciseTaxonomyTest {
     @Test fun everyTempoAndDurationVariantUsesItsBaseCatalogFamily() {
         val temporalVariants=catalog.activeExercises.filter {
             it.raw.s("variant") in setOf("pause","controlled","slow","short","easy") ||
-                it.raw.s("variantDescription").lowercase().startsWith("variante de cadencia propia")
+                it.raw.s("variantDescription").lowercase().startsWith("variante de cadencia propia") ||
+                it.raw.s("variantDescription").lowercase().let{description->
+                    (description.contains("segundo")||description.contains("pausa")||description.contains("retorno lento"))&&
+                        !description.contains("trayectoria 2d")
+                }
         }
         assertTrue(temporalVariants.isNotEmpty())
         val mismatches=temporalVariants.mapNotNull { variant ->
@@ -34,6 +38,9 @@ class ExerciseTaxonomyTest {
         })
         assertEquals(catalog.routineFamily("kneepush"),catalog.routineFamily("kneepush-control18"))
         assertNotEquals(catalog.routineFamily("pushup"),catalog.routineFamily("pushup-control19"))
+        assertEquals(catalog.routineFamily("bird"),catalog.routineFamily("birdcontrolled"))
+        assertEquals(catalog.routineFamily("row"),catalog.routineFamily("rowhold"))
+        assertEquals(catalog.routineFamily("standingabduct"),catalog.routineFamily("abductcontrolled"))
     }
 
     @Test fun catalogFocusSeparatesMobilityAndHoldsFromDynamicTraining() {

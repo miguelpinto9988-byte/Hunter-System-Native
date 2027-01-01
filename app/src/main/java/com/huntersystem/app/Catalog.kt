@@ -37,6 +37,9 @@ class Exercise(val raw:JSONObject){
  }
 }
 private val temporalRoutineVariants=setOf("pause","controlled","slow","short","easy")
+private val implicitTempoFamilyRoots=mapOf(
+ "abductcontrolled" to "standingabduct", "rowhold" to "row")
+private val implicitTempoSuffixes=listOf("controlled","hold","pause")
 class Catalog(val context:Context?=null,val loader:((String)->String)?=null,
  val binaryLoader:((String)->java.io.InputStream?)?=null){
  internal fun openBinary(path:String)=binaryLoader?.invoke(path)?:context?.assets?.open(path)
@@ -67,9 +70,20 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null,
    val seen=mutableSetOf<String>()
    var current=exercise
    while(seen.add(current.id)){
+    val description=current.raw.s("variantDescription").lowercase()
+    val explicitTempo=description.startsWith("variante de cadencia propia")||
+     current.raw.i("tempoSeconds18")>0
+    val implicitTempo=description.contains("segundo")||description.contains("pausa")||
+     description.contains("retorno lento")
     val temporalBase=when{
      current.raw.s("variant") in temporalRoutineVariants->current.raw.s("baseId")
-     current.raw.s("variantDescription").lowercase().startsWith("variante de cadencia propia")->current.family
+     explicitTempo&&current.family!=current.id->current.family
+     implicitTempo&&!description.contains("trayectoria 2d")->
+      implicitTempoFamilyRoots[current.id]?:current.family.takeIf{it!=current.id}?:
+       implicitTempoSuffixes.firstNotNullOfOrNull { suffix ->
+        current.id.removeSuffix(suffix).takeIf{it!=current.id}?.let(originalById::get)
+         ?.takeIf{it.group==current.group&&it.pattern==current.pattern}?.id
+       }?:break
      else->break
     }
     val base=originalById[temporalBase]?:break
