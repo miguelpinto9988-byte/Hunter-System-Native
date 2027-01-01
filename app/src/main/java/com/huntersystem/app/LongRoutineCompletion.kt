@@ -73,10 +73,9 @@ internal object LongRoutineCompletion {
                 if(row.s("kind")=="exercise"&&row.s("unit")=="reps")learnedPace[row.s("id")]?:1.0 else 1.0)
         }
         val nominal=base.sumOf{it.i("seconds").toLong()};val estimate=predicted(base)
-        // Protect the selected strength focus: no mostly-cardio substitute
-        // for a missing gym category. The targeted routine must cover at
-        // least two fifths of the minimum guide time before safe additions.
-        if(nominal*5<band.first*2 || estimate*5<band.first*2)return null
+        // Preserve a substantial strength block before adding low-demand
+        // phases; a third of the guided minimum keeps extended sessions balanced.
+        if(nominal*3<band.first || estimate*3<band.first)return null
         val required=maxOf(band.first-nominal,band.first-estimate)
         val budget=minOf(band.last-nominal,band.last-estimate)
         if(required<=0 || budget<required)return null
@@ -156,7 +155,17 @@ internal object LongRoutineCompletion {
                 val fitting=blocks.filter{it.second<=cardioBudget && it.second<=cardioNeeded}
                 val next=fitting.maxByOrNull{it.second}
                     ?:blocks.filter{it.second<=cardioBudget}.minByOrNull{it.second}
-                    ?:break
+                if(next==null){
+                    // A short, guided finish can bridge small rounding gaps
+                    // without extending an authored interval beyond its source.
+                    val template=blocks.asSequence().flatMap{it.first.asSequence()}
+                        .firstOrNull{it.s("kind")=="conditioning"}?:break
+                    val seconds=minOf(60,cardioBudget.toInt())
+                    if(seconds<10)break
+                    conditioning+=template.copyJson().put("seconds",seconds).put("target",seconds)
+                    extra+=seconds
+                    break
+                }
                 conditioning.addAll(next.first)
                 extra+=next.second
                 cardioBudget-=next.second
