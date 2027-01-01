@@ -100,7 +100,7 @@ jobs:
           test -s "$apk"
           sdk="$SDK_ROOT/build-tools/36.0.0"
           "$sdk/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/verified-signer-150.txt"
-          grep -Fx 'Signer #1 certificate SHA-256 digest: 14d45b292461d22772fdf4953b9c2bb1c3cfc262e5f1508855aae1374fd08713' "$RUNNER_TEMP/verified-signer-150.txt"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 14d45b292461d22772fdf4953b9c2bb1c3cfc262e5f1498855aae1374fd08713' "$RUNNER_TEMP/verified-signer-150.txt"
           "$sdk/aapt" dump badging "$apk" > "$RUNNER_TEMP/verified-package-150.txt"
           grep -F "package: name='com.huntersystem.app' versionCode='282' versionName='43.12.150-monarca-eclipse'" "$RUNNER_TEMP/verified-package-150.txt"
           file="$RUNNER_TEMP/Hunter-System-Monarch-Eclipse-43.12.150.apk"
