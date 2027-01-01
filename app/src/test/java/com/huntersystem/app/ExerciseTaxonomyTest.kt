@@ -28,8 +28,8 @@ class ExerciseTaxonomyTest {
         }
         assertTrue("Variantes temporales fuera de la familia base: ${mismatches.take(12)}",mismatches.isEmpty())
         assertTrue(temporalVariants.all { variant ->
-            variant.routineFamily==variant.raw.s("baseId") &&
-                catalog.originalExercise(variant.routineFamily)!=null
+            catalog.routineFamily(variant.id)==catalog.routineFamily(variant.raw.s("baseId")) &&
+                catalog.originalExercise(catalog.routineFamily(variant.id))!=null
         })
     }
 

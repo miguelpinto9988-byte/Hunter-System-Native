@@ -42,7 +42,7 @@ class LongRoutineCoverageTest {
     assertTrue("$label: count",ids.size in 1..10 && ids.distinct().size==ids.size)
     assertTrue("$label: category",ids.all{catalog.classification(it)?.category==group})
     assertEquals("$label actual guide",actual,row.i("coordinatedSeconds"))
-    if(actual !in expected)missing += "$label short $actual"
+    if(actual !in expected)missing += "$label short $actual count=${ids.size} ids=${ids.joinToString()} trace=${trace.joinToString()}"
     val guide=planner.steps(row,p)
     assertTrue("$label guide contains only real active movements",guide.filter{it.s("kind")!="rest"}.all{
       val ex=catalog.byId[it.s("id")]; ex!=null && Rules(catalog).compatible(ex,p)

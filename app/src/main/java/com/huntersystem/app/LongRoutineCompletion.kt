@@ -64,7 +64,7 @@ internal object LongRoutineCompletion {
                  learnedPace:Map<String,Double>,strain:Boolean,trace:((String)->Unit)?=null):JSONObject?{
         if(minutes !in RoutineDurationPolicy.supported||!eligibleProfile(planner,p)||strain||
             adaptation in setOf(Adaptation.RECOVER_ONE,Adaptation.REDUCE_TWO)||
-            plan.a("items").length() !in 3..AutomaticTimedCount.MAX)return null
+            plan.a("items").length() !in 1..AutomaticTimedCount.MAX)return null
         val base=planner.steps(plan,p)
         if(base.isEmpty())return null
         val band=RoutineDurationPolicy.band(minutes)
@@ -76,7 +76,7 @@ internal object LongRoutineCompletion {
         // Protect the selected strength focus: no mostly-cardio substitute
         // for a missing gym category. At least half the minimum guide time
         // must already consist of the existing targeted routine.
-        if(nominal<band.first/2 || estimate<band.first/2)return null
+        if(nominal+30<band.first/2 || estimate+30<band.first/2)return null
         val required=maxOf(band.first-nominal,band.first-estimate)
         val budget=minOf(band.last-nominal,band.last-estimate)
         if(required<=0 || budget<required)return null
@@ -85,13 +85,14 @@ internal object LongRoutineCompletion {
         fun safe(e:Exercise)= !e.impact&&!e.power&&!e.validationBlocked&&!catalog.blockedNewSelection(e)&&
             !e.raw.b("requiresSupervision")&&!e.raw.b("highSkill46")&&planner.rules.compatible(e,p)
         val used=base.map{it.s("id")}.filter(String::isNotBlank).toSet()
+        val usedFamilies=base.mapTo(mutableSetOf()){catalog.routineFamily(it.s("id"))}
         val phaseMoves=catalog.activeExercises.filter{e->
-            e.id !in used && safe(e) &&
+            e.id !in used && catalog.routineFamily(e.id) !in usedFamilies && safe(e) &&
             ((e.type=="mobility" && e.raw.i("level")==0 && !e.recordsExternalLoad) ||
              (e.id in gentleCardio && e.type=="cardio"&&e.unit=="sec"&&(!e.gym||mode=="gym")))
         }.sortedWith(compareByDescending<Exercise>{it.id in gentleCardio}
             .thenByDescending{TimedRoutineComplements.matches(category,it)}.thenBy{it.id})
-            .distinctBy{it.family}
+            .distinctBy{catalog.routineFamily(it.id)}
         val before=mutableListOf<JSONObject>();val cooling=mutableListOf<JSONObject>();val conditioning=mutableListOf<JSONObject>()
         val usedBefore=mutableSetOf<String>();val usedAfter=mutableSetOf<String>()
         var extra=0L
@@ -100,7 +101,7 @@ internal object LongRoutineCompletion {
             var remaining=if(extra<required)minOf(left.toLong(),budget-extra,maxOf(10L,required-extra)).toInt()else 0
             for(e in phaseMoves){
                 if(remaining<10)break
-                if(!phaseUsed.add(e.id))continue
+                if(!phaseUsed.add(e.id)||!usedFamilies.add(catalog.routineFamily(e.id)))continue
                 val cap=if(e.type=="mobility")30 else 180
                 val seconds=minOf(cap,remaining)
                 if(seconds<10)break
@@ -126,7 +127,7 @@ internal object LongRoutineCompletion {
                     preparedWithinStrengthSession=opening+before.sumOf{it.i("seconds")}>=300)
                 for(offer in offers){
                     val e=catalog.byId[offer.a("items").optJSONObject(0)?.s("id")?:continue]?:continue
-                    if(!safe(e)||e.unit!="sec"||CardioProgression.tier(e)!=0)continue
+                    if(!safe(e)||catalog.routineFamily(e.id) in usedFamilies||e.unit!="sec"||CardioProgression.tier(e)!=0)continue
                     val cardio=planner.steps(offer,p).filter{it.s("kind") in setOf("exercise","rest")}
                     if(continuous){
                         val original=cardio.firstOrNull{it.s("kind")=="exercise"}?:continue
@@ -148,7 +149,10 @@ internal object LongRoutineCompletion {
             }
             val chosen=options.minWithOrNull(compareBy<List<JSONObject>>{ (remaining-it.sumOf{it.i("seconds")}).coerceAtLeast(0) }
                 .thenBy{ kotlin.math.abs(it.sumOf{it.i("seconds")}-remaining) })
-            if(chosen!=null){conditioning.addAll(chosen);extra+=chosen.sumOf{it.i("seconds")}}
+            if(chosen!=null){
+                conditioning.addAll(chosen);extra+=chosen.sumOf{it.i("seconds")}
+                chosen.filter{it.s("kind")=="conditioning"}.map{catalog.routineFamily(it.s("id"))}.forEach(usedFamilies::add)
+            }
         }
         if(extra<required)addPhase(before,usedBefore,"preparation",opening,phaseLimit)
         if(extra<required)addPhase(cooling,usedAfter,"cooldown",closing,phaseLimit)
