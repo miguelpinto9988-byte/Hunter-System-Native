@@ -152,7 +152,7 @@ internal object LongRoutineCompletion {
             var cardioBudget=minOf(maxBlock,budget-extra)
             var cardioNeeded=(required-extra).coerceAtLeast(0)
             var attempts=0
-            while(cardioBudget>=10 && cardioNeeded>=10 && attempts++<12){
+            while(cardioBudget>=10 && cardioNeeded>0 && attempts++<12){
                 val fitting=blocks.filter{it.second<=cardioBudget && it.second<=cardioNeeded}
                 val next=fitting.maxByOrNull{it.second}
                     ?:blocks.filter{it.second<=cardioBudget}.minByOrNull{it.second}
