@@ -176,6 +176,17 @@ internal object LongRoutineCompletion {
         }
         if(extra<required)addPhase(before,usedBefore,"preparation",opening,phaseLimit)
         if(extra<required)addPhase(cooling,usedAfter,"cooldown",closing,phaseLimit)
+        if(extra<required){
+            for((rows,kind,existing) in listOf(Triple(before,"preparation",opening),Triple(cooling,"cooldown",closing))){
+                if(extra>=required)break
+                val room=(phaseLimit-existing-rows.sumOf{it.i("seconds")}).coerceAtLeast(0)
+                val template=rows.firstOrNull{it.s("kind")==kind}?:continue
+                val seconds=minOf(30,room,maxOf(10L,required-extra).toInt())
+                if(seconds<10)continue
+                rows+=template.copyJson().put("seconds",seconds).put("target",seconds)
+                extra+=seconds
+            }
+        }
         if(extra<required || extra>budget){trace?.invoke("LONG_COMPLETION_INSUFFICIENT:$extra/$required prep=${before.sumOf{it.i("seconds")}} cardio=${conditioning.sumOf{it.i("seconds")}} cooldown=${cooling.sumOf{it.i("seconds")}}");return null}
         val result=plan.copyJson().put(BEFORE,arr(before)).put(AFTER,arr(conditioning+cooling))
             .put("longRoutineBalanced",true)
