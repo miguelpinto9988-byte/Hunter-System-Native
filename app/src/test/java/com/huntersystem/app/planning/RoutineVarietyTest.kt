@@ -14,7 +14,7 @@ class RoutineVarietyTest {
     private fun exercise(id:String,category:Category=Category.UPPER,level:Int=1,
                          gear:Set<String> = emptySet(), restriction:Set<String> = emptySet(),
                          intensity:Intensity=Intensity.LOW) =
-        ActivityMetadata(id,category,"${category.code}-pattern","${category.code}-type",level,intensity,
+        ActivityMetadata(id,category,id,"${category.code}/$id",level,intensity,
             gear,"strength",false,true,tags=setOf("role:primary"),restrictionTags=restriction,
             workUnit=VolumeUnit.REPETITIONS)
 
