@@ -111,7 +111,7 @@ class RoutineVarietyTest {
     @Test fun finitePoolsAndRecoveryReturnValidFallbacksWithoutInventingExercises() {
         val rows=listOf(exercise("only-a").copy(familyId="family-a"),
             exercise("only-b").copy(familyId="family-b"),exercise("gym",gear=setOf("gym")),
-            exercise("hard",level=3)))
+            exercise("hard",level=3))
         val catalog=repo(rows)
         val familyById=rows.associate{it.id to it.familyId}
         fun signature(ids:Iterable<String>)=RoutineVariety.signature(ids.map{familyById.getValue(it)})
