@@ -66,8 +66,13 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null,
   originalExercises.associate { exercise ->
    val seen=mutableSetOf<String>()
    var current=exercise
-   while(seen.add(current.id) && current.raw.s("variant") in temporalRoutineVariants){
-    val base=originalById[current.raw.s("baseId")]?:break
+   while(seen.add(current.id)){
+    val temporalBase=when{
+     current.raw.s("variant") in temporalRoutineVariants->current.raw.s("baseId")
+     current.raw.s("variantDescription").lowercase().startsWith("variante de cadencia propia")->current.family
+     else->break
+    }
+    val base=originalById[temporalBase]?:break
     current=base
    }
    exercise.id to current.id

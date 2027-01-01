@@ -74,9 +74,9 @@ internal object LongRoutineCompletion {
         }
         val nominal=base.sumOf{it.i("seconds").toLong()};val estimate=predicted(base)
         // Protect the selected strength focus: no mostly-cardio substitute
-        // for a missing gym category. At least half the minimum guide time
-        // must already consist of the existing targeted routine.
-        if(nominal+30<band.first/2 || estimate+30<band.first/2)return null
+        // for a missing gym category. The targeted routine must cover at
+        // least half of the minimum guide time, allowing one minute for timing.
+        if(nominal+60<band.first/2 || estimate+60<band.first/2)return null
         val required=maxOf(band.first-nominal,band.first-estimate)
         val budget=minOf(band.last-nominal,band.last-estimate)
         if(required<=0 || budget<required)return null

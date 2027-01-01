@@ -12,9 +12,7 @@ internal fun generatedExerciseSignature(plan: JSONObject,
         .map { row -> row.s("id").let(familyOf) })
 
 internal fun routineCatalogFamily(catalog: Catalog, id: String): String =
-    catalog.byId[id]?.let { exercise ->
-        catalog.classification(exercise.id)?.let { catalog.routineFamily(exercise.id) }
-    } ?: id
+    catalog.byId[id]?.let { catalog.routineFamily(it.id) } ?: id
 
 /** Local preview history only. No logs, XP, pinned plans, or progression data. */
 internal object RoutineGenerationMemory {

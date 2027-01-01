@@ -50,7 +50,7 @@ class TimedAssignmentMatrixTest {
         assertTrue(context, rows.all { planner.catalog.classification(it.s("id"))?.category == group })
         val guide = planner.steps(plan, p)
         val measuredPlan = guide.sumOf { it.i("seconds") }
-        assertTrue("$context: guía=$measuredPlan, permitido=$seconds", measuredPlan in seconds)
+        assertTrue("$context: guía=$measuredPlan, permitido=$seconds, IDs=${rows.map{it.s("id")}}, long=${plan.b("longRoutineBalanced")}", measuredPlan in seconds)
         assertEquals(context, measuredPlan, plan.i("coordinatedSeconds"))
         val mobility = guide.filter { it.s("kind")=="mobility" }
         assertEquals(context,mobility.size,mobility.map{it.s("id")}.distinct().size)
