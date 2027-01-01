@@ -16,6 +16,19 @@ class ExerciseTaxonomyTest {
     private val profile = obj("name" to "Auditoría", "age" to 30, "difficulty" to "basic",
         "bodyAvailable" to true, "dailyMissions" to 3, "minutes" to 30)
 
+    @Test fun everyTempoAndDurationVariantUsesItsBaseCatalogFamily() {
+        val temporalVariants=catalog.activeExercises.filter {
+            it.raw.s("variant") in setOf("pause","controlled","slow","short","easy")
+        }
+        assertTrue(temporalVariants.isNotEmpty())
+        val mismatches=temporalVariants.mapNotNull { variant ->
+            val base=catalog.originalExercise(variant.raw.s("baseId"))
+            if(base==null||catalog.classification(base.id)?.family!=catalog.classification(variant.id)?.family)
+                "${variant.id} → ${variant.raw.s("baseId")}" else null
+        }
+        assertTrue("Variantes temporales fuera de la familia base: ${mismatches.take(12)}",mismatches.isEmpty())
+    }
+
     @Test fun catalogFocusSeparatesMobilityAndHoldsFromDynamicTraining() {
         fun includes(focus: CatalogFocus, id: String): Boolean {
             val exercise = checkNotNull(catalog.originalExercise(id))

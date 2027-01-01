@@ -131,6 +131,8 @@ class RoutineGeneratorSessionRegressionTest {
         val stamped=stampRoutineSessionEquipment(row,session)
         val ids=row.a("items").objects().map{it.s("id")}
         assertTrue(ids.size in 1..10 && ids.distinct().size==ids.size)
+        val families=ids.map{routineCatalogFamily(catalog,it)}
+        assertEquals("$group contains multiple tempo variants from one family",families.size,families.toSet().size)
         assertTrue(ids.all { catalog.classification(it)?.category==CategoryMapper.normalize(group) })
         val guide=planner.steps(stamped,session)
         assertTrue(guide.isNotEmpty())

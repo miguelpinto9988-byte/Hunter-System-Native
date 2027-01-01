@@ -145,6 +145,8 @@ class FreshProfileThreeFlowMatrixTest {
         for(row in batch.offers){
             val ids=row.a("items").objects().map{it.s("id")}
             assertTrue(ids.size in 1..10 && ids.distinct().size==ids.size)
+            val families=ids.map{routineCatalogFamily(s.catalog,it)}
+            assertEquals("$mode/$group: tempo duplicado dentro de una familia",families.size,families.toSet().size)
             assertTrue(ids.all{s.catalog.classification(it)?.category==CategoryMapper.normalize(group)})
             assertTrue(ids.all{ id->
                 val e=s.catalog.byId.getValue(id)

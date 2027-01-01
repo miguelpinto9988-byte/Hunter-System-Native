@@ -151,7 +151,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     -(lastUse[item.id]?.let{(30-distance(it,date).toInt()).coerceAtLeast(0)}?:0)
     -min(20,planned.filter{distance(it.date,date)<=6&&it.group==e.group}.sumOf{it.sets}*2)
     +((if(challenges)null else learnedPriorities[e.id])?:preferences[e.id]?:0)
-    -(varietyPenalties[item.id]?:0)
+    -(varietyPenalties[item.familyId]?:varietyPenalties[item.id]?:0)
     +supportScore(e,p)
     +(if(advanced) MilitaryTraining.priority(e,requested) else 0)
     +(rules.score(e,p,kind,emptyList())/5.0).coerceIn(-25.0,25.0).roundToInt()
@@ -164,13 +164,17 @@ class Planner(val catalog:Catalog,val rules:Rules){
   fun mapLevelEligible(item:ActivityMetadata):Boolean = !bodyMapSelected ||
    (item.technicalLevel<=rankLevel+1 && catalog.byId[item.id]?.let{
     rules.compatible(it,p,maxPlanningLevel=rankLevel)}==true)
+  val routineFamilies=profile.mode=="rutinas"
+  val usedKeys=if(routineFamilies)source.all().asSequence().filter{it.id in usedBases}
+   .map{it.familyId}.toSet() else usedBases
+  fun uniquenessKey(item:ActivityMetadata)=if(routineFamilies)item.familyId else item.id
   val candidateFresh=source.all().asSequence().filter{item->
    item.category==requested && mapLevelEligible(item) &&
-    item.id !in usedBases &&
+    uniquenessKey(item) !in usedKeys &&
     com.huntersystem.app.planning.EligibilityPolicy.compatible(item,profile)
-  }.map{it.id}.distinct().count()>=profile.dailyLimit
+  }.map(::uniquenessKey).distinct().count()>=profile.dailyLimit
   val excluded=if(candidateFresh)source.all().filter{item->
-    catalog.byId[item.id]==null || item.id in usedBases
+    catalog.byId[item.id]==null || uniquenessKey(item) in usedKeys
   }.map{it.id}.toSet() - anchorIds else emptySet()
   val trialHistory=if(trainingProfile!=null&&kind=="strength") compatibleTrials(logs,date,requested) else emptyList()
   val rejectedTrials=trialHistory.groupBy{it.id}.values.mapNotNull{rows->rows.maxByOrNull{it.day}}
@@ -991,7 +995,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   pace:Map<String,Double>,seed:String,
   affinity:(ActivityMetadata,JSONObject)->Int={_,_->0},choices:(Exercise)->List<JSONObject>
  ):List<List<TimedFamilyChoice<JSONObject>>> {
-  return pool.groupBy{it.id}.values.map { family ->
+  return pool.groupBy{it.familyId}.values.map { family ->
    family.flatMap { meta ->
     val e=catalog.byId.getValue(meta.id)
     val variety=(ProfileSignature.stable(seed,e.id).hashCode() and 31)
@@ -1077,7 +1081,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   val source=planningSource(p)
   return profile.weekly.distinct().filter{it in 0..2}.map { group ->
    source.compatible(profile,Category.values()[group],if(profile.experience==Experience.BEGINNER)2 else 3)
-    .map{it.id}.distinct().size
+    .map{it.familyId}.distinct().size
   }.minOrNull()
  }
  internal fun profileProvenUnavailable(p:JSONObject,logs:JSONObject,date:LocalDate=LocalDate.now()):Set<TimedStrengthOption> {
@@ -1149,6 +1153,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
   checkpoint()
   if (duration !in RoutineDurationPolicy.supported || (mode == "gym" && onlyBody)) return emptyList()
   val category = CategoryMapper.normalize(type) ?: return emptyList()
+  fun routineSignature(plan:JSONObject)=generatedExerciseSignature(plan){id->routineCatalogFamily(catalog,id)}
   // A legacy explicit count outside its timed band cannot silently become
   // a different workout. The automatic generator still searches every safe count.
   if (category in listOf(Category.UPPER,Category.CENTRAL,Category.LOWER) && !automaticStrengthCount &&
@@ -1172,8 +1177,8 @@ class Planner(val catalog:Catalog,val rules:Rules){
     avoidImpact, onlyBody, cardioContinuous, adaptation)
    // Specialized sessions keep their approved interval/continuous dosage;
    // only the eligible movement order can vary between requests.
-   return if(proposalLimit==null)plans.sortedBy{generatedExerciseSignature(it) in recentCombinations}
-   else RoutineVariety.preferFresh(plans,recentCombinations,::generatedExerciseSignature)
+   return if(proposalLimit==null)plans.sortedBy{routineSignature(it) in recentCombinations}
+   else RoutineVariety.preferFresh(plans,recentCombinations,::routineSignature)
   }
   // An optional routine's explicit level owns the material/planning filter.
   // Preserve the real profile for clinical checks, experience technical cap,
@@ -1205,7 +1210,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    var additionalSizes=0
    fun unseen(valid:List<JSONObject>):List<JSONObject> {
     if(seen.isEmpty())return valid
-    val fresh=valid.filterNot{generatedExerciseSignature(it) in seen}
+    val fresh=valid.filterNot{routineSignature(it) in seen}
     if(fresh.isEmpty() && fallback.isEmpty())fallback=valid
     return fresh
    }
@@ -1468,7 +1473,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
    quality={plan->offers[plan.ids]?.let {
     val seconds=it.i("learnedEstimatedSeconds",it.i("coordinatedSeconds")).toLong()
     (if(seconds in band)10_000L else 0L)+seconds+plan.ids.sumOf{id->(learnedPriorities[id]?:0).coerceIn(-12,12)}
-   }?:0L}, preferences=preferences,timedVariantCounting=true,
+   }?:0L}, preferences=preferences,
    recentCombinations=recentCombinations,checkpoint=checkpoint,accept={ accept(it) })
   // The strict objective-first search has already been exhausted for
   // shortfall-only retries. Try existing higher-duration safe movements,
@@ -1529,7 +1534,7 @@ class Planner(val catalog:Catalog,val rules:Rules){
     timedWarmupSeconds(steps,effective,duration,rows.size,band.first-predictedSeconds(steps,learnedPace))
    },timedSearchTrace,checkpoint=checkpoint) { meta,row ->
     (goalWork(row,catalog.byId.getValue(meta.id),meta,profile.primaryGoal,tags)/100L+100L).toInt()+
-     (evidencePriority[meta.id]?:0)-(recentPenalty[meta.id]?:0)
+     (evidencePriority[meta.id]?:0)-(recentPenalty[meta.familyId]?:recentPenalty[meta.id]?:0)
    } ?: return emptyList()
   val ids=extra.map{it.s("id")}
   val proposal=RoutineProposal(ids,duration,"Propuesta compatible con el tiempo, nivel y materiales elegidos.")

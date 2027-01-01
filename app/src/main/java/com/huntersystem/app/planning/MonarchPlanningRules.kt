@@ -464,7 +464,8 @@ object DailyMissionPlanner {
                 (adaptation == Adaptation.MAINTAIN || adaptation == Adaptation.EQUIVALENT_VARIATION),
             flexibleMix = allowFlexibleMix && profile.experience == Experience.ADVANCED && !profile.lowIntensityOnly &&
                 maxLevel >= 3 && adaptation in setOf(Adaptation.MAINTAIN, Adaptation.EQUIVALENT_VARIATION),
-            selectionKey={it.id})
+            selectionKey={if(profile.mode=="rutinas")it.familyId else it.id},
+            allowRepeatedFamilies=profile.mode!="rutinas")
         val final = if (adaptation == Adaptation.EQUIVALENT_VARIATION &&
             weekly == WeeklyDecision.EQUIVALENT_VARIATION)
             rotateEquivalent(selected, candidates, participation, efforts, date, category, seed)
@@ -487,20 +488,22 @@ object DailyMissionPlanner {
     private fun selectMissionMix(
         rows: List<ActivityMetadata>, limit: Int, levelThreeSlots: Int, maxLevel: Int,
         seed: String, tags: Set<String>, primaryGoal: String, priority: Map<String, Int>, preferSimple: Boolean,
-        preferSecondLevel: Boolean, flexibleMix: Boolean, selectionKey:(ActivityMetadata)->String
+        preferSecondLevel: Boolean, flexibleMix: Boolean, selectionKey:(ActivityMetadata)->String,
+        allowRepeatedFamilies:Boolean
     ): List<ActivityMetadata> {
         val selected = mutableListOf<ActivityMetadata>()
         var technical = 0
         repeat(limit) {
             val preferThree = levelThreeSlots - technical >= limit - selected.size
-            // Spread work across families first. If they run out, distinct
-            // variants can fill the remaining slots under the same level cap.
+            // In routine mode the family key prevents tempo variants from
+            // taking separate slots. Mission mode can still use alternatives.
             val available = rows.filter { row ->
                 selected.none { it.id == row.id } &&
                     (flexibleMix || row.technicalLevel < 3 || technical < levelThreeSlots)
             }
             val unused = available.filter { row -> selected.none { selectionKey(it)==selectionKey(row) } }
-            val next = unused.ifEmpty { available }.maxWithOrNull(compareBy<ActivityMetadata> { item ->
+            val next = (if(allowRepeatedFamilies)unused.ifEmpty{available}else unused)
+                .maxWithOrNull(compareBy<ActivityMetadata> { item ->
                 val desired = if ((item.technicalLevel == 3) == preferThree) 180 else 0
                 val simple = if (!preferSimple) 0 else
                     (if (item.technicalLevel == 1) 200 else 0) + (if (item.intensity == Intensity.LOW) 100 else 0)
@@ -548,7 +551,6 @@ object RoutineGenerator {
                  interruptions: List<SessionInterruption> = emptyList(),
                  quality: ((RoutineProposal)->Long)? = null,
                  preferences: Map<String,Int> = emptyMap(),
-                 timedVariantCounting:Boolean = true,
                  recentCombinations: List<String> = emptyList(),
                  checkpoint: () -> Unit = {},
                  accept: (RoutineProposal) -> Boolean = { true }): List<RoutineProposal> {
@@ -576,12 +578,13 @@ object RoutineGenerator {
         val timeKey=if(quality!=null&&request.requestedCount!=null)"fixed" else request.duration.toString()
         val seed = "${request.date}|${request.category.code}|$timeKey|${request.level}|" +
             "${request.variation}|${ProfileSignature.of(profile)}"
+        val familyById = pool.associate { it.id to it.familyId }
+        fun familyKeys(ids: Iterable<String>) = ids.map { familyById[it] ?: it }.sorted()
+        fun familySignature(ids: Iterable<String>) = RoutineVariety.signature(familyKeys(ids))
         val distinct = linkedMapOf<List<String>, RoutineProposal>()
         // If no full-length option fits, try smaller lists instead of returning no compatible routine.
         // Prefer the largest feasible list and bound the deterministic search at each size.
-        val selectionKey:(ActivityMetadata)->String = {
-            if(timedVariantCounting)it.id else it.familyId
-        }
+        val selectionKey:(ActivityMetadata)->String = { it.familyId }
         val byKey = pool.groupBy(selectionKey).toSortedMap()
         val compatibleCount = byKey.size
         val minimumCount = if (request.requestedCount == null) 1 else count
@@ -589,7 +592,10 @@ object RoutineGenerator {
         val seen = recent.toSet()
         val penalties = RoutineVariety.penalties(recent)
         val noveltyPreferences = preferences.toMutableMap().apply {
-            penalties.forEach { (id, penalty) -> put(id, (get(id) ?: 0) - penalty) }
+            pool.forEach { row ->
+                val penalty = penalties[row.familyId] ?: 0
+                if (penalty > 0) put(row.id, (get(row.id) ?: 0) - penalty)
+            }
         }
         // null retains every genuinely accepted proposal in the existing
         // bounded deterministic search (36 attempts per exercise count).
@@ -608,13 +614,13 @@ object RoutineGenerator {
             fun consider(picked: List<ActivityMetadata>) {
                 if (picked.size != size) return
                 val ids = picked.map { it.id }
-                val combination = ids.sorted()
+                val combination = familyKeys(ids)
                 if (!tested.add(combination)) return
                 val proposal = RoutineProposal(ids, request.duration, "Propuesta opcional con filtros técnicos y materiales.")
                 if (accept(proposal)) {
                     distinct[combination] = proposal
                     ids.forEach { id -> exploredPreferences[id] = (exploredPreferences[id] ?: 0) - 12 }
-                    if (RoutineVariety.signature(ids) !in seen) freshCount++
+                    if (familySignature(ids) !in seen) freshCount++
                 }
             }
             for (index in 0 until 36) {
@@ -642,9 +648,9 @@ object RoutineGenerator {
         // In all-discovered library mode, aging is order only: do not hide
         // genuine already-seen alternatives merely because fresh ones exist.
         val offers = if(maxProposals==null)distinct.values.toList().sortedBy{
-            RoutineVariety.signature(it.ids) in seen
+            familySignature(it.ids) in seen
         } else RoutineVariety.preferFresh(distinct.values.toList(), recent) {
-            RoutineVariety.signature(it.ids)
+            familySignature(it.ids)
         }
         val ranked=quality?.let { offers.sortedByDescending(it) } ?: offers
         return maxProposals?.let {

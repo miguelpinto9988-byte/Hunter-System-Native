@@ -158,6 +158,7 @@ class NativeStoreTest {
    val guide=s.planner.steps(day,s.adjusted())
    if(mode=="routines"){
     assertEquals(count,rows.map{it.s("id")}.toSet().size)
+    assertEquals(count,rows.map{s.catalog.byId.getValue(it.s("id")).family}.toSet().size)
     val seconds=guide.sumOf{it.i("seconds")}
     assertTrue("$mode / $count: $seconds s",seconds in 1620..1800)
     assertEquals(seconds,day.i("coordinatedSeconds"))

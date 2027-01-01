@@ -59,6 +59,8 @@ class RoutineTimeMatrixTest {
             assertTrue("$label: cantidad",ids.size in 1..10)
             assertEquals("$label: ID repetido",ids.size,ids.toSet().size)
             assertTrue("$label: grupo",ids.all{catalog.classification(it)?.category==group})
+            val families=ids.map{catalog.byId.getValue(it).family}
+            assertEquals("$label: tempo duplicado dentro de la familia",families.size,families.toSet().size)
             assertTrue("$label: modo",ids.all{compatibleMode(it,plan,p,mode)})
             val guide=planner.steps(plan,p)
             val seconds=guide.sumOf{it.i("seconds")}
@@ -97,6 +99,8 @@ class RoutineTimeMatrixTest {
                     val rows=plan.a("items").objects().filterNot{it.b("cardioExtra")}
                     assertTrue(rows.size in 1..10)
                     assertEquals(rows.size,rows.map{it.s("id")}.distinct().size)
+                    val families=rows.map{catalog.byId.getValue(it.s("id")).family}
+                    assertEquals("$mode: familia repetida en la rutina",families.size,families.toSet().size)
                     assertTrue(rows.all{catalog.classification(it.s("id"))?.category==Category.UPPER})
                     assertTrue(rows.all{compatibleMode(it.s("id"),plan,p,mode)})
                     val actual=planner.steps(plan,p).sumOf{it.i("seconds")}

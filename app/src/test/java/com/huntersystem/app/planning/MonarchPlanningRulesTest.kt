@@ -572,25 +572,30 @@ class MonarchPlanningRulesTest {
         assertEquals(all,RoutineGenerator.generate(req,profile(),repo,maxProposals=null))
         assertTrue(RoutineGenerator.generate(req,profile(),repo).size<=6)
     }
-    @Test fun routineGeneratorsUseDifferentVariantsFromTheSameFamily() {
+    @Test fun routineGeneratorsCountTempoVariantsAsOneFamily() {
         for (category in Category.values()) {
             val rows=listOf(activity("variant-a",category=category,family="same-family"),
                 activity("variant-b",category=category,family="same-family"),
-                activity("variant-hard",category=category,family="same-family",level=3))
+                activity("variant-hard",category=category,family="same-family",level=3),
+                activity("independent",category=category,family="independent-family"))
             val p=profile(week=List(7){category.ordinal},experience=Experience.BEGINNER)
                 .copy(dailyLimit=2,mode="rutinas")
             val repo=FakeRepo(rows)
             val request=RoutineRequest(category,20,RoutineLevel.BASIC,date,"variants",2)
-            val guided=RoutineGenerator.generate(request,p,repo,timedVariantCounting=true)
-            assertTrue(guided.isNotEmpty())
-            assertTrue(guided.all{it.ids.toSet()==setOf("variant-a","variant-b")})
-            val default=RoutineGenerator.generate(request,p,repo)
-            assertTrue(default.isNotEmpty())
-            assertTrue(default.all{it.ids.toSet()==setOf("variant-a","variant-b")})
-            assertTrue(RoutineGenerator.generate(request,p,repo,timedVariantCounting=false).isEmpty())
-            assertEquals(setOf("variant-a","variant-b"),DailyMissionPlanner.plan(date,p,repo,emptyList()).ids.toSet())
+            val offers=RoutineGenerator.generate(request,p,repo)
+            assertTrue(offers.isNotEmpty())
+            assertTrue(offers.all{row->
+                row.ids.size==2&&row.ids.mapNotNull{ id->rows.firstOrNull{it.id==id}?.familyId}.distinct().size==2
+            })
+            assertTrue(offers.all{it.ids.contains("independent")})
+            val tempoOnly=FakeRepo(rows.take(3))
+            assertTrue(RoutineGenerator.generate(request,p,tempoOnly).isEmpty())
+            val routine=DailyMissionPlanner.plan(date,p,repo,emptyList())
+            assertEquals(2,routine.ids.size)
+            assertTrue(routine.ids.contains("independent"))
+            assertEquals(1,routine.ids.count{it in setOf("variant-a","variant-b")})
             assertEquals(setOf("variant-a","variant-b"),
-                DailyMissionPlanner.plan(date,p.copy(mode="misiones"),repo,emptyList()).ids.toSet())
+                DailyMissionPlanner.plan(date,p.copy(mode="misiones"),tempoOnly,emptyList()).ids.toSet())
         }
     }
 
@@ -606,7 +611,7 @@ class MonarchPlanningRulesTest {
     }
     @Test fun everyRoutineCategoryAcceptsTenDistinctIdsButRecoveryStillLimitsCount() {
         for(category in Category.values()){
-            val repo=FakeRepo((1..12).map{activity("same-$it",category=category,family="same-family")})
+            val repo=FakeRepo((1..12).map{activity("same-$it",category=category,family="family-$it")})
             val p=profile(week=List(7){category.ordinal}).copy(mode="rutinas",dailyLimit=10)
             val req=RoutineRequest(category,60,RoutineLevel.BASIC,date,"ten-variants",10)
             val offers=RoutineGenerator.generate(req,p,repo)
