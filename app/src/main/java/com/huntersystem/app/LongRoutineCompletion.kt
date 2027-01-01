@@ -147,11 +147,22 @@ internal object LongRoutineCompletion {
                     }
                 }
             }
-            val chosen=options.minWithOrNull(compareBy<List<JSONObject>>{ (remaining-it.sumOf{it.i("seconds")}).coerceAtLeast(0) }
-                .thenBy{ kotlin.math.abs(it.sumOf{it.i("seconds")}-remaining) })
-            if(chosen!=null){
-                conditioning.addAll(chosen);extra+=chosen.sumOf{it.i("seconds")}
-                chosen.filter{it.s("kind")=="conditioning"}.map{catalog.routineFamily(it.s("id"))}.forEach(usedFamilies::add)
+            val blocks=options.map{block->block to block.sumOf{it.i("seconds")}}
+                .filter{it.second in 10..maxBlock}
+            var cardioBudget=minOf(maxBlock,budget-extra)
+            var cardioNeeded=(required-extra).coerceAtLeast(0)
+            var attempts=0
+            while(cardioBudget>=10 && cardioNeeded>=10 && attempts++<12){
+                val fitting=blocks.filter{it.second<=cardioBudget && it.second<=cardioNeeded}
+                val next=fitting.maxByOrNull{it.second}
+                    ?:blocks.filter{it.second<=cardioBudget}.minByOrNull{it.second}
+                    ?:break
+                conditioning.addAll(next.first)
+                extra+=next.second
+                cardioBudget-=next.second
+                cardioNeeded=(required-extra).coerceAtLeast(0)
+                next.first.filter{it.s("kind")=="conditioning"}
+                    .map{catalog.routineFamily(it.s("id"))}.forEach(usedFamilies::add)
             }
         }
         if(extra<required)addPhase(before,usedBefore,"preparation",opening,phaseLimit)
