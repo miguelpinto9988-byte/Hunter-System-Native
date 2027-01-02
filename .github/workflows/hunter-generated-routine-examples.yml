@@ -73,6 +73,8 @@ jobs:
         run: |
           bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest \
             --tests "com.huntersystem.app.GeneratedRoutineExamplesTest"
+      - name: Mostrar ejemplos en logs
+        run: cat app/build/qa/generated-routines.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
