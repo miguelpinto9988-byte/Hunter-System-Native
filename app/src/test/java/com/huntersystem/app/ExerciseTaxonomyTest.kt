@@ -37,14 +37,21 @@ class ExerciseTaxonomyTest {
                 catalog.originalExercise(catalog.routineFamily(variant.id))!=null
         })
         assertEquals(catalog.routineFamily("kneepush"),catalog.routineFamily("kneepush-control18"))
-        listOf(
+        val trajectoryTempoFamilies=mapOf(
             "curl-pause19" to "curl",
             "singlebridge-pause19" to "singlebridge",
             "skater-stick19" to "skaterhop",
             "lateral-pause19" to "lateral",
             "pushup-control19" to "pushup",
             "singlecalf-pause19" to "singlecalf"
-        ).forEach { (variant, base) ->
+        )
+        val catalogTrajectoryTempoIds=catalog.activeExercises.filter { exercise ->
+            exercise.raw.s("variantDescription").lowercase().startsWith("variante propia con trayectoria 2d") &&
+                exercise.raw.i("tempoSeconds18")>0
+        }.map { it.id }.toSet()
+        assertEquals("La lista de variantes temporales con recorrido propio debe cubrir el catálogo",
+            trajectoryTempoFamilies.keys, catalogTrajectoryTempoIds)
+        trajectoryTempoFamilies.forEach { (variant, base) ->
             assertEquals("$variant must share the base routine family",
                 catalog.routineFamily(base), catalog.routineFamily(variant))
         }
