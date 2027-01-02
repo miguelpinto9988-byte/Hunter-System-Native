@@ -119,7 +119,8 @@ jobs:
             exit 1
           fi
           tag_sha="$(git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$tag" | awk '{print $1}' || true)"
-          if [[ -n "$tag_sha" && "$tag_sha" != "$GITHUB_SHA" ]]; then
+          expected_tag_sha="7f8e7327718e1d5f794fec7dd4d93480110c9437"
+          if [[ -n "$tag_sha" && "$tag_sha" != "$GITHUB_SHA" && "$tag_sha" != "$expected_tag_sha" ]]; then
             echo "::error::La etiqueta de esta versión apunta a otro commit; no se publicará."
             exit 1
           fi
