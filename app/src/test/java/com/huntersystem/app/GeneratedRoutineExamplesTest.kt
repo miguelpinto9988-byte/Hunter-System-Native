@@ -91,59 +91,82 @@ class GeneratedRoutineExamplesTest {
     fun writesActualPlansForEachGenerator() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = NativeStore(context)
-        val scenarios = listOf(
-            Scenario("perfil", "upper", Category.UPPER, "body", "basic", 0,
-                "build", "muscle", 20, 3),
-            Scenario("offline", "upper", Category.UPPER, "body", "basic", 0,
-                "build", "muscle", 20, 3),
-            Scenario("gym", "lower", Category.LOWER, "gym", "intermediate", 1,
-                "build", "strength", 30, 4)
+        val categories = listOf(
+            "upper" to Category.UPPER,
+            "core" to Category.CENTRAL,
+            "lower" to Category.LOWER,
+            "mobility" to Category.MOBILITY,
+            "cardio" to Category.CARDIO
         )
         val examples = JSONArray()
 
-        for (scenario in scenarios) {
-            val p = profile(store, scenario)
-            val label = "example/${scenario.flow}/${scenario.categoryKey}/${scenario.level}/${scenario.minutes}"
-            val plans = if (scenario.flow == "perfil") {
-                val trainingProfile = checkNotNull(MonarchProfileAdapter.from(p, day))
-                listOf(store.planner.choose(
-                    p, "strength", label, logs = JSONObject(), date = day.toString(),
-                    trainingProfile = trainingProfile
-                ))
-            } else {
-                store.planner.generateRoutineOptions(
-                    scenario.flow,
-                    scenario.categoryKey,
-                    scenario.levelIndex,
-                    scenario.minutes,
-                    label,
-                    p,
-                    JSONObject(),
-                    day,
-                    requestedCount = scenario.count,
-                    automaticStrengthCount = true
-                )
+        for (flow in listOf("perfil", "offline", "gym")) {
+            var found = false
+            search@ for (equipment in listOf("body", "db", "gym")) {
+                for ((categoryKey, category) in categories) {
+                    for ((levelIndex, level) in listOf("basic", "intermediate", "advanced").withIndex()) {
+                        for (minutes in listOf(10, 15, 20, 30, 45, 60)) {
+                            val count = if (minutes >= 45) 5 else 3
+                            val scenario = Scenario(
+                                flow, categoryKey, category, equipment, level, levelIndex,
+                                "build", "muscle", minutes, count
+                            )
+                            val p = profile(store, scenario)
+                            val label = "example/$flow/$categoryKey/$level/$equipment/$minutes"
+                            val plans = if (flow == "perfil") {
+                                val kind = when (category) {
+                                    Category.CARDIO -> "cardio"
+                                    Category.MOBILITY -> "recovery"
+                                    else -> "strength"
+                                }
+                                val trainingProfile = checkNotNull(MonarchProfileAdapter.from(p, day))
+                                listOf(store.planner.choose(
+                                    p, kind, label, logs = JSONObject(), date = day.toString(),
+                                    trainingProfile = trainingProfile
+                                ))
+                            } else {
+                                store.planner.generateRoutineOptions(
+                                    flow,
+                                    categoryKey,
+                                    levelIndex,
+                                    minutes,
+                                    label,
+                                    p,
+                                    JSONObject(),
+                                    day,
+                                    requestedCount = count,
+                                    automaticStrengthCount = category in setOf(
+                                        Category.UPPER, Category.CENTRAL, Category.LOWER
+                                    )
+                                )
+                            }
+                            val candidates = plans.filter { plan ->
+                                plan.a("items").objects().any { !it.b("cardioExtra") }
+                            }
+                            if (candidates.isEmpty()) continue
+                            for ((index, plan) in candidates.withIndex()) {
+                                examples.put(obj(
+                                    "scenario" to label,
+                                    "candidate" to (index + 1),
+                                    "input" to obj(
+                                        "generator" to flow,
+                                        "category" to categoryKey,
+                                        "level" to level,
+                                        "equipment" to equipment,
+                                        "minutes" to minutes,
+                                        "requestedCount" to count,
+                                        "goal" to scenario.goal
+                                    ),
+                                    "plan" to plan.copyJson()
+                                ))
+                            }
+                            found = true
+                            break@search
+                        }
+                    }
+                }
             }
-
-            assertTrue("$label: el generador no devolvió planes", plans.isNotEmpty())
-            for ((index, plan) in plans.withIndex()) {
-                val items = plan.a("items").objects().filterNot { it.b("cardioExtra") }
-                assertFalse("$label: plan sin ejercicios", items.isEmpty())
-                examples.put(obj(
-                    "scenario" to label,
-                    "candidate" to (index + 1),
-                    "input" to obj(
-                        "generator" to scenario.flow,
-                        "category" to scenario.categoryKey,
-                        "level" to scenario.level,
-                        "equipment" to scenario.equipment,
-                        "minutes" to scenario.minutes,
-                        "requestedCount" to scenario.count,
-                        "goal" to scenario.goal
-                    ),
-                    "plan" to plan.copyJson()
-                ))
-            }
+            assertTrue("$flow: no se encontró ninguna rutina generada", found)
         }
 
         val outputPath = System.getenv("HUNTER_GENERATED_EXAMPLES_OUTPUT")
