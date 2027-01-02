@@ -38,7 +38,10 @@ class Exercise(val raw:JSONObject){
 }
 private val temporalRoutineVariants=setOf("pause","controlled","slow","short","easy")
 private val implicitTempoFamilyRoots=mapOf(
- "abductcontrolled" to "standingabduct", "rowhold" to "row")
+ "abductcontrolled" to "standingabduct", "rowhold" to "row",
+ "curl-pause19" to "curl", "singlebridge-pause19" to "singlebridge",
+ "skater-stick19" to "skaterhop", "lateral-pause19" to "lateral",
+ "pushup-control19" to "pushup", "singlecalf-pause19" to "singlecalf")
 private val implicitTempoSuffixes=listOf("controlled","hold","pause")
 class Catalog(val context:Context?=null,val loader:((String)->String)?=null,
  val binaryLoader:((String)->java.io.InputStream?)?=null){
@@ -78,7 +81,7 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null,
     val temporalBase=when{
      current.raw.s("variant") in temporalRoutineVariants->current.raw.s("baseId")
      explicitTempo&&current.family!=current.id->current.family
-     implicitTempo&&!description.contains("trayectoria 2d")->
+     implicitTempo&&(!description.contains("trayectoria 2d")||current.id in implicitTempoFamilyRoots)->
       implicitTempoFamilyRoots[current.id]?:current.family.takeIf{it!=current.id}?:
        implicitTempoSuffixes.firstNotNullOfOrNull { suffix ->
         current.id.removeSuffix(suffix).takeIf{it!=current.id}?.let(originalById::get)
