@@ -181,5 +181,8 @@ class GeneratedRoutineExamplesTest {
         ).toString(2))
         println("HUNTER_GENERATED_EXAMPLES_FILE=${output.absolutePath}")
         println("HUNTER_GENERATED_EXAMPLES_COUNT=${examples.length()}")
+        println("HUNTER_GENERATED_EXAMPLES_JSON_BEGIN")
+        println(output.readText())
+        println("HUNTER_GENERATED_EXAMPLES_JSON_END")
     }
 }
