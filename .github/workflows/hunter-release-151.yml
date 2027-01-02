@@ -118,11 +118,10 @@ jobs:
             echo "::error::La versión ya tiene un Release; no se reemplazará."
             exit 1
           fi
-          if git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$tag" >/dev/null; then
-            echo "::error::La etiqueta de esta versión ya existe; no se reemplazará."
+          tag_sha="$(git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$tag" | awk '{print $1}' || true)"
+          if [[ -n "$tag_sha" && "$tag_sha" != "$GITHUB_SHA" ]]; then
+            echo "::error::La etiqueta de esta versión apunta a otro commit; no se publicará."
             exit 1
-          else
-            test "$?" -eq 2
           fi
           gh release create "$tag" "$file" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title 'Hunter System 43.12.151 — Monarca Eclipse' \
