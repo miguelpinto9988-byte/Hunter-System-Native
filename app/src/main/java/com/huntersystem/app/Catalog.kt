@@ -81,7 +81,7 @@ class Catalog(val context:Context?=null,val loader:((String)->String)?=null,
     val temporalBase=when{
      current.raw.s("variant") in temporalRoutineVariants->current.raw.s("baseId")
      explicitTempo&&current.family!=current.id->current.family
-     implicitTempo&&(!description.contains("trayectoria 2d")||current.id in implicitTempoFamilyRoots)->
+     (implicitTempo&&!description.contains("trayectoria 2d"))||current.id in implicitTempoFamilyRoots->
       implicitTempoFamilyRoots[current.id]?:current.family.takeIf{it!=current.id}?:
        implicitTempoSuffixes.firstNotNullOfOrNull { suffix ->
         current.id.removeSuffix(suffix).takeIf{it!=current.id}?.let(originalById::get)
