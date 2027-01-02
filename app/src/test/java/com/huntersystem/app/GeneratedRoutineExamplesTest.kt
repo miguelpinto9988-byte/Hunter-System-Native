@@ -157,7 +157,13 @@ class GeneratedRoutineExamplesTest {
                                         "requestedCount" to count,
                                         "goal" to scenario.goal
                                     ),
-                                    "plan" to plan.copyJson()
+                                    "plan" to plan.copyJson().also { namedPlan ->
+                                        namedPlan.a("items").objects().forEach { item ->
+                                            val exerciseId = item.s("id")
+                                            val exerciseName = store.catalog.byId[exerciseId]?.name ?: exerciseId
+                                            item.put("exerciseName", exerciseName)
+                                        }
+                                    }
                                 ))
                             }
                             found = true
