@@ -37,7 +37,17 @@ class ExerciseTaxonomyTest {
                 catalog.originalExercise(catalog.routineFamily(variant.id))!=null
         })
         assertEquals(catalog.routineFamily("kneepush"),catalog.routineFamily("kneepush-control18"))
-        assertNotEquals(catalog.routineFamily("pushup"),catalog.routineFamily("pushup-control19"))
+        listOf(
+            "curl-pause19" to "curl",
+            "singlebridge-pause19" to "singlebridge",
+            "skater-stick19" to "skaterhop",
+            "lateral-pause19" to "lateral",
+            "pushup-control19" to "pushup",
+            "singlecalf-pause19" to "singlecalf"
+        ).forEach { (variant, base) ->
+            assertEquals("$variant must share the base routine family",
+                catalog.routineFamily(base), catalog.routineFamily(variant))
+        }
         assertEquals(catalog.routineFamily("bird"),catalog.routineFamily("birdcontrolled"))
         assertEquals(catalog.routineFamily("row"),catalog.routineFamily("rowhold"))
         assertEquals(catalog.routineFamily("standingabduct"),catalog.routineFamily("abductcontrolled"))
