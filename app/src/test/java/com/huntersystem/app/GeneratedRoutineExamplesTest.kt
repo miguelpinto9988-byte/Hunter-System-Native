@@ -73,7 +73,7 @@ class GeneratedRoutineExamplesTest {
             "trainingMode" to "routines",
             "minutes" to scenario.minutes,
             "routineExerciseCount" to scenario.count,
-            "automaticRoutineCount" to false,
+            "automaticRoutineCount" to true,
             "blockMode22" to "exercise",
             "optionalFiltersEnabled" to true,
             "optionalTrainingFilters" to obj("noImpact" to false, "noLoad" to false),
