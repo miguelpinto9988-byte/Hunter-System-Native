@@ -69,7 +69,7 @@ jobs:
       - name: Ejecutar generadores y exportar candidatos
         env:
           MONARCA_ROBOLECTRIC_MAVEN_REPO: ${{ runner.temp }}/monarca-robolectric-m2
-          HUNTER_GENERATED_EXAMPLES_OUTPUT: app/build/qa/generated-routines.json
+          HUNTER_GENERATED_EXAMPLES_OUTPUT: ${{ github.workspace }}/app/build/qa/generated-routines.json
         run: |
           bash gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest \
             --tests "com.huntersystem.app.GeneratedRoutineExamplesTest"
